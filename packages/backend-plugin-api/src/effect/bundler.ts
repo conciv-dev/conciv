@@ -25,7 +25,7 @@ export interface BundlerHooks {
   readonly load?: (id: string) => Effect.Effect<BundlerCode, unknown>
 }
 
-export const INSTALL = 'conciv:install'
+export const PREAMBLE = 'conciv:preamble'
 
 export interface BundlerHookOptions {
   readonly enforce?: 'pre' | 'post'

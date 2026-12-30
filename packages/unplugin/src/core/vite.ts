@@ -207,9 +207,9 @@ async function addScanEntries(
   return inputFiles === undefined ? undefined : [...inputFiles.map(escapeGlob), ...patterns]
 }
 
-async function pluginInstalls(engine: Engine): Promise<ReadonlyArray<{plugin: string; source: string}>> {
+async function pluginPreambles(engine: Engine): Promise<ReadonlyArray<{plugin: string; source: string}>> {
   try {
-    return await engine.installs()
+    return await engine.preambles()
   } catch (cause) {
     log.warn({
       message: 'the engine could not say which plugins put a module in the page, so the page loads without them',
@@ -231,7 +231,7 @@ function mountWidget(
         makeWidgetInject(
           engineApiBase(running),
           widgetConfig,
-          await pluginInstalls(running),
+          await pluginPreambles(running),
           server.config.base,
         )(req, res, next),
       )
@@ -610,7 +610,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
         return htmlTags(engine.port, {
           widget: widgetSettings(options.widget, docked),
           entry: docked ? WIDGET_DOCK_ROUTE : WIDGET_ROUTE,
-          installs: await pluginInstalls(engine),
+          preambles: await pluginPreambles(engine),
         })
       },
     },

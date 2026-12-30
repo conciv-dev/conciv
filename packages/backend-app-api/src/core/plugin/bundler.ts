@@ -7,9 +7,9 @@ import {Cause, Effect, type Latch, Option, PubSub, Schema, Stream} from 'effect'
 import type {BundlerCode, BundlerHooks} from '@conciv/backend-plugin-api/effect/plugin'
 import type {BundlerHook, BundlerRegistration, BundlerRegistry, TransformedCode} from './service.js'
 
-export const INSTALL = 'conciv:install'
+export const PREAMBLE = 'conciv:preamble'
 
-const INSTALL_DEADLINE = 5000
+const PREAMBLE_DEADLINE = 5000
 
 const hookField = <Hook>() =>
   Schema.optional(Schema.declare<Hook>((input): input is Hook => typeof input === 'function'))
@@ -98,24 +98,24 @@ export const makeBundler = Effect.fnUntraced(function* (ready: Latch.Latch) {
         : runHook('load', registration.plugin, id, () => hook(id)).pipe(Effect.map(readCode))
     })
   })
-  const installs = Effect.fn('Plugin.installs')(function* () {
+  const preambles = Effect.fn('Plugin.preambles')(function* () {
     yield* ready.await
     const answered = yield* Effect.forEach(bundler.get(), (registration) => {
       const hook = registration.hooks.load
       if (hook === undefined) return Effect.succeed(null)
-      return runHook('load', registration.plugin, INSTALL, () => hook(INSTALL)).pipe(
+      return runHook('load', registration.plugin, PREAMBLE, () => hook(PREAMBLE)).pipe(
         Effect.flatMap((answer) => {
           const code = readCode(answer)
           if (code === undefined) return Effect.succeed(null)
           return Effect.succeed({plugin: registration.plugin, source: code.code})
         }),
-        Effect.timeoutOption(INSTALL_DEADLINE),
+        Effect.timeoutOption(PREAMBLE_DEADLINE),
         Effect.flatMap((settled) =>
           Option.isSome(settled)
             ? Effect.succeed(settled.value)
             : Log.warn('a plugin took too long to give the module it puts in the page', {
                 plugin: registration.plugin,
-                afterMs: INSTALL_DEADLINE,
+                afterMs: PREAMBLE_DEADLINE,
               }).pipe(Effect.as(null)),
         ),
         Effect.catchCause((cause) =>
@@ -138,7 +138,7 @@ export const makeBundler = Effect.fnUntraced(function* (ready: Latch.Latch) {
     transform,
     resolveId,
     loadModule,
-    installs,
+    preambles,
     bundlerChanges: Stream.fromPubSub(bundlerChanges),
   }
 })

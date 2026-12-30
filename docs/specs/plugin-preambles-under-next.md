@@ -1,19 +1,19 @@
-# A plugin's install reaches a Next host
+# A plugin's preamble reaches a Next host
 
 ## Problem Statement
 
 A conciv plugin can ask for a module that runs in the host page before the host app does. It answers
-the published `INSTALL` id from its own bundler `load` hook, and conciv puts that module in the page
+the published `PREAMBLE` id from its own bundler `load` hook, and conciv puts that module in the page
 ahead of everything else. On a Vite host this works.
 
 On a Next host it does nothing at all, silently. The plugin registers, its `load` hook is never asked
-for `INSTALL`, no module reaches the page, and nothing warns. The plugin author sees a feature that
+for `PREAMBLE`, no module reaches the page, and nothing warns. The plugin author sees a feature that
 works on one host and is quietly absent on another, with no error to follow.
 
 The page plugin is the first casualty and shows the shape of the loss. React's refresh runtime
-installs a stub DevTools hook whose `inject` returns an id and never records the renderer, so by the
+sets up a stub DevTools hook whose `inject` returns an id and never records the renderer, so by the
 time anything else runs, `__REACT_DEVTOOLS_GLOBAL_HOOK__.renderers` is empty for good. The page
-plugin's install module wraps `inject` before react-dom calls it and keeps the renderer. Measured on
+plugin's preamble module wraps `inject` before react-dom calls it and keeps the renderer. Measured on
 `e2e/nextjs`, a Next host ends with `renderers: 0` and no renderer carrying `overrideProps`: conciv's
 React DevTools tab has no tree, and the user cannot inspect or edit a single component of their app.
 
@@ -23,16 +23,16 @@ recommended.
 ## Solution
 
 The same contract, delivered through the hooks Next itself provides. A plugin keeps answering
-`INSTALL` from its `load` hook with `enforce` for order, and conciv runs that source in the Next page
+`PREAMBLE` from its `load` hook with `enforce` for order, and conciv runs that source in the Next page
 before the host app, synchronously, with nothing for the host to write and no file generated.
 
 Three pieces carry it:
 
-- the engine answers an HTTP route with the install sources it already collects for the Vite path
+- the engine answers an HTTP route with the preamble sources it already collects for the Vite path
 - `withConciv` registers a conciv module in Next's `instrumentationClientInject`, so Next runs it
   ahead of the host's own `instrumentation-client` and before hydration
 - a bundler loader, registered for both Turbopack and webpack, fetches that route when it compiles
-  that one module and emits the install sources as real module source inside it
+  that one module and emits the preamble sources as real module source inside it
 
 A plugin author changes nothing. A plugin written against the Vite host works on Next unedited.
 
@@ -41,18 +41,18 @@ written; the readings are in Further Notes.
 
 ## User Stories
 
-1. As a plugin author, I want my `INSTALL` module to run on a Next host, so that my plugin behaves
+1. As a plugin author, I want my `PREAMBLE` module to run on a Next host, so that my plugin behaves
    the same on every host conciv supports.
-2. As a plugin author, I want to write the install once against the published `INSTALL` id, so that I
+2. As a plugin author, I want to write the preamble once against the published `PREAMBLE` id, so that I
    never learn a second, Next-shaped API.
 3. As a plugin author, I want my `enforce: 'pre'` ordering honored on Next, so that two plugins that
-   both install resolve in the order I expect.
-4. As a plugin author, I want a warning when my install cannot be delivered, so that a silent absence
+   both supply preambles resolve in the order I expect.
+4. As a plugin author, I want a warning when my preamble cannot be delivered, so that a silent absence
    is never how I find out.
 5. As a plugin author, I want the engine to name my plugin in that warning, so that I know which of
    my plugins failed.
-6. As a plugin author, I want my install to run before any framework code, so that I can patch a
-   global a framework installs at module evaluation.
+6. As a plugin author, I want my preamble to run before any framework code, so that I can patch a
+   global a framework defines at module evaluation.
 7. As a conciv user on a Next app, I want the React DevTools tab to show my component tree, so that I
    can inspect what my app rendered.
 8. As a conciv user on a Next app, I want to select a component and see its hooks, so that I can read
@@ -77,7 +77,7 @@ written; the readings are in Further Notes.
     costs me nothing in production.
 18. As a host app developer on the webpack path rather than Turbopack, I want the same behavior, so
     that my bundler choice does not change what conciv can do.
-19. As a conciv maintainer, I want one code path producing install sources for every host, so that a
+19. As a conciv maintainer, I want one code path producing preamble sources for every host, so that a
     change to the mechanism cannot land on one host and miss another.
 20. As a conciv maintainer, I want the Next delivery proven by a browser test that does what a user
     does, so that a regression is caught by behavior and not by a snapshot.
@@ -85,11 +85,11 @@ written; the readings are in Further Notes.
     tested, so that its shape and its auth position stay with their neighbours.
 22. As a conciv maintainer, I want no plugin named anywhere in the unplugin or the engine, so that
     the mechanism stays general.
-23. As a security-minded maintainer, I want the install route reachable only from the loopback
+23. As a security-minded maintainer, I want the preamble route reachable only from the loopback
     interface, so that nothing off this machine can read what a plugin would run in the page.
-24. As a conciv maintainer, I want the install sources to arrive as module source rather than as text
+24. As a conciv maintainer, I want the preamble sources to arrive as module source rather than as text
     the page evaluates, so that no part of this mechanism needs `eval` or a `Function` constructor.
-25. As a conciv maintainer, I want nothing in the install path to depend on winning a race, so that
+25. As a conciv maintainer, I want nothing in the preamble path to depend on winning a race, so that
     the behavior does not vary by machine speed.
 
 ## Solution Seams
@@ -114,8 +114,8 @@ No seam is added. No test reaches into the loader.
 
 ## Implementation Decisions
 
-**The engine answers the install sources over HTTP.** The engine already collects them: the Vite path
-calls `installs()` on the started engine and gets `{plugin, source}[]` in `enforce` order. The route
+**The engine answers the preamble sources over HTTP.** The engine already collects them: the Vite path
+calls `preambles()` on the started engine and gets `{plugin, source}[]` in `enforce` order. The route
 answers exactly that, from exactly that call. The Vite path keeps getting them in process and is not
 changed.
 
@@ -125,7 +125,7 @@ reason `/health` is: the engine binds `127.0.0.1` only. The route is read-only a
 plugin author put there deliberately.
 
 **The response is validated by zod where it is read**, in the loader, as every untrusted input is.
-The loader treats a malformed or failing answer as "no installs" and says so.
+The loader treats a malformed or failing answer as "no preambles" and says so.
 
 **`withConciv` registers conciv's module in `instrumentationClientInject`.** Next runs those module
 specifiers in array order, ahead of the host's own `instrumentation-client` file, after the document
@@ -134,9 +134,9 @@ the host's entries keep their order, so composing with another wrapper works. `w
 owns and merges `env`, `turbopack` and `webpack` the same way.
 
 **The injected module is rewritten at compile time by a loader, registered twice.** Under Turbopack
-through `turbopack.rules`, under webpack through the `webpack` hook `withConciv` already installs.
+through `turbopack.rules`, under webpack through the `webpack` hook `withConciv` already registers.
 The loader targets conciv's own module, never the host's. It is async: it fetches the engine route
-and returns the install sources as the first statements of the module it rewrites, followed by that
+and returns the preamble sources as the first statements of the module it rewrites, followed by that
 module's original body.
 
 The loader's shape encodes the decision more exactly than prose, and this is the form the prototype
@@ -145,15 +145,15 @@ ran:
 ```js
 module.exports = async function (source) {
   const callback = this.async()
-  const installs = await readInstalls(process.env.NEXT_PUBLIC_CONCIV_PORT)
-  callback(null, `${installs.map((install) => install.source).join('\n')}\n${source}`)
+  const preambles = await readPreambles(process.env.NEXT_PUBLIC_CONCIV_PORT)
+  callback(null, `${preambles.map((preamble) => preamble.source).join('\n')}\n${source}`)
 }
 ```
 
 **The engine port reaches the loader through the environment.** `withConciv` already writes
 `NEXT_PUBLIC_CONCIV_PORT` into `process.env`, and the Turbopack loader worker inherits it. Measured.
 
-**Nothing in the install path awaits at runtime.** Next guarantees only that synchronous, top-level
+**Nothing in the preamble path awaits at runtime.** Next guarantees only that synchronous, top-level
 code completes before hydration; a promise started there is fire-and-forget. All the waiting happens
 at compile time, in the loader. This is why the sources are compiled in rather than fetched by the
 page, and it is what makes the result independent of machine speed.
@@ -163,7 +163,7 @@ code the bundler parses. No `eval`, no `Function`, no `<script>`, and no file wr
 project.
 
 **Failure degrades the way the Vite path already does.** An unreachable engine, a failing route or a
-plugin that gives no source leaves the module with no install sources and warns, naming the plugin
+plugin that gives no source leaves the module with no preamble sources and warns, naming the plugin
 where one is known. The host app boots either way. A dev tool never blocks the app it is attached to.
 
 **The engine's boot order already holds.** `register()` boots the engine from Next's server
@@ -171,9 +171,9 @@ instrumentation, which runs before Next serves anything, so by the time a client
 engine is up. Measured, not assumed.
 
 **Production is untouched.** The widget start already refuses to mount outside development, and the
-install path follows the same gate, so a production build carries none of this.
+preamble path follows the same gate, so a production build carries none of this.
 
-**No plugin is named in the unplugin or the engine.** The page plugin keeps its install source in its
+**No plugin is named in the unplugin or the engine.** The page plugin keeps its preamble source in its
 own package, as it does for Vite, and reaches a Next host through the same general mechanism.
 
 ## Testing Decisions
@@ -209,9 +209,9 @@ one, `backend-defaults` and `unplugin` by what they add.
 - The Vite delivery, which ships and is unchanged.
 - Bundlers other than Turbopack and webpack. rspack, rollup and esbuild hosts keep today's behavior.
 - Production builds. This is a development-only mechanism, as the widget already is.
-- Any change to the plugin-facing API. `INSTALL`, `ctx.bundler.transform` and `enforce` stay exactly
+- Any change to the plugin-facing API. `PREAMBLE`, `ctx.bundler.transform` and `enforce` stay exactly
   as published.
-- Serving install sources to anything but a bundler loader. No browser fetches them.
+- Serving preamble sources to anything but a bundler loader. No browser fetches them.
 - The Next pages router, beyond whatever follows from the same config hooks.
 - Making the page plugin a default. It is added to the Next e2e host so the feature can be proven,
   not shipped on by default.

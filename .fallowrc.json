@@ -1064,7 +1064,7 @@
     "packages/app/src/global-entry.ts",
     "packages/app/src/native-entry.ts",
     "packages/it/src/plugin/*.ts",
-    "packages/unplugin/src/nextjs/install-loader.cjs",
+    "packages/unplugin/src/nextjs/preamble-loader.ts",
     "e2e/e2e-utils/src/state-cleanup-reporter.ts",
     "packages/home/drizzle.config.ts",
     "packages/backend-defaults/drizzle.config.ts",

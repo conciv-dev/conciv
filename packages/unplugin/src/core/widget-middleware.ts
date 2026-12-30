@@ -4,22 +4,22 @@ import {WIDGET_DOCK_ROUTE, WIDGET_ROUTE} from './widget-module.js'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {IncomingMessage, OutgoingHttpHeader, ServerResponse} from 'node:http'
 
-export type Installs = ReadonlyArray<{readonly plugin: string; readonly source: string}>
+export type Preambles = ReadonlyArray<{readonly plugin: string; readonly source: string}>
 
-const INSTALL_PREFIX = '/@conciv/plugin-install/'
-const REPORTER_ROUTE = '/@conciv/plugin-install-reporter.js'
+const PREAMBLE_PREFIX = '/@conciv/plugin-preamble/'
+const REPORTER_ROUTE = '/@conciv/plugin-preamble-reporter.js'
 
-function installRoute(plugin: string, source: string): string {
+function preambleRoute(plugin: string, source: string): string {
   const digest = createHash('sha256').update(`${plugin}\u0000${source}`).digest('base64url').slice(0, 16)
-  return `${INSTALL_PREFIX}${encodeURIComponent(plugin)}-${digest}.js`
+  return `${PREAMBLE_PREFIX}${encodeURIComponent(plugin)}-${digest}.js`
 }
 
-const REPORTER = `const records = (globalThis.__concivInstalls ??= [])
+const REPORTER = `const records = (globalThis.__concivPreambles ??= [])
 addEventListener('error', (event) => {
   const from = typeof event.filename === 'string' ? event.filename : ''
-  if (!from.includes(${JSON.stringify(INSTALL_PREFIX)})) return
-  records.push({install: from, ok: false, message: String(event.message ?? '')})
-  console.error('conciv: an install a plugin put in the page failed', from, event.error)
+  if (!from.includes(${JSON.stringify(PREAMBLE_PREFIX)})) return
+  records.push({preamble: from, ok: false, message: String(event.message ?? '')})
+  console.error('conciv: a preamble a plugin put in the page failed', from, event.error)
 })
 `
 
@@ -33,10 +33,10 @@ export type HtmlTag = {tag: string; attrs: Record<string, string | boolean>; inj
 
 export function htmlTags(
   corePort: number,
-  opts: {widget?: ConcivSettingsInit | false; entry: string; installs?: Installs},
+  opts: {widget?: ConcivSettingsInit | false; entry: string; preambles?: Preambles},
 ): HtmlTag[] {
   const base: HtmlTag[] = [
-    ...((opts.installs ?? []).length === 0
+    ...((opts.preambles ?? []).length === 0
       ? []
       : [
           {
@@ -45,9 +45,9 @@ export function htmlTags(
             injectTo: 'head-prepend',
           } satisfies HtmlTag,
         ]),
-    ...(opts.installs ?? []).map(({plugin, source}): HtmlTag => ({
+    ...(opts.preambles ?? []).map(({plugin, source}): HtmlTag => ({
       tag: 'script',
-      attrs: {type: 'module', src: installRoute(plugin, source)},
+      attrs: {type: 'module', src: preambleRoute(plugin, source)},
       injectTo: 'head-prepend',
     })),
     {tag: 'meta', attrs: {name: 'conciv-api-base', content: `http://127.0.0.1:${corePort}`}, injectTo: 'head'},
@@ -67,8 +67,8 @@ function metaPresent(name: string): (html: string) => boolean {
   return (html) => marker.test(html)
 }
 
-function widgetTags(apiBase: string, installs: Installs, widgetConfig?: ConcivSettingsInit | false): WidgetTag[] {
-  const tags: WidgetTag[] = installs.flatMap(({plugin, source}, index) => [
+function widgetTags(apiBase: string, preambles: Preambles, widgetConfig?: ConcivSettingsInit | false): WidgetTag[] {
+  const tags: WidgetTag[] = preambles.flatMap(({plugin, source}, index) => [
     ...(index === 0
       ? [
           {
@@ -79,8 +79,8 @@ function widgetTags(apiBase: string, installs: Installs, widgetConfig?: ConcivSe
         ]
       : []),
     {
-      present: (html: string) => html.includes(installRoute(plugin, source)),
-      html: `<script type="module" src="${escapeAttr(installRoute(plugin, source))}"></script>`,
+      present: (html: string) => html.includes(preambleRoute(plugin, source)),
+      html: `<script type="module" src="${escapeAttr(preambleRoute(plugin, source))}"></script>`,
       first: true,
     },
   ])
@@ -175,10 +175,10 @@ function underBase(asked: string, base: string): string {
 export function makeWidgetInject(
   apiBase: string,
   widgetConfig: ConcivSettingsInit | false | undefined,
-  installs: Installs,
+  preambles: Preambles,
   base = '/',
 ): Middleware {
-  const tags = widgetTags(apiBase, installs, widgetConfig)
+  const tags = widgetTags(apiBase, preambles, widgetConfig)
   return (req, res, next) => {
     const asked = req.url?.split(/[?#]/u)[0] ?? ''
     const route = underBase(asked, base)
@@ -187,11 +187,11 @@ export function makeWidgetInject(
       res.end(REPORTER)
       return
     }
-    if (route.startsWith(INSTALL_PREFIX)) {
+    if (route.startsWith(PREAMBLE_PREFIX)) {
       res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
-      const found = installs.find((install) => installRoute(install.plugin, install.source) === route)
+      const found = preambles.find((preamble) => preambleRoute(preamble.plugin, preamble.source) === route)
       if (found === undefined) {
-        log.warn({message: 'the page asked for an install no plugin answered', action: 'unplugin', route})
+        log.warn({message: 'the page asked for a preamble no plugin answered', action: 'unplugin', route})
         res.statusCode = 404
         res.end('')
         return

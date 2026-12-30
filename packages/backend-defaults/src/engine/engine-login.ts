@@ -39,7 +39,7 @@ export const AUTH_PROCEDURE_PATHS: readonly string[] = [
 
 export const OPEN_PATHS: readonly string[] = [
   '/health',
-  '/installs',
+  '/preambles',
   ...AUTH_PROCEDURE_PATHS,
   WIDGET_PAGE_PATH,
   `${WIDGET_PAGE_PATH}/*`,

@@ -24,7 +24,7 @@ Mounts the conciv widget into a shadow root on the host page. `mountConciv(el, i
 
 ## Side Effects
 
-- `mount-impl.tsx:mountImpl` - leaves `window.__TSR_ROUTER__` alone: `createConcivRouter` (`@internal/frontend-defaults`) puts the host's back itself. The page plugin installs its React bridge through the engine’s Vite hooks before the app runs.
+- `mount-impl.tsx:mountImpl` - leaves `window.__TSR_ROUTER__` alone: `createConcivRouter` (`@internal/frontend-defaults`) puts the host's back itself. The page plugin’s preamble sets up its React bridge through the engine’s Vite hooks before the app runs.
 - `mount-impl.tsx:metaContent` - reads the `conciv-widget` meta tag when no `settings` are passed.
 
 ## Verification

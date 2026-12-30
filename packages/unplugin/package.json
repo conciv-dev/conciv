@@ -20,14 +20,13 @@
   },
   "files": [
     "dist",
-    "src/nextjs/conciv-installs.d.ts",
-    "src/nextjs/conciv-installs.js",
-    "src/nextjs/install-loader.cjs"
+    "src/nextjs/conciv-preambles.d.ts",
+    "src/nextjs/conciv-preambles.js"
   ],
   "type": "module",
   "sideEffects": [
     "./dist/nextjs/widget.js",
-    "./src/nextjs/conciv-installs.js"
+    "./src/nextjs/conciv-preambles.js"
   ],
   "exports": {
     ".": "./dist/index.js",
@@ -43,7 +42,7 @@
     "./vite-bridge": "./dist/vite-bridge.js",
     "./webpack": "./dist/webpack.js",
     "./package.json": "./package.json",
-    "./nextjs/installs": "./src/nextjs/conciv-installs.js"
+    "./nextjs/preambles": "./src/nextjs/conciv-preambles.js"
   },
   "publishConfig": {
     "access": "public"

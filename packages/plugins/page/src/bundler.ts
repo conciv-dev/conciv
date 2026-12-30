@@ -1,7 +1,7 @@
 import {Effect} from 'effect'
-import {type BundlerHooks, INSTALL} from '@conciv/backend-plugin-api/effect/plugin'
+import {type BundlerHooks, PREAMBLE} from '@conciv/backend-plugin-api/effect/plugin'
 
-const INSTALL_SOURCE = `const hook = typeof window === 'undefined' ? null : window.__REACT_DEVTOOLS_GLOBAL_HOOK__
+const PREAMBLE_SOURCE = `const hook = typeof window === 'undefined' ? null : window.__REACT_DEVTOOLS_GLOBAL_HOOK__
 if (hook && hook.renderers && typeof hook.inject === 'function' && !hook.__concivKeepsRenderers) {
   const inject = hook.inject
   hook.__concivKeepsRenderers = true
@@ -14,5 +14,5 @@ if (hook && hook.renderers && typeof hook.inject === 'function' && !hook.__conci
 `
 
 export const pageHooks = {
-  load: (id: string) => Effect.succeed(id === INSTALL ? INSTALL_SOURCE : null),
+  load: (id: string) => Effect.succeed(id === PREAMBLE ? PREAMBLE_SOURCE : null),
 } satisfies BundlerHooks

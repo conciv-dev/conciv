@@ -9,13 +9,13 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {ConcivConfig} from '@conciv/types/config-types'
 
 describe('withConciv', () => {
-  const client = '@conciv/unplugin/nextjs/installs'
+  const client = '@conciv/unplugin/nextjs/preambles'
   const folder = join(import.meta.dirname, '../../src/nextjs')
-  const modulePath = join(folder, 'conciv-installs.js')
+  const modulePath = join(folder, 'conciv-preambles.js')
   const ruleKey = relative(process.cwd(), modulePath).split(sep).join('/')
-  const installAlias = {[client]: `./${ruleKey}`}
-  const loader = join(folder, 'install-loader.cjs')
-  const installRules = {[ruleKey]: {loaders: [loader]}}
+  const preambleAlias = {[client]: `./${ruleKey}`}
+  const loader = join(import.meta.dirname, '../../dist/nextjs/preamble-loader.cjs')
+  const preambleRules = {[ruleKey]: {loaders: [loader]}}
   const EngineOptionsSchema = z.object({port: z.number()})
   const enginePort = (config: {env: Record<string, string | undefined>}) =>
     EngineOptionsSchema.parse(JSON.parse(config.env['CONCIV_OPTIONS'] ?? '{}')).port
@@ -91,7 +91,7 @@ describe('withConciv', () => {
           '@conciv/harness',
         ],
         instrumentationClientInject: [client],
-        turbopack: {resolveAlias: installAlias, rules: installRules},
+        turbopack: {resolveAlias: preambleAlias, rules: preambleRules},
         webpack: expect.any(Function),
       }),
     },
@@ -121,8 +121,8 @@ describe('withConciv', () => {
         ],
         instrumentationClientInject: ['analytics', 'monitoring', client],
         turbopack: {
-          resolveAlias: {lodash: 'lodash-es', ...installAlias},
-          rules: {'*.svg': {loaders: ['svgr']}, ...installRules},
+          resolveAlias: {lodash: 'lodash-es', ...preambleAlias},
+          rules: {'*.svg': {loaders: ['svgr']}, ...preambleRules},
         },
         webpack: expect.any(Function),
       }),

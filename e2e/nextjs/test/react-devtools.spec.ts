@@ -2,6 +2,7 @@ import {expect, test} from '@internal/e2e-utils/fixtures'
 
 test.describe('React DevTools on Next.js', () => {
   test('editing a hook in the React tab changes the Next.js page counter', async ({page}) => {
+    await expect(page.getByText('Page hydrated')).toBeVisible()
     const counter = page.getByRole('button', {name: /Count is/u})
     await expect(counter).toHaveText('Count is 0')
     await page.getByRole('tab', {name: 'React'}).click()

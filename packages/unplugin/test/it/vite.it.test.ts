@@ -292,7 +292,7 @@ describe.concurrent('the vite dev server', () => {
     expect(await server.ssrLoadModule(entry)).toMatchObject({virtualGreeting: 'from the stamper'})
   })
 
-  test("a plugin's install is one module tag the page can fetch, under the base the dev server runs on", async ({
+  test("a plugin's preamble is one module tag the page can fetch, under the base the dev server runs on", async ({
     project,
     serve,
     expect,
@@ -308,8 +308,8 @@ describe.concurrent('the vite dev server', () => {
     const app = '<script type="module" src="/src/main.tsx"></script>'
     const html = await server.transformIndexHtml('/', `<html><head>${app}</head><body></body></html>`)
     expect(html).toContain('main.tsx')
-    expect(html.indexOf('plugin-install/')).toBeLessThan(html.indexOf('main.tsx'))
-    const tags = [...html.matchAll(/<script type="module" src="([^"]*plugin-install\/[^"]*)"><\/script>/gu)].map(
+    expect(html.indexOf('plugin-preamble/')).toBeLessThan(html.indexOf('main.tsx'))
+    const tags = [...html.matchAll(/<script type="module" src="([^"]*plugin-preamble\/[^"]*)"><\/script>/gu)].map(
       ([, src]) => src ?? '',
     )
     const asked = tags.find((src) => src.includes('stamper'))
@@ -319,7 +319,7 @@ describe.concurrent('the vite dev server', () => {
     const [base] = server.resolvedUrls?.local ?? []
     const served = await fetch(new URL(asked ?? '', base))
     expect(served.headers.get('content-type')).toContain('javascript')
-    expect(await served.text()).toContain('__stamperInstalled')
+    expect(await served.text()).toContain('__stamperPreamble')
   })
   test.for([
     {name: 'a plain folder', folder: 'widget'},

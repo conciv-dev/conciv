@@ -54,34 +54,36 @@ type WithConcivResult<T> = Omit<
 const ENGINE_EXTERNALS = ['@conciv/it', '@conciv/unplugin', '@conciv/backend', '@conciv/home', '@conciv/harness']
 const EDGE_REGISTER_ENTRIES = ['@conciv/it/plugin/nextjs', '@conciv/unplugin/nextjs']
 const BOOT_FILE = './core/boot.js'
-const INSTALL_SPECIFIER = '@conciv/unplugin/nextjs/installs'
+const PREAMBLE_SPECIFIER = '@conciv/unplugin/nextjs/preambles'
 
-function installModules() {
-  const client = createRequire(import.meta.url).resolve(INSTALL_SPECIFIER)
+function preambleModules() {
+  const resolveModule = createRequire(import.meta.url).resolve
+  const client = resolveModule(PREAMBLE_SPECIFIER)
+  const loader = join(dirname(resolveModule('@conciv/unplugin/package.json')), 'dist/nextjs/preamble-loader.cjs')
   const path = relative(process.cwd(), client).split(sep).join('/')
   const ruleKey = path.replaceAll(/[\\[\]{}*?]/g, '\\$&')
-  return {client, alias: `./${path}`, ruleKey, loader: join(dirname(client), 'install-loader.cjs')}
+  return {client, alias: `./${path}`, ruleKey, loader}
 }
 
-function turbopackWithInstalls(
+function turbopackWithPreambles(
   base: TurbopackConfig | undefined,
-  installs: ReturnType<typeof installModules> | undefined,
+  preambles: ReturnType<typeof preambleModules> | undefined,
 ): TurbopackConfig {
-  if (!installs) return {...base}
+  if (!preambles) return {...base}
   const rules = base?.rules ?? {}
-  const existing = rules[installs.ruleKey]
-  const rule = {loaders: [installs.loader]}
+  const existing = rules[preambles.ruleKey]
+  const rule = {loaders: [preambles.loader]}
   return {
     ...base,
-    resolveAlias: {...base?.resolveAlias, [INSTALL_SPECIFIER]: installs.alias},
-    rules: {...rules, [installs.ruleKey]: existing === undefined ? rule : [existing, rule].flat()},
+    resolveAlias: {...base?.resolveAlias, [PREAMBLE_SPECIFIER]: preambles.alias},
+    rules: {...rules, [preambles.ruleKey]: existing === undefined ? rule : [existing, rule].flat()},
   }
 }
 
-function addWebpackInstallRule(config: WebpackConfig, installs: ReturnType<typeof installModules>): void {
+function addWebpackPreambleRule(config: WebpackConfig, preambles: ReturnType<typeof preambleModules>): void {
   const module = (config.module ??= {})
   const rules = (module.rules ??= [])
-  rules.push({test: (file: string) => file === installs.client, loader: installs.loader})
+  rules.push({test: (file: string) => file === preambles.client, loader: preambles.loader})
 }
 
 function findInstrumentationFile(dir: string, pageExtensions: string[]): string | undefined {
@@ -144,7 +146,7 @@ export async function withConciv<T extends object>(
   const serverExternalPackages = [...new Set([...baseExternals, ...ENGINE_EXTERNALS])]
   if (options.enabled === false) return {...nextConfig, env: baseEnv, serverExternalPackages}
   const widgetOff = options.widget === false
-  const installs = widgetOff || process.env.NODE_ENV === 'production' ? undefined : installModules()
+  const preambles = widgetOff || process.env.NODE_ENV === 'production' ? undefined : preambleModules()
   const port = loadedEnginePort() ?? (await chooseEnginePort(options.port, options.stateRoot ?? process.cwd()))
   const resolved: ConcivConfig = {...options, port}
   const logs = readHostLogs(options, process.cwd())
@@ -170,9 +172,9 @@ export async function withConciv<T extends object>(
     resolveConfig.alias = alias
     config.resolve = resolveConfig
     compileInstrumentationFirst(config, context)
-    if (installs && context.dev && !context.nextRuntime) {
-      alias[INSTALL_SPECIFIER] = installs.client
-      addWebpackInstallRule(config, installs)
+    if (preambles && context.dev && !context.nextRuntime) {
+      alias[PREAMBLE_SPECIFIER] = preambles.client
+      addWebpackPreambleRule(config, preambles)
     }
     return userWebpack ? userWebpack(config, context) : config
   }
@@ -180,8 +182,8 @@ export async function withConciv<T extends object>(
     ...nextConfig,
     env: {...userEnv, ...concivEnv},
     serverExternalPackages,
-    ...(installs && {instrumentationClientInject: [...(base.instrumentationClientInject ?? []), INSTALL_SPECIFIER]}),
-    turbopack: turbopackWithInstalls(base.turbopack, installs),
+    ...(preambles && {instrumentationClientInject: [...(base.instrumentationClientInject ?? []), PREAMBLE_SPECIFIER]}),
+    turbopack: turbopackWithPreambles(base.turbopack, preambles),
     webpack,
   }
 }

@@ -45,7 +45,7 @@ describe('http surface', () => {
     expect(unknownPlugin.status).toBe(404)
     expect(await unknownPlugin.json()).toMatchObject({json: {code: 'PLUGIN_NOT_FOUND'}})
 
-    for (const path of ['/health', '/installs', '/api/mcp']) {
+    for (const path of ['/health', '/preambles', '/api/mcp']) {
       const rebound = httpRequest({
         hostname: '127.0.0.1',
         port: new URL(origin).port,
@@ -61,17 +61,17 @@ describe('http surface', () => {
     }
   })
 
-  test('a bundler reads plugin installs in enforce order without signing in', async ({createEngine}) => {
-    const install = (id: string, enforce: 'pre' | 'post') =>
+  test('a bundler reads plugin preambles in enforce order without signing in', async ({createEngine}) => {
+    const preamble = (id: string, enforce: 'pre' | 'post') =>
       Plugin.define({
         id,
         effect: (ctx) =>
           ctx.bundler.transform((editor) =>
-            editor.add({load: (key) => Effect.succeed(key === Plugin.INSTALL ? `import "${id}"` : null)}, {enforce}),
+            editor.add({load: (key) => Effect.succeed(key === Plugin.PREAMBLE ? `import "${id}"` : null)}, {enforce}),
           ),
       })
-    const engine = await createEngine({}, {plugins: [install('last', 'post'), install('first', 'pre')]})
-    const response = await fetch(new URL('/installs', engine.address.apiBase))
+    const engine = await createEngine({}, {plugins: [preamble('last', 'post'), preamble('first', 'pre')]})
+    const response = await fetch(new URL('/preambles', engine.address.apiBase))
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual([
       {plugin: 'first', source: 'import "first"'},
