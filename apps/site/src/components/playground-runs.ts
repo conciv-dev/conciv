@@ -16,6 +16,7 @@ type Frame = {readonly id: number; readonly ready: boolean}
 
 export type RunsState = {
   readonly frame: Frame | undefined
+  readonly failure: string | undefined
   readonly progress: PlaygroundProgress
   readonly started: boolean
   readonly paused: boolean
@@ -33,6 +34,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   const startValues = startProgress(script)
   let state: RunsState = {
     frame: undefined,
+    failure: undefined,
     progress: startValues,
     started: false,
     paused: false,
@@ -45,6 +47,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   let hidden = false
   let still = false
   let running = false
+  let begun = false
   let halted = false
   let readerTyping = false
   let waitingStart: number | undefined
@@ -85,58 +88,62 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     tellPlayground(id === undefined ? undefined : elements[id], instruction)
   }
 
-  const held = (): boolean => state.paused || hidden || readerTyping || (!state.started && !visible)
+  const held = (): boolean => state.paused || hidden || readerTyping || (!begun && !visible)
   const start = (id: number): void => {
     waitingStart = held() ? id : undefined
     if (held()) return
     running = true
+    begun = true
     runClock()
-    set({started: true})
+    set({started: !still})
     tell({command: 'start', speed: state.speed, from: still ? startValues.steps : 0})
   }
   const clear = (): void => {
     stopClock()
     running = false
+    begun = false
     waitingStart = undefined
   }
   const rewind = (): void => {
     clock.total = 0
     set({progress: startValues, seconds: 0})
   }
+  const openFrame = (): void => {
+    lastId += 1
+    set({frame: {id: lastId, ready: false}, failure: undefined})
+  }
   const mount = (): void => {
     dwell = undefined
-    if (state.frame !== undefined || !near) return
-    lastId += 1
-    set({frame: {id: lastId, ready: false}})
+    if (state.frame !== undefined || state.failure !== undefined || !near) return
+    openFrame()
   }
   const restartRun = (): void => {
     followHold()
     tell({command: 'reset'})
   }
-  const shown = (id: number): void => {
-    if (state.frame?.id === id) set({frame: {id, ready: true}})
-  }
-  const failed = (id: number): void => {
+  const failed = (id: number, error: string): void => {
     if (state.frame?.id !== id) return
     clear()
     rewind()
-    set({frame: undefined, started: false})
+    set({frame: undefined, started: false, failure: error})
   }
   const ready = (id: number): void => {
     if (state.frame?.id !== id) return
-    if (state.started) {
+    if (begun) {
       clear()
       rewind()
       set({paused: false})
       followHold()
     }
-    shown(id)
+    set({frame: {id, ready: !still}})
     start(id)
   }
   const progressed = (id: number, progress: PlaygroundProgress): void => {
     if (state.frame?.id !== id) return
     set({progress})
-    if (progress.ended) stopClock()
+    if (!progress.ended) return
+    stopClock()
+    if (still) set({frame: {id, ready: true}, started: true})
   }
   const frameRef = (id: number) => {
     refs[id] ??= (element: HTMLIFrameElement | null) => {
@@ -157,7 +164,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
       )
       const stop = followPlayground(element, {
         onReady: () => ready(id),
-        onFailed: () => failed(id),
+        onFailed: (error) => failed(id, error),
         onProgress: (progress) => progressed(id, progress),
       })
       return () => {
@@ -286,6 +293,10 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     },
     restart: (): void => {
       if (state.frame?.ready === true) restartRun()
+    },
+    retry: (): void => {
+      if (state.failure === undefined) return
+      openFrame()
     },
     toggle: (): void => {
       set({paused: !state.paused})
