@@ -47,7 +47,7 @@ export const sayGrowth = (input: {
   if (!input.discriminates)
     return `${arrive}; the length the design fixes is the length its parent's layout leaves a ${input.axis} that ${saysGrowth[input.builds]}, so at the width this design was drawn at the two state the same pixels and this reading tells them apart nowhere: it is reported and is no departure, and nothing here asks a page to transcribe that length onto a child of a parent already that long`
   return input.states === PINNED_AT_THE_NODE
-    ? `${arrive}; a length fixed at the node is one no page can be told to reproduce without transcribing it, so this reports the difference and hands over no instruction to fix the length: what the page changes is the padding, the gaps or the children that length is a sum of, and the reading beside this one says which of those terms differs`
+    ? `${arrive}; a length fixed at the node is one no page can be told to reproduce without transcribing it, so this reports the difference and hands over no instruction to fix the length: what the page changes is the padding, the gaps or the children that length is a sum of, and each of those terms is read at the node it is written on rather than here, as a departure of its own where it differs, so this reading names none of them and a term no departure names was read as differing nowhere`
     : arrive
 }
 

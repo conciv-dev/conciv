@@ -213,7 +213,8 @@ it holds and the padding at each end, and the reading says itself that it hands 
 the length. Both say in `discriminates` whether they tell the two sides apart at all, and one that tells them
 apart nowhere — a fixed length that is the length a filling child is left, a page that pads what it holds by
 the step the design's own length comes to — is answered `advisory` and is no departure. What closes it is the padding, the gap or the children that length is a sum
-of, each of which has a reading of its own beside this one, or the design's own side of the disagreement.
+of, each of which is read at the node it is written on, as a departure of its own where it differs and as nothing
+at all where it differs nowhere, or the design's own side of the disagreement.
 Never the number: a page told to carry its design's length is hand-sizing one part to fit another, which the
 root `AGENTS.md` forbids, and the number itself is one the spacing and size lists of
 `packages/uno-preset/README.md` need not hold. A departure that can be closed no other way is one to
