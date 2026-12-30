@@ -121,6 +121,7 @@ describe('the tool schemas', () => {
             outside: {left: 'nothing'},
             scale: 1,
             differing: 3,
+            unattributed: 0,
             text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
           },
           unread: [],
@@ -133,6 +134,7 @@ describe('the tool schemas', () => {
       outside: {left: 'nothing'},
       scale: 1,
       differing: 3,
+      unattributed: 0,
       text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
     }
     const pair = {
@@ -722,6 +724,7 @@ describe('a check whose pixel pass has not landed', () => {
       outside: {left: 'nothing'},
       scale: 1,
       differing: 85114,
+      unattributed: 0,
       text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
     },
     unread: [],

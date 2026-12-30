@@ -77,6 +77,7 @@ describe('a departure that says nothing says it in its own shape', () => {
       outside: {left: 'nothing'},
       scale: 1,
       differing: 16,
+      unattributed: 0,
       text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
     },
     differences: [
