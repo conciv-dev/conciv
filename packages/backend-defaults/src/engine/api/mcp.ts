@@ -183,12 +183,36 @@ export const readMcpBody = (raw: Request) =>
     catch: (cause) => catalogError(cause) ?? engineRuntimeErrors.MCP_REQUEST_FAILED(causeFrom(cause)),
   })
 
-const unavailableCall = Effect.fn('core.mcp.unavailableCall')(function* (
-  raw: Request,
-  unavailable: readonly UnavailableTool[],
-) {
+const McpCallSchema = z.object({
+  method: z.string(),
+  id: z.union([z.string(), z.number()]).nullish(),
+  params: z.object({name: z.string()}).optional().catch(undefined),
+})
+
+type McpCalled = {readonly method: string; readonly tool?: string; readonly notification?: boolean}
+
+function oneCalled(entry: unknown): McpCalled | null {
+  const call = McpCallSchema.safeParse(entry).data
+  if (call === undefined) return null
+  const tool = call.method === 'tools/call' ? call.params?.name : undefined
+  const notification = call.id === undefined || call.id === null
+  return {method: call.method, ...(tool === undefined ? {} : {tool}), ...(notification ? {notification} : {})}
+}
+
+export function mcpCalled(body: unknown): readonly McpCalled[] {
+  return (Array.isArray(body) ? body : [body]).map(oneCalled).filter((call) => call !== null)
+}
+
+function nameTheCall(body: unknown): Effect.Effect<void> {
+  const calls = mcpCalled(body)
+  const [first] = calls
+  if (first === undefined) return Effect.void
+  return Log.debug('[mcp] a request arrived', {mcp: Array.isArray(body) ? {batch: calls} : first})
+}
+
+function unavailableCall(body: unknown, unavailable: readonly UnavailableTool[]) {
   if (!unavailable.length) return null
-  const call = UnavailableCallSchema.safeParse(yield* readMcpBody(raw))
+  const call = UnavailableCallSchema.safeParse(body)
   if (!call.success) return null
   const tool = unavailable.find((each) => each.name === call.data.params.name)
   if (tool === undefined) return null
@@ -197,7 +221,7 @@ const unavailableCall = Effect.fn('core.mcp.unavailableCall')(function* (
     id: call.data.id,
     result: {content: [{type: 'text' as const, text: declaredText(tool.error)}], isError: true},
   }
-})
+}
 
 const app = new Hono<{Variables: McpVars}>().post('/', (c) =>
   c.var.mcp.requestUnit('mcp.request', c.req.raw, () =>
@@ -222,11 +246,15 @@ const handleMcp = Effect.fn('core.mcp.request')(function* (deps: McpVars['mcp'],
   }
   const catalog = yield* deps.catalog
   const {tools, unavailable} = yield* engineTools(deps, {catalog, request})
-  const inspected = yield* Effect.result(unavailableCall(raw, unavailable))
-  if (inspected._tag === 'Failure') {
-    if (!(inspected.failure.cause instanceof SyntaxError)) return yield* Effect.fail(inspected.failure)
+  const body = yield* Effect.result(readMcpBody(raw))
+  if (body._tag === 'Failure') {
+    if (!(body.failure.cause instanceof SyntaxError)) return yield* Effect.fail(body.failure)
     yield* Log.warn('Invalid JSON in the MCP request, delegating the parse error to the MCP server')
-  } else if (inspected.success !== null) return Response.json(inspected.success)
+  } else {
+    yield* nameTheCall(body.success)
+    const inspected = unavailableCall(body.success, unavailable)
+    if (inspected !== null) return Response.json(inspected)
+  }
   const server = createMCPServer({
     name: 'conciv',
     version: corePackage.version,
