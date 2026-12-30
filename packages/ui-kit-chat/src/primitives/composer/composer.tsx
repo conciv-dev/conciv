@@ -322,15 +322,15 @@ function Root(props: FormProps): JSX.Element {
       quote: current.quote ?? original.quote,
     }))
   }
-  const clearSent = (sent: ComposerDraft) => {
+  const takeSentText = () => updateDraft((current) => ({...current, draft: '', quote: null}))
+  const clearSentStaged = (sent: ComposerDraft) => {
     updateDraft((current) => ({
-      draft: current.draft === sent.draft ? '' : current.draft,
+      ...current,
       attachments: differenceWith(current.attachments, sent.attachments, (left, right) => left.id === right.id),
-      quote: current.quote === sent.quote ? null : current.quote,
       items: differenceWith(current.items, sent.items, isEqual),
     }))
   }
-  const clearDraft = () => clearSent(snapshotDraft())
+  const clearDraft = () => updateDraft(() => ({draft: '', attachments: [], quote: null, items: []}))
   const addItem = (item: DraftItem) => {
     updateDraft((current) =>
       current.items.some((value) => value.key === item.key) ? current : {...current, items: [...current.items, item]},
@@ -385,9 +385,13 @@ function Root(props: FormProps): JSX.Element {
   const deliverDraft = async (): Promise<unknown> => {
     const original = snapshotDraft()
     setState('sendingAttachments', true)
+    takeSentText()
     const prepared = await completedContent(original)
-    if ('failure' in prepared) return prepared.failure
-    clearSent(deliversItems() ? original : {...original, items: []})
+    if ('failure' in prepared) {
+      putBackUnsentMessage(original)
+      return prepared.failure
+    }
+    clearSentStaged(deliversItems() ? original : {...original, items: []})
     const outcome = await runSend(prepared.content, original)
     if (!outcome.failure) return undefined
     if (!outcome.left) putBackUnsentMessage(original)

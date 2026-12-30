@@ -2,5 +2,6 @@
 '@conciv/ui-kit-chat': patch
 ---
 
-The composer no longer wipes what you typed while a message is on its way. Clearing a sent draft now clears only
-what was sent: text, attachments and a quote added after the send started stay in the composer.
+The composer no longer wipes what you typed while a message is on its way. The box now empties the moment you
+press send, so anything typed during a slow upload is a new draft and is kept whole; if the upload or the send
+fails, the unsent message comes back in front of it.

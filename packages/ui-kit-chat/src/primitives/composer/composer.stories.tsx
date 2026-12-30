@@ -307,6 +307,9 @@ function HeldUploadComposerApp(): JSX.Element {
       <button type="button" onClick={() => upload.resolve()}>
         Finish the upload
       </button>
+      <button type="button" onClick={() => upload.reject(storyErrors.SAMPLE_FAILURE({detail: 'upload unavailable'}))}>
+        Fail the upload
+      </button>
     </ChatProvider>
   )
 }
@@ -330,5 +333,43 @@ export const AnUploadInFlightKeepsTheNextMessage: Story = {
 
     await waitFor(() => expect(c.queryByText('screen.png')).toBeNull())
     await expect(input).toHaveValue('and the next question')
+  },
+}
+
+export const EditingDuringAnUploadNeverRepeatsTheSentMessage: Story = {
+  render: () => <HeldUploadComposerApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    const input = c.getByLabelText('Attachment message')
+    await userEvent.type(input, 'hi')
+    await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
+
+    await userEvent.type(input, 'history')
+    await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
+
+    await waitFor(() => expect(c.queryByText('screen.png')).toBeNull())
+    await expect(input).toHaveValue('history')
+  },
+}
+
+export const AFailedUploadPutsTheUnsentMessageBackOnce: Story = {
+  render: () => <HeldUploadComposerApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    const input = c.getByLabelText('Attachment message')
+    await userEvent.type(input, 'first')
+    await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
+
+    await userEvent.type(input, 'plus more')
+    await userEvent.click(c.getByRole('button', {name: 'Fail the upload'}))
+
+    await waitFor(() => expect(input).toHaveValue('first\nplus more'))
+    await expect(c.getByText('screen.png').closest('[data-attachment]')).toHaveAttribute('data-status', 'incomplete')
   },
 }
