@@ -6,6 +6,21 @@ import {type Edge, ScoreSchema} from '../../src/model/edge.js'
 import {readQuality} from '../../src/check/pairing-quality.js'
 import {LabelledSetSchema, scoreSeats, SeatSchema} from '../utils/seat-score.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import {
+  bootstrapSeparation,
+  type FrameSeat,
+  isLineage,
+  isSibling,
+  readAssignmentGap,
+  readEccentricity,
+  readFalseAlarms,
+  readNullQuantile,
+  readReciprocalMargin,
+  readRivalMargin,
+  readSurvival,
+  readTermLead,
+  separates,
+} from '../utils/seat-figures.js'
 
 describe('a labelled frame is scored against the answer the instrument gave', () => {
   const TallySchema = z.strictObject({
@@ -120,12 +135,6 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
 
   const atCertainty = (values: readonly number[]) => values.filter((value) => value > 1 - Number.EPSILON).length
 
-  const separates = (right: readonly number[], wrong: readonly number[]) =>
-    right
-      .flatMap((one) => wrong.map((other): number => (other < one ? 1 : other === one ? 0.5 : 0)))
-      .reduce((all, one) => all + one, 0) /
-    (right.length * wrong.length)
-
   const frames = [
     {name: 'features-2570-1747', expected: {labelled: 6, right: 4, wrong: 2, refused: 0, absent: 0, shared: 0}},
     {name: 'bento-3678-5042', expected: {labelled: 3, right: 3, wrong: 0, refused: 0, absent: 0, shared: 0}},
@@ -134,6 +143,67 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
     {name: 'navbar-2683-3451', expected: {labelled: 12, right: 10, wrong: 1, refused: 1, absent: 0, shared: 0}},
     {name: 'navbar-2683-3450', expected: {labelled: 5, right: 4, wrong: 1, refused: 0, absent: 0, shared: 0}},
   ]
+
+  type Figured = {
+    readonly seat: z.infer<typeof SeatedSchema>
+    readonly design: string
+    readonly frame: readonly FrameSeat[]
+  }
+
+  const FIGURES: Readonly<Record<string, (input: Figured) => number | null>> = {
+    'margin, lineage excluded': ({seat}) => seat.margin,
+    confidence: ({seat}) => seat.confidence,
+    'margin, every rival': ({seat}) => readRivalMargin(seat),
+    'margin, kin only': ({seat}) => readRivalMargin(seat, isLineage),
+    'margin, siblings only': ({seat}) => readRivalMargin(seat, isSibling),
+    eccentricity: ({seat}) => readEccentricity(seat),
+    'extent lead': ({seat}) => readTermLead(seat, ['extent']),
+    'geometry lead': ({seat}) => readTermLead(seat, ['geometry']),
+    'identity lead': ({seat}) => readTermLead(seat, ['text', 'label', 'mark']),
+    'reciprocal margin': ({seat, design, frame}) =>
+      readReciprocalMargin({seat, others: frame.filter((one) => one.design !== design)}),
+    'null quantile': ({seat, frame}) => readNullQuantile({seat, frame}),
+    'false alarms': ({seat, frame}) => readFalseAlarms({seat, frame}),
+    'survival, noise 0.1': ({seat, design, frame}) =>
+      readSurvival({frame, design, page: seat.page, noise: 0.1, draws: 200, seed: 20261230}),
+    'survival, noise 0.5': ({seat, design, frame}) =>
+      readSurvival({frame, design, page: seat.page, noise: 0.5, draws: 200, seed: 20261230}),
+    'assignment gap': ({seat, design, frame}) => readAssignmentGap({frame, design, page: seat.page}),
+  }
+
+  const to3 = (value: number) => Math.round(value * 1000) / 1000
+
+  const separationByFigure = (held: z.infer<typeof BallotsSchema>['frames']) => {
+    const scored: {readonly answer: 'right' | 'wrong'; readonly frame: string; readonly figured: Figured}[] = []
+    for (const frame of frames) {
+      const labelled = LabelledSetSchema.parse(read(`${frame.name}.json`))
+      const answered = AnsweredSchema.parse(read(`${frame.name}.answered.json`))
+      const seats = held[frame.name]?.seats
+      if (seats === undefined) throw new Error(`no ballots were recorded for ${frame.name}`)
+      const frameSeats: readonly FrameSeat[] = Object.entries(seats).map(([design, seat]) => ({design, seat}))
+      for (const row of scoreSeats({labels: labelled.labels, seats: answered.rightPage.seats}).rows) {
+        const seat = seats[row.design]
+        if (seat === undefined || (row.answer !== 'right' && row.answer !== 'wrong')) continue
+        scored.push({answer: row.answer, frame: frame.name, figured: {seat, design: row.design, frame: frameSeats}})
+      }
+    }
+    const table: Record<string, readonly [number, number, number, number]> = {}
+    for (const [name, figure] of Object.entries(FIGURES)) {
+      const valued = scored.map((row) => ({...row, value: figure(row.figured)}))
+      const kept = valued.flatMap((row) => (row.value === null ? [] : [{...row, value: row.value}]))
+      const pages = frames.map((frame) => ({
+        right: kept.filter((row) => row.frame === frame.name && row.answer === 'right').map((row) => row.value),
+        wrong: kept.filter((row) => row.frame === frame.name && row.answer === 'wrong').map((row) => row.value),
+      }))
+      const auc = separates(
+        kept.filter((row) => row.answer === 'right').map((row) => row.value),
+        kept.filter((row) => row.answer === 'wrong').map((row) => row.value),
+      )
+      const interval = bootstrapSeparation({pages, draws: 2000, seed: 20261230, alpha: 0.1})
+      table[name] = [to3(auc), to3(interval.low), to3(interval.high), kept.length]
+    }
+    return table
+  }
 
   const decidedBySeat = (held: z.infer<typeof BallotsSchema>['frames']) => {
     const byAnswer = {right: [] as number[], wrong: [] as number[], refused: [] as number[]}
@@ -250,6 +320,27 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
       separates(decidedByAnswer.right, decidedByAnswer.wrong),
       'over the 140 pairs of one right seat and one wrong seat, decided reads lower on the wrong one half the time, which is chance: the margin it is read off compares the winner against the best rival outside its own ancestor and descendant chain, and a wrong seat is most often the ancestor, the descendant or the sibling of the right element, so it has no such rival and the comparison uses zero',
     ).toBeCloseTo(0.468, 3)
+
+    expect(
+      separationByFigure(ballots.frames),
+      'every truth-free figure the research corpus names for this question, measured on the same labelled seats as AUC for "lower on a wrong seat than on a right one", with a 90% interval from 2000 bootstrap draws over the six pages rather than over the seats, which are correlated within a page, and the count of seats the figure is defined on: none of the fifteen reaches 0.85 with an interval above chance, so there is still no figure a caller can read to tell a wrong seat from a right one, and a check must not grow one off these ballots. Two seats of the thirty-three carry no ballot at all, because the pairing carried them through another node rather than voting on them, which is why every ballot-derived figure is defined on thirty-one',
+    ).toEqual({
+      'margin, lineage excluded': [0.468, 0.291, 0.706, 33],
+      confidence: [0.721, 0.448, 0.894, 33],
+      'margin, every rival': [0.481, 0.228, 0.667, 31],
+      'margin, kin only': [0.5, 0.286, 0.653, 31],
+      'margin, siblings only': [0.509, 0.345, 0.706, 31],
+      eccentricity: [0.407, 0.118, 0.667, 31],
+      'extent lead': [0.745, 0.438, 0.93, 31],
+      'geometry lead': [0.569, 0.3, 0.775, 31],
+      'identity lead': [0.407, 0.313, 0.5, 31],
+      'reciprocal margin': [0.389, 0.057, 0.667, 31],
+      'null quantile': [0.731, 0.5, 0.93, 31],
+      'false alarms': [0.699, 0.494, 0.908, 31],
+      'survival, noise 0.1': [0.668, 0.415, 0.806, 33],
+      'survival, noise 0.5': [0.654, 0.357, 0.806, 33],
+      'assignment gap': [0.671, 0.419, 0.804, 33],
+    })
 
     const siblings = LabelledSetSchema.parse(read('bento-3678-5042.json'))
     expect(new Set(siblings.labels.map((label) => label.line)).size).toBe(1)
