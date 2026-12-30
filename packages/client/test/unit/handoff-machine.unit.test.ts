@@ -1,0 +1,25 @@
+import {expect, test} from 'vitest'
+import {transitionHandoff} from '../../src/chat/handoff-machine.js'
+
+test('only a matching receipt or a successful history check settles the held message', () => {
+  const held = transitionHandoff({type: 'hold', id: 'one', message: 'first'}, null)
+  expect(transitionHandoff({type: 'reopen', id: 'one'}, held)).toMatchObject({phase: 'returning', message: 'first'})
+  const ready = transitionHandoff({type: 'prepare', id: 'one', message: 'first'}, held)
+  const sent = transitionHandoff({type: 'send', id: 'one', messageId: 'm', runId: 'r'}, ready)
+  expect(transitionHandoff({type: 'received', messageId: 'old', runId: 'r'}, sent)).toBe(sent)
+  expect(transitionHandoff({type: 'received', messageId: 'm', runId: 'r'}, sent)).toBeNull()
+  expect(transitionHandoff({type: 'release', id: 'one'}, sent)).toBe(sent)
+  expect(transitionHandoff({type: 'return', id: 'one'}, sent)).toBe(sent)
+  expect(transitionHandoff({type: 'reopen', id: 'one'}, sent)?.phase).toBe('checking')
+  const checking = transitionHandoff({type: 'check', id: 'one'}, sent)
+  expect(checking?.phase).toBe('checking')
+  const reopened = transitionHandoff({type: 'reopen', id: 'one'}, checking)
+  expect(reopened).toEqual(checking)
+  expect(reopened).not.toBe(checking)
+  expect(transitionHandoff({type: 'history', id: 'one', result: 'pending'}, checking)).toBe(checking)
+  expect(transitionHandoff({type: 'history', id: 'one', result: 'found'}, checking)).toBeNull()
+  const lost = transitionHandoff({type: 'history', id: 'one', result: 'missing'}, checking)
+  expect(lost).toMatchObject({phase: 'returning', message: 'first'})
+  expect(transitionHandoff({type: 'release', id: 'one'}, lost)).toBeNull()
+  expect(transitionHandoff({type: 'history', id: 'one', result: 'missing'}, null)).toBeNull()
+})

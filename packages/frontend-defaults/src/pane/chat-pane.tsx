@@ -792,6 +792,7 @@ function OpenedChatPane(props: {
       <ToolProvider value={toolCtx}>
         <ComposerHandlersProvider
           value={{
+            draftReady: restored.promise,
             onSend: sendOrRunCommand,
             onSendError: messaging.onSendError,
             onAttachmentError: messaging.onAttachmentError,

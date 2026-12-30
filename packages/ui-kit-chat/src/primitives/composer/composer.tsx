@@ -17,13 +17,6 @@ import {type ActionButtonState, createActionButton} from '../util/create-action-
 import {type ComposerDraft, ComposerProvider, useComposerContext} from './composer-context.js'
 import {type ComposerDraftWriter, useComposerDraftPersistence} from '../../behaviors/use-composer-draft.js'
 import {
-  type ComposerDraftRecord,
-  type DraftStorage,
-  mergeStaged,
-  mergeUnsentMessage,
-  readComposerDraft,
-} from '../../behaviors/composer-draft-storage.js'
-import {
   createEffect,
   createMemo,
   createSignal,
@@ -36,6 +29,15 @@ import {
   splitProps,
   type ValidComponent,
 } from 'solid-js'
+import {
+  decodeHandoff,
+  type DraftStorage,
+  mergeStaged,
+  mergeUnsentMessage,
+  readComposerDraft,
+  savedAttachments,
+  serializeMessage,
+} from '../../behaviors/composer-draft-storage.js'
 import {
   type Attachment,
   type AttachmentAdapter,
@@ -55,7 +57,7 @@ type FormProps = JSX.HTMLAttributes<HTMLFormElement> & {
 type ComposerState = {
   editing: boolean
   dictating: boolean
-  inFlight: ComposerDraft | undefined
+  uploading: boolean
   element: HTMLFormElement | undefined
 }
 
@@ -197,6 +199,12 @@ function refusedReasons(settled: readonly PromiseSettledResult<unknown>[]): unkn
   return settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []))
 }
 
+const LIVE_DRAFT = Symbol('composer draft')
+
+function isLiveDraft(value: object): value is {[LIVE_DRAFT]: ComposerDraft} {
+  return LIVE_DRAFT in value
+}
+
 function Root(props: FormProps): JSX.Element {
   const chat = useChatContext()
   const composer = useComposer()
@@ -204,7 +212,7 @@ function Root(props: FormProps): JSX.Element {
   const [state, setState] = createStore<ComposerState>({
     editing: false,
     dictating: false,
-    inFlight: undefined,
+    uploading: false,
     element: undefined,
   })
   const [local, rest] = splitProps(props, [
@@ -231,13 +239,10 @@ function Root(props: FormProps): JSX.Element {
     if (!disposed) chat.updateDraft(change)
   }
   const recoverDraft = (change: (current: ComposerDraft) => ComposerDraft) => chat.updateDraft(change)
-  const sendingAttachments = () => state.inFlight !== undefined
+  const handoff = chat.handoff
+  const sendingAttachments = () => state.uploading || handoff?.busy() === true
   const stillWanted = <TEntry extends {id: string}>(entries: readonly TEntry[]): TEntry[] =>
     entries.filter((entry) => !removedIds.has(entry.id))
-  const wantedMessage = (message: ComposerDraft): ComposerDraft => ({
-    ...message,
-    attachments: stillWanted(message.attachments),
-  })
   const attachments = () => chat.draft().attachments
   const quote = () => chat.draft().quote
   const items = () => chat.draft().items
@@ -364,52 +369,76 @@ function Root(props: FormProps): JSX.Element {
     const restored = storage ? readComposerDraft(storage, draftKey()) : null
     if (restored) updateDraft(() => restored)
   })
-  const draftRecord = (): ComposerDraftRecord => {
-    const sent = state.inFlight
-    return {draft: snapshotDraft(), inFlight: sent ? wantedMessage(sent) : null}
-  }
   const flushDraft = useComposerDraftPersistence({
     storage: () => local.draftStorage,
     writer: () => local.draftWriter,
     key: draftKey,
-    record: draftRecord,
+    draft: snapshotDraft,
     onDropped: (names) => reportAttachmentFailure(chatKitErrors.DRAFT_ATTACHMENT_NOT_KEPT({names: names.join(', ')})),
   })
-  const completeSentAttachments = async (sent: ComposerDraft): Promise<CompleteAttachment[]> => {
-    try {
-      return await completeAll(attachmentAdapter(), sent.attachments)
-    } catch (error) {
-      recoverDraft((current) => ({...current, attachments: failedAttachments(current.attachments, error)}))
-      putBackTextAndQuote(sent)
-      throw error
-    } finally {
-      setState('inFlight', undefined)
+  onMount(() => {
+    if (!handoff) return
+    let stop: (() => void) | undefined
+    const listen = () => {
+      if (disposed) return
+      stop = handoff.listen((message, live) => {
+        const unsent = live && isLiveDraft(live) ? live[LIVE_DRAFT] : decodeHandoff(message)
+        updateDraft((current) => mergeUnsentMessage(current, unsent))
+        flushDraft()
+      })
     }
-  }
-  const deliverContent = async (content: string | SendContent, sent: ComposerDraft): Promise<unknown> => {
-    const before = chat.error()
-    try {
-      await sendContent(handlers.onSend, (value) => chat.sendMessage(value), content, sent)
-    } catch (error) {
-      recoverDraft((current) => mergeUnsentMessage(current, sent))
-      return error ?? chatKitErrors.SEND_FAILED()
+    if (handlers.draftReady) void handlers.draftReady.then(listen, listen)
+    else listen()
+    onCleanup(() => stop?.())
+  })
+  const prepareDelivery = async (sent: ComposerDraft, id: string | undefined) => {
+    const uploaded = await completeAll(attachmentAdapter(), sent.attachments)
+    const {kept, dropped} = id ? await savedAttachments(stillWanted(sent.attachments)) : {kept: [], dropped: []}
+    if (dropped.length) reportAttachmentFailure(chatKitErrors.DRAFT_ATTACHMENT_NOT_KEPT({names: dropped.join(', ')}))
+    const message = {...sent, attachments: stillWanted(sent.attachments)}
+    if (id && handoff) {
+      const stored = serializeMessage(message, stillWanted(kept))
+      if (!handoff.prepare(id, stored, {[LIVE_DRAFT]: message})) return undefined
     }
-    const after = chat.error()
-    return after === before ? undefined : after
+    return {uploaded, message}
   }
   const deliverDraft = async (): Promise<unknown> => {
     const sent = snapshotDraft()
-    setState('inFlight', sent)
+    const id = chat.busy()
+      ? undefined
+      : handoff?.hold(serializeMessage(sent), {[LIVE_DRAFT]: {...sent, attachments: []}})
+    setState('uploading', true)
     updateDraft((current) => ({...current, draft: '', quote: null}))
+    let prepared: Awaited<ReturnType<typeof prepareDelivery>>
     try {
-      const uploaded = stillWanted(await completeSentAttachments(sent))
-      removeSentStaged({...sent, items: deliversItems() ? sent.items : []})
-      const failure = await deliverContent(buildContent(sent.draft.trim(), uploaded), wantedMessage(sent))
-      if (failure !== undefined) handlers.onSendError?.(failure)
-      return failure
+      prepared = await prepareDelivery(sent, id)
+      if (!prepared) return chatKitErrors.SEND_FAILED()
     } catch (error) {
+      recoverDraft((current) => ({...current, attachments: failedAttachments(current.attachments, error)}))
+      if (id) handoff?.finish(id, true)
+      else putBackTextAndQuote(sent)
       return error
+    } finally {
+      setState('uploading', false)
     }
+    const {message, uploaded} = prepared
+    removeSentStaged({...message, items: deliversItems() ? sent.items : []})
+    const before = chat.error()
+    try {
+      const content = buildContent(sent.draft.trim(), stillWanted(uploaded))
+      await sendContent(handlers.onSend, (value) => chat.sendMessage(value), content, message)
+      if (id) handoff?.finish(id, false)
+    } catch (error) {
+      if (id) handoff?.finish(id, true)
+      else recoverDraft((current) => mergeUnsentMessage(current, message))
+      const failure = error ?? chatKitErrors.SEND_FAILED()
+      handlers.onSendError?.(failure)
+      return failure
+    }
+    const after = chat.error()
+    if (after === before || after === undefined) return undefined
+    handlers.onSendError?.(after)
+    return after
   }
   const send = async (): Promise<void> => {
     if (!canSubmit(composer.canSend(), staged(), sendingAttachments() || composer.isStopping())) return

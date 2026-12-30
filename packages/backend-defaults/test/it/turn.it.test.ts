@@ -269,7 +269,16 @@ describe.concurrent('native transcript', () => {
       messages: [{id: 'message-1', role: 'user', content: 'And the reset link?'}],
     })
     const events: ChatEvent[] = []
-    for await (const event of turn) events.push(event)
+    for await (const event of turn) {
+      events.push(event)
+      if (event.type !== 'CUSTOM' || event.name !== 'conciv.message-received') continue
+      expect(event.value).toEqual({runId: 'run-resumed', messageId: 'message-1'})
+      const saved = await rpc.chat.hydrate({sessionId})
+      expect(saved.messages).toContainEqual(expect.objectContaining({id: 'message-1', role: 'user'}))
+    }
+    expect(events.filter((event) => event.type === 'CUSTOM' && event.name === 'conciv.message-received')).toHaveLength(
+      1,
+    )
 
     expect(events).toContainEqual(expect.objectContaining({type: 'RUN_FINISHED'}))
     const [request] = await engine.requests()

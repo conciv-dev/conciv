@@ -135,6 +135,10 @@ export declare const codeModeResultEvent: ChatEventDefinition<"conciv.code-mode-
 export declare const idleFailedEvent: ChatEventDefinition<"conciv.idle-failed", z.ZodObject<{
   runId: z.ZodString;
 }, z.core.$strip>>;
+export declare const messageReceivedEvent: ChatEventDefinition<"conciv.message-received", z.ZodObject<{
+  runId: z.ZodString;
+  messageId: z.ZodString;
+}, z.core.$strip>>;
 export declare const outsideCallEvent: ChatEventDefinition<"conciv.outside-call", z.ZodObject<{
   callId: z.ZodString;
   runId: z.ZodString;

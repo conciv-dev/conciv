@@ -10,10 +10,11 @@ import type {ComposerDraft} from './composer-context.js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {ComposerHandlersProvider} from './composer-handlers.js'
 import type {SendContent} from '@conciv/types/chat-message-types'
+import {createChat, createChatSession} from '@conciv/client/chat'
 import {expect, fn, userEvent, waitFor, within} from 'storybook/test'
 import {createTextChunks, storyConnection} from '@internal/test-utils'
 import {createMemo, For, type JSX, onMount, Show, untrack} from 'solid-js'
-import {type ChatSessionConnection, createChat, createChatSession} from '@conciv/client/chat'
+import {type ChatEvent, messageReceivedEvent} from '@conciv/types/chat-event-types'
 import {type DraftStorage, readComposerDraft} from '../../behaviors/composer-draft-storage.js'
 import {
   type AttachmentAdapter,
@@ -514,10 +515,61 @@ export const APickedFileTheComposerRefusesTellsTheUser: Story = {
   },
 }
 
-function KilledPageComposerApp(): JSX.Element {
+function ComposerPage(props: {
+  sessionId: string
+  adapter: AttachmentAdapter
+  storage: DraftStorage
+  acknowledge: boolean
+}): JSX.Element {
+  const delivery = Promise.withResolvers<void>()
+  const events = new TransformStream<ChatEvent, ChatEvent>()
+  const engine = events.writable.getWriter()
+  const chat = createChatSession({
+    sessionId: untrack(() => props.sessionId),
+    connect: () => ({
+      subscribe: () => events.readable,
+      send: async (messages, _body, _signal, run) => {
+        const messageId = messages.at(-1)?.id
+        if (props.acknowledge && messageId)
+          await engine.write(messageReceivedEvent.create({runId: run.runId, messageId}))
+        await delivery.promise
+      },
+      refresh: async () => ({messages: [], messageHarness: {}, lastRun: null}),
+      close: () => delivery.resolve(),
+    }),
+    stop: async () => undefined,
+    decide: async () => undefined,
+  })
+  return (
+    <ChatProvider chat={chat}>
+      <Thread.Root class="flex flex-col gap-2">
+        <Thread.Viewport class="flex flex-col gap-2 min-h-20">
+          <Thread.Messages components={{UserMessage, AssistantMessage}} />
+        </Thread.Viewport>
+      </Thread.Root>
+      <Composer.Root
+        attachmentAdapter={props.adapter}
+        draftStorage={props.storage}
+        draftKey={STORY_DRAFT_KEY}
+        class="flex flex-col gap-2"
+      >
+        <Composer.Attachments component={AttachmentChip} />
+        <Composer.Input aria-label="Attachment message" />
+        <Composer.AddAttachment>Add image</Composer.AddAttachment>
+        <Composer.Send>Send attachment</Composer.Send>
+        <Composer.Cancel>Stop</Composer.Cancel>
+      </Composer.Root>
+      <button type="button" onClick={() => delivery.reject(storyErrors.SAMPLE_FAILURE({detail: 'delivery lost'}))}>
+        Fail the send
+      </button>
+    </ChatProvider>
+  )
+}
+
+function KilledPageComposerApp(props: {lose?: boolean}): JSX.Element {
   const upload = Promise.withResolvers<void>()
   const adapter = heldImageAdapter(upload)
-  const chat = createChat({threadId: 'composer', connection: storyConnection({chunks: createTextChunks('unused')})})
+  const sessionId = crypto.randomUUID()
   const [page, setPage] = createStore<{open: boolean}>({open: true})
   const [saved, setSaved] = createStore<Record<string, string>>({})
   const refusals = useRefusals()
@@ -526,29 +578,12 @@ function KilledPageComposerApp(): JSX.Element {
     getItem: (key) => saved[key] ?? null,
     setItem: (key, value) => setSaved(key, value),
   }
-  const recoverable = createMemo(() => readComposerDraft(storage, STORY_DRAFT_KEY)?.draft ?? '')
+  const savedDraft = createMemo(() => readComposerDraft(storage, STORY_DRAFT_KEY))
   return (
-    <ChatProvider chat={chat}>
-      <Thread.Root class="flex flex-col gap-2">
-        <Thread.Viewport class="flex flex-col gap-2 min-h-20">
-          <Thread.Messages components={{UserMessage, AssistantMessage}} />
-        </Thread.Viewport>
-      </Thread.Root>
+    <ComposerHandlersProvider value={handlers}>
       <RefusalNotice shown={refusals.shown} />
       <Show when={page.open}>
-        <ComposerHandlersProvider value={handlers}>
-          <Composer.Root
-            attachmentAdapter={adapter}
-            draftStorage={storage}
-            draftKey={STORY_DRAFT_KEY}
-            class="flex flex-col gap-2"
-          >
-            <Composer.Attachments component={AttachmentChip} />
-            <Composer.Input aria-label="Attachment message" />
-            <Composer.AddAttachment>Add image</Composer.AddAttachment>
-            <Composer.Send>Send attachment</Composer.Send>
-          </Composer.Root>
-        </ComposerHandlersProvider>
+        <ComposerPage sessionId={sessionId} adapter={adapter} storage={storage} acknowledge={!props.lose} />
       </Show>
       <button type="button" onClick={() => upload.resolve()}>
         Finish the upload
@@ -560,9 +595,14 @@ function KilledPageComposerApp(): JSX.Element {
         Open the page again
       </button>
       <Show when={!page.open}>
-        <output aria-label="Saved draft">{recoverable()}</output>
+        <output aria-label="Saved draft">{savedDraft()?.draft}</output>
+        <output aria-label="Saved files">
+          {savedDraft()
+            ?.attachments.map((file) => file.name)
+            .join(', ')}
+        </output>
       </Show>
-    </ChatProvider>
+    </ComposerHandlersProvider>
   )
 }
 
@@ -579,7 +619,7 @@ export const AnInterruptedUploadKeepsTheUnsentMessage: Story = {
     await userEvent.type(input, 'plus more')
 
     await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
-    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('first plus more'))
+    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('plus more'))
 
     await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
     await waitFor(() => expect(c.getByLabelText('Attachment message')).toHaveValue('first\nplus more'))
@@ -598,6 +638,10 @@ export const ADeliveredMessageLeavesNothingToRestore: Story = {
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
     await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
     await waitFor(() => expect(c.getByText('only once')).toBeVisible())
+    await userEvent.click(c.getByRole('button', {name: 'Fail the send'}))
+    await waitFor(() => expect(c.queryByRole('button', {name: 'Stop'})).toBeNull())
+    await expect(c.getByText('only once')).toBeVisible()
+    await expect(c.getByLabelText('Attachment message')).toHaveValue('')
 
     await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
     await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toBeEmptyDOMElement())
@@ -722,7 +766,7 @@ export const AnImageOnItsWayIsNotChargedToTheDraftTwice: Story = {
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
 
     await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
-    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('keep this one'), {
+    await waitFor(() => expect(c.getByRole('status', {name: 'Saved files'})).toHaveTextContent('small.png'), {
       timeout: 4000,
     })
 
@@ -747,9 +791,7 @@ export const ARemovedAttachmentIsNotRestoredWithTheUnsentMessage: Story = {
     await waitFor(() => expect(c.queryByText('screen.png')).toBeNull())
 
     await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
-    await waitFor(() =>
-      expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('without the screenshot'),
-    )
+    await waitFor(() => expect(c.getByRole('status', {name: 'Saved files'})).toBeEmptyDOMElement())
 
     await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
     await expect(c.getByLabelText('Attachment message')).toHaveValue('without the screenshot')
@@ -776,80 +818,8 @@ export const RemovingAnAttachmentWhileItUploadsKeepsItOutOfTheMessage: Story = {
   },
 }
 
-function heldChunks(): AsyncIterable<never> {
-  return {[Symbol.asyncIterator]: () => ({next: () => new Promise<IteratorResult<never>>(() => undefined)})}
-}
-
-function heldDelivery(): {connect: () => ChatSessionConnection; fail: () => void} {
-  const delivery = Promise.withResolvers<void>()
-  return {
-    connect: () => ({
-      subscribe: heldChunks,
-      send: () => delivery.promise,
-      refresh: async () => ({messages: [], messageHarness: {}, lastRun: null}),
-      close: () => undefined,
-    }),
-    fail: () => delivery.reject(storyErrors.SAMPLE_FAILURE({detail: 'delivery lost'})),
-  }
-}
-
-function RunningSendComposerApp(): JSX.Element {
-  const upload = Promise.withResolvers<void>()
-  const adapter = heldImageAdapter(upload)
-  const delivery = heldDelivery()
-  const chat = createChatSession({
-    sessionId: 'composer',
-    connect: delivery.connect,
-    stop: async () => undefined,
-    decide: async () => undefined,
-  })
-  const [page, setPage] = createStore<{open: boolean}>({open: true})
-  const [saved, setSaved] = createStore<Record<string, string>>({})
-  const storage: DraftStorage = {
-    getItem: (key) => saved[key] ?? null,
-    setItem: (key, value) => setSaved(key, value),
-  }
-  const recoverable = createMemo(() => readComposerDraft(storage, STORY_DRAFT_KEY)?.draft ?? '')
-  return (
-    <ChatProvider chat={chat}>
-      <Thread.Root class="flex flex-col gap-2">
-        <Thread.Viewport class="flex flex-col gap-2 min-h-20">
-          <Thread.Messages components={{UserMessage, AssistantMessage}} />
-        </Thread.Viewport>
-      </Thread.Root>
-      <Show when={page.open}>
-        <Composer.Root
-          attachmentAdapter={adapter}
-          draftStorage={storage}
-          draftKey={STORY_DRAFT_KEY}
-          class="flex flex-col gap-2"
-        >
-          <Composer.Attachments component={AttachmentChip} />
-          <Composer.Input aria-label="Attachment message" />
-          <Composer.AddAttachment>Add image</Composer.AddAttachment>
-          <Composer.Send>Send attachment</Composer.Send>
-          <Composer.Cancel>Stop</Composer.Cancel>
-        </Composer.Root>
-      </Show>
-      <button type="button" onClick={() => upload.resolve()}>
-        Finish the upload
-      </button>
-      <button type="button" onClick={delivery.fail}>
-        Fail the send
-      </button>
-      <button type="button" onClick={() => setPage('open', false)}>
-        Close the page
-      </button>
-      <button type="button" onClick={() => setPage('open', true)}>
-        Open the page again
-      </button>
-      <output aria-label="Saved draft">{recoverable()}</output>
-    </ChatProvider>
-  )
-}
-
 export const AMessageTheRunAlreadyHasIsNotRestored: Story = {
-  render: () => <RunningSendComposerApp />,
+  render: () => <KilledPageComposerApp />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
@@ -857,12 +827,11 @@ export const AMessageTheRunAlreadyHasIsNotRestored: Story = {
     await userEvent.upload(fileInput, imageFile('screen.png'))
     await userEvent.type(c.getByLabelText('Attachment message'), 'only one copy')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
-    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('only one copy'))
+    await expect(c.getByLabelText('Attachment message')).toHaveValue('')
 
     await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
-    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent(/^$/))
+    await waitFor(() => expect(c.getByRole('button', {name: 'Stop'})).toBeVisible())
     await expect(c.getByText('only one copy')).toBeVisible()
-    await expect(c.getByRole('button', {name: 'Stop'})).toBeVisible()
 
     await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
     await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
@@ -872,7 +841,7 @@ export const AMessageTheRunAlreadyHasIsNotRestored: Story = {
 }
 
 export const ASendLostAfterTheHandoffComesBackOnce: Story = {
-  render: () => <RunningSendComposerApp />,
+  render: () => <KilledPageComposerApp lose />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
@@ -881,7 +850,7 @@ export const ASendLostAfterTheHandoffComesBackOnce: Story = {
     await userEvent.type(c.getByLabelText('Attachment message'), 'keep this one')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
     await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
-    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent(/^$/))
+    await waitFor(() => expect(c.getByRole('button', {name: 'Stop'})).toBeVisible())
 
     await userEvent.click(c.getByRole('button', {name: 'Fail the send'}))
     await waitFor(() => expect(c.getByLabelText('Attachment message')).toHaveValue('keep this one'))
@@ -896,7 +865,7 @@ export const ASendLostAfterTheHandoffComesBackOnce: Story = {
 }
 
 export const ARemovedAttachmentStaysOutWhenTheSendIsLost: Story = {
-  render: () => <RunningSendComposerApp />,
+  render: () => <KilledPageComposerApp lose />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
@@ -908,7 +877,7 @@ export const ARemovedAttachmentStaysOutWhenTheSendIsLost: Story = {
     await userEvent.click(c.getByRole('button', {name: 'Remove screen.png'}))
     await waitFor(() => expect(c.queryByText('screen.png')).toBeNull())
     await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
-    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent(/^$/))
+    await waitFor(() => expect(c.getByRole('button', {name: 'Stop'})).toBeVisible())
 
     await userEvent.click(c.getByRole('button', {name: 'Fail the send'}))
     await waitFor(() => expect(c.getByLabelText('Attachment message')).toHaveValue('keep the words'))

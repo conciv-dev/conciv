@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {sumBy, union, uniqBy} from 'es-toolkit'
+import {uniqBy} from 'es-toolkit'
 import {DraftItemSchema} from '@conciv/types/chat-types'
 import type {ComposerDraft} from '../primitives/composer/composer-context.js'
 import {
@@ -30,15 +30,7 @@ const PersistedMessageSchema = z.object({
     .transform((entries) => entries.flatMap((entry) => DraftItemSchema.safeParse(entry).data ?? [])),
 })
 
-const PersistedDraftSchema = PersistedMessageSchema.extend({
-  inFlight: PersistedMessageSchema.nullable().catch(null),
-})
-
-export type PersistedComposerDraft = z.infer<typeof PersistedDraftSchema>
-
-type PersistedMessage = z.infer<typeof PersistedMessageSchema>
-
-export type ComposerDraftRecord = {draft: ComposerDraft; inFlight: ComposerDraft | null}
+export type PersistedComposerDraft = z.infer<typeof PersistedMessageSchema>
 
 type PersistedAttachment = z.infer<typeof PersistedAttachmentSchema>
 
@@ -76,7 +68,7 @@ function toPendingAttachment(persisted: PersistedAttachment): PendingAttachment[
   ]
 }
 
-function toComposerDraft(message: PersistedMessage): ComposerDraft {
+function toComposerDraft(message: PersistedComposerDraft): ComposerDraft {
   return {
     draft: message.text,
     quote: message.quote,
@@ -105,11 +97,16 @@ export function mergeUnsentMessage(current: ComposerDraft, unsent: ComposerDraft
 export function readComposerDraft(storage: DraftStorage, key: string): ComposerDraft | null {
   const raw = storage.getItem(key)
   if (!raw) return null
-  const parsed = PersistedDraftSchema.safeParse(parseJson(raw))
-  if (!parsed.success) return null
-  const draft = toComposerDraft(parsed.data)
-  if (!parsed.data.inFlight) return draft
-  return mergeUnsentMessage(draft, toComposerDraft(parsed.data.inFlight))
+  const parsed = PersistedMessageSchema.safeParse(parseJson(raw))
+  return parsed.success ? toComposerDraft(parsed.data) : null
+}
+
+export function decodeHandoff(raw: string): ComposerDraft {
+  return toComposerDraft(PersistedMessageSchema.parse(JSON.parse(raw)))
+}
+
+export function serializeMessage(draft: ComposerDraft, attachments: PersistedAttachment[] = []): string {
+  return JSON.stringify({text: draft.draft, quote: draft.quote, items: draft.items, attachments})
 }
 
 export type EncodableAttachment = Pick<BaseAttachment, 'id' | 'type' | 'name'> & {file?: File}
@@ -153,39 +150,23 @@ export async function encodeAttachments(
   return (await encodeWithin(attachments, Number.POSITIVE_INFINITY)).kept
 }
 
-type EncodedMessage = {message: PersistedMessage; dropped: readonly string[]}
-
-function withoutPersisted(message: ComposerDraft, persisted: ReadonlySet<string>): ComposerDraft {
-  return {...message, attachments: message.attachments.filter((entry) => !persisted.has(entry.id))}
-}
-
-async function encodeMessage(draft: ComposerDraft, allowance: number): Promise<EncodedMessage> {
-  const {kept, dropped} = await encodeWithin(draft.attachments, allowance)
-  return {
-    message: {text: draft.draft, quote: draft.quote, attachments: kept, items: draft.items},
-    dropped,
-  }
+export function savedAttachments(attachments: readonly EncodableAttachment[]): Promise<KeptAttachments> {
+  return encodeWithin(attachments, MAX_PERSISTED_ATTACHMENT_CHARACTERS)
 }
 
 export async function writeComposerDraft(
   storage: DraftStorage,
   key: string,
-  record: ComposerDraftRecord,
+  draft: ComposerDraft,
   isLatest: () => boolean = () => true,
 ): Promise<readonly string[] | null> {
-  const draft = await encodeMessage(record.draft, MAX_PERSISTED_ATTACHMENT_CHARACTERS)
-  const spent = sumBy(draft.message.attachments, (entry) => entry.data.length)
-  const persisted = new Set(draft.message.attachments.map((entry) => entry.id))
-  const inFlight = record.inFlight
-    ? await encodeMessage(withoutPersisted(record.inFlight, persisted), MAX_PERSISTED_ATTACHMENT_CHARACTERS - spent)
-    : null
-  const payload: PersistedComposerDraft = {...draft.message, inFlight: inFlight?.message ?? null}
+  const {kept, dropped} = await savedAttachments(draft.attachments)
   if (!isLatest()) return null
   try {
-    storage.setItem(key, JSON.stringify(payload))
+    storage.setItem(key, serializeMessage(draft, kept))
   } catch (error) {
     reportError(error)
     return null
   }
-  return union(draft.dropped, inFlight?.dropped ?? [])
+  return dropped
 }

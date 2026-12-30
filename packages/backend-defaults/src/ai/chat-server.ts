@@ -34,14 +34,6 @@ import {
   withPersistence,
 } from '@tanstack/ai-persistence'
 import {
-  type ChatEvent,
-  ChatEventType,
-  isRunPhaseTerminal,
-  type RunLifecycle,
-  runLifecycleEvent,
-  type RunPhase,
-} from '@conciv/types/chat-event-types'
-import {
   defineSandbox,
   defineSandboxPolicy,
   isSandboxToolCall,
@@ -49,6 +41,15 @@ import {
   ToolBridgeProvisionerCapability,
   withSandbox,
 } from '@tanstack/ai-sandbox'
+import {
+  type ChatEvent,
+  ChatEventType,
+  isRunPhaseTerminal,
+  messageReceivedEvent,
+  type RunLifecycle,
+  runLifecycleEvent,
+  type RunPhase,
+} from '@conciv/types/chat-event-types'
 import {
   type ChatMiddleware,
   type ChatMiddlewareContext,
@@ -1012,6 +1013,22 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     )
   }
 
+  const snapshotTurn = Effect.fn('ChatServer.snapshotTurn')(function* (
+    turn: Turn,
+    {ctx, messageId}: {ctx: ChatMiddlewareContext; messageId: string | undefined},
+  ) {
+    yield* Effect.tryPromise({
+      try: () => getPendingTurn(ctx).snapshot(),
+      catch: (cause) => catalogError(cause) ?? engineErrors.TRANSCRIPT_WRITE_FAILED(causeFrom(cause)),
+    })
+    if (turn.kind !== 'chat' || !messageId) return
+    const receipt = {runId: turn.runId, messageId}
+    const stored = yield* stores.messages.loadMessage(turn.threadId, messageId)
+    if (stored?.role !== 'user') return yield* Log.warn('The pending turn has no stored user message', receipt)
+    ctx.emitCustomEvent(messageReceivedEvent.name, receipt)
+    yield* Log.debug('The engine received the user message', receipt)
+  })
+
   function started(
     turn: Turn,
     messages: Array<ChatMessage | ModelMessage>,
@@ -1091,7 +1108,8 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
                 ...(plan.launchFailed ? {} : {model: plan.adapter.model}),
               })
               await config.runtime.runInCurrentUnit(Effect.flatMap(begin, (row) => Ref.set(recorded, row)))
-              await getPendingTurn(ctx, {optional: true})?.snapshot()
+              const messageId = messages.findLast((message) => message.role === 'user')?.id
+              await config.runtime.runInCurrentUnit(snapshotTurn(turn, {ctx, messageId}))
             }),
         }),
         withSandbox(sandbox, {locks}),

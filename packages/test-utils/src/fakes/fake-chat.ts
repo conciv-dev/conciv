@@ -18,6 +18,7 @@ import {
 import {
   type ChatEvent,
   ChatEventType,
+  messageReceivedEvent,
   outsideCallEvent,
   type OutsideCallPhase,
   type RunLifecycle,
@@ -711,7 +712,10 @@ export function createChat(
         const history = store.history.get(sessionId) ?? []
         const ids = new Set(history.map((message) => message.id))
         store.history.set(sessionId, [...history, ...turn.filter((message) => !ids.has(message.id))])
-        return follow(start(sessionId, runId, 'turn'), call.signal)
+        const run = start(sessionId, runId, 'turn')
+        const messageId = turn.findLast((message) => message.role === 'user')?.id
+        if (messageId) record(run, messageReceivedEvent.create({runId, messageId}))
+        return follow(run, call.signal)
       },
       join: ({runId}: {runId: string}, call: Call) => {
         const run = runs.get(runId)
