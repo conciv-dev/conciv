@@ -111,8 +111,48 @@ on error, abort, `stop()`, `clear()`, `unsubscribe()` and `reload()`.
 typed into means prefix-matching, which loses a message that legitimately starts with the sent text
 (`history` after `hi`). That is the bug `499618c0fb` fixed.
 
+## What the kit can promise, and to whom
+
+A second question sits one layer out, found while fixing PR #1902 and worth deciding alongside the first,
+because the same knowledge is involved.
+
+The composer restores a draft when a send is lost. Whether a send **was** lost is not decided in the kit:
+it is decided in `packages/client/src/chat/session.ts`, where `ChatSession.sendMessage` wraps the call and
+asks `neverLeft(before, errorBefore)`. When the message never reached the server it un-appends the
+optimistic message and rethrows, and that throw is what the composer catches.
+
+So the guarantee holds for a consumer wired to conciv's `ChatSession`, and not for one wired to a plain
+`createChat`. `@tanstack/ai-client` swallows stream failures — `reportStreamError` and a resolved promise —
+so `chat.sendMessage` resolves, the composer takes its non-throwing branch, and the text is not restored.
+This is now executable rather than argued: swapping `createChatSession` for `createChat` in the stories,
+changing nothing else, fails `ASendLostAfterTheHandoffComesBackOnce` and
+`ARemovedAttachmentStaysOutWhenTheSendIsLost`.
+
+`@conciv/ui-kit-chat` is a published package and `AttachmentAdapter` is part of its surface, so "a
+consumer wired to a plain client" is a real audience rather than a hypothetical one.
+
+Three honest answers, and this spec does not pick one:
+
+- **Say so.** Document that the kit's draft recovery requires a client that distinguishes "never left"
+  from "failed after arriving", and that conciv's own `ChatSession` is the reference implementation.
+  Costs nothing, promises nothing we do not keep.
+- **Move the classification behind the kit's door.** The kit would need its own notion of a send that did
+  not land, which means teaching it about optimistic messages — knowledge that belongs to the client.
+- **Require it in the contract.** Make the kit's send handler take something that can report the
+  distinction, so a client that cannot is a compile error rather than a silent gap.
+
+Note what must not happen, because it is the obvious shortcut: restoring the draft whenever `chat.error()`
+changes. An error _after_ the handoff may mean the message **was** delivered and then the run failed —
+restoring there duplicates it. `deliverContent`'s non-throwing branch deliberately reports through
+`onSendError` without restoring, for exactly that reason.
+
+This interacts with the main question: under **C**, an engine acknowledgement would let the kit answer
+"did it land" without any client-side classification, and this second question largely dissolves. Under
+**A** or **B** it stands on its own and wants one of the three answers above.
+
 ## What to decide
 
+0. Which of the three answers above does the kit's promise take, and does **C** make the question moot?
 1. Is the kit's guarantee to embedders worth keeping at all, or is **A** enough? That is a product
    question about who `@conciv/ui-kit-chat` is for.
 2. If it is worth keeping, is **B** acceptable as a step, or should it wait for **C** so the state moves
