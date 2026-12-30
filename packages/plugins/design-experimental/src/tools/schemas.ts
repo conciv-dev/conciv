@@ -356,7 +356,8 @@ export const GetInputSchema = z.object({
   design: z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]),
   page: PageRefSchema.nullable(),
   region: RegionSchema.nullable(),
-  document: PastedSchema.nullable(),
+  document: PastedSchema.nullish(),
+  recall: z.boolean().nullable().default(null),
   reread: z.boolean().nullable().default(null),
   repair: z.boolean().nullable().default(null),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
@@ -657,6 +658,7 @@ export type Looked = z.infer<typeof LookedSchema>
 
 export const CheckInputSchema = z.object({
   document: PastedSchema.nullish(),
+  recall: z.boolean().nullish(),
   region: RegionSchema,
   page: PageRefSchema.nullable(),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),

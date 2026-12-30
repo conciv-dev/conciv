@@ -21,6 +21,7 @@ import type {PageClaim, PageStamp} from '../page/stamps.js'
 import {ProjectComponents} from '../services/components.js'
 import {Measurer, type Reading} from '../services/measurer.js'
 import {readPageHash, readTreeHash} from '../identity/hashes.js'
+import {framedAs, noDocuments} from '../tools/held-documents.js'
 import {type DesignError, designErrors} from '../errors/errors.js'
 import type {ChosenStrategies as Chosen, RunFacts} from '../model/run.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
@@ -79,7 +80,11 @@ export type SettleInput = {
   readonly repair?: boolean
 } & (
   | {readonly designFrames: readonly ReadFrame[]}
-  | {readonly siblings: readonly DesignRef[]; readonly document: Pasted | null; readonly reread?: boolean}
+  | {
+      readonly siblings: readonly DesignRef[]
+      readonly documents: ReadonlyMap<string, Pasted>
+      readonly reread?: boolean
+    }
 )
 
 export type SettledFrame = Answer<Mapping> & {
@@ -774,7 +779,7 @@ type ReadFrame = {
 
 const readFrames = (input: {
   readonly designs: readonly DesignRef[]
-  readonly document: Pasted | null
+  readonly documents: ReadonlyMap<string, Pasted>
   readonly reread: boolean
   readonly source: DesignSource
   readonly deadline: Deadline
@@ -784,7 +789,8 @@ const readFrames = (input: {
     Effect.gen(function* readFrame() {
       const spent = yield* Clock.currentTimeMillis
       const designMs = Math.max(NOTHING_LEFT, input.deadline.ms - MEASURE_RESERVE.ms - (spent - input.startedAt))
-      const asked = input.document === null ? {ref, reread: input.reread} : {pasted: input.document, ref}
+      const handed = input.documents.get(framedAs(ref))
+      const asked = handed === undefined ? {ref, reread: input.reread} : {pasted: handed, ref}
       const answered = yield* readDesignTree(
         input.source.read(asked).pipe(
           Effect.timeoutOrElse({
@@ -855,10 +861,10 @@ const readTarget = (input: SettleInput, startedAt: number) =>
     const read = yield* readFrames({
       ...scope,
       designs: input.designs,
-      document: input.document,
+      documents: input.documents,
       reread: input.reread === true,
     })
-    const siblings = yield* readFrames({...scope, designs: input.siblings, document: null, reread: false})
+    const siblings = yield* readFrames({...scope, designs: input.siblings, documents: noDocuments(), reread: false})
     return [...read, ...siblings]
   })
 

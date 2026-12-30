@@ -13,7 +13,8 @@ Use the same region when comparing two checks.
 
 ## `served`
 
-Pass the same `document` you gave `external_design_get` on every check, including one with `pin: true`.
+Pass the same `document` you gave `external_design_get` on every check, including one with `pin: true`, or
+`recall: true` in its place to read the document the run already holds for that frame.
 The pairing does not store it. A repair uses the frames the check just read.
 
 `served` is a list, one entry per design ref the call read, each naming in `frame` the file and node
@@ -25,7 +26,9 @@ two shapes to handle.
   `served[].designSource` to be `the Figma MCP the agent holds`.
 - For a Figma nodes document, expect `the pasted design`. Both kinds of input report
   `served[].read: 'fresh'` and `served[].age: 0`, even if you collected the answers earlier.
-- With `document` omitted or null, `served` names the configured source or its cached read.
+- With `recall: true`, expect the designSource of the document the run holds, which is the one the paste
+  that filled it answered with.
+- With `document` and `recall` both omitted or null, `served` names the configured source or its cached read.
   If no design arrived, `served` is empty. Check `unreached` for the reason.
 
 `served` describes the selected frame. Read `unread` for missing facts and `pairing` for the revision.
