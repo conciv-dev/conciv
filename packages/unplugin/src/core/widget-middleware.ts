@@ -1,4 +1,5 @@
 import {log} from 'evlog'
+import {createHash} from 'node:crypto'
 import {WIDGET_DOCK_ROUTE, WIDGET_ROUTE} from './widget-module.js'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {IncomingMessage, OutgoingHttpHeader, ServerResponse} from 'node:http'
@@ -8,14 +9,9 @@ export type Installs = ReadonlyArray<{readonly plugin: string; readonly source: 
 const INSTALL_PREFIX = '/@conciv/plugin-install/'
 const REPORTER_ROUTE = `${INSTALL_PREFIX}reporter.js`
 
-function installRoute(index: number, plugin: string): string {
-  return `${INSTALL_PREFIX}${index}-${encodeURIComponent(plugin)}.js`
-}
-
-function installIndex(route: string): number | null {
-  const [digits = ''] = route.slice(INSTALL_PREFIX.length).split('-')
-  const index = Number(digits)
-  return digits !== '' && Number.isInteger(index) && index >= 0 ? index : null
+function installRoute(plugin: string, source: string): string {
+  const digest = createHash('sha256').update(`${plugin}\u0000${source}`).digest('base64url').slice(0, 16)
+  return `${INSTALL_PREFIX}${encodeURIComponent(plugin)}-${digest}.js`
 }
 
 const REPORTER = `const records = (globalThis.__concivInstalls ??= [])
@@ -43,9 +39,9 @@ export function htmlTags(
     ...((opts.installs ?? []).length === 0
       ? []
       : [{tag: 'script', attrs: {type: 'module', src: REPORTER_ROUTE}, injectTo: 'head'} as HtmlTag]),
-    ...(opts.installs ?? []).map(({plugin}, index): HtmlTag => ({
+    ...(opts.installs ?? []).map(({plugin, source}): HtmlTag => ({
       tag: 'script',
-      attrs: {type: 'module', src: installRoute(index, plugin)},
+      attrs: {type: 'module', src: installRoute(plugin, source)},
       injectTo: 'head',
     })),
     {tag: 'meta', attrs: {name: 'conciv-api-base', content: `http://127.0.0.1:${corePort}`}, injectTo: 'head'},
@@ -66,7 +62,7 @@ function metaPresent(name: string): (html: string) => boolean {
 }
 
 function widgetTags(apiBase: string, installs: Installs, widgetConfig?: ConcivSettingsInit | false): WidgetTag[] {
-  const tags: WidgetTag[] = installs.flatMap(({plugin}, index) => [
+  const tags: WidgetTag[] = installs.flatMap(({plugin, source}, index) => [
     ...(index === 0
       ? [
           {
@@ -76,8 +72,8 @@ function widgetTags(apiBase: string, installs: Installs, widgetConfig?: ConcivSe
         ]
       : []),
     {
-      present: (html: string) => html.includes(installRoute(index, plugin)),
-      html: `<script type="module" src="${escapeAttr(installRoute(index, plugin))}"></script>`,
+      present: (html: string) => html.includes(installRoute(plugin, source)),
+      html: `<script type="module" src="${escapeAttr(installRoute(plugin, source))}"></script>`,
     },
   ])
   const base = {
@@ -171,8 +167,7 @@ export function makeWidgetInject(
         res.end(REPORTER)
         return
       }
-      const index = installIndex(route)
-      const found = index === null ? undefined : installs[index]
+      const found = installs.find((install) => installRoute(install.plugin, install.source) === route)
       if (found === undefined) {
         log.warn({message: 'the page asked for an install no plugin answered', action: 'unplugin', route})
         res.statusCode = 404

@@ -1,9 +1,10 @@
 import {Log} from '@internal/log'
 import * as State from '../state.js'
 import type {EvlogError} from 'evlog'
-import {Cause, Effect, type Latch, PubSub, Stream} from 'effect'
+import type * as Plugin from '@conciv/backend-plugin-api/effect/plugin'
 import {catalogError, causeFrom, pluginHostErrors} from '@conciv/errors'
-import type {BundlerCode} from '@conciv/backend-plugin-api/effect/plugin'
+import {Cause, Effect, type Latch, Option, PubSub, Schema, Stream} from 'effect'
+import type {BundlerCode, BundlerHooks} from '@conciv/backend-plugin-api/effect/plugin'
 import type {BundlerHook, BundlerRegistration, BundlerRegistry, TransformedCode} from './service.js'
 
 export const INSTALL = 'conciv:install'
