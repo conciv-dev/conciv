@@ -564,7 +564,7 @@ describe('the hub', () => {
     ).toEqual({result: {origin: 'hub', tab: BROWSER_TAB}, logs: []})
   })
 
-  test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, one whose MCP address is off this machine, and one that never answers its MCP, which a listing and a tab lookup give up on; a tab call names every engine it could not ask, and with no engine at all says none runs; a call to an engine that refuses the connection is sent once more and then says so', async ({
+  test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, one whose MCP address is off this machine, and one that never answers its MCP, which a listing and a tab lookup give up on; a tab call names every engine it could not ask, and with no engine at all says none runs; a call to an engine that refuses the connection is sent once more and then says so; a refusal naming an engine it could not ask says the call was never sent, and an engine that misses one liveness ask is asked again so the call behind that ask still reaches it', async ({
     createEngine,
     hub,
   }) => {
