@@ -27,6 +27,7 @@
     "build-store-corpus": "node scripts/build-store-corpus.ts",
     "build-seat-ballots": "node scripts/build-seat-ballots.ts",
     "build-pairing-case": "node scripts/build-pairing-case.ts",
+    "build-badge-case": "node scripts/build-badge-case.ts",
     "gen-migrations": "node scripts/gen-migrations.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
