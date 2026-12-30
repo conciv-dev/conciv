@@ -188,21 +188,43 @@ function AttachmentChip(): JSX.Element {
   )
 }
 
+function refusalText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function useRefusals(): {shown: () => readonly string[]; onAttachmentError: (error: unknown) => void} {
+  const [refused, setRefused] = createStore<{shown: string[]}>({shown: []})
+  return {
+    shown: () => refused.shown,
+    onAttachmentError: (error) => setRefused('shown', (shown) => [...shown, refusalText(error)]),
+  }
+}
+
+function RefusalNotice(props: {shown: () => readonly string[]}): JSX.Element {
+  return (
+    <output aria-label="Attachment notice" class="color-danger text-sm flex flex-col">
+      <For each={props.shown()}>{(text) => <span>{text}</span>}</For>
+    </output>
+  )
+}
+
 function AttachmentComposerApp(props: {
   adapter: AttachmentAdapter
-  onSend: (content: string | SendContent, draft: ComposerDraft) => void
+  onSend?: (content: string | SendContent, draft: ComposerDraft) => void
 }): JSX.Element {
   const chat = createChat({threadId: 'composer', connection: storyConnection({chunks: createTextChunks('unused')})})
-  const handlers = untrack(() => ({onSend: props.onSend}))
+  const refusals = useRefusals()
+  const handlers = untrack(() => ({onSend: props.onSend, onAttachmentError: refusals.onAttachmentError}))
   return (
     <ChatProvider chat={chat}>
       <ComposerHandlersProvider value={handlers}>
         <Composer.Root attachmentAdapter={props.adapter} class="flex flex-col gap-2">
           <Composer.Attachments component={AttachmentChip} />
-          <Composer.Input aria-label="Attachment message" />
-          <Composer.AddAttachment>Add image</Composer.AddAttachment>
+          <Composer.Input aria-label="Attachment message" addAttachmentOnPaste />
+          <Composer.AddAttachment>Add file</Composer.AddAttachment>
           <Composer.Send>Send attachment</Composer.Send>
         </Composer.Root>
+        <RefusalNotice shown={refusals.shown} />
       </ComposerHandlersProvider>
     </ChatProvider>
   )
@@ -228,6 +250,11 @@ export const AttachmentAdapterLifecycle: StoryObj<LifecycleArgs> = {
       applyAccept: false,
     })
     await expect(c.queryByText('notes.txt')).toBeNull()
+    await waitFor(() =>
+      expect(c.getByRole('status', {name: 'Attachment notice'})).toHaveTextContent(
+        'File type text/plain is not accepted',
+      ),
+    )
 
     await userEvent.upload(fileInput, new File(['first'], 'photo.png', {type: 'image/png'}))
     await waitFor(() => expect(c.getByText('photo.png')).toBeVisible())
@@ -411,26 +438,6 @@ export const RemovingAnAttachmentWhileItUploadsKeepsItOut: Story = {
 
 const STORY_DRAFT_KEY = 'composer-story-draft'
 
-function refusalText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-function useRefusals(): {shown: () => readonly string[]; onAttachmentError: (error: unknown) => void} {
-  const [refused, setRefused] = createStore<{shown: string[]}>({shown: []})
-  return {
-    shown: () => refused.shown,
-    onAttachmentError: (error) => setRefused('shown', (shown) => [...shown, refusalText(error)]),
-  }
-}
-
-function RefusalNotice(props: {shown: () => readonly string[]}): JSX.Element {
-  return (
-    <output aria-label="Attachment notice" class="color-danger text-sm flex flex-col">
-      <For each={props.shown()}>{(text) => <span>{text}</span>}</For>
-    </output>
-  )
-}
-
 function pastedFiles(files: readonly File[]): DataTransfer {
   const data = new DataTransfer()
   for (const file of files) data.items.add(file)
@@ -443,27 +450,8 @@ function pastedImages(count: number): DataTransfer {
   )
 }
 
-function RefusingComposerApp(props: {adapter: AttachmentAdapter}): JSX.Element {
-  const chat = createChat({threadId: 'composer', connection: storyConnection({chunks: createTextChunks('unused')})})
-  const refusals = useRefusals()
-  const handlers = untrack(() => ({onAttachmentError: refusals.onAttachmentError}))
-  return (
-    <ChatProvider chat={chat}>
-      <ComposerHandlersProvider value={handlers}>
-        <Composer.Root attachmentAdapter={props.adapter} class="flex flex-col gap-2">
-          <Composer.Attachments component={AttachmentChip} />
-          <Composer.Input aria-label="Attachment message" addAttachmentOnPaste />
-          <Composer.AddAttachment>Add file</Composer.AddAttachment>
-          <Composer.Send>Send attachment</Composer.Send>
-        </Composer.Root>
-        <RefusalNotice shown={refusals.shown} />
-      </ComposerHandlersProvider>
-    </ChatProvider>
-  )
-}
-
 export const APasteTheComposerRefusesTellsTheUser: Story = {
-  render: () => <RefusingComposerApp adapter={createTextAttachmentAdapter()} />,
+  render: () => <AttachmentComposerApp adapter={createTextAttachmentAdapter()} />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     await userEvent.click(c.getByLabelText('Attachment message'))
@@ -478,7 +466,7 @@ export const APasteTheComposerRefusesTellsTheUser: Story = {
 }
 
 export const APasteOfSeveralRefusedFilesIsCountedOnce: Story = {
-  render: () => <RefusingComposerApp adapter={createTextAttachmentAdapter()} />,
+  render: () => <AttachmentComposerApp adapter={createTextAttachmentAdapter()} />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     await userEvent.click(c.getByLabelText('Attachment message'))
@@ -490,7 +478,7 @@ export const APasteOfSeveralRefusedFilesIsCountedOnce: Story = {
 }
 
 export const AMixedPasteStillAddsTheAcceptedFile: Story = {
-  render: () => <RefusingComposerApp adapter={createSimpleImageAttachmentAdapter()} />,
+  render: () => <AttachmentComposerApp adapter={createSimpleImageAttachmentAdapter()} />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     await userEvent.click(c.getByLabelText('Attachment message'))
@@ -508,7 +496,7 @@ export const AMixedPasteStillAddsTheAcceptedFile: Story = {
 }
 
 export const APickedFileTheComposerRefusesTellsTheUser: Story = {
-  render: () => <RefusingComposerApp adapter={createTextAttachmentAdapter()} />,
+  render: () => <AttachmentComposerApp adapter={createTextAttachmentAdapter()} />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
