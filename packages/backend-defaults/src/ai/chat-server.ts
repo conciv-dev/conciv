@@ -1,6 +1,7 @@
 import {z} from 'zod'
 import type {EvlogError} from 'evlog'
 import {aiEvent} from './ai-event.js'
+import type {Meter} from '@opentelemetry/api'
 import {guardedAdapter} from './run-guard.js'
 import {aborted} from '../engine/lib/aborted.js'
 import {AIError, chat} from '@tanstack/ai-effect'
@@ -339,6 +340,7 @@ export type ChatServerConfig = {
   driver: CodeDriver | null
   askPermission: AskPermission
   tracer: Tracer | undefined
+  meter: Meter | undefined
   ids: Maker
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
@@ -671,6 +673,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
   })
   const driver = config.driver
   const tracer = config.tracer
+  const meter = config.meter
   yield* sweepAbandonedRuns(stores.runs, hooks)
 
   const recordLifecycle = Effect.fn('ChatServer.lifecycle')(function* (runId: string) {
@@ -1023,7 +1026,9 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     const view: RunMessages = {full: []}
     const recorded = Ref.makeUnsafe<RunRecord | undefined>(undefined)
     const tracing: ChatMiddleware[] =
-      tracer === undefined ? [] : [otelMiddleware({tracer, attributeEnricher: chatAttributes})]
+      tracer === undefined
+        ? []
+        : [otelMiddleware({tracer, attributeEnricher: chatAttributes, ...(meter === undefined ? {} : {meter})})]
     const stream = chat({
       adapter: guardedAdapter(answeredAdapter(plan.adapter, config.ids), {
         ended: entry.ending.signal,

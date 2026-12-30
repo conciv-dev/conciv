@@ -22,3 +22,11 @@ the SDK's own `debug` and `info` messages are stored as lines the way its warnin
 A sandbox that cannot start says so. The `sandbox.status` activity row is still dropped before it reaches the stream
 or the store, but a `failed` status is logged first, with the run, the thread, the provider and the sandbox's own
 error, so a boot failure is no longer silent.
+
+The engine also exports metrics now. `otelMiddleware` was already recording `gen_ai.*` spans wherever a tracer is
+configured, but it was called without a meter, so the two GenAI histograms it can record —
+`gen_ai.client.operation.duration` and `gen_ai.client.token.usage` — were dropped. The engine's OTLP setup gained a
+metrics pipeline beside its tracing one: with `OTEL_EXPORTER_OTLP_ENDPOINT` set it builds a `MeterProvider` whose
+periodic reader exports to `${endpoint}/v1/metrics` every 60 s, carrying the same resource attributes as the
+traces, and shuts the reader down with the engine. Without an endpoint nothing is built and no meter exists, as
+before.

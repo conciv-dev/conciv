@@ -5,6 +5,7 @@ import type {EvlogError} from 'evlog'
 import {markers} from './db/schema.js'
 import {MarkerId} from './marker-id.js'
 import {chatRuns} from './db/run-schema.js'
+import type {Meter} from '@opentelemetry/api'
 import {and, eq, isNotNull} from 'drizzle-orm'
 import {createUiChannel} from './approvals.js'
 import {Effect, Fiber, type Scope} from 'effect'
@@ -63,6 +64,7 @@ type ChatPlaneDeps = TurnDeps & {
   driver: CodeDriver | null
   openPermissions: (sessionId: SessionId) => Effect.Effect<ReadonlySet<string>>
   tracer: Tracer | undefined
+  meter?: Meter
   inbox: {promote: (sessionId: SessionId) => Effect.Effect<number | undefined, EvlogError>}
   ids: Maker
   codeModeJob: CodeModeJob
@@ -164,6 +166,7 @@ export const createChatPlane = Effect.fn('Engine.createChatPlane')(function* (
     driver: deps.driver,
     askPermission: (threadId, ask) => deps.askPermission(SessionId.parse(threadId), ask),
     tracer: deps.tracer,
+    meter: deps.meter,
     ids: deps.ids,
     codeModeJob: deps.codeModeJob,
     codeModeWait: deps.codeModeWait,

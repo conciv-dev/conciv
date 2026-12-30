@@ -1,10 +1,10 @@
 # AI observability: one `ai` field on the chat turn
 
 Status: building (2026-12-30) on `fix/ai-event-middleware`. That branch ships `aiEvent`, the level-driven debug
-categories and the failed-sandbox line. Two points of the problem below were already answered on `main` before it
-started: `otelMiddleware` is installed whenever `config.tracer` is set (`chat-server.ts`, with an
-`attributeEnricher`), so point 3 is closed, and the `Meter` of point 4 stays out of scope - a metrics exporter is a
-new dependency and that is the maintainer's call.
+categories, the failed-sandbox line and the metrics pipeline of point 4. Point 3 was already answered on `main`
+before the branch started: `otelMiddleware` is installed whenever `config.tracer` is set (`chat-server.ts`, with
+an `attributeEnricher`). Point 4 is answered by the branch: the maintainer authorized the `@opentelemetry/*`
+packages for it, so the engine now builds a `MeterProvider` and `otelMiddleware` is called with a meter.
 
 ## Problem
 
@@ -25,9 +25,17 @@ pipeline reports. A healthy turn leaves no trace at all.
    every span. So the chat root span, the per-iteration span, the per-tool span and the whole `gen_ai.*`
    attribute set are already there whenever a tracer is configured. This item came from a `grep` cut short by
    `head -40`; the only true part of it is item 4 below.
-4. There is no `Meter`. `packages/log/src/server/otlp.ts:83` builds a tracing layer and nothing else, so
-   `gen_ai.client.operation.duration` and `gen_ai.client.token.usage` cannot be recorded even with the middleware
-   in place.
+4. ~~There is no `Meter`.~~ **Answered by this branch.** It was true: `packages/log/src/server/otlp.ts` built a
+   tracing layer and an evlog OTLP log drain and nothing for metrics, so `gen_ai.client.operation.duration` and
+   `gen_ai.client.token.usage` could not be recorded even with the middleware in place. `otlp.ts` now also exports
+   `metricsLayer`, which builds a `MeterProvider` (`@opentelemetry/sdk-metrics`) over a
+   `PeriodicExportingMetricReader` wrapping an `OTLPMetricExporter`
+   (`@opentelemetry/exporter-metrics-otlp-http`) pointed at `${endpoint}/v1/metrics`, with the same resource the
+   tracer gets, and provides the meter as the `OtelMeter` service; `chat-server.ts` passes it to
+   `otelMiddleware`. The exporter is pinned to `0.219.0`, not a later `0.222`/`0.223`: `0.219.0` is what our trace
+   exporter already resolves, so both signals share one `@opentelemetry/otlp-exporter-base@0.219.0`,
+   `@opentelemetry/otlp-transformer@0.219.0` and `@opentelemetry/core`/`resources` `2.8.0` instead of splitting
+   the exporter base across two copies. The export interval is the library and spec default, 60 s.
 5. Token counts and cost never reach a log event. `onUsage` writes the session row only
    (`packages/backend-defaults/src/turn.ts:486-497`), although `tokenUsageToSnapshot`
    (`packages/types/src/usage-types.ts:56`) already has input, output, cache read, cache write, reasoning, cost
