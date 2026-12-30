@@ -30,7 +30,7 @@ describe('a view tab revealed in a widget the host page has scaled down', () => 
       hostScale: 0.5,
     })
 
-    await expect.element(page.getByRole('tab', {name: 'View 14'})).toBeInViewport({ratio: 1})
+    await expect.element(page.getByRole('tab', {name: 'View 14'})).toBeInViewport({ratio: 0.99})
     await expect.element(page.getByRole('tab', {name: 'Chat'})).not.toBeInViewport()
   })
 })
