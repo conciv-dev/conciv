@@ -269,11 +269,7 @@ describe.concurrent('the vite dev server', () => {
       column: (authored[jsx] ?? '').indexOf('>'),
     })
   })
-  test("a dependency of the project that a plugin's bundler part claims is inlined in every server environment, served from the plugin in a server render, and pre-bundled by the client's optimizer", async ({
-    project,
-    serve,
-    expect,
-  }) => {
+  test("a plugin's dependency is inlined for SSR and pre-bundled for the client", async ({project, serve, expect}) => {
     const root = realpathSync(project('app'))
     writeFileSync(join(root, 'package.json'), JSON.stringify({name: 'app', dependencies: {'stamped-package': '1.0.0'}}))
     const dependency = join(root, 'node_modules', 'stamped-package')
@@ -294,6 +290,36 @@ describe.concurrent('the vite dev server', () => {
     expect(server.environments.ssr.config.resolve.noExternal).toContain('stamped-package')
     expect(server.environments.client.config.optimizeDeps.include).toContain('stamped-package')
     expect(await server.ssrLoadModule(entry)).toMatchObject({virtualGreeting: 'from the stamper'})
+  })
+
+  test("a plugin's install is one module tag the page can fetch, under the base the dev server runs on", async ({
+    project,
+    serve,
+    expect,
+  }) => {
+    const root = realpathSync(project('app'))
+    const stamper = join(import.meta.dirname, '..', 'fixtures', 'plugins', 'stamper')
+    const server = await serve({
+      base: '/app/',
+      root,
+      plugins: [conciv({homeDir: join(root, 'home'), widget: false, plugins: [stamper]})],
+    })
+
+    const app = '<script type="module" src="/src/main.tsx"></script>'
+    const html = await server.transformIndexHtml('/', `<html><head>${app}</head><body></body></html>`)
+    expect(html).toContain('main.tsx')
+    expect(html.indexOf('plugin-install/')).toBeLessThan(html.indexOf('main.tsx'))
+    const tags = [...html.matchAll(/<script type="module" src="([^"]*plugin-install\/[^"]*)"><\/script>/gu)].map(
+      ([, src]) => src ?? '',
+    )
+    const asked = tags.find((src) => src.includes('stamper'))
+    expect(asked).toBeDefined()
+    expect(tags.every((src) => src.startsWith('/app/'))).toBe(true)
+
+    const [base] = server.resolvedUrls?.local ?? []
+    const served = await fetch(new URL(asked ?? '', base))
+    expect(served.headers.get('content-type')).toContain('javascript')
+    expect(await served.text()).toContain('__stamperInstalled')
   })
   test.for([
     {name: 'a plain folder', folder: 'widget'},

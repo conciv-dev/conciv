@@ -4,6 +4,7 @@
 // #region Other
 export { Agent }
 export { Credential }
+export { INSTALL }
 export { Integration }
 export { Location }
 export { Mcp }

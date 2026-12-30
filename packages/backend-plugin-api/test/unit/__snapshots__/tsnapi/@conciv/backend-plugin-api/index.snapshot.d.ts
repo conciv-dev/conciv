@@ -10,6 +10,7 @@ export { AssertInput }
 export { BundlerCode }
 export { BundlerDomain }
 export { BundlerEditor }
+export { BundlerHookOptions }
 export { BundlerHooks }
 export { ConnectionInfo }
 export { Credential }
@@ -27,6 +28,7 @@ export { GenerateTextInput }
 export { GenerateUsage }
 export { Hooks }
 export { Info }
+export { INSTALL }
 export { InstructionEntryInfo }
 export { Integration }
 export { IntegrationApi }

@@ -23,9 +23,9 @@ import {GrabPicker} from '@conciv/frontend-plugin-api/grab'
 import {Definition, Operations} from '@conciv/protocol/page'
 import {NoteCard, OpaqueNoteCard} from '@internal/frontend-app-api'
 import {GRAB_NOTE_ORIGIN, PAGE_TOOL_PREFIX} from './page-helpers.js'
+import {describe, followRootFibers, locate, makeTracker, reactBridge, watchFibers} from './react.js'
 import {BrowserTabUrl, Page, PageOperation, ReactTree, SolidTree} from '@conciv/frontend-plugin-api/page'
 import {makePageIntrospector, type PageFramework, type PageIntrospector, type SolidPage} from './framework.js'
-import {describe, followRootFibers, installReactBridge, locate, makeTracker, reactBridge, watchFibers} from './react.js'
 import {
   type BaseContext,
   createKeyed,
@@ -41,8 +41,6 @@ const PageOptionsSchema = z
   .catch({})
 
 export default Plugin.define({
-  enforce: 'pre',
-  beforeRegister: installReactBridge,
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const routed = () => ctx.sessions.current()

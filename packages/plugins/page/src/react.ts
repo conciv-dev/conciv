@@ -2,7 +2,6 @@ export * as reactBridge from './react.js'
 import {from} from 'solid-js'
 import {isElement} from './elements.js'
 import type {RefAdder} from './snapshot.js'
-import {causeFrom, pageErrors} from './errors/errors.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {Owner, RawFrame, SourceLoc} from '@conciv/frontend-plugin-api/page'
 import {formatOwnerStack, getParentStack, hasDebugStack, parseStack} from 'bippy/source'
@@ -34,18 +33,11 @@ type Renderer = {
   overrideContext?: (fiber: Fiber, contextType: unknown, path: (string | number)[], value: unknown) => void
 }
 
-export function installReactBridge(): void {
-  try {
-    instrument({})
-  } catch (error) {
-    throw pageErrors.REACT_HOOK_UNAVAILABLE(causeFrom(error))
-  }
-}
-
 function getRenderer(): Renderer | null {
   const renderers = (getRDTHook() as {renderers?: Map<number, Renderer>} | undefined)?.renderers
   if (!renderers || renderers.size === 0) return null
-  return [...renderers.values()][0] ?? null
+  const found = [...renderers.values()]
+  return found.find((renderer) => typeof renderer.overrideProps === 'function') ?? found.at(-1) ?? null
 }
 
 function readHooks(fiber: Fiber): HookNode[] {

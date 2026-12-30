@@ -18,6 +18,7 @@ import * as Location from '../location.js'
 import type {Servers} from '@conciv/client'
 import type {Interface} from '../plugin.js'
 import {FSUtil} from '../../util/fs-util.js'
+import {bundlerTransform} from './bundler.js'
 import type {DeepMutable} from '../schema.js'
 import * as Permission from '../permission.js'
 import * as Global from '../../util/global.js'
@@ -34,7 +35,6 @@ import * as InstructionEntry from '../session/instruction-entry.js'
 import {Context, Effect, Option, Path, Schema, Stream} from 'effect'
 import * as EventManifest from '@conciv/protocol/schema/event-manifest'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
-import type {BundlerHooks} from '@conciv/backend-plugin-api/effect/plugin'
 import {causeFrom, engineErrors, permissionErrors, pluginHostErrors, toolErrors} from '@conciv/errors'
 import type {IntegrationMethodRegistration, LogsDomain} from '@conciv/backend-plugin-api/effect/plugin'
 
@@ -49,13 +49,6 @@ const isRpcEvent = (event: Event.Payload): event is RpcEvent => isRpcType(event.
 const isPublicEvent = (event: Event.Payload): event is EventManifest.ServerEvent | RpcEvent =>
   EventManifest.isServer(event) || isRpcEvent(event)
 
-const hook = <Hook>() => Schema.optional(Schema.declare<Hook>((input): input is Hook => typeof input === 'function'))
-const BundlerPart = Schema.Struct({
-  transform: hook<NonNullable<BundlerHooks['transform']>>(),
-  resolveId: hook<NonNullable<BundlerHooks['resolveId']>>(),
-  load: hook<NonNullable<BundlerHooks['load']>>(),
-})
-
 function serverName(name: unknown, plugin: string): string {
   return Option.getOrThrowWith(Schema.decodeUnknownOption(McpSchema.Name)(name), () =>
     pluginHostErrors.MCP_SERVER_NAME_INVALID({plugin}),
@@ -67,12 +60,6 @@ function declaredServer(editor: Mcp.Editor, name: string, config: unknown, plugi
   if (editor.get(name)) throw pluginHostErrors.MCP_SERVER_DUPLICATE({plugin, server: name})
   return Option.getOrThrowWith(Schema.decodeUnknownOption(McpSchema.ServerConfig)(config), () =>
     pluginHostErrors.MCP_SERVER_INVALID({plugin, server: name}),
-  )
-}
-
-function decodeBundlerPart(part: unknown, plugin: string): typeof BundlerPart.Type {
-  return Option.getOrThrowWith(Schema.decodeUnknownOption(BundlerPart)(part), () =>
-    pluginHostErrors.BUNDLER_HOOKS_INVALID({plugin}),
   )
 }
 
@@ -187,10 +174,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
         }),
     },
     bundler: {
-      transform: (callback) =>
-        plugin.bundler((editor) => {
-          callback({add: (part) => editor.add(decodeBundlerPart(part, pluginId), pluginId)})
-        }),
+      transform: bundlerTransform(plugin.bundler, pluginId),
       config: () => readBundler(bundler, 'Unable to read the dev server config', (current) => current.config()),
       resolve: (spec, importer) =>
         readBundler(bundler, `Unable to resolve ${spec}`, (current) => current.resolve(spec, importer)),

@@ -207,13 +207,35 @@ async function addScanEntries(
   return inputFiles === undefined ? undefined : [...inputFiles.map(escapeGlob), ...patterns]
 }
 
+async function pluginInstalls(engine: Engine): Promise<ReadonlyArray<{plugin: string; source: string}>> {
+  try {
+    return await engine.installs()
+  } catch (cause) {
+    log.warn({
+      message: 'the engine could not say which plugins put a module in the page, so the page loads without them',
+      action: 'unplugin',
+      cause: causeFrom(cause),
+    })
+    return []
+  }
+}
+
 function mountWidget(
   server: ViteDevServer,
   engine: () => Promise<Engine>,
   widgetConfig: ConcivSettingsInit | false | undefined,
 ): void {
   const inject: Middleware = (req, res, next) => {
-    engine().then((running) => makeWidgetInject(engineApiBase(running), widgetConfig)(req, res, next), next)
+    engine()
+      .then(async (running) =>
+        makeWidgetInject(
+          engineApiBase(running),
+          widgetConfig,
+          await pluginInstalls(running),
+          server.config.base,
+        )(req, res, next),
+      )
+      .catch(next)
   }
   server.middlewares.stack.unshift({route: '', handle: inject})
 }
@@ -588,6 +610,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
         return htmlTags(engine.port, {
           widget: widgetSettings(options.widget, docked),
           entry: docked ? WIDGET_DOCK_ROUTE : WIDGET_ROUTE,
+          installs: await pluginInstalls(engine),
         })
       },
     },
