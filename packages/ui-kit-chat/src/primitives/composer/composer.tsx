@@ -55,7 +55,6 @@ type FormProps = JSX.HTMLAttributes<HTMLFormElement> & {
 type ComposerState = {
   editing: boolean
   dictating: boolean
-  sendingAttachments: boolean
   inFlight: ComposerDraft | undefined
   element: HTMLFormElement | undefined
 }
@@ -201,7 +200,6 @@ function Root(props: FormProps): JSX.Element {
   const [state, setState] = createStore<ComposerState>({
     editing: false,
     dictating: false,
-    sendingAttachments: false,
     inFlight: undefined,
     element: undefined,
   })
@@ -228,6 +226,7 @@ function Root(props: FormProps): JSX.Element {
   const updateDraft = (change: (current: ComposerDraft) => ComposerDraft) => {
     if (!disposed) chat.updateDraft(change)
   }
+  const sendingAttachments = () => state.inFlight !== undefined
   const attachments = () => chat.draft().attachments
   const quote = () => chat.draft().quote
   const items = () => chat.draft().items
@@ -358,7 +357,7 @@ function Root(props: FormProps): JSX.Element {
       putBackTextAndQuote(sent)
       throw error
     } finally {
-      setState('sendingAttachments', false)
+      setState('inFlight', undefined)
     }
   }
   const deliverContent = async (content: string | SendContent, sent: ComposerDraft): Promise<unknown> => {
@@ -374,7 +373,6 @@ function Root(props: FormProps): JSX.Element {
   }
   const deliverDraft = async (): Promise<unknown> => {
     const sent = snapshotDraft()
-    setState('sendingAttachments', true)
     setState('inFlight', sent)
     updateDraft((current) => ({...current, draft: '', quote: null}))
     try {
@@ -385,12 +383,10 @@ function Root(props: FormProps): JSX.Element {
       return failure
     } catch (error) {
       return error
-    } finally {
-      setState('inFlight', undefined)
     }
   }
   const send = async (): Promise<void> => {
-    if (!canSubmit(composer.canSend(), staged(), state.sendingAttachments || composer.isStopping())) return
+    if (!canSubmit(composer.canSend(), staged(), sendingAttachments() || composer.isStopping())) return
     const failure = await sendFromUser(deliverDraft)
     if (failure !== undefined) throw chatKitErrors.SEND_FAILED(causeFrom(failure))
   }
@@ -408,7 +404,7 @@ function Root(props: FormProps): JSX.Element {
         hasAttachment,
         replaceAttachment,
         removeAttachment,
-        sendingAttachments: () => state.sendingAttachments,
+        sendingAttachments,
         snapshotDraft,
         restoreDraft,
         clearDraft,

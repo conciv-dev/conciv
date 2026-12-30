@@ -12,3 +12,8 @@ A message still on its way is also kept where a closed page cannot take it with 
 message in flight beside the box's own text, so a reload after the tab dies mid-upload finds that message waiting in
 front of whatever was typed after it, with its attachment, exactly as a failed send leaves it. A delivery that
 succeeds takes the saved copy with it, so nothing comes back twice.
+
+The saved copy is let go the moment the message leaves the box, not when the answer is finished. Reloading in the
+middle of a long answer no longer puts the question back in the box as an unsent draft while the agent is already
+answering it; only a message the box is still holding is kept, and a send that fails after it left still comes back
+once, from the box's own text.

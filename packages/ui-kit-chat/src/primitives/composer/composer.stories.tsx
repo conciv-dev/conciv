@@ -514,3 +514,112 @@ export const RemovingAnAttachmentWhileItUploadsKeepsItOutOfTheMessage: Story = {
     await expect(c.queryByRole('img')).toBeNull()
   },
 }
+
+type HandedOffProps = {onSend?: (content: string | SendContent, draft: ComposerDraft) => Promise<unknown>}
+
+function RunningSendComposerApp(props: HandedOffProps): JSX.Element {
+  const upload = Promise.withResolvers<void>()
+  const adapter = heldImageAdapter(upload)
+  const chat = createChat({threadId: 'composer', connection: storyConnection({runsUntilStopped: true})})
+  const handlers = untrack(() => ({onSend: props.onSend}))
+  const [page, setPage] = createStore<{open: boolean}>({open: true})
+  const [saved, setSaved] = createStore<Record<string, string>>({})
+  const storage: DraftStorage = {
+    getItem: (key) => saved[key] ?? null,
+    setItem: (key, value) => setSaved(key, value),
+  }
+  const recoverable = createMemo(() => readComposerDraft(storage, STORY_DRAFT_KEY)?.draft ?? '')
+  return (
+    <ChatProvider chat={chat}>
+      <ComposerHandlersProvider value={handlers}>
+        <Thread.Root class="flex flex-col gap-2">
+          <Thread.Viewport class="flex flex-col gap-2 min-h-20">
+            <Thread.Messages components={{UserMessage, AssistantMessage}} />
+          </Thread.Viewport>
+        </Thread.Root>
+        <Show when={page.open}>
+          <Composer.Root
+            attachmentAdapter={adapter}
+            draftStorage={storage}
+            draftKey={STORY_DRAFT_KEY}
+            class="flex flex-col gap-2"
+          >
+            <Composer.Attachments component={AttachmentChip} />
+            <Composer.Input aria-label="Attachment message" />
+            <Composer.AddAttachment>Add image</Composer.AddAttachment>
+            <Composer.Send>Send attachment</Composer.Send>
+            <Composer.Cancel>Stop</Composer.Cancel>
+          </Composer.Root>
+        </Show>
+        <button type="button" onClick={() => upload.resolve()}>
+          Finish the upload
+        </button>
+        <button type="button" onClick={() => setPage('open', false)}>
+          Close the page
+        </button>
+        <button type="button" onClick={() => setPage('open', true)}>
+          Open the page again
+        </button>
+        <output aria-label="Saved draft">{recoverable()}</output>
+      </ComposerHandlersProvider>
+    </ChatProvider>
+  )
+}
+
+function LostDeliveryComposerApp(): JSX.Element {
+  const delivery = Promise.withResolvers<void>()
+  return (
+    <>
+      <RunningSendComposerApp onSend={() => delivery.promise} />
+      <button type="button" onClick={() => delivery.reject(storyErrors.SAMPLE_FAILURE({detail: 'delivery lost'}))}>
+        Fail the send
+      </button>
+    </>
+  )
+}
+
+export const AMessageTheRunAlreadyHasIsNotRestored: Story = {
+  render: () => <RunningSendComposerApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.type(c.getByLabelText('Attachment message'), 'only one copy')
+    await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
+    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('only one copy'))
+
+    await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
+    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent(/^$/))
+    await expect(c.getByText('only one copy')).toBeVisible()
+    await expect(c.getByRole('button', {name: 'Stop'})).toBeVisible()
+
+    await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
+    await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
+    await expect(c.getByLabelText('Attachment message')).toHaveValue('')
+    await expect(c.queryByText('screen.png')).toBeNull()
+  },
+}
+
+export const ASendLostAfterTheHandoffComesBackOnce: Story = {
+  render: () => <LostDeliveryComposerApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.type(c.getByLabelText('Attachment message'), 'keep this one')
+    await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
+    await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
+    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent(/^$/))
+
+    await userEvent.click(c.getByRole('button', {name: 'Fail the send'}))
+    await waitFor(() => expect(c.getByLabelText('Attachment message')).toHaveValue('keep this one'))
+
+    await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
+    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('keep this one'))
+    await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
+    await expect(c.getByLabelText('Attachment message')).toHaveValue('keep this one')
+    await expect(c.getByText('screen.png')).toBeVisible()
+  },
+}
