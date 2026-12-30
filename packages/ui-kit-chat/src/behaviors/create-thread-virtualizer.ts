@@ -80,10 +80,6 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const distanceFromEnd = (element: HTMLElement): number =>
     element.scrollHeight - element.clientHeight - element.scrollTop
 
-  const takeOver = (element: HTMLElement): void => {
-    travel.follows(element.scrollTop)
-  }
-
   const writeScroll = (offset: number, behavior: ScrollBehavior | undefined): void => {
     elementScroll(offset, {adjustments: undefined, behavior}, instance)
     const element = instance.scrollElement
@@ -99,7 +95,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const element = config.scrollElement()
     if (!element?.isConnected || config.turnKeys().length === 0) return
     if (distanceFromEnd(element) > SCROLL_END_THRESHOLD_PX) element.scrollTop = element.scrollHeight
-    takeOver(element)
+    travel.follows(element.scrollTop)
   }
 
   const jumpNearEnd = (): void => {
@@ -111,7 +107,6 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const nearEnd = Math.min(target[0], end) - element.clientHeight * GLIDE_VIEWPORTS
     if (element.scrollTop >= nearEnd) return
     writeScroll(nearEnd, 'auto')
-    takeOver(element)
     update()
   }
 
@@ -124,7 +119,6 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const element = config.scrollElement()
     if (!element?.isConnected) return
     writeScroll(offset, 'auto')
-    takeOver(element)
   }
 
   const endWrite = {frame: undefined as VoidFunction | undefined}
@@ -294,12 +288,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   createComputed((previousCount: number) => {
     const nextCount = config.turnKeys().length
     instance.setOptions(resolveOptions())
-    if (nextCount <= previousCount) {
-      sync()
-      return nextCount
-    }
     update()
-    dispatch({type: 'content-grew'})
+    if (nextCount > previousCount) dispatch({type: 'content-grew'})
     return nextCount
   }, 0)
 
