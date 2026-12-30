@@ -26,6 +26,7 @@
     "build:css": "node scripts/build-css.ts",
     "build-store-corpus": "node scripts/build-store-corpus.ts",
     "build-seat-ballots": "node scripts/build-seat-ballots.ts",
+    "build-pairing-case": "node scripts/build-pairing-case.ts",
     "gen-migrations": "node scripts/gen-migrations.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
@@ -91,6 +92,6 @@
     "@conciv/frontend-plugin-api": "workspace:^"
   },
   "conciv": {
-    "testBudget": 10007
+    "testBudget": 10008
   }
 }
