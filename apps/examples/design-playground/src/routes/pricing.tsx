@@ -1,8 +1,8 @@
-import {ArrowUpRight, Check} from 'lucide-react'
 import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
-import {createFileRoute} from '@tanstack/react-router'
+import {ArrowUpRight, Check} from 'lucide-react'
 import {Separator} from '@/components/ui/separator'
+import {createFileRoute} from '@tanstack/react-router'
 
 export const Route = createFileRoute('/pricing')({component: Pricing})
 
@@ -62,10 +62,7 @@ function Plan({tint, plan, blurb, price, features}: (typeof PLANS)[number]) {
           </div>
         </div>
         <Separator className="xl:hidden" />
-        <Separator
-          orientation="vertical"
-          className="hidden self-stretch data-[orientation=vertical]:h-auto xl:block"
-        />
+        <Separator orientation="vertical" className="hidden self-stretch data-[orientation=vertical]:h-auto xl:block" />
         <div className="flex w-full flex-col items-start gap-3 xl:flex-1">
           <p className="w-full text-xl leading-[30px] font-medium text-card-foreground">Features</p>
           <div className="flex w-full flex-col items-start gap-3">
