@@ -9,11 +9,14 @@ export const TextSchema = z.strictObject({
   says: z.string().trim().min(1),
   renders: z.string().nullable(),
   difference: z.enum(['different-words', 'truncated', 'placeholder', 'unread']),
+  otherwise: z.array(z.string().trim().min(1)).readonly(),
 })
 
 export type Text = z.infer<typeof TextSchema>
 
 export type Difference = Text['difference']
+
+export const NOTHING_ELSE_STATED: readonly string[] = []
 
 const NOTHING = 0
 

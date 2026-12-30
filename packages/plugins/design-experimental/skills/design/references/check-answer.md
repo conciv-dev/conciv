@@ -182,13 +182,24 @@ addressed names every finding whose page address is not the node the pairing hap
 
 Each entry is a violated hint with a `suspect` field. Read `departures[].suspect` for every hint kind.
 
-- `page` applies to violations of hint kinds other than `escape` and `bleed`.
+- `page` applies to violations of hint kinds other than `escape` and `bleed`, and to a `text` whose
+  `otherwise` is empty or holds nothing the page renders.
 - `design` on a `bleed` identifies the side that extends past its own clipping frame. The check
   compares box geometry. It cannot tell whether the overflow is intentional or how the page clips it.
   On an `escape`, `design` means the project names the page colour and the design states its colour
-  without a variable of its own.
+  without a variable of its own. On a `text`, it means another design frame this call read
+  seats a node on the same page element whose words are the ones the page renders: `otherwise` holds
+  them, two frames of a responsive pair govern no width in common, and no one string satisfies both,
+  so the design disagrees with itself and the page is not the side to change.
 - `undecided` means the escape could not establish which side was wrong. This includes
   `departure: null`. The design remains the reference for the verdict.
+
+A `text` reading's `otherwise` holds the words every other design frame of this call states at the node
+it seats on this same page element, and nothing else: it is empty on a call over one frame, and empty
+where those frames state the same words this one does. It is read from the pairings the store holds for
+them at this route, so a frame no pairing was ever made for says nothing here. The frames of a
+responsive pair are the ordinary case; where two different designs claim one element, `overclaimed` in
+`external_design_get` names the double claim itself.
 
 An escape's `read` records a token reference from the winning declaration. Both `read` and
 `departure` can be null when the check measures a difference. For example, a design radius
@@ -563,7 +574,7 @@ when the value is an object, even if another case accepts a string.
 - **Hint** (`reflow`) — `on`, `holds`, `becomes`, `arranges`, `order` (Ref)
 - **Hint** (`media`) — `as`, `ratio`, `size`, `fit`, `decorative`
 - **Hint** (`type`) — `token` (Token), `leading` (Token), `tracking` (Token), `typeface` (Typeface), `slant`, `weight`, `measure`, `lines` (Lines), `trim`
-- **Hint** (`text`) — `says`, `renders`, `difference`
+- **Hint** (`text`) — `says`, `renders`, `difference`, `otherwise`
 - **Hint** (`paint`) — `stack` (Paint)
 - **Hint** (`stroke`) — `align`, `weight` (Token), `color` (Token), `sides` (Stroke)
 - **Hint** (`radius`) — `corners` (Corner)

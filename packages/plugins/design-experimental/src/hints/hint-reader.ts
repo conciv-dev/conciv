@@ -8,7 +8,6 @@ import {hasArea} from '../pairing/placement.js'
 import type {Region} from '../tools/schemas.js'
 import {readLengthPx} from '../model/length.js'
 import type {Unit} from '../resolve/unit-fit.js'
-import {readDifference, type Text} from './text.js'
 import {readWords} from '../model/rendered-text.js'
 import {namedByTheDesign} from '../model/naming.js'
 import type {Paint, Type, Typeface} from './type.js'
@@ -23,6 +22,7 @@ import {edgeStanding, type Mapping} from '../model/mapping.js'
 import {type Effect, type Unstated, UNSTATED_SPREAD} from './effect.js'
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import type {Expressible, Unexpressible} from '../tools/expressible.js'
+import {NOTHING_ELSE_STATED, readDifference, type Text} from './text.js'
 import {type PaintedBy, readOwnPaint, readPainter} from './painted-by.js'
 import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {type Growth, readStatedGrowth, statesAGrowthWord} from './growth.js'
@@ -1132,6 +1132,7 @@ const readSays = (input: {
     says: words.design,
     renders: words.page,
     difference,
+    otherwise: NOTHING_ELSE_STATED,
   }
   return [text]
 }

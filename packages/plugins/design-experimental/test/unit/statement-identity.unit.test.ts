@@ -50,6 +50,7 @@ describe('a statement is named by what the design states and says where it could
     says: design,
     renders,
     difference: 'different-words',
+    otherwise: [],
   })
 
   const scored = (hint: Hint, observed: string): Delta => ({

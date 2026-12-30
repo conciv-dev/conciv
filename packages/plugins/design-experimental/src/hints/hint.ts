@@ -54,6 +54,7 @@ export const FIELDS_A_STORED_HINT_MAY_PREDATE = [
   carriedInto('type', 'slant', null),
   carriedInto('growth', 'discriminates', true),
   carriedInto('reach', 'discriminates', true),
+  carriedInto('text', 'otherwise', []),
 ]
 
 const carriedWithout = <Kind extends Hint['kind']>(kind: Kind, field: string) => ({kind, field})
