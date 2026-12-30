@@ -95,17 +95,17 @@ moves five percent.
 sentence was **not** a restatement of the row. These nine facts appeared in the sentence and in no
 field, and each is now a value on `refused`:
 
-| the sentence said | the value |
-| --- | --- |
-| the colour each side states | `states`, `renders` |
-| the delta E the two were compared at | `tolerance` |
-| the nearest token and how far off it is | `nearest {token, deltaE}` |
-| the token the project names for what the page renders | `rendered {token, deltaE}` |
-| whether they agreed, departed, or were never weighed | `agreement` |
-| which side could not be read as a colour | `unread` |
-| whether the theme has a palette at all | `tokens` |
-| the alpha the weighing did not read | `alpha` |
-| the token both sides name and how far apart they state it | `bound {token, deltaE}` |
+| the sentence said                                              | the value                                         |
+| -------------------------------------------------------------- | ------------------------------------------------- |
+| the colour each side states                                    | `states`, `renders`                               |
+| the delta E the two were compared at                           | `tolerance`                                       |
+| the nearest token and how far off it is                        | `nearest {token, deltaE}`                         |
+| the token the project names for what the page renders          | `rendered {token, deltaE}`                        |
+| whether they agreed, departed, or were never weighed           | `agreement`                                       |
+| which side could not be read as a colour                       | `unread`                                          |
+| whether the theme has a palette at all                         | `tokens`                                          |
+| the alpha the weighing did not read                            | `alpha`                                           |
+| the token both sides name and how far apart they state it      | `bound {token, deltaE}`                           |
 | why no length was named — five answers, all `nothing-nameable` | `px`, `roles`, `named`, `nearest`, `step`, `base` |
 
 Twelve shorter readings carry what the reader met instead of a name: `word`, `spelled`, `unit`,
@@ -119,10 +119,10 @@ refusal bytes below are **modelled**: each is the JSON of the refusal rebuilt fr
 the sentence it replaces was generated from, parsed back out of that sentence, with `tokens` and the
 nearest distances filled at their typical width. Everything else is measured.
 
-| | hint bytes | prose | values that replace it | net removed |
-| --- | --- | --- | --- | --- |
-| all 280 answers | 8,251,118 | 2,562,857 (31.1%) | ~784,000 | **~1,778,800 — 21.6%** of the payload, 69.4% of the prose |
-| heaviest answer (rev 510, region `3678:5042`, 72 departures, 180 places) | 146,942 | 65,139 (44.3%) | 25,050 | **40,089 — 27.3%** of the payload, 61.5% of the prose |
+|                                                                          | hint bytes | prose             | values that replace it | net removed                                               |
+| ------------------------------------------------------------------------ | ---------- | ----------------- | ---------------------- | --------------------------------------------------------- |
+| all 280 answers                                                          | 8,251,118  | 2,562,857 (31.1%) | ~784,000               | **~1,778,800 — 21.6%** of the payload, 69.4% of the prose |
+| heaviest answer (rev 510, region `3678:5042`, 72 departures, 180 places) | 146,942    | 65,139 (44.3%)    | 25,050                 | **40,089 — 27.3%** of the payload, 61.5% of the prose     |
 
 7,504 sentences go: 5,087 `escape`, 1,663 `growth`, 591 `reach`, 163 `bleed`. The escape answer alone
 loses 54% of its weight, 1,700,397 prose bytes against 779,186 of values.
@@ -142,11 +142,14 @@ Four from the size readings, four from the escape.
 3. **`bleed`: how far past each side.** The sentence said "by a measure this finding does not repeat",
    so it never carried it either.
 4. **`growth` and `reach`: nothing.** Both sentences were functions of their own fields.
-5. **The escape now carries numbers.** The length refusal carries `px` and the colour refusal
-   `states`; the escape hint previously held no number at any depth, which
-   `test/unit/hint.unit.test.ts` asserts at the top level. The sentence stated the same numbers, so
-   no fact is new, but a value is easier to paste than a clause. **This is the one judgement in the
-   change that wants confirming.**
+5. **The escape now carries numbers, deliberately.** The length refusal carries `px` and the colour
+   refusal `states`. The escape hint held no number at any depth before, and `hint.unit.test.ts`
+   asserted that; the maintainer settled it — the sentence stated the same numbers, a caller should
+   not have to parse a clause for a value it can paste, and the old assertion described the old shape
+   rather than a property anything relied on. The test now asserts what the row carries, the hints
+   vocabulary admits a number in `painted-by.ts` and `refused.ts` rather than in one file, and
+   `references/check-answer.md` says the escape is the one hint that carries a measure, which is the
+   value to put behind a name and never one to write at the node.
 6. **The measured difference moved.** The answer used to prepend "The design states border-width: 2px
    and the page computes 0px" to an unnameable escape's sentence. `says.observed` already carried the
    page side; the design side is now `statedPx` on the `unexpressible` row.
@@ -180,11 +183,10 @@ maintenance cost — the three findings this week were all in that family, and t
 said it correctly. The escape conversion is where the bytes are: it takes the answer's prose from
 31.1% of the hint payload to under 10, and 21.6% of the whole payload goes with it.
 
-One thing wants a decision rather than a review: the escape refusal now carries the design's stated
-colour and length as values. The sentence stated the same numbers, so nothing new is disclosed, but
-the repo has been deliberate about escapes handing over no number to paste. If that line matters more
-than the fact, drop `px` from the `length` refusal and `states` from the `colour` one and say so in
-the skill — a reader can still reach both through `design_query` from `stated`.
+The one judgement in it is settled: the escape refusal keeps the design's stated colour and length.
+A caller closing an escape has to add a token or write a literal, and both need the number that token
+would hold, so making it parse a clause for a value it can paste was the old shape's accident rather
+than a property worth keeping.
 
 ## Gates to run
 

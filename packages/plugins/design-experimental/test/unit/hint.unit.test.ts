@@ -57,7 +57,7 @@ describe('the escape valve', () => {
     ).toBe(false)
   })
 
-  it('refuses a pixel, because an escape states what each side authored and the measure is the design to read, not a number to paste', () => {
+  it('states the measure inside the refusal, where a reader takes it without parsing a clause for it', () => {
     const hint = {
       kind: 'escape',
       target: {model: 'dom', key: 'n1'},
@@ -69,13 +69,39 @@ describe('the escape valve', () => {
       departure: null,
       refused: {reads: 'length', px: 368, roles: ['size'], named: [], nearest: null, step: null, base: null},
     }
-    expect(EscapeSchema.safeParse(hint).success).toBe(true)
-    expect(EscapeSchema.safeParse({...hint, px: 368}).success).toBe(false)
+    expect(
+      EscapeSchema.safeParse(hint).success,
+      'a length no token names carries the length the design states, because a reader that has to add a token needs the number it would hold',
+    ).toBe(true)
+    expect(
+      EscapeSchema.safeParse({
+        ...hint,
+        property: 'background-color',
+        refused: {
+          reads: 'colour',
+          agreement: 'differs',
+          states: '#111111',
+          renders: 'rgb(255, 255, 255)',
+          tolerance: 1,
+          bound: null,
+          rendered: null,
+          nearest: null,
+          tokens: 0,
+          alpha: null,
+          unread: null,
+        },
+      }).success,
+      'and a colour carries the colour each side states, for the same reason',
+    ).toBe(true)
+    expect(
+      EscapeSchema.safeParse({...hint, px: 368}).success,
+      'the refusal is the one place it is stated, so a second copy beside it is refused',
+    ).toBe(false)
     expect(EscapeSchema.safeParse({...hint, states: {authored: 'token', token: '--w-368'}}).success).toBe(true)
   })
 
   it.each(['px', 'at', 'minChildWidth', 'width'])(
-    'refuses an escape carrying %s, whatever a caller names the pixel it wants to hand over',
+    'refuses an escape carrying %s beside its refusal, whatever a caller names the measure it wants to repeat',
     (field) => {
       const hint = {
         kind: 'escape',
@@ -122,14 +148,14 @@ describe('the hint union', () => {
 })
 
 describe('the vocabulary', () => {
-  it('admits a number in one file only', async () => {
+  it('admits a number in two files only', async () => {
     const directory = new URL('../../src/hints/', import.meta.url)
     const files = await readdir(directory)
     const sources = await Promise.all(files.map((file) => readFile(new URL(file, directory), 'utf8')))
     const withNumber = files.filter((file, index) => sources[index]?.includes('z.number(') === true)
     expect(
       withNumber.toSorted(),
-      'painted-by states how many levels above the painter sits, which is a structural count rather than an amount the design measured; no other arm admits a number at all, so no finding hands a reader a pixel to paste into the page it is about',
-    ).toEqual(['painted-by.ts'])
+      'painted-by states how many levels above the painter sits, which is a structural count rather than an amount the design measured, and refused states the measure the project has no name for, because a reader asked to add a token or write a literal needs the number that token would hold; every other arm names an amount and never measures one, so a finding the project can express hands a reader a name and never a pixel',
+    ).toEqual(['painted-by.ts', 'refused.ts'])
   })
 })

@@ -191,6 +191,13 @@ aligned outside against a page border of 0px still departs even if a box shadow 
 `refused` is the reading itself and carries no sentence, so it is read here once rather than at every
 escape. `reads` says which refusal it is.
 
+An escape is the one hint that carries a measure: `px` on a `length` and `states` on a `colour` are
+the value the project has no name for. Every other hint names an amount and never measures one, so
+only here does a reader get a number, and only because closing it means adding a token or writing a
+literal and both need the number that token would hold. It is the value to put behind a name, not a
+value to write at the node: where the length belongs to a size the design fixed, the `growth` and
+`reach` readings beside it still hand over no length at all.
+
 `colour` is a paint the ladder named nothing for. `states` is the colour the design states and
 `renders` the colour the page renders, `null` where the page was never read for it. `agreement` says
 what weighing them found — `agrees` within `tolerance`, `differs` past it, or `unstated` where a side
