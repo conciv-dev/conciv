@@ -57,7 +57,19 @@ describe('every verdict the tools declare is one a run can reach', () => {
     built: {authored: 'token', token: '--primary'},
     read: {token: '--primary', property: 'background-color', declared: 'var(--primary)'},
     departure: {renders: 'oklch(0.21 0.006 285.885)', suspect},
-    why: 'the design states #3b82f61a for background-color and the page renders oklch(0.21 0.006 285.885)',
+    refused: {
+      reads: 'colour',
+      agreement: 'differs',
+      states: '#3b82f61a',
+      renders: 'oklch(0.21 0.006 285.885)',
+      tolerance: 1,
+      bound: null,
+      rendered: null,
+      nearest: null,
+      tokens: 0,
+      alpha: null,
+      unread: null,
+    },
   })
 
   const departed = (hint: Hint): Delta => ({...violated, hint, observed: 'oklch(0.21 0.006 285.885)'})

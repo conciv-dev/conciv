@@ -1,4 +1,3 @@
-import type {Bleed} from './flow.js'
 import type {Arrangement} from './reflow.js'
 import type {Stated} from '../model/stated.js'
 import {hasArea} from '../pairing/placement.js'
@@ -229,7 +228,9 @@ const INLINE_SIDES: readonly InsetSide[] = ['left', 'right']
 
 const BLOCK_SIDES: readonly InsetSide[] = ['top', 'bottom']
 
-export const readBleedEdge = (sides: readonly InsetSide[]): Bleed['edge'] => {
+export type BleedAxis = 'inline' | 'block' | 'both'
+
+export const readBleedEdge = (sides: readonly InsetSide[]): BleedAxis => {
   const inline = sides.some((side) => INLINE_SIDES.includes(side))
   const block = sides.some((side) => BLOCK_SIDES.includes(side))
   if (inline && block) return 'both'

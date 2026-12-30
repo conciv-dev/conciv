@@ -10,6 +10,7 @@ import type {Spaced} from '../hints/amount.js'
 import type {Region} from '../tools/schemas.js'
 import {scoreLength} from './spacing-scorer.js'
 import type {Machine} from '../model/machine.js'
+import {GROWTH_WORDS} from '../hints/refused.js'
 import {pageUnits} from '../pairing/canonical.js'
 import {TEXT_PROPERTY} from '../model/rendered-text.js'
 import {FIXED_AXES, type SizeAxis} from '../hints/reach.js'
@@ -21,11 +22,11 @@ import {BACKGROUND_COLOR, TEXT_COLOR} from '../model/paint.js'
 import {readWidthTerms, sayWidthTerms} from './width-terms.js'
 import {FILLED_SHARE_BAND, scoreShare} from './spacing-scorer.js'
 import {type PaintedBy, readOwnPaint} from '../hints/painted-by.js'
+import {type Growth, readBuiltGrowth, saysGrowth} from '../hints/growth.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
 import {anchorsItsPair, type Edge, type EdgeRelation} from '../model/edge.js'
 import {type Box, CORNERS, INSET_SIDES, type InsetSide} from '../model/geometry.js'
 import {lengthFloor, MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import {type Growth, GROWTH_WORDS, readBuiltGrowth, saysGrowth} from '../hints/growth.js'
 import {edgeStanding, type Standing, type StandingEntry, standsAt} from '../model/mapping.js'
 import {type Control, pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE} from '../hints/control.js'
 import {type FaceRead, FONT_FAMILY, readDrawn, readFace, readRenderedFamily} from '../hints/typeface.js'
@@ -49,6 +50,7 @@ import {
   STROKE_WIDTH,
 } from '../hints/stroke.js'
 import {
+  type BleedAxis,
   bleedingSides,
   BORDER_RADIUS,
   castShadow,
@@ -405,7 +407,7 @@ const scoreMedia = (hint: Media, style: CssomNode): Outcome => {
   return {verdict: observed === hint.fit ? 'honoured' : 'violated', observed, alternatives: OBJECT_FITS}
 }
 
-const runsPastTheSameAxis = (stated: Bleed['edge'], observed: Bleed['edge']): boolean =>
+const runsPastTheSameAxis = (stated: BleedAxis, observed: BleedAxis): boolean =>
   stated === 'both' || observed === 'both' || stated === observed
 
 const bandsAcross = (extent: number): number => Math.max(ONE, Math.round(extent / (BOTH_EDGES * lengthPx)))
@@ -451,7 +453,7 @@ const scoreBleed = (input: {
   const alternatives = bandsAcross(input.extent)
   if (sides.length === NOTHING) return {verdict: 'violated', observed: 'inside the box it is laid out in', alternatives}
   return {
-    verdict: runsPastTheSameAxis(input.hint.edge, readBleedEdge(sides)) ? 'honoured' : 'violated',
+    verdict: runsPastTheSameAxis(readBleedEdge(input.hint.sides), readBleedEdge(sides)) ? 'honoured' : 'violated',
     observed: spokenBleed(insets, sides),
     alternatives,
   }

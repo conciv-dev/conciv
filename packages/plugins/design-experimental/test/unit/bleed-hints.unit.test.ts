@@ -152,9 +152,8 @@ describe('a design edge that runs past its frame is read against the page that w
         target: {model: 'dom', key: '1'},
         design: {model: 'fom', key: '0:2'},
         frame: {model: 'dom', key: '0'},
-        edge: 'inline',
+        sides: ['right', 'left'],
         to: 'viewport',
-        why: 'the design runs past the right and the left of the root frame it sits in, by a measure this finding does not repeat',
       },
     ])
     expect(built.deltas).toMatchObject([
@@ -172,9 +171,8 @@ describe('a design edge that runs past its frame is read against the page that w
       {
         honoured: 'violated',
         hint: {
-          edge: 'block',
+          sides: ['bottom'],
           to: 'container',
-          why: 'the design runs past the bottom of the frame it sits in, by a measure this finding does not repeat',
         },
       },
     ])
@@ -233,7 +231,7 @@ describe('a design edge that runs past its frame is read against the page that w
     })
 
     expect(hints.filter((hint) => hint.kind === 'bleed')).toMatchObject([
-      {kind: 'bleed', target: {model: 'dom', key: '1'}, design: {model: 'fom', key: '0:2'}, edge: 'inline'},
+      {kind: 'bleed', target: {model: 'dom', key: '1'}, design: {model: 'fom', key: '0:2'}, sides: ['right', 'left']},
     ])
   })
 })

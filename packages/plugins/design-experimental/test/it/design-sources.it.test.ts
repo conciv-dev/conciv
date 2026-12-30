@@ -14,6 +14,7 @@ describe('the agent reads a design and the answer names the design source that s
   const PASTED_DESIGN_SOURCE = 'the pasted design'
   const THE_DESIGN_SOURCE = 'the design source'
   const KEY_REFUSED = 'the saved Figma key was refused'
+  const THE_FLAT_FLOOR = 1
   const NOT_A_SAVED_TOKEN = 'placeholder-for-a-token-no-server-will-be-shown'
   const JUST_READ = 0
   const AGENT_DESIGN_SOURCE = 'the Figma MCP the agent holds'
@@ -33,7 +34,10 @@ describe('the agent reads a design and the answer names the design source that s
 
   const asked = (document: unknown) => ({design: DESIGN, page: PAGE, region: null, document})
 
-  type Painted = {readonly variable: string | null; readonly named: {readonly why?: string}}
+  type Painted = {
+    readonly variable: string | null
+    readonly named: {readonly refused?: {readonly reads: string; readonly tolerance?: number}}
+  }
 
   type Stated = {
     readonly results: readonly {readonly fills: readonly Painted[]}[]
@@ -53,7 +57,8 @@ describe('the agent reads a design and the answer names the design source that s
     variable: readPainted(answered)?.variable ?? null,
   })
 
-  const readWhy = (answered: Stated): string => readPainted(answered)?.named.why ?? 'it named no reason'
+  const readFloor = (answered: Stated): number | string =>
+    readPainted(answered)?.named.refused?.tolerance ?? 'it named no floor the two were weighed at'
 
   const readOffered = (answered: Pick<Stated, 'unread'>): readonly string[] =>
     answered.unread.find((said) => said.facts.includes('tokens'))?.instead?.tools ?? []
@@ -263,9 +268,9 @@ describe('the agent reads a design and the answer names the design source that s
       ).toEqual({source: AGENT_DESIGN_SOURCE, read: 'fresh', variable: 'Other colors/blue/blue-500-10'})
 
       expect(
-        readWhy(states),
-        'and the binding reaches the resolver, which weighs a colour the design binds against the token it names rather than against any colour that happens to sit near it; whether a project token answers is the project vocabulary own business and this engine declares none',
-      ).toContain('the design binds')
+        readFloor(states),
+        'and the binding reaches the resolver, which weighs a colour the design binds at the floor a binding is read at rather than at the flat one a fill is otherwise weighed at; whether a project token answers is the project vocabulary own business and this engine declares none',
+      ).toBeGreaterThan(THE_FLAT_FLOOR)
 
       const stored = await stated(null)
 

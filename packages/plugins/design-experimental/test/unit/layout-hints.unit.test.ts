@@ -60,17 +60,17 @@ describe('the layout hints', () => {
     expect(AlignSchema.safeParse(hint).success).toBe(true)
   })
 
-  it('refuses a bleed with no reason', () => {
+  it('refuses a bleed that names no side it runs past', () => {
     const hint = {
       kind: 'bleed',
       target: {model: 'dom', key: 'n1'},
       design: {model: 'fom', key: 'n1'},
       frame: {model: 'dom', key: 'n0'},
-      edge: 'inline',
+      sides: [],
       to: 'container',
-      why: '',
     }
     expect(BleedSchema.safeParse(hint).success).toBe(false)
+    expect(BleedSchema.safeParse({...hint, sides: ['right', 'left']}).success).toBe(true)
   })
 
   it('reflows on the container by default stance', () => {
@@ -83,7 +83,6 @@ describe('the layout hints', () => {
       becomes: 'column',
       arranges: 'row',
       order: null,
-      why: 'the page still lays its children out in a row',
     }
     expect(ReflowSchema.safeParse(hint).success).toBe(true)
     expect(

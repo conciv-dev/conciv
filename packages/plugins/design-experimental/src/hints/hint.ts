@@ -56,16 +56,42 @@ export const FIELDS_A_STORED_HINT_MAY_PREDATE = [
   carriedInto('reach', 'discriminates', true),
 ]
 
+const carriedWithout = <Kind extends Hint['kind']>(kind: Kind, field: string) => ({kind, field})
+
+export const FIELDS_A_STORED_HINT_MAY_STILL_CARRY = [
+  carriedWithout('growth', 'why'),
+  carriedWithout('reach', 'why'),
+  carriedWithout('square', 'why'),
+  carriedWithout('reflow', 'why'),
+  carriedWithout('bleed', 'why'),
+  carriedWithout('bleed', 'edge'),
+  carriedWithout('escape', 'why'),
+]
+
 const filledWhereTheStoredHintPredatesTheField = (kind: string) =>
   Object.fromEntries(
     FIELDS_A_STORED_HINT_MAY_PREDATE.filter((added) => added.kind === kind).map((added) => [added.field, added.stated]),
   )
+
+const readFieldsOfKind = (kind: string): readonly string[] | null => {
+  const option = HintSchema.options.find((one) => one.shape.kind.value === kind)
+  return option === undefined ? null : Object.keys(option.shape)
+}
+
+const withoutWhatTheKindNoLongerReads = (kind: string, stored: Readonly<Record<string, unknown>>) => {
+  const fields = readFieldsOfKind(kind)
+  if (fields === null) return stored
+  return Object.fromEntries(Object.entries(stored).filter(([field]) => fields.includes(field)))
+}
 
 const isBody = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export const carriedForward = (stored: unknown): Hint | null => {
   if (!isBody(stored) || typeof stored.kind !== 'string') return null
-  const read = HintSchema.safeParse({...filledWhereTheStoredHintPredatesTheField(stored.kind), ...stored})
+  const read = HintSchema.safeParse({
+    ...filledWhereTheStoredHintPredatesTheField(stored.kind),
+    ...withoutWhatTheKindNoLongerReads(stored.kind, stored),
+  })
   return read.success ? read.data : null
 }

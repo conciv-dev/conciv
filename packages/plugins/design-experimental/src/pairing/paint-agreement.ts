@@ -35,6 +35,9 @@ const SURFACE_PER_PAINTED_PROPERTY: Readonly<Record<string, Surface>> = {[BACKGR
 
 const paintSurface = (property: string): Surface => SURFACE_PER_PAINTED_PROPERTY[property] ?? 'text-or-edge'
 
+export const readPaintTolerance = (input: {readonly property: string; readonly variable: string | null}): number =>
+  colourTolerance({surface: paintSurface(input.property), variable: input.variable})
+
 export const readPaintAgreement = (input: {
   readonly design: ColorValue
   readonly page: ColorValue

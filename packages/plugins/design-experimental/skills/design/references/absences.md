@@ -209,8 +209,8 @@ frame was drawn at belongs to the frame.
 
 That is why a `growth` or a `reach` departure is often the page being right. The design states `fixed` — a
 length pinned at the node — where the page fills what its parent leaves it, or reaches that length from what
-it holds and the padding at each end, and the reading says itself that it hands over no instruction to fix
-the length. Both say in `discriminates` whether they tell the two sides apart at all, and one that tells them
+it holds and the padding at each end, and the reading hands over no instruction to fix the length: it carries
+the two ways the sides arrive and never a number to write. Both say in `discriminates` whether they tell the two sides apart at all, and one that tells them
 apart nowhere — a fixed length that is the length a filling child is left, a page that pads what it holds by
 the step the design's own length comes to — is answered `advisory` and is no departure. What closes it is the padding, the gap or the children that length is a sum
 of, each of which is read at the node it is written on, as a departure of its own where it differs and as nothing

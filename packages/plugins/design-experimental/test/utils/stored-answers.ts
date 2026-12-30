@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {HintSchema} from '../../src/hints/hint.js'
+import {carriedForward} from '../../src/hints/hint.js'
 import {readQuality} from '../../src/check/pairing-quality.js'
 import {mintFingerprint} from '../../src/model/fingerprint.js'
 import {statedByTheDesign} from '../../src/tools/departures.js'
@@ -220,8 +220,8 @@ const namesItsCause: Invariant = {
 
 export const hintsThatStillFit = (stored: StoredAnswers) =>
   stored.findings.flatMap((row) => {
-    const read = HintSchema.safeParse(row.hint)
-    return read.success ? [{row, hint: read.data}] : []
+    const read = carriedForward(row.hint)
+    return read === null ? [] : [{row, hint: read}]
   })
 
 const namesItsStatement: Invariant = {

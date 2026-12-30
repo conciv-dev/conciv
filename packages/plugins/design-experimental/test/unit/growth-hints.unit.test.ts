@@ -151,7 +151,6 @@ describe('a column whose width the page fixes where the design fills, and the si
         builds: 'fixed',
         discriminates: true,
         authored: {authored: 'utility', utility: 'lg:w-[368px]'},
-        why: 'the design states a width that fills what its parent leaves it and the page states a width that is a length fixed at the node itself, so the two arrive at that width differently and a length compared at one width would not say so',
       },
     ])
     expect(
@@ -199,11 +198,11 @@ describe('a column whose width the page fixes where the design fills, and the si
       'the reading is reported and never dropped, and says in discriminates that it tells the two sides apart nowhere',
     ).toMatchObject([{axis: 'width', states: 'fixed', builds: 'fill', discriminates: false}])
     expect(
-      snug.hints.flatMap((hint) => (hint.kind === 'growth' ? [hint.why] : [])),
-      'the reading says why it discriminates nothing, so a reader is never sent to write the length onto a child of a parent already that long',
-    ).toEqual([
-      "the design states a width that is a length fixed at the node itself and the page states a width that fills what its parent leaves it, so the two arrive at that width differently and a length compared at one width would not say so; the length the design fixes is the length its parent's layout leaves a width that fills what its parent leaves it, so at the width this design was drawn at the two state the same pixels and this reading tells them apart nowhere: it is reported and is no departure, and nothing here asks a page to transcribe that length onto a child of a parent already that long",
-    ])
+      snug.hints.flatMap((hint) =>
+        Object.entries(hint).filter(([, said]) => typeof said === 'string' && said.includes(' ')),
+      ),
+      'the reading is the values it carries and no sentence of its own, so what discriminates false means is read once in the skill rather than at every departure',
+    ).toEqual([])
     expect(
       snug.deltas,
       'a reading that discriminates nothing is advisory, so it is no departure and no region stays unfinished on it',
@@ -227,11 +226,11 @@ describe('a column whose width the page fixes where the design fills, and the si
       'the page draws the length the design fixes, so no term of that sum is read as differing and no reading sits beside this one',
     ).toEqual([])
     expect(
-      shared.hints.flatMap((hint) => (hint.kind === 'growth' ? [hint.why] : [])),
-      'so the reading names where each term is read instead of promising a reading beside it that was never minted',
-    ).toEqual([
-      'the design states a width that is a length fixed at the node itself and the page states a width that fills what its parent leaves it, so the two arrive at that width differently and a length compared at one width would not say so; a length fixed at the node is one no page can be told to reproduce without transcribing it, so this reports the difference and hands over no instruction to fix the length: what the page changes is the padding, the gaps or the children that length is a sum of, and each of those terms is read at the node it is written on rather than here, as a departure of its own where it differs, so this reading names none of them and a term no departure names was read as differing nowhere',
-    ])
+      shared.hints.flatMap((hint) =>
+        Object.entries(hint).filter(([, said]) => typeof said === 'string' && said.includes(' ')),
+      ),
+      'and it names no term beside it in prose either, so a reader goes to the readings for the terms and never to a sentence that promised one',
+    ).toEqual([])
   })
 
   it('says nothing where either side states nothing, because an unread growth and an unauthored width establish neither a departure nor an agreement', () => {
@@ -441,7 +440,6 @@ describe('a width the project states as a count of its own spacing token', () =>
         builds: 'fixed',
         discriminates: true,
         authored: {authored: 'utility', utility: 'size-4'},
-        why: 'the design states a width that is as big as what it holds and the page states a width that is a length fixed at the node itself, so the two arrive at that width differently and a length compared at one width would not say so',
       },
     ])
     expect(

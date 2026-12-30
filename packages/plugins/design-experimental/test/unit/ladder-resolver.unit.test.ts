@@ -87,7 +87,15 @@ describe('a length the design states is named by a token only where the token st
       built: {authored: 'nothing-nameable'},
       read: null,
       departure: null,
-      why: 'the design states border-radius off --radius-lg, the nearest token the project has, so no token of the project names it',
+      refused: {
+        reads: 'length',
+        px: 12,
+        roles: ['radius'],
+        named: ['--radius-lg', '--radius-xl'],
+        nearest: {token: '--radius-lg', px: 10, off: 2},
+        step: 4,
+        base: null,
+      },
     })
     expect(resolvedAt({px: 10, dialect}), 'the token that states the number names it').toEqual({
       tier: 'token',
@@ -105,14 +113,22 @@ describe('a length the design states is named by a token only where the token st
     ).toEqual({tier: 'token', token: '--radius-lg', authored: 'var(--radius-lg)'})
     expect(
       resolvedAt({px: 11, dialect}),
-      'a pixel off is a pixel off, and the escape says which token it is off; it no longer says by how much, because no arm of the vocabulary carries a pixel, so this reads identically to the two-pixel case above and only the token name distinguishes them',
+      'a pixel off is a pixel off, and the escape says which token it is off and by how much, so this reads as the two-pixel case above with another off',
     ).toEqual({
       tier: 'escape',
       states: {authored: 'nothing-nameable'},
       built: {authored: 'nothing-nameable'},
       read: null,
       departure: null,
-      why: 'the design states border-radius off --radius-lg, the nearest token the project has, so no token of the project names it',
+      refused: {
+        reads: 'length',
+        px: 11,
+        roles: ['radius'],
+        named: ['--radius-lg', '--radius-xl'],
+        nearest: {token: '--radius-lg', px: 10, off: 1},
+        step: 4,
+        base: null,
+      },
     })
 
     const classes = buildDialect({tokens: NO_TOKENS, utilities: [roundedTo(10), roundedTo(14)]})
@@ -126,7 +142,7 @@ describe('a length the design states is named by a token only where the token st
       built: {authored: 'nothing-nameable'},
       read: null,
       departure: null,
-      why: 'the project names no radius token, so border-radius has none to use',
+      refused: {reads: 'length', px: 12, roles: ['radius'], named: [], nearest: null, step: null, base: null},
     })
     expect(resolvedAt({px: 14, dialect: classes})).toEqual({tier: 'utility', className: 'rounded-14'})
   })
@@ -146,7 +162,15 @@ describe('a length the design states is named by a token only where the token st
       built: {authored: 'nothing-nameable'},
       read: null,
       departure: null,
-      why: 'the project names radius with --radius-lg, --radius-xl, the nearest of them further from the 999px the design states than one step of the scale it belongs to, so no token of the project names it',
+      refused: {
+        reads: 'length',
+        px: 999,
+        roles: ['radius'],
+        named: ['--radius-lg', '--radius-xl'],
+        nearest: {token: '--radius-xl', px: 14, off: 985},
+        step: 4,
+        base: null,
+      },
     })
 
     const round = buildDialect({
@@ -197,11 +221,11 @@ describe('a length the design states is named by a token only where the token st
 
     expect(
       sized(120),
-      'a token of that name at another number is no name for this one, so the answer carries the design word and what the project lacks',
+      'a token of that name at another number is no name for this one, so the answer carries the design word and what the project lacks: the token is declared under no role at all, which is the one shape only the style rung can read, and it read it and rejected the number, so the role lookup behind named and nearest never sees it and the project names no font-size token to be near',
     ).toEqual({
       tier: 'bound',
       binds: {rung: 'style', name: '9xl/medium'},
-      why: 'the project names no font-size token, so font-size has none to use, and the design styles this with 9xl/medium',
+      refused: {reads: 'length', px: 120, roles: ['font-size'], named: [], nearest: null, step: null, base: null},
     })
   })
 })
@@ -246,14 +270,19 @@ describe('a colour the project does not name carries the nearest token it has on
       unit: null,
       element: null,
     })
-    const why = resolved.tier === 'escape' ? resolved.why : ''
+    const refused = resolved.tier === 'escape' ? resolved.refused : null
 
-    expect(why, 'the escape states the distance beyond which it names nothing').toContain(
-      'and none within the 10 delta E beyond which two colours are not one colour to a reader',
-    )
-    expect(why, 'and the step that closes it is still named').toContain(
-      'a color token of #fb923c the theme does not name yet',
-    )
-    expect(why, 'while no token of the project is named for a colour none of them states').not.toContain('--ring')
+    expect(
+      refused?.reads === 'colour' ? refused.nearest : 'no colour refusal',
+      'the escape names no nearest token past the distance beyond which two colours are not one colour to a reader, so no token of the project is named for a colour none of them states',
+    ).toBeNull()
+    expect(
+      refused?.reads === 'colour' ? refused.tokens : 0,
+      'and it still says the project names a colour token, so a reader knows the theme has a palette and not that it has none',
+    ).toBe(1)
+    expect(
+      refused?.reads === 'colour' ? refused.states : '',
+      'with the colour the design states, which is the token the theme would have to add',
+    ).toBe('#fb923c')
   })
 })

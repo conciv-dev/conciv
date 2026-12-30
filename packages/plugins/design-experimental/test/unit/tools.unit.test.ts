@@ -240,6 +240,8 @@ describe('the tool schemas', () => {
       kind: 'gap',
       target: {model: 'dom', key: '4'},
       design: {model: 'fom', key: '100-1114'},
+      refused: null,
+      statedPx: null,
       reason:
         'the vocabulary cannot express what this gap hint names: amount an authored form carries no absolute length',
     }
@@ -280,7 +282,6 @@ describe('the tool schemas', () => {
       kind: 'setup',
       need: 'page',
       run: 'build the region into the page before any pairing can exist',
-      why: 'the region holds 50 design nodes and the page pairs to none of them',
     }
     const departure = {...unset, suspect: 'page'}
     expect(

@@ -1,13 +1,12 @@
 import {readLengthPx} from '../model/length.js'
 import {readLab, statedAlpha} from '../model/paint.js'
+import {readRoles, type TokenRole} from '../model/roles.js'
 import postcss, {type AtRule, type ChildNode, type Declaration, type Rule} from 'postcss'
 import {
   type AuthoredForm,
   type Dialect,
-  readRoles,
   type ScaleEntry,
   type TokenEntry,
-  type TokenRole,
   type TokenScheme,
   type TokenSource,
   type UtilityEntry,
