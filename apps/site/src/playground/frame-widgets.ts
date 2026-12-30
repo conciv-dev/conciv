@@ -45,6 +45,34 @@ function showHost(host: HTMLDivElement, shown: boolean): void {
   else host.setAttribute('aria-hidden', 'true')
 }
 
+function refuseFrameFocus(): () => void {
+  const frame = window.frameElement
+  const realm = frame?.ownerDocument.defaultView
+  if (frame === null || realm === null || realm === undefined) return () => undefined
+  if (!(frame instanceof realm.HTMLElement)) return () => undefined
+  const refusing = new AbortController()
+  const reader = {holds: false}
+  window.addEventListener(
+    'blur',
+    () => {
+      reader.holds = false
+    },
+    {signal: refusing.signal},
+  )
+  document.addEventListener(
+    'focusin',
+    () => {
+      if (reader.holds || navigator.userActivation.isActive) {
+        reader.holds = true
+        return
+      }
+      frame.blur()
+    },
+    {capture: true, signal: refusing.signal},
+  )
+  return () => refusing.abort()
+}
+
 type FrameCommand = Exclude<z.infer<typeof PlaygroundCommand>, {command: 'reset'}>
 
 function follow(command: FrameCommand, playback: Playback, host: HTMLElement): void {
@@ -55,6 +83,7 @@ function follow(command: FrameCommand, playback: Playback, host: HTMLElement): v
 }
 
 export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
+  const refusingFocus = refuseFrameFocus()
   const slots: {current: Widget | undefined; spare: Widget | undefined; swapping: boolean} = {
     current: undefined,
     spare: undefined,
@@ -152,6 +181,7 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
     {signal: listening.signal},
   )
   return () => {
+    refusingFocus()
     listening.abort()
     drain()
     dispose(slots.current)
