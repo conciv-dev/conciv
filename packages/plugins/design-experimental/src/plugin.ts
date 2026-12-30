@@ -33,6 +33,7 @@ import {MappingStore} from './services/mapping-store.js'
 import {routeReader} from './components/route-sources.js'
 import {ProjectComponents} from './services/components.js'
 import {mappingStoreLayer} from './store/mapping-store.js'
+import {makeHeldDocuments} from './tools/held-documents.js'
 import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import {cssHarvestHooks} from './vocabulary/harvest-hooks.js'
 import {registerOverlay} from './overlay/overlay-register.js'
@@ -177,6 +178,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       cause: sweptKept.failure.message,
     })
   const targets = yield* makeTargets(Context.get(stored, MappingStore))
+  const documents = yield* makeHeldDocuments()
   const announced: Announced = yield* Queue.unbounded<Revised>()
   const announcing = Context.add(
     services,
@@ -188,9 +190,9 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   yield* contributeSkill(ctx)
   yield* ctx.tool.transform((editor) => {
     editor.namespace({name: DESIGN_NAMESPACE, description: DESIGN_NAMESPACE_DESCRIPTION})
-    editor.add(designGetTool({services: announcing, tabs, targets}))
-    editor.add(designCheckTool({services: announcing, tabs, targets}))
-    editor.add(designQueryTool({services: announcing, tabs, targets}))
+    editor.add(designGetTool({services: announcing, tabs, targets, documents}))
+    editor.add(designCheckTool({services: announcing, tabs, targets, documents}))
+    editor.add(designQueryTool({services: announcing, tabs, targets, documents}))
     editor.add(designComponentsTool({services: announcing}))
   })
 })

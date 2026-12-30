@@ -376,6 +376,46 @@ const got = await external_design_get({
 - The answers carry no picture. `external_design_check` reads the design from `document` and requests
   the picture separately. Only `from: 'stated'` accepts a document on a query. Other sources, including
   `from: 'drawn'`, refuse it.
+
+## The run holds the document it was given
+
+A document is 10 000 to 20 000 characters of answers, and every call that reads a design needs all of them
+inside its own Code Mode program, because the sandbox keeps nothing between programs. So the run holds what
+it was given:
+
+- A call that passes `document` is answered from it, and the run then holds it for **every design frame that
+  call named**, one document per frame, replacing what it held for those frames before.
+- A later call of the same run over one of those frames passes `recall: true` and **no** `document`, and
+  reads what the run holds for that frame, verbatim — the same design, the same rows, the same
+  `served[].designSource`, as if the answers had been typed into that program again. `external_design_get`,
+  `external_design_check` and `external_design_query` with `from: 'stated'` all take it.
+- `recall` is held by the engine that serves the run, in memory, for as long as it runs. It is not written to
+  the store, because a handed-in payload states no file version, so a stored one could answer for a design
+  that has moved with nothing to say it had. A restarted engine holds nothing and the answers are passed
+  again.
+- A call that passes neither reads the configured design source exactly as it did before any of this existed,
+  so `document: null` still means *that* source and never *the one I gave you before*.
+- `recall: true` on a call no frame of which the run holds a document for is **refused**, naming the frames
+  and the call to make, rather than answered from another source. Where a call reads several frames and the
+  run holds a document for some of them, each frame is read from the document held for it and the rest from
+  the configured source; `served` names, per frame, which source answered it.
+- `document` and `recall` together is the document: it is read, and it becomes what the run holds.
+
+```ts
+const got = await external_design_get({
+  design: '<the figma url>',
+  page: null,
+  region: null,
+  document: [metadata, context, variables],
+})
+const checked = await external_design_check({
+  page: null,
+  region: {model: 'fom', key: '<the design node>'},
+  recall: true,
+  limit: null,
+})
+return {get: got.served, check: checked.served}
+```
 - Reading what the design states, with the answers handed to that call:
 
 ```ts
