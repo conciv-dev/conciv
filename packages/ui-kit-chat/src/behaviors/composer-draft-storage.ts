@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {sumBy, uniqBy} from 'es-toolkit'
+import {sumBy, union, uniqBy} from 'es-toolkit'
 import {DraftItemSchema} from '@conciv/types/chat-types'
 import type {ComposerDraft} from '../primitives/composer/composer-context.js'
 import {
@@ -132,26 +132,34 @@ async function encodeAttachment(attachment: EncodableAttachment, budget: number)
   ]
 }
 
-export async function encodeAttachments(
-  attachments: readonly EncodableAttachment[],
-  allowance: number = MAX_PERSISTED_ATTACHMENT_CHARACTERS,
-): Promise<PersistedComposerDraft['attachments']> {
-  const encoded: PersistedAttachment[] = []
+type KeptAttachments = {kept: PersistedAttachment[]; dropped: readonly string[]}
+
+async function encodeWithin(attachments: readonly EncodableAttachment[], allowance: number): Promise<KeptAttachments> {
+  const kept: PersistedAttachment[] = []
+  const dropped: string[] = []
   let budget = allowance
   for (const attachment of attachments) {
     const persisted = await encodeAttachment(attachment, budget)
+    if (persisted.length === 0 && attachment.file) dropped.push(attachment.name)
     for (const entry of persisted) budget -= entry.data.length
-    encoded.push(...persisted)
+    kept.push(...persisted)
   }
-  return encoded
+  return {kept, dropped}
 }
 
-async function encodeMessage(draft: ComposerDraft, allowance: number): Promise<PersistedMessage> {
+export async function encodeAttachments(
+  attachments: readonly EncodableAttachment[],
+): Promise<PersistedComposerDraft['attachments']> {
+  return (await encodeWithin(attachments, Number.POSITIVE_INFINITY)).kept
+}
+
+type EncodedMessage = {message: PersistedMessage; dropped: readonly string[]}
+
+async function encodeMessage(draft: ComposerDraft, allowance: number): Promise<EncodedMessage> {
+  const {kept, dropped} = await encodeWithin(draft.attachments, allowance)
   return {
-    text: draft.draft,
-    quote: draft.quote,
-    attachments: await encodeAttachments(draft.attachments, allowance),
-    items: draft.items,
+    message: {text: draft.draft, quote: draft.quote, attachments: kept, items: draft.items},
+    dropped,
   }
 }
 
@@ -160,19 +168,19 @@ export async function writeComposerDraft(
   key: string,
   record: ComposerDraftRecord,
   isLatest: () => boolean = () => true,
-): Promise<void> {
+): Promise<readonly string[] | null> {
   const draft = await encodeMessage(record.draft, MAX_PERSISTED_ATTACHMENT_CHARACTERS)
-  const spent = sumBy(draft.attachments, (entry) => entry.data.length)
-  const payload: PersistedComposerDraft = {
-    ...draft,
-    inFlight: record.inFlight
-      ? await encodeMessage(record.inFlight, MAX_PERSISTED_ATTACHMENT_CHARACTERS - spent)
-      : null,
-  }
-  if (!isLatest()) return
+  const spent = sumBy(draft.message.attachments, (entry) => entry.data.length)
+  const inFlight = record.inFlight
+    ? await encodeMessage(record.inFlight, MAX_PERSISTED_ATTACHMENT_CHARACTERS - spent)
+    : null
+  const payload: PersistedComposerDraft = {...draft.message, inFlight: inFlight?.message ?? null}
+  if (!isLatest()) return null
   try {
     storage.setItem(key, JSON.stringify(payload))
-  } catch {
-    return
+  } catch (error) {
+    reportError(error)
+    return null
   }
+  return union(draft.dropped, inFlight?.dropped ?? [])
 }

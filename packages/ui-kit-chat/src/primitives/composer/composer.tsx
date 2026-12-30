@@ -5,13 +5,13 @@ import {Primitive} from '../util/primitive.js'
 import {differenceWith, isEqual} from 'es-toolkit'
 import type {DraftItem} from '@conciv/types/chat-types'
 import {causeFrom, chatKitErrors} from '@conciv/errors'
-import {useComposerHandlers} from './composer-handlers.js'
 import {useSendFromUser} from '../thread/viewport-context.js'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {AttachmentProvider} from '../attachment/attachment.js'
 import type {SendContent} from '@conciv/types/chat-message-types'
 import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
+import {reportUnsent, useComposerHandlers} from './composer-handlers.js'
 import {type QueuedMessage, QueueItemProvider} from '../queue-item/queue-item.js'
 import {type ActionButtonState, createActionButton} from '../util/create-action-button.js'
 import {type ComposerDraft, ComposerProvider, useComposerContext} from './composer-context.js'
@@ -187,10 +187,14 @@ function pastedFiles(event: ClipboardEvent): File[] {
 async function addPastedFiles(
   event: ClipboardEvent,
   enabled: boolean | undefined,
-  add: (file: File) => Promise<unknown>,
+  add: (files: readonly File[]) => Promise<void>,
 ): Promise<void> {
   if (!enabled) return
-  await Promise.allSettled(pastedFiles(event).map((file) => add(file)))
+  await add(pastedFiles(event))
+}
+
+function refusedReasons(settled: readonly PromiseSettledResult<unknown>[]): unknown[] {
+  return settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []))
 }
 
 function Root(props: FormProps): JSX.Element {
@@ -258,6 +262,17 @@ function Root(props: FormProps): JSX.Element {
     }
     removedIds.delete(added.id)
     return added.id
+  }
+  const reportAttachmentFailure = (error: unknown) => (handlers.onAttachmentError ?? reportUnsent)(error)
+  const addFiles = async (files: readonly File[]): Promise<void> => {
+    const refused = refusedReasons(await Promise.allSettled(files.map((file) => addAttachment(file))))
+    const [first] = refused
+    if (refused.length === 0) return
+    if (refused.length === 1) {
+      reportAttachmentFailure(first)
+      return
+    }
+    reportAttachmentFailure(chatKitErrors.FILES_NOT_ATTACHED({count: refused.length}))
   }
   const hasAttachment = (id: string): boolean => attachments().some((entry) => entry.id === id)
   const replaceAttachment = async (id: string, file: File): Promise<string | null> => {
@@ -348,6 +363,7 @@ function Root(props: FormProps): JSX.Element {
     writer: () => local.draftWriter,
     key: draftKey,
     record: draftRecord,
+    onDropped: (names) => reportAttachmentFailure(chatKitErrors.DRAFT_ATTACHMENT_NOT_KEPT({names: names.join(', ')})),
   })
   const completeSentAttachments = async (sent: ComposerDraft): Promise<CompleteAttachment[]> => {
     try {
@@ -401,6 +417,7 @@ function Root(props: FormProps): JSX.Element {
         attachments,
         attachmentAdapter,
         addAttachment,
+        addFiles,
         hasAttachment,
         replaceAttachment,
         removeAttachment,
@@ -495,7 +512,7 @@ function Input(props: InputProps): JSX.Element {
   }
   const onPaste = (event: ClipboardEvent & {currentTarget: HTMLTextAreaElement; target: Element}) => {
     if (typeof local.onPaste === 'function') local.onPaste(event)
-    void addPastedFiles(event, local.addAttachmentOnPaste, context.addAttachment)
+    void addPastedFiles(event, local.addAttachmentOnPaste, context.addFiles)
   }
   return (
     <TextArea
@@ -621,7 +638,7 @@ function AddAttachment(props: AddAttachmentProps): JSX.Element {
   const onPick = async (event: Event & {currentTarget: HTMLInputElement}) => {
     const inputElement = event.currentTarget
     const files = Array.from(inputElement.files ?? [])
-    await Promise.allSettled(files.map((file) => context.addAttachment(file)))
+    await context.addFiles(files)
     inputElement.value = ''
   }
   return (
@@ -669,7 +686,7 @@ function AttachmentDropzone(props: DropzoneProps): JSX.Element {
     setDragging(false)
     if (local.disabled) return
     const files = Array.from(event.dataTransfer?.files ?? [])
-    await Promise.allSettled(files.map((file) => context.addAttachment(file)))
+    await context.addFiles(files)
   }
   return (
     <Primitive.div

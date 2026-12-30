@@ -13,6 +13,7 @@ export type ComposerDraftPersistenceOptions = {
   writer?: () => ComposerDraftWriter | undefined
   key: () => string
   record: () => ComposerDraftRecord
+  onDropped?: (names: readonly string[]) => void
 }
 
 type DraftWrite = (storage: DraftStorage, key: string, record: ComposerDraftRecord) => Promise<void>
@@ -60,9 +61,17 @@ function writeToStorage(
 
 export function useComposerDraftPersistence(options: ComposerDraftPersistenceOptions): () => void {
   let latestWrite = 0
-  const write: DraftWrite = (storage, key, record) => {
+  let told = ''
+  const tell = (dropped: readonly string[]) => {
+    const names = dropped.join(', ')
+    if (names === told) return
+    told = names
+    if (dropped.length > 0) options.onDropped?.(dropped)
+  }
+  const write: DraftWrite = async (storage, key, record) => {
     const turn = ++latestWrite
-    return writeComposerDraft(storage, key, record, () => turn === latestWrite)
+    const dropped = await writeComposerDraft(storage, key, record, () => turn === latestWrite)
+    if (dropped) tell(dropped)
   }
   const debouncer = new AsyncDebouncer(write, {wait: DRAFT_WRITE_DELAY_MS})
   createEffect<ComposerDraftRecord | undefined>((previous) => {

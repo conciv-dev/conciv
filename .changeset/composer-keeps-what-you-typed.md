@@ -1,5 +1,7 @@
 ---
 '@conciv/ui-kit-chat': patch
+'@conciv/errors': patch
+'@conciv/app': patch
 ---
 
 The composer no longer swallows a message. The box empties the moment you press send, so anything typed during a
@@ -17,3 +19,15 @@ The saved copy is let go the moment the message leaves the box, not when the ans
 middle of a long answer no longer puts the question back in the box as an unsent draft while the agent is already
 answering it; only a message the box is still holding is kept, and a send that fails after it left still comes back
 once, from the box's own text.
+
+Nothing the composer refuses goes quiet. A pasted, picked or dropped file no adapter accepts now says why, in the
+place the composer already reports a failed send, and the accepted files in the same paste still land; a paste of
+five refused images says so once, with the count, instead of five times or not at all. This was worst where it was
+most likely: with an agent that takes no images, the paperclip is still there and every screenshot you pasted
+vanished into nothing.
+
+The saved draft also says what it could not keep. Its attachment budget exists because a browser's local storage is
+about 5 MB, so it belongs there and nowhere else: conciv's own pane keeps your images in a store with no such limit
+and no longer drops a 5 MB screenshot from the copy it sends on, which until now left that screenshot off your
+other devices without a word. Where the budget does apply, the image that does not fit is named once, not again at
+every keystroke, and an image that fits still comes back with the draft after a reload.

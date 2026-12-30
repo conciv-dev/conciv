@@ -34,6 +34,7 @@ function Harness(): JSX.Element {
         attachments,
         attachmentAdapter: () => undefined,
         addAttachment: async () => null,
+        addFiles: async () => {},
         hasAttachment: () => false,
         replaceAttachment: async () => null,
         removeAttachment: async (id) => {

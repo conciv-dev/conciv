@@ -11,11 +11,15 @@ import type {ComposerDraft} from './composer-context.js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {ComposerHandlersProvider} from './composer-handlers.js'
 import type {SendContent} from '@conciv/types/chat-message-types'
-import {createMemo, type JSX, onMount, Show, untrack} from 'solid-js'
 import {expect, fn, userEvent, waitFor, within} from 'storybook/test'
 import {createTextChunks, storyConnection} from '@internal/test-utils'
+import {createMemo, For, type JSX, onMount, Show, untrack} from 'solid-js'
 import {type DraftStorage, readComposerDraft} from '../../behaviors/composer-draft-storage.js'
-import {type AttachmentAdapter, createSimpleImageAttachmentAdapter} from '../attachment/attachment-adapter.js'
+import {
+  type AttachmentAdapter,
+  createSimpleImageAttachmentAdapter,
+  createTextAttachmentAdapter,
+} from '../attachment/attachment-adapter.js'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/Composer'}
 export default meta
@@ -407,12 +411,128 @@ export const RemovingAnAttachmentWhileItUploadsKeepsItOut: Story = {
 
 const STORY_DRAFT_KEY = 'composer-story-draft'
 
+function refusalText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function useRefusals(): {shown: () => readonly string[]; onAttachmentError: (error: unknown) => void} {
+  const [refused, setRefused] = createStore<{shown: string[]}>({shown: []})
+  return {
+    shown: () => refused.shown,
+    onAttachmentError: (error) => setRefused('shown', (shown) => [...shown, refusalText(error)]),
+  }
+}
+
+function RefusalNotice(props: {shown: () => readonly string[]}): JSX.Element {
+  return (
+    <output aria-label="Attachment notice" class="color-danger text-sm flex flex-col">
+      <For each={props.shown()}>{(text) => <span>{text}</span>}</For>
+    </output>
+  )
+}
+
+function pastedFiles(files: readonly File[]): DataTransfer {
+  const data = new DataTransfer()
+  for (const file of files) data.items.add(file)
+  return data
+}
+
+function pastedImages(count: number): DataTransfer {
+  return pastedFiles(
+    Array.from({length: count}, (_value, index) => new File(['image bytes'], `shot-${index}.png`, {type: 'image/png'})),
+  )
+}
+
+function RefusingComposerApp(props: {adapter: AttachmentAdapter}): JSX.Element {
+  const chat = createChat({threadId: 'composer', connection: storyConnection({chunks: createTextChunks('unused')})})
+  const refusals = useRefusals()
+  const handlers = untrack(() => ({onAttachmentError: refusals.onAttachmentError}))
+  return (
+    <ChatProvider chat={chat}>
+      <ComposerHandlersProvider value={handlers}>
+        <Composer.Root attachmentAdapter={props.adapter} class="flex flex-col gap-2">
+          <Composer.Attachments component={AttachmentChip} />
+          <Composer.Input aria-label="Attachment message" addAttachmentOnPaste />
+          <Composer.AddAttachment>Add file</Composer.AddAttachment>
+          <Composer.Send>Send attachment</Composer.Send>
+        </Composer.Root>
+        <RefusalNotice shown={refusals.shown} />
+      </ComposerHandlersProvider>
+    </ChatProvider>
+  )
+}
+
+export const APasteTheComposerRefusesTellsTheUser: Story = {
+  render: () => <RefusingComposerApp adapter={createTextAttachmentAdapter()} />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await userEvent.click(c.getByLabelText('Attachment message'))
+    await userEvent.paste(pastedImages(1))
+    await waitFor(() =>
+      expect(c.getByRole('status', {name: 'Attachment notice'})).toHaveTextContent(
+        'File type image/png is not accepted',
+      ),
+    )
+    await expect(c.queryByText('shot-0.png')).toBeNull()
+  },
+}
+
+export const APasteOfSeveralRefusedFilesIsCountedOnce: Story = {
+  render: () => <RefusingComposerApp adapter={createTextAttachmentAdapter()} />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await userEvent.click(c.getByLabelText('Attachment message'))
+    await userEvent.paste(pastedImages(5))
+    await waitFor(() =>
+      expect(c.getByRole('status', {name: 'Attachment notice'})).toHaveTextContent(/^5 files could not be attached$/),
+    )
+  },
+}
+
+export const AMixedPasteStillAddsTheAcceptedFile: Story = {
+  render: () => <RefusingComposerApp adapter={createSimpleImageAttachmentAdapter()} />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await userEvent.click(c.getByLabelText('Attachment message'))
+    await userEvent.paste(
+      pastedFiles([
+        new File(['notes'], 'notes.txt', {type: 'text/plain'}),
+        new File(['image bytes'], 'keep.png', {type: 'image/png'}),
+      ]),
+    )
+    await waitFor(() => expect(c.getByText('keep.png')).toBeVisible())
+    await expect(c.getByRole('status', {name: 'Attachment notice'})).toHaveTextContent(
+      'File type text/plain is not accepted',
+    )
+  },
+}
+
+export const APickedFileTheComposerRefusesTellsTheUser: Story = {
+  render: () => <RefusingComposerApp adapter={createTextAttachmentAdapter()} />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File(['image bytes'], 'picked.png', {type: 'image/png'}), {
+      applyAccept: false,
+    })
+    await waitFor(() =>
+      expect(c.getByRole('status', {name: 'Attachment notice'})).toHaveTextContent(
+        'File type image/png is not accepted',
+      ),
+    )
+    await expect(c.queryByText('picked.png')).toBeNull()
+  },
+}
+
 function KilledPageComposerApp(): JSX.Element {
   const upload = Promise.withResolvers<void>()
   const adapter = heldImageAdapter(upload)
   const chat = createChat({threadId: 'composer', connection: storyConnection({chunks: createTextChunks('unused')})})
   const [page, setPage] = createStore<{open: boolean}>({open: true})
   const [saved, setSaved] = createStore<Record<string, string>>({})
+  const refusals = useRefusals()
+  const handlers = untrack(() => ({onAttachmentError: refusals.onAttachmentError}))
   const storage: DraftStorage = {
     getItem: (key) => saved[key] ?? null,
     setItem: (key, value) => setSaved(key, value),
@@ -425,18 +545,21 @@ function KilledPageComposerApp(): JSX.Element {
           <Thread.Messages components={{UserMessage, AssistantMessage}} />
         </Thread.Viewport>
       </Thread.Root>
+      <RefusalNotice shown={refusals.shown} />
       <Show when={page.open}>
-        <Composer.Root
-          attachmentAdapter={adapter}
-          draftStorage={storage}
-          draftKey={STORY_DRAFT_KEY}
-          class="flex flex-col gap-2"
-        >
-          <Composer.Attachments component={AttachmentChip} />
-          <Composer.Input aria-label="Attachment message" />
-          <Composer.AddAttachment>Add image</Composer.AddAttachment>
-          <Composer.Send>Send attachment</Composer.Send>
-        </Composer.Root>
+        <ComposerHandlersProvider value={handlers}>
+          <Composer.Root
+            attachmentAdapter={adapter}
+            draftStorage={storage}
+            draftKey={STORY_DRAFT_KEY}
+            class="flex flex-col gap-2"
+          >
+            <Composer.Attachments component={AttachmentChip} />
+            <Composer.Input aria-label="Attachment message" />
+            <Composer.AddAttachment>Add image</Composer.AddAttachment>
+            <Composer.Send>Send attachment</Composer.Send>
+          </Composer.Root>
+        </ComposerHandlersProvider>
       </Show>
       <button type="button" onClick={() => upload.resolve()}>
         Finish the upload
@@ -493,6 +616,61 @@ export const ADeliveredMessageLeavesNothingToRestore: Story = {
     await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
     await expect(c.getByLabelText('Attachment message')).toHaveValue('')
     await expect(c.queryByText('screen.png')).toBeNull()
+  },
+}
+
+function overBudgetImage(): File {
+  return new File([new Uint8Array(800_000)], 'huge.png', {type: 'image/png'})
+}
+
+export const ADraftTooSmallToKeepAnImageSaysSo: Story = {
+  render: () => <KilledPageComposerApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, overBudgetImage())
+    await waitFor(() => expect(c.getByText('huge.png')).toBeVisible())
+    const input = c.getByLabelText('Attachment message')
+    await userEvent.type(input, 'look at this')
+    await waitFor(
+      () =>
+        expect(c.getByRole('status', {name: 'Attachment notice'})).toHaveTextContent(
+          'The saved draft could not keep huge.png',
+        ),
+      {timeout: 4000},
+    )
+
+    await userEvent.type(input, ' now')
+    await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
+    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('look at this now'))
+    await expect(c.getByRole('status', {name: 'Attachment notice'})).toHaveTextContent(
+      /^The saved draft could not keep huge\.png$/,
+    )
+
+    await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
+    await expect(c.getByLabelText('Attachment message')).toHaveValue('look at this now')
+    await expect(c.queryByText('huge.png')).toBeNull()
+  },
+}
+
+export const AnImageWithinTheBudgetComesBackWithTheDraft: Story = {
+  render: () => <KilledPageComposerApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File([new Uint8Array(400_000)], 'small.png', {type: 'image/png'}))
+    await waitFor(() => expect(c.getByText('small.png')).toBeVisible())
+    await userEvent.type(c.getByLabelText('Attachment message'), 'keep this one')
+
+    await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
+    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('keep this one'))
+    await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
+
+    await expect(c.getByLabelText('Attachment message')).toHaveValue('keep this one')
+    await expect(c.getByText('small.png')).toBeVisible()
+    await expect(c.getByRole('status', {name: 'Attachment notice'})).toBeEmptyDOMElement()
   },
 }
 

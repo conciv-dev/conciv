@@ -791,6 +791,7 @@ function OpenedChatPane(props: {
           value={{
             onSend: sendOrRunCommand,
             onSendError: messaging.onSendError,
+            onAttachmentError: messaging.onAttachmentError,
             onSteer: messaging.onSteer,
             onSteerError: messaging.onSteerError,
             onCancel: () => {
