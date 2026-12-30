@@ -30,9 +30,13 @@ A `cancel` event aborts that call.
 - A call always sends its `result`, a cancelled one included: an act stopped mid-way returns the steps it completed
   and the cancelled step, and the engine gives that to the model on the next turn.
 - The permission cards (`PendingApprovals`, the trace's permission block, the fallback card's approval row) are
-  `data-agent-hidden`, so no agent can answer an ask. Send, and the wrapper around the composer's editor, carry `data-agent-confirm="Sends this message as you"`: the
-  editor's `submit` (and every other step on it, its trigger menus included) asks the person, as ui-sdk reads marks
-  from ancestors.
+  `data-agent-hidden`, so no agent can answer an ask. Send, the starter prompts and the wrapper around the composer's
+  editor carry `data-agent-confirm="Sends this message as you"`, which ui-sdk reads from ancestors. A press on Send or
+  on a starter sends, so their mark covers every step on them. Typing does not, so the editor's wrapper carries
+  `data-agent-confirm-on="submit"`: the editor's `submit` asks the person, and `setValue`, `clear` and its trigger
+  menus (which only fill the draft) do not. The sentence says what the step causes, so it guards the step that
+  causes it; a step the person never sees before it happens is the one to ask about, and a draft they can read and
+  clear is not.
 - History is ui-sdk's, except what it hears: it listens through the widget's `tracked` registry, which drops a change on a
   component inside `data-agent-hidden` and a change on the widget's own composer, so neither is recorded or undone, as
   neither reaches any agent. History calls carry `own`, the calling session's own call ids; the host knows which

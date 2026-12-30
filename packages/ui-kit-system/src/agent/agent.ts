@@ -751,7 +751,10 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     if (text.length) {
       out.text = text
     }
-    const confirm = confirmOf(ownParts(parts).map((part) => part.el))
+    const confirm = confirmOf(
+      ownParts(parts).map((part) => part.el),
+      [...actionsOf(entry, api), 'press'],
+    )
     if (confirm) {
       out.confirm = confirm
     }
@@ -1712,7 +1715,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     }
     const asked = new Set<string>()
     const ask = async (askedArgs: unknown[], targets: Element[], what: string) => {
-      const confirm = confirmOf(targets)
+      const confirm = confirmOf(targets, [action])
       const key = JSON.stringify([askedArgs, confirm])
       if (asked.has(key)) {
         return false

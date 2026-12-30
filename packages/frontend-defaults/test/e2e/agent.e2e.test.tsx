@@ -322,29 +322,29 @@ describe('the chat agent hears what changed and what it ran', () => {
     await engine.reply(
       TestLLM.toolCall('c4', 'execute_typescript', {
         typescriptCode:
-          "return await external_agent_act({steps: [{ref: 'Message the conciv agent', action: 'setValue', args: ['Ship the crates']}, {ref: 'Send message', action: 'press'}]})",
+          "return await external_agent_act({steps: [{ref: 'Message the conciv agent', action: 'submit'}, {ref: 'Ship the release', action: 'press'}]})",
       }),
     )
-    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Type it for me')
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Send it for me')
     await userEvent.keyboard('{Enter}')
-    const typing = await screen.findByRole('group', {name: 'Permission request'})
-    expect(typing).toMatchTextContent('Sends this message as you')
+    const sendingAsk = await screen.findByRole('group', {name: 'Permission request'})
+    expect(sendingAsk).toMatchTextContent('Sends this message as you')
     await userEvent.click(screen.getByRole('button', {name: 'Stop generating'}))
     await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
-    const askedTwice = (await engine.requests()).length
-    await engine.reply(TestLLM.text('Nothing typed'))
+    const beforeTelling = (await engine.requests()).length
+    await engine.reply(TestLLM.text('Nothing sent'))
     await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'And now?')
     await userEvent.keyboard('{Enter}')
-    expect(await screen.findByText('Nothing typed')).toBeVisible()
-    const aboutTyping = (await engine.requests())[askedTwice]?.system.join('\n')
-    expect(aboutTyping).toMatch(/agent_act: .*setValue on \w+ didn't run: the call that asked for it/)
-    expect(aboutTyping).toContain('ask them to make the change themselves')
-    expect(aboutTyping).not.toContain('Send it again')
+    expect(await screen.findByText('Nothing sent')).toBeVisible()
+    const aboutSending = (await engine.requests())[beforeTelling]?.system.join('\n')
+    expect(aboutSending).toMatch(/agent_act: .*submit on \w+ didn't run: the call that asked for it/)
+    expect(aboutSending).toContain('ask them to make the change themselves')
+    expect(aboutSending).not.toContain('Send it again')
   })
 })
 
 describe('the agent writes in the composer', () => {
-  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the composer cannot send fails, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits; an agent-sent first message titles a fresh session; a submit whose send fails after it started fails its step', async ({
+  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; typing in the composer asks nobody while its submit asks the person, a no to its submit comes back, a submit the composer cannot send fails, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits; an agent-sent first message titles a fresh session; a submit whose send fails after it started fails its step', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
@@ -385,11 +385,9 @@ describe('the agent writes in the composer', () => {
           {ref: 'Ship the release', action: 'press'},
         ],
       })
-    const shelveAsk = await screen.findByRole('group', {name: 'Permission request'})
-    await userEvent.click(within(shelveAsk).getByRole('button', {name: 'Allow once'}))
-    await expect.element(shelveAsk).not.toBeInTheDocument()
     const shipAsk = await screen.findByRole('group', {name: 'Permission request'})
     expect(shipAsk).toMatchTextContent(shipSentence)
+    expect(screen.getAllByRole('group', {name: 'Permission request'})).toHaveLength(1)
     await userEvent.click(page.getByRole('textbox', {name: 'Message the conciv agent'}).last())
     await userEvent.keyboard('{Enter}')
     await userEvent.click(within(shipAsk).getByRole('button', {name: 'Deny'}))
@@ -419,12 +417,9 @@ describe('the agent writes in the composer', () => {
         {ref: 'Message the conciv agent', action: 'submit'},
       ],
     })
-    const typeAsk = await screen.findByRole('group', {name: 'Permission request'})
-    expect(typeAsk).toMatchTextContent(sendSentence)
-    await userEvent.click(within(typeAsk).getByRole('button', {name: 'Allow once'}))
-    await expect.element(typeAsk).not.toBeInTheDocument()
     const sendAsk = await screen.findByRole('group', {name: 'Permission request'})
     expect(sendAsk).toMatchTextContent(sendSentence)
+    expect(screen.getAllByRole('group', {name: 'Permission request'})).toHaveLength(1)
     await userEvent.click(within(sendAsk).getByRole('button', {name: 'Deny'}))
     expect(await sending).toEqual(
       expect.objectContaining({
@@ -471,9 +466,6 @@ describe('the agent writes in the composer', () => {
         {ref: 'Message the conciv agent', action: 'submit'},
       ],
     })
-    const typeFirstAsk = await screen.findByRole('group', {name: 'Permission request'})
-    await userEvent.click(within(typeFirstAsk).getByRole('button', {name: 'Allow once'}))
-    await expect.element(typeFirstAsk).not.toBeInTheDocument()
     await userEvent.click(
       await within(await screen.findByRole('group', {name: 'Permission request'})).findByRole('button', {
         name: 'Allow once',
@@ -491,9 +483,6 @@ describe('the agent writes in the composer', () => {
         {ref: 'Message the conciv agent', action: 'submit'},
       ],
     })
-    const countAsk = await screen.findByRole('group', {name: 'Permission request'})
-    await userEvent.click(within(countAsk).getByRole('button', {name: 'Allow once'}))
-    await expect.element(countAsk).not.toBeInTheDocument()
     await userEvent.click(
       await within(await screen.findByRole('group', {name: 'Permission request'})).findByRole('button', {
         name: 'Allow once',
