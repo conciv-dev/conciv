@@ -9,7 +9,7 @@ const CLASS_ATTRIBUTE = 'className'
 
 const NODE_PREFIX = 'node-'
 
-const NODE_ID = /^\d+[:_-]\d+$/u
+const NODE_ID = /^[IT]?\d+[:_-]\d+(?:;\d+[:_-]\d+)*$/u
 
 type Branch = string | null
 

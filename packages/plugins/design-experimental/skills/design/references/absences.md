@@ -343,6 +343,17 @@ const got = await external_design_get({
   style the design names is written out (`These styles are contained in the design: Extra/4xl: Font(…)`).
 - A single `get_metadata` answer is enough for a structure-only read. Add the answers named by
   `instead.calls` to that metadata when retrying.
+- **One `get_metadata` answer per frame is not the whole design.** That call renders a component instance
+  as a self-closing leaf and names none of its parts; asked with the instance's own id it answers them,
+  and those parts are themselves instances. Call it again for every self-closing `<instance>` and
+  `<symbol>`, round after round until none is left, and hand every answer back in `document` together
+  with the frame's. Each answer is grafted under the node it states, wherever it sits in the array, and an
+  answer whose node another answer already holds is no design of its own. A node Figma drew hidden is
+  dropped as it always was, so an instance whose parts are all hidden expands to nothing and is correct.
+  What is still self-closing after the grafting is reported as one `unread` entry with `children` in
+  `facts`, `how: 'unspoken'` and every such id in `nodes`; it carries no `instead`, because one `instead`
+  names one node and this names as many as the frame holds. The call to make is `get_metadata`, once per
+  id in `nodes`, and the answers go back in `document` beside the ones already there.
 - **`get_metadata` is not optional.** A design states where every node is laid out and only that call carries
   it, so answers handed back without it are refused by naming the call that would complete them. A payload
   of a code answer alone cannot make a design, however complete that answer is.

@@ -38,6 +38,16 @@ Pass all three answers verbatim, including prose, as `document` on every `extern
 `external_design_check` and `external_design_query` with `from: 'stated'`. The pairing does not store
 the answers. Use `document: null` when you have no answers to supply.
 
+**Then expand every instance.** `get_metadata` renders a component instance as a self-closing leaf
+(`<instance id="2682:18474" name="Buttons" … />`) and names none of its parts, and the same call asked
+with that instance's own id answers them. Call `get_metadata` again for every self-closing `<instance>`
+and `<symbol>` in the answer, and again for every self-closing one in those answers, until none is left:
+the parts are themselves instances. Hand every answer back in `document` beside the frame's own — the
+reader grafts each one under the node it states, so order does not matter and nothing is handed in
+twice. A frame read without this states a button, an icon or a repeated card as one childless node, and
+the page element that draws it then competes against a `<path>` inside it. `unread` names what is still
+self-closing: an entry with `children` in `facts` lists those ids in `nodes`.
+
 Every design tool is a Code Mode capability, so you call it as an `external_design_*` function inside a
 Code Mode program and never as a tool of its own. There is no `design_get` to call.
 
