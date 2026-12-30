@@ -39,3 +39,12 @@ predicates still read a surface's focus as the host page's: an armed trap pulled
 menu on the first Tab, and the keyboard could not reach the menu's own items. The shadow root is now
 the layer there, and the trap keeps its host element, so focus inside a surface is the panel's own in
 every host kind.
+
+The panel is not the only trap the widget arms. A plugin's page overlay has its own, and nothing told
+it about the layer either, so a plugin's floating surface lost the focus the widget used to give it:
+the field a plugin marks `autofocus` was found by scanning the trap's own box, and a layered surface
+is no longer in that box, so a comment popover opened with nothing focused and the user had to click
+before typing; a surface that did focus its own field had that focus pulled straight back to the pin
+that opened it, because the trap read the layer as somewhere else on the page. The plugin overlay's
+trap now counts the layer as its own in both senses — it looks there for the field to focus first, and
+it leaves focus alone once a surface holds it.
