@@ -14,6 +14,7 @@ import { Route as AboutUsRouteImport } from './routes/about-us'
 import { Route as BlogRouteImport } from './routes/blog'
 import { Route as NewsletterRouteImport } from './routes/newsletter'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as RegisterRouteImport } from './routes/register'
 import { Route as TeamRouteImport } from './routes/team'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,11 @@ const PricingRoute = PricingRouteImport.update({
   path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TeamRoute = TeamRouteImport.update({
   id: '/team',
   path: '/team',
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/blog': typeof BlogRoute
   '/newsletter': typeof NewsletterRoute
   '/pricing': typeof PricingRoute
+  '/register': typeof RegisterRoute
   '/team': typeof TeamRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/blog': typeof BlogRoute
   '/newsletter': typeof NewsletterRoute
   '/pricing': typeof PricingRoute
+  '/register': typeof RegisterRoute
   '/team': typeof TeamRoute
 }
 export interface FileRoutesById {
@@ -70,13 +78,28 @@ export interface FileRoutesById {
   '/blog': typeof BlogRoute
   '/newsletter': typeof NewsletterRoute
   '/pricing': typeof PricingRoute
+  '/register': typeof RegisterRoute
   '/team': typeof TeamRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about-us' | '/blog' | '/newsletter' | '/pricing' | '/team'
+  fullPaths:
+    | '/'
+    | '/about-us'
+    | '/blog'
+    | '/newsletter'
+    | '/pricing'
+    | '/register'
+    | '/team'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about-us' | '/blog' | '/newsletter' | '/pricing' | '/team'
+  to:
+    | '/'
+    | '/about-us'
+    | '/blog'
+    | '/newsletter'
+    | '/pricing'
+    | '/register'
+    | '/team'
   id:
     | '__root__'
     | '/'
@@ -84,6 +107,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/newsletter'
     | '/pricing'
+    | '/register'
     | '/team'
   fileRoutesById: FileRoutesById
 }
@@ -93,6 +117,7 @@ export interface RootRouteChildren {
   BlogRoute: typeof BlogRoute
   NewsletterRoute: typeof NewsletterRoute
   PricingRoute: typeof PricingRoute
+  RegisterRoute: typeof RegisterRoute
   TeamRoute: typeof TeamRoute
 }
 
@@ -133,6 +158,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/team': {
       id: '/team'
       path: '/team'
@@ -149,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogRoute: BlogRoute,
   NewsletterRoute: NewsletterRoute,
   PricingRoute: PricingRoute,
+  RegisterRoute: RegisterRoute,
   TeamRoute: TeamRoute,
 }
 export const routeTree = rootRouteImport
