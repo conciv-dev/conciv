@@ -146,7 +146,7 @@ describe('an agent reaches the page it names', () => {
         .tool('agent_act')
         .call({tabId: ownTabId, steps: [{ref: 'conciv launcher', action: 'float'}]}),
     ).toEqual(expect.objectContaining({ok: true}))
-    expect(await screen.findByRole('button', {name: /^Open conciv chat/})).toBeVisible()
+    await expect.element(page.getByRole('button', {name: /^Open conciv chat/})).toBeVisible()
     expect(screen.queryByRole('button', {name: /^Show conciv launcher/})).not.toBeInTheDocument()
 
     expect(
@@ -214,7 +214,7 @@ describe('the chat agent hears what changed and what it ran', () => {
     )
     await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'What did I change?')
     await userEvent.keyboard('{Enter}')
-    expect(await screen.findByText('Noted')).toBeVisible()
+    await expect.element(page.getByText('Noted')).toBeVisible()
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
     const requests = await engine.requests()
 
@@ -232,7 +232,7 @@ describe('the chat agent hears what changed and what it ran', () => {
       TestLLM.text('Crate found'),
     )
     await engine.session.send('Find the crate')
-    expect(await screen.findByText('Crate found')).toBeVisible()
+    await expect.element(page.getByText('Crate found')).toBeVisible()
     const crateHeard = (await engine.requests())
       .slice(2)
       .flatMap((request) => request.system)
@@ -269,7 +269,7 @@ describe('the chat agent hears what changed and what it ran', () => {
       TestLLM.text('Shelf found'),
     )
     await engine.session.send('Find the shelf')
-    expect(await screen.findByText('Shelf found')).toBeVisible()
+    await expect.element(page.getByText('Shelf found')).toBeVisible()
     expect(await sessionOptions()).toEqual(before)
     const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     await host.sessions.rename({sessionId: engine.session.id, title: 'Shelf audit'})
@@ -287,7 +287,7 @@ describe('the chat agent hears what changed and what it ran', () => {
     expect(await engine.session.tool('agent_act').call({tabId, steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
       expect.objectContaining({ok: true}),
     )
-    expect(await screen.findByRole('dialog', {name: 'Session options'})).toBeVisible()
+    await expect.element(page.getByRole('dialog', {name: 'Session options'})).toBeVisible()
     await userEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('dialog', {name: 'Session options'})).not.toBeInTheDocument()
 
@@ -309,7 +309,7 @@ describe('the chat agent hears what changed and what it ran', () => {
     await engine.reply(TestLLM.text('Told'))
     await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'What happened?')
     await userEvent.keyboard('{Enter}')
-    expect(await screen.findByText('Told')).toBeVisible()
+    await expect.element(page.getByText('Told')).toBeVisible()
     const told = (await engine.requests())[sent]?.system.join('\n')
     expect(told).toContain('A widget call was stopped before it finished.')
     expect(told).toMatch(/agent_act: .*press on \w+ didn't run: the call that asked for it/)
@@ -335,7 +335,7 @@ describe('the chat agent hears what changed and what it ran', () => {
     await engine.reply(TestLLM.text('Nothing sent'))
     await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'And now?')
     await userEvent.keyboard('{Enter}')
-    expect(await screen.findByText('Nothing sent')).toBeVisible()
+    await expect.element(page.getByText('Nothing sent')).toBeVisible()
     const aboutSending = (await engine.requests())[beforeTelling]?.system.join('\n')
     expect(aboutSending).toMatch(/agent_act: .*submit on \w+ didn't run: the call that asked for it/)
     expect(aboutSending).toContain('ask them to make the change themselves')
@@ -449,7 +449,7 @@ describe('the agent writes in the composer', () => {
     await expect.element(page.getByRole('tooltip', {name: 'More message actions'})).toBeVisible()
     await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Thanks')
     await userEvent.keyboard('{Enter}')
-    expect(await screen.findByText('Welcome')).toBeVisible()
+    await expect.element(page.getByText('Welcome')).toBeVisible()
     expect(screen.getAllByRole('article', {name: /^Sent by the agent/})).toHaveLength(1)
     const ownSent = screen.getByRole('article', {name: 'You: Thanks'})
     expect(within(ownSent).queryByText('Sent by the agent')).not.toBeInTheDocument()
@@ -472,7 +472,7 @@ describe('the agent writes in the composer', () => {
       }),
     )
     expect(await firstSend).toEqual(expect.objectContaining({ok: true}))
-    expect(await screen.findByText('Auditing')).toBeVisible()
+    await expect.element(page.getByText('Auditing')).toBeVisible()
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Audit the shelf'})).toBeVisible()
 
     await engine.reply(TestLLM.failAfter(new Error('The model is unavailable')))
@@ -557,7 +557,7 @@ describe('the agent moves to another session on the same widget', () => {
         ],
       }),
     ).toEqual(expect.objectContaining({ok: true}))
-    expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
+    await expect.element(page.getByRole('tab', {name: 'General', selected: true})).toBeVisible()
     expect(await unwatched.tool('agent_snapshot').call({tabId})).toEqual(
       expect.arrayContaining([
         expect.objectContaining({component: 'switch', label: 'Open on page load'}),

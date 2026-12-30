@@ -1,6 +1,5 @@
 ---
 '@conciv/ui-kit-system': patch
-'@conciv/app': patch
 ---
 
 A confirm region can name the steps it covers, and typing in conciv's own composer no longer needs a person.

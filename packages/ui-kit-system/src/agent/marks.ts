@@ -13,22 +13,11 @@ function covers(region: Element, actions: readonly string[] | undefined) {
   return !named.length || named.some((action) => actions.includes(action))
 }
 
-function confirmingRegion(start: Node, actions: readonly string[] | undefined): Element | null {
-  const region = composedClosest<Element>(start, '[data-agent-confirm]')
-  if (!region) {
-    return null
-  }
-  if (covers(region, actions)) {
-    return region
-  }
-  const above = region.parentNode
-  return above ? confirmingRegion(above, actions) : null
-}
-
 function confirmOf(elements: Element[], actions?: readonly string[]) {
   const texts = new Set<string>()
   for (const el of elements) {
-    const text = confirmingRegion(el, actions)?.getAttribute('data-agent-confirm')
+    const region = composedClosest<Element>(el, '[data-agent-confirm]', (found) => covers(found, actions))
+    const text = region?.getAttribute('data-agent-confirm')
     if (text != null) {
       texts.add(text.trim().slice(0, 200) || 'This needs a person.')
     }

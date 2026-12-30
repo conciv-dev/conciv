@@ -126,6 +126,29 @@ export async function pick(label: string, name = 'Region') {
   await userEvent.click(page.getByRole('option', {name: label}))
 }
 
+export function mountThroughSlot({around, ui}: {around: string; ui: () => JSX.Element}) {
+  const registry = createRegistry()
+  const {agent} = createAgent({registry})
+  const host = document.createElement('div')
+  document.body.append(host)
+  const shadow = host.attachShadow({mode: 'open'})
+  const wrapping = document.createElement('div')
+  wrapping.setAttribute('data-agent-confirm', around)
+  wrapping.append(document.createElement('slot'))
+  shadow.append(wrapping)
+  const container = document.createElement('div')
+  host.append(container)
+  const {unmount} = render(() => <AgentRegistryProvider registry={registry}>{ui()}</AgentRegistryProvider>, {container})
+  return {
+    agent,
+    unmount: () => {
+      unmount()
+      agent.destroy()
+      host.remove()
+    },
+  }
+}
+
 export function mountWithAgent(ui: () => JSX.Element) {
   const registry = createRegistry()
   const {agent, guarded} = createAgent({registry})
