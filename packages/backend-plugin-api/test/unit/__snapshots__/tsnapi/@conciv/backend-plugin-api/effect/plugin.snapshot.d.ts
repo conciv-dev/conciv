@@ -59,6 +59,7 @@ export declare function define<R = Scope.Scope, E extends Error = never>(_: Plug
 export { BundlerCode }
 export { BundlerDomain }
 export { BundlerEditor }
+export { BundlerHookOptions }
 export { BundlerHooks }
 export { IntegrationMethodRegistration }
 export { LogsDomain }

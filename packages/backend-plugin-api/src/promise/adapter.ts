@@ -426,7 +426,8 @@ export function fromPromise(plugin: Plugin.Plugin) {
               register(
                 host.bundler.transform((editor) =>
                   callback({
-                    add: (hooks) => editor.add(adaptBundler(decodePromiseBundlerPart(hooks, plugin.id))),
+                    add: (hooks, options) =>
+                      editor.add(adaptBundler(decodePromiseBundlerPart(hooks, plugin.id)), options),
                   }),
                 ),
               ),

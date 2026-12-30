@@ -175,6 +175,7 @@ export type Engine = {
       ...input: Parameters<PluginBundlerHooks[Hook]>
     ) => Promise<Effect.Success<ReturnType<PluginBundlerHooks[Hook]>>>
   } & {changes: (listener: () => void) => void}
+  installs: () => Promise<ReadonlyArray<{readonly plugin: string; readonly source: string}>>
   cfg: ResolvedConcivConfig
   logs: EngineLogs
 } & EngineRouterBrand
@@ -534,6 +535,7 @@ const startEngine = Effect.fn('core.server.startEngine')(function* (engine: Engi
         load: (id: string) => runBundlerHook(made, (plugins) => plugins.load(id)),
         changes: (listener: () => void) => watchBundlerChanges(made, listener),
       },
+      installs: () => runBundlerHook(made, (plugins) => plugins.installs()),
       stop: () => earlyRuntime.startOutsideUnits(stopping),
     },
     readEngineRouter(made),

@@ -269,11 +269,7 @@ describe.concurrent('the vite dev server', () => {
       column: (authored[jsx] ?? '').indexOf('>'),
     })
   })
-  test("a dependency of the project that a plugin's bundler part claims is inlined in every server environment, served from the plugin in a server render, and pre-bundled by the client's optimizer", async ({
-    project,
-    serve,
-    expect,
-  }) => {
+  test("a plugin's dependency is inlined for SSR and pre-bundled for the client", async ({project, serve, expect}) => {
     const root = realpathSync(project('app'))
     writeFileSync(join(root, 'package.json'), JSON.stringify({name: 'app', dependencies: {'stamped-package': '1.0.0'}}))
     const dependency = join(root, 'node_modules', 'stamped-package')

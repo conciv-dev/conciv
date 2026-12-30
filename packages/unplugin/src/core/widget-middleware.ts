@@ -2,6 +2,26 @@ import {WIDGET_DOCK_ROUTE, WIDGET_ROUTE} from './widget-module.js'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {IncomingMessage, OutgoingHttpHeader, ServerResponse} from 'node:http'
 
+export type Installs = ReadonlyArray<{readonly plugin: string; readonly source: string}>
+
+export const INSTALL_PREFIX = '/@conciv/plugin-install/'
+
+export function installId(plugin: string): string {
+  return `${INSTALL_PREFIX}${encodeURIComponent(plugin)}.js`
+}
+
+export function guarded(plugin: string, source: string): string {
+  return `const conciv = (globalThis.__concivInstalls ??= [])
+try {
+${source}
+  conciv.push({plugin: ${JSON.stringify(plugin)}, ok: true})
+} catch (cause) {
+  conciv.push({plugin: ${JSON.stringify(plugin)}, ok: false, message: String(cause && cause.message ? cause.message : cause)})
+  console.error(${JSON.stringify(`conciv: the install of plugin ${plugin} failed`)}, cause)
+}
+`
+}
+
 export type Middleware = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void
 
 function escapeAttr(value: string): string {
@@ -10,8 +30,16 @@ function escapeAttr(value: string): string {
 
 export type HtmlTag = {tag: string; attrs: Record<string, string | boolean>; injectTo: 'head'}
 
-export function htmlTags(corePort: number, opts: {widget?: ConcivSettingsInit | false; entry: string}): HtmlTag[] {
+export function htmlTags(
+  corePort: number,
+  opts: {widget?: ConcivSettingsInit | false; entry: string; installs?: Installs},
+): HtmlTag[] {
   const base: HtmlTag[] = [
+    ...(opts.installs ?? []).map((plugin): HtmlTag => ({
+      tag: 'script',
+      attrs: {type: 'module', src: installId(plugin)},
+      injectTo: 'head',
+    })),
     {tag: 'meta', attrs: {name: 'conciv-api-base', content: `http://127.0.0.1:${corePort}`}, injectTo: 'head'},
   ]
   if (opts.widget === false) return base
@@ -29,13 +57,22 @@ function metaPresent(name: string): (html: string) => boolean {
   return (html) => marker.test(html)
 }
 
-function widgetTags(apiBase: string, widgetConfig?: ConcivSettingsInit | false): WidgetTag[] {
+function widgetTags(
+  apiBase: string,
+  installs: readonly string[],
+  widgetConfig?: ConcivSettingsInit | false,
+): WidgetTag[] {
+  const tags: WidgetTag[] = installs.map(({plugin}) => ({
+    present: (html: string) => html.includes(installId(plugin)),
+    html: `<script type="module" src="${escapeAttr(installId(plugin))}"></script>`,
+  }))
   const base = {
     present: metaPresent('conciv-api-base'),
     html: `<meta name="conciv-api-base" content="${escapeAttr(apiBase)}">`,
   }
-  if (widgetConfig === false) return [base]
+  if (widgetConfig === false) return [...tags, base]
   return [
+    ...tags,
     base,
     {
       present: metaPresent('conciv-widget'),
@@ -104,9 +141,21 @@ function trailingCallback(args: ReadonlyArray<unknown>): (() => void) | undefine
 
 const NESTED_FETCH_DESTS = ['iframe', 'frame', 'embed', 'object']
 
-export function makeWidgetInject(apiBase: string, widgetConfig?: ConcivSettingsInit | false): Middleware {
-  const tags = widgetTags(apiBase, widgetConfig)
+export function makeWidgetInject(
+  apiBase: string,
+  widgetConfig: ConcivSettingsInit | false | undefined,
+  installs: Installs,
+): Middleware {
+  const tags = widgetTags(apiBase, installs, widgetConfig)
   return (req, res, next) => {
+    const route = req.url?.split('?')[0] ?? ''
+    if (route.startsWith(INSTALL_PREFIX)) {
+      const plugin = decodeURIComponent(route.slice(INSTALL_PREFIX.length).replace(/\.js$/u, ''))
+      const found = installs.find((install) => install.plugin === plugin)
+      res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+      res.end(found === undefined ? '' : guarded(plugin, found.source))
+      return
+    }
     const fetchDest = req.headers['sec-fetch-dest']
     if (typeof fetchDest === 'string' && NESTED_FETCH_DESTS.includes(fetchDest)) return next()
 

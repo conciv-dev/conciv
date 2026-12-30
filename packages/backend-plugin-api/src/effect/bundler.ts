@@ -25,8 +25,14 @@ export interface BundlerHooks {
   readonly load?: (id: string) => Effect.Effect<BundlerCode, unknown>
 }
 
+export const INSTALL = 'conciv:install'
+
+export interface BundlerHookOptions {
+  readonly enforce?: 'pre' | 'post'
+}
+
 export interface BundlerEditor {
-  add(hooks: BundlerHooks): void
+  add(hooks: BundlerHooks, options?: BundlerHookOptions): void
 }
 
 export type BundlerConfig = ReturnType<Bundler.BundlerBridge['config']>

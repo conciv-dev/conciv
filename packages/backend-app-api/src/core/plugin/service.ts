@@ -14,6 +14,7 @@ export interface Interface {
   readonly transform: (code: string, id: string) => Effect.Effect<TransformedCode | null, EvlogError>
   readonly resolveId: (id: string, importer: string | undefined) => Effect.Effect<string | null, EvlogError>
   readonly load: (id: string) => Effect.Effect<TransformedCode | null, EvlogError>
+  readonly installs: () => Effect.Effect<ReadonlyArray<{readonly plugin: string; readonly source: string}>, EvlogError>
   readonly bundlerChanges: Stream.Stream<void>
   readonly experimental: (id: Plugin.Id) => Effect.Effect<Plugin.ExperimentalBundle | undefined, Plugin.ChunkNotFound>
   readonly experimentalChunk: (
@@ -27,10 +28,10 @@ export interface Interface {
 
 export type TransformedCode = Exclude<BundlerCode, string | null | undefined>
 
-export type BundlerRegistration = {readonly plugin: string; readonly hooks: BundlerHooks}
+export type BundlerRegistration = {readonly plugin: string; readonly hooks: BundlerHooks; readonly order: number}
 
 export interface BundlerRegistry {
-  add(hooks: BundlerHooks, plugin: string): void
+  add(registration: BundlerRegistration): void
 }
 
 export type BundlerHook = 'transform' | 'resolveId' | 'load'
