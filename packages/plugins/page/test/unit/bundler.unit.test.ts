@@ -1,11 +1,12 @@
 import {Effect} from 'effect'
-import {pageHooks} from '../../src/bundler.js'
+import {makePageHooks} from '../../src/bundler.js'
 import {assert, describe, expect, it} from 'vitest'
 
 describe('the page plugin in a host script', () => {
   it('imports the bippy install once after the prologue and serves it as a virtual module', () =>
     Effect.runPromise(
       Effect.gen(function* () {
+        const pageHooks = makePageHooks(() => Effect.succeed('/src'))
         const id = '/src/main.tsx'
         const body = 'import "./app.js"'
         const directives = `'use client'; "use strict"`
@@ -33,6 +34,7 @@ describe('the page plugin in a host script', () => {
           '/node_modules/app/index.js',
           '/src/app.ts?raw',
           'virtual:app.js',
+          '/outside-the-app/main.tsx',
         ]) {
           expect(yield* pageHooks.transform(code, skipped)).toBeNull()
         }

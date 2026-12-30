@@ -5,7 +5,7 @@ import {PageConnection} from './connection.js'
 import {Effect, FileSystem, Path} from 'effect'
 import {makeSymbolicator} from './symbolicate.js'
 import {addPictures, makeGrabStore} from './grabs.js'
-import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 
 export default Plugin.define({
   id: 'conciv.page',
@@ -18,8 +18,12 @@ export default Plugin.define({
       if (config?.plugins.includes('conciv:plugins')) {
         const appRoot = yield* Effect.cached(
           ctx.bundler.config().pipe(
-            Effect.map((served) => served.root),
-            Effect.catchAll(() => Effect.succeed(null)),
+            Effect.map((served): string | null => served.root),
+            Effect.catchCause((cause) =>
+              Log.warn('No dev server said where the app root is, so the page bridge is not installed.', {cause}).pipe(
+                Effect.as(null),
+              ),
+            ),
           ),
         )
         yield* ctx.bundler.transform((editor) =>

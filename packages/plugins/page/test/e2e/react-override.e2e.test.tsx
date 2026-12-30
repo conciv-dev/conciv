@@ -20,7 +20,9 @@ describe('a prop override on a React page', () => {
       onPostCommitFiberRoot: () => {},
       onCommitFiberUnmount: () => {},
     })
-    onTestFinished(() => Reflect.deleteProperty(globalThis, '__REACT_DEVTOOLS_GLOBAL_HOOK__'))
+    onTestFinished(() => {
+      Reflect.deleteProperty(globalThis, '__REACT_DEVTOOLS_GLOBAL_HOOK__')
+    })
 
     const hook = Reflect.get(globalThis, '__REACT_DEVTOOLS_GLOBAL_HOOK__') as {inject: (r: unknown) => number}
     hook.inject({version: '', bundleType: 0})
