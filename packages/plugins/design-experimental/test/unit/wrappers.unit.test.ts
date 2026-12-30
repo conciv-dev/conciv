@@ -152,5 +152,20 @@ describe('what an inserted wrapper costs', () => {
     expect(readWrapperStanding(first)).toEqual({state: 'matched', edge: wrappers[0], runs: 1})
     expect(readWrapperStanding(again)).toEqual({state: 'matched', edge: wrappers[0], runs: 2})
     expect(explainedWrappers({kind: 'fom-dom', edges: paired, above: new Map(), nesting: oneLevel})).toEqual([])
+
+    const carried = keepExplained({mapping: first, wrappers, explained: first})
+
+    expect(
+      carried.standings.filter((entry) => entry.at.kind === 'dom-dom'),
+      'a mapping that already stands where this wrapper stands keeps one standing there, because the store keeps one row per standing and refuses two',
+    ).toHaveLength(wrappers.length)
+    expect(carried.edges, 'and holds the wrapper edge once beside the pairs it was read from').toHaveLength(
+      paired.length + wrappers.length,
+    )
+    expect(readWrapperStanding(carried), 'with the run it has now been explained in').toEqual({
+      state: 'matched',
+      edge: wrappers[0],
+      runs: 2,
+    })
   })
 })

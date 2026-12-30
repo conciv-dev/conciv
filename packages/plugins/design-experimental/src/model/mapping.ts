@@ -158,11 +158,11 @@ export const edgeStanding = (edge: Edge): StandingAt => ({kind: edge.kind, left:
 const NOTHING_CULLED: readonly Culled[] = []
 
 export const reviveMapping = (stored: StoredMapping): Mapping => {
-  const held = new Map(stored.standings.map((entry) => [standsAt(entry.at), entry.standing]))
+  const held = new Map(stored.standings.map((entry) => [standsAt(entry.at), entry]))
   return {
     edges: stored.edges,
-    standings: stored.standings,
-    at: (edge) => held.get(standsAt(edge)) ?? null,
+    standings: [...held.values()],
+    at: (edge) => held.get(standsAt(edge))?.standing ?? null,
     revision: stored.revision,
     fingerprints: stored.fingerprints,
     culled: NOTHING_CULLED,
