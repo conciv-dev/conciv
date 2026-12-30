@@ -269,11 +269,7 @@ describe.concurrent('the vite dev server', () => {
       column: (authored[jsx] ?? '').indexOf('>'),
     })
   })
-  test("Vite and middleware HTML both load the classic prelude with the widget off, and a plugin's dependency is inlined for SSR and pre-bundled for the client", async ({
-    project,
-    serve,
-    expect,
-  }) => {
+  test("a plugin's dependency is inlined for SSR and pre-bundled for the client", async ({project, serve, expect}) => {
     const root = realpathSync(project('app'))
     writeFileSync(join(root, 'package.json'), JSON.stringify({name: 'app', dependencies: {'stamped-package': '1.0.0'}}))
     const dependency = join(root, 'node_modules', 'stamped-package')
@@ -286,28 +282,10 @@ describe.concurrent('the vite dev server', () => {
     const entry = join(root, 'src', 'server.js')
     writeFileSync(entry, "export {virtualGreeting} from 'stamped-package'\n")
     const stamper = join(import.meta.dirname, '..', 'fixtures', 'plugins', 'stamper')
-    const html = '<html><head></head><body></body></html>'
-    mkdirSync(join(root, 'public'), {recursive: true})
-    writeFileSync(join(root, 'public', 'plain.html'), html)
     const server = await serve({
       root,
       plugins: [conciv({homeDir: join(root, 'home'), widget: false, plugins: [stamper]})],
     })
-
-    const [base] = server.resolvedUrls?.local ?? []
-    const route = '/@conciv/prelude.js'
-    const vite = await server.transformIndexHtml('/', html)
-    const middleware = await (await fetch(new URL('/plain.html', base))).text()
-    for (const page of [vite, middleware]) {
-      expect(page.split('</head>')[0]?.match(/<script[^>]*prelude\.js[^>]*><\/script>/gu)).toEqual([
-        `<script src="${route}"></script>`,
-      ])
-    }
-    const prelude = await fetch(new URL(route, base))
-    expect(prelude.headers.get('content-type')).toContain('javascript')
-    const source = await prelude.text()
-    expect(source).toContain('__REACT_DEVTOOLS_GLOBAL_HOOK__')
-    expect(Buffer.byteLength(source)).toBeLessThan(1024)
 
     expect(server.environments.ssr.config.resolve.noExternal).toContain('stamped-package')
     expect(server.environments.client.config.optimizeDeps.include).toContain('stamped-package')

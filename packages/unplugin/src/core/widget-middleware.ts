@@ -2,26 +2,6 @@ import {WIDGET_DOCK_ROUTE, WIDGET_ROUTE} from './widget-module.js'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {IncomingMessage, OutgoingHttpHeader, ServerResponse} from 'node:http'
 
-const PRELUDE_ROUTE = '/@conciv/prelude.js'
-const PRELUDE = `if (!window.__REACT_DEVTOOLS_GLOBAL_HOOK__) {
-  const renderers = new Map()
-  let nextId = 0
-  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
-    supportsFiber: true,
-    checkDCE() {},
-    renderers,
-    inject(renderer) {
-      const id = ++nextId
-      renderers.set(id, renderer)
-      return id
-    },
-    onCommitFiberRoot() {},
-    onCommitFiberUnmount() {},
-    onPostCommitFiberRoot() {},
-    onScheduleFiberRoot() {}
-  }
-}`
-
 export type Middleware = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void
 
 function escapeAttr(value: string): string {
@@ -32,7 +12,6 @@ export type HtmlTag = {tag: string; attrs: Record<string, string | boolean>; inj
 
 export function htmlTags(corePort: number, opts: {widget?: ConcivSettingsInit | false; entry: string}): HtmlTag[] {
   const base: HtmlTag[] = [
-    {tag: 'script', attrs: {src: PRELUDE_ROUTE}, injectTo: 'head'},
     {tag: 'meta', attrs: {name: 'conciv-api-base', content: `http://127.0.0.1:${corePort}`}, injectTo: 'head'},
   ]
   if (opts.widget === false) return base
@@ -50,18 +29,13 @@ function metaPresent(name: string): (html: string) => boolean {
   return (html) => marker.test(html)
 }
 
-function widgetTags(apiBase: string, preludeRoute: string, widgetConfig?: ConcivSettingsInit | false): WidgetTag[] {
+function widgetTags(apiBase: string, widgetConfig?: ConcivSettingsInit | false): WidgetTag[] {
   const base = {
     present: metaPresent('conciv-api-base'),
     html: `<meta name="conciv-api-base" content="${escapeAttr(apiBase)}">`,
   }
-  const prelude = {
-    present: (html: string) => html.includes(PRELUDE_ROUTE),
-    html: `<script src="${escapeAttr(preludeRoute)}"></script>`,
-  }
-  if (widgetConfig === false) return [prelude, base]
+  if (widgetConfig === false) return [base]
   return [
-    prelude,
     base,
     {
       present: metaPresent('conciv-widget'),
@@ -130,19 +104,9 @@ function trailingCallback(args: ReadonlyArray<unknown>): (() => void) | undefine
 
 const NESTED_FETCH_DESTS = ['iframe', 'frame', 'embed', 'object']
 
-export function makeWidgetInject(
-  apiBase: string,
-  widgetConfig: ConcivSettingsInit | false | undefined,
-  base: string,
-): Middleware {
-  const preludeRoute = `${base}${PRELUDE_ROUTE.slice(1)}`
-  const tags = widgetTags(apiBase, preludeRoute, widgetConfig)
+export function makeWidgetInject(apiBase: string, widgetConfig?: ConcivSettingsInit | false): Middleware {
+  const tags = widgetTags(apiBase, widgetConfig)
   return (req, res, next) => {
-    if (req.url?.split('?')[0] === preludeRoute) {
-      res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
-      res.end(PRELUDE)
-      return
-    }
     const fetchDest = req.headers['sec-fetch-dest']
     if (typeof fetchDest === 'string' && NESTED_FETCH_DESTS.includes(fetchDest)) return next()
 
