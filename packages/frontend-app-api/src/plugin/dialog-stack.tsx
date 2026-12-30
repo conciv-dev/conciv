@@ -143,7 +143,7 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
           if (closing()) return false
           const content = ref?.querySelector<HTMLElement>('[data-scope="dialog"][data-part="content"]')
 
-          if (!content || !content.ownerDocument.hasFocus()) return false
+          if (!content) return false
           const autofocus = content.querySelector<HTMLElement>('[autofocus]')
           const active = activeElementIn(root())
 
@@ -263,7 +263,7 @@ function captureFocus(root: Node): FocusReturn | undefined {
 function returnFocus(focus: FocusReturn | undefined, layer: HTMLElement | undefined, root: Node) {
   const active = activeElementIn(root)
 
-  if (!focus?.element.isConnected || !focus.element.ownerDocument.hasFocus()) return
+  if (!focus?.element.isConnected) return
 
   if (active && active !== document.body && !layer?.contains(active)) return
   focus.element.focus({preventScroll: true, focusVisible: focus.visible})

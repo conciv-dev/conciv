@@ -8,7 +8,6 @@ import {AddressNotFound} from '../shell/route-error.js'
 import {usePageHost} from '../app/page-host-provider.js'
 import {createHostReport} from '../shell/host-report.js'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
-import {refuseStolenFocus} from '../shell/focus-theft.js'
 import {createShellShortcuts} from '../shell/shortcuts.js'
 import {LiveSessionsProvider} from '../app/live-sessions.js'
 import {withShellBuiltins} from '../runtime/plugin/builtins.js'
@@ -75,7 +74,6 @@ function RootChrome() {
   const placement = usePlacement()
   createHostReport()
   createShellShortcuts()
-  refuseStolenFocus()
 
   return (
     <div
