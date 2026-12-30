@@ -6,7 +6,7 @@ const INSTALL_ID = '@conciv/page-install.js'
 const RESOLVED_INSTALL = `\0${INSTALL_ID}`
 const INSTALL = `import "${INSTALL_ID}";`
 
-const INSTALL_SOURCE = `const hook = window.__REACT_DEVTOOLS_GLOBAL_HOOK__
+const INSTALL_SOURCE = `const hook = typeof window === 'undefined' ? null : window.__REACT_DEVTOOLS_GLOBAL_HOOK__
 if (hook && hook.renderers && typeof hook.inject === 'function' && !hook.__concivKeepsRenderers) {
   const inject = hook.inject
   hook.__concivKeepsRenderers = true
