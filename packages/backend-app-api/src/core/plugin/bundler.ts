@@ -76,7 +76,12 @@ export const makeBundler = Effect.fnUntraced(function* (ready: Latch.Latch) {
         ),
       )
     })
-    return answered.filter((entry) => entry !== null)
+    const giving = answered.filter((entry) => entry !== null)
+    yield* Log.debug('the plugins that put a module in the page', {
+      plugins: giving.map((entry) => entry.plugin),
+      asked: answered.length,
+    })
+    return giving
   })
   return {
     register: bundler.transform,
