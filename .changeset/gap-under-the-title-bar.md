@@ -1,6 +1,5 @@
 ---
 '@conciv/ui-kit-chat': patch
-'@conciv/app': patch
 ---
 
 The thread keeps its own top padding under an overlaid title bar: the bar now contributes
