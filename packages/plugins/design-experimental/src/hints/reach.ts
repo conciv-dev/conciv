@@ -1,10 +1,10 @@
 import {z} from 'zod'
 import {TokenSchema} from './amount.js'
 import {RefSchema} from '../model/ref.js'
+import type {Box} from '../model/geometry.js'
 import {hasArea} from '../pairing/placement.js'
 import type {FomKind, FomNode} from '../model/nodes.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import type {Axis, Box, InsetSide} from '../model/geometry.js'
 
 const AXES = ['width', 'height'] as const
 
@@ -67,38 +67,11 @@ export const fixesTheAxis = (input: {
   return parent === null || node.box[axis.dim] <= parent.box[axis.dim] + lengthPx
 }
 
-const ALONG_THE_AXIS: Readonly<Record<Axis, SizeAxis>> = {row: 'width', column: 'height'}
-
-const ENDS_OF_THE_AXIS: Readonly<Record<SizeAxis, readonly InsetSide[]>> = {
-  width: ['left', 'right'],
-  height: ['top', 'bottom'],
-}
-
-const A_PARENT_THAT_LAYS_NOTHING_OUT_PADS_NOTHING = 0
-
-const A_SOLE_CHILD_IS_LEFT_EVERYTHING_THE_AXIS_HOLDS = 1
-
-export const fillsTheSameLength = (input: {
-  readonly node: FomNode
-  readonly parent: FomNode | null
+export const statesTheSameLength = (input: {
+  readonly node: {readonly box: Box}
+  readonly dom: {readonly box: Box}
   readonly axis: FixedAxis
-}): boolean => {
-  const {node, parent, axis} = input
-  if (parent === null) return false
-  const layout = parent.autoLayout
-  if (
-    layout !== null &&
-    ALONG_THE_AXIS[layout.axis] === axis.axis &&
-    parent.children.length > A_SOLE_CHILD_IS_LEFT_EVERYTHING_THE_AXIS_HOLDS
-  )
-    return false
-  const padding = layout?.padding ?? null
-  const pads = ENDS_OF_THE_AXIS[axis.axis].reduce(
-    (sum, side) => sum + (padding?.[side] ?? A_PARENT_THAT_LAYS_NOTHING_OUT_PADS_NOTHING),
-    A_PARENT_THAT_LAYS_NOTHING_OUT_PADS_NOTHING,
-  )
-  return Math.abs(node.box[axis.dim] - (parent.box[axis.dim] - pads)) <= lengthPx
-}
+}): boolean => Math.abs(input.node.box[input.axis.dim] - input.dom.box[input.axis.dim]) <= lengthPx
 
 const PADS_THE_AXIS: Readonly<Record<SizeAxis, readonly string[]>> = {
   width: ['padding-inline', 'padding-left'],
