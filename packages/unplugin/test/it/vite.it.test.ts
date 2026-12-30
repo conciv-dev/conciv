@@ -291,6 +291,33 @@ describe.concurrent('the vite dev server', () => {
     expect(server.environments.client.config.optimizeDeps.include).toContain('stamped-package')
     expect(await server.ssrLoadModule(entry)).toMatchObject({virtualGreeting: 'from the stamper'})
   })
+
+  test("a plugin's install is one module tag the page can fetch, under the base the dev server runs on", async ({
+    project,
+    serve,
+    expect,
+  }) => {
+    const root = realpathSync(project('app'))
+    const stamper = join(import.meta.dirname, '..', 'fixtures', 'plugins', 'stamper')
+    const server = await serve({
+      base: '/app/',
+      root,
+      plugins: [conciv({homeDir: join(root, 'home'), widget: false, plugins: [stamper]})],
+    })
+
+    const html = await server.transformIndexHtml('/', '<html><head></head><body></body></html>')
+    const tags = [...html.matchAll(/<script type="module" src="([^"]*plugin-install\/[^"]*)"><\/script>/gu)].map(
+      ([, src]) => src ?? '',
+    )
+    const asked = tags.find((src) => src.includes('stamper'))
+    expect(asked).toBeDefined()
+    expect(tags.every((src) => src.startsWith('/app/'))).toBe(true)
+
+    const [base] = server.resolvedUrls?.local ?? []
+    const served = await fetch(new URL(asked ?? '', base))
+    expect(served.headers.get('content-type')).toContain('javascript')
+    expect(await served.text()).toContain('__stamperInstalled')
+  })
   test.for([
     {name: 'a plain folder', folder: 'widget'},
     {name: 'a folder whose name holds parens and brackets', folder: 'widget (copy) [1]'},

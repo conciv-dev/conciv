@@ -7,7 +7,7 @@ import type {IncomingMessage, OutgoingHttpHeader, ServerResponse} from 'node:htt
 export type Installs = ReadonlyArray<{readonly plugin: string; readonly source: string}>
 
 const INSTALL_PREFIX = '/@conciv/plugin-install/'
-const REPORTER_ROUTE = `${INSTALL_PREFIX}reporter.js`
+const REPORTER_ROUTE = '/@conciv/plugin-install-reporter.js'
 
 function installRoute(plugin: string, source: string): string {
   const digest = createHash('sha256').update(`${plugin}\u0000${source}`).digest('base64url').slice(0, 16)
@@ -166,12 +166,13 @@ export function makeWidgetInject(
   return (req, res, next) => {
     const asked = req.url?.split(/[?#]/u)[0] ?? ''
     const route = underBase(asked, base)
+    if (route === REPORTER_ROUTE) {
+      res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+      res.end(REPORTER)
+      return
+    }
     if (route.startsWith(INSTALL_PREFIX)) {
       res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
-      if (route === REPORTER_ROUTE) {
-        res.end(REPORTER)
-        return
-      }
       const found = installs.find((install) => installRoute(install.plugin, install.source) === route)
       if (found === undefined) {
         log.warn({message: 'the page asked for an install no plugin answered', action: 'unplugin', route})
