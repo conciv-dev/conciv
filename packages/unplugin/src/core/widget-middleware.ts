@@ -29,7 +29,7 @@ function escapeAttr(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 }
 
-export type HtmlTag = {tag: string; attrs: Record<string, string | boolean>; injectTo: 'head'}
+export type HtmlTag = {tag: string; attrs: Record<string, string | boolean>; injectTo: 'head' | 'head-prepend'}
 
 export function htmlTags(
   corePort: number,
@@ -38,7 +38,13 @@ export function htmlTags(
   const base: HtmlTag[] = [
     ...((opts.installs ?? []).length === 0
       ? []
-      : [{tag: 'script', attrs: {type: 'module', src: REPORTER_ROUTE}, injectTo: 'head-prepend'} as HtmlTag]),
+      : [
+          {
+            tag: 'script',
+            attrs: {type: 'module', src: REPORTER_ROUTE},
+            injectTo: 'head-prepend',
+          } satisfies HtmlTag,
+        ]),
     ...(opts.installs ?? []).map(({plugin, source}): HtmlTag => ({
       tag: 'script',
       attrs: {type: 'module', src: installRoute(plugin, source)},
