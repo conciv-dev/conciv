@@ -92,10 +92,12 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   it belongs to: `accounted[].frame`, `unpaired[].frame`, `unread[].frame` and `declared[].frame` each
   name the file and node of the design that owes the row, so an element two designs both state appears
   once under each of them rather than once with no column to tell them apart. `overclaimed` names those
-  double claims directly, one row per page element or source opening several designs seat a node on,
-  and it resolves none of them — a page composed of a navbar document and a landing-page document is
-  described twice over on purpose. `served` is a list on the same terms, one entry per ref whatever the
-  number of refs, so a second design answered through a different door says so in its own entry.
+  double claims directly, one row per page element or source opening several designs seat a node on at a
+  width all of them govern, and it resolves none of them — a page composed of a navbar document and a
+  landing-page document is described twice over on purpose. The responsive frames of one section govern
+  no width in common, so a call that passes them in one array as the next point asks reads it empty.
+  `served` is a list on the same terms, one entry per ref whatever the number of refs, so a second design
+  answered through a different door says so in its own entry.
 - Pass every responsive frame in one array. A section is drawn once per device, the frames side by side
   on the same Figma page: a URL names one of them and `get_metadata` on their parent lists the rest by
   name. A frame is evidence only at the width it was drawn at, so one frame short is a band of widths
@@ -180,6 +182,12 @@ without a second `external_design_get` between them. What that costs and what it
   stored pairing standing, and a check answers through it at the revision from before your edit.
   `external_design_get({repair: true})` pairs the region again whatever the stored pairing says; call it
   after an edit that moved where things sit rather than what they are, then check the revision it wrote.
+- Those are its own paired nodes, so a pairing that paired **nothing** has none of them, and the page it
+  was settled against is the only thing left to compare: a pairing made before you built the region is
+  stale as soon as the page renders nodes that run never saw, and the first check after you build it
+  answers `repaired` with `moved: 'unseen'`. A pairing that did pair something and a page that merely grew
+  a node beside it is not stale — a page can gain a footer without making the pairing of its header
+  wrong — so that case is the `repair: true` call above and not a check.
 
 **Never delete rows from the store to force a fresh pairing.** `repair: true` is the one way to make a
 pairing again, and `reread: true` is the one way to drop the design the store held. One store file under
@@ -223,7 +231,9 @@ route it is on from `external_browser_tabs_list({})` and name that.
 ## A region that pairs to nothing
 
 The normal state of a page you have not built yet. Do not read this plugin's source: it adds no fact
-the answer does not already carry.
+the answer does not already carry. Build it and check: the pairing made here seated nothing, so the
+first `external_design_check` after you build the region answers `pairing.read: 'repaired'` with
+`moved: 'unseen'` and the pairing it made, rather than reading the empty one back.
 
 1. `accounted` is the inventory of what the page owes. It is read off the design alone, so it answers
    on an empty page. One row per design node that is an accounting unit or holds one, naming the

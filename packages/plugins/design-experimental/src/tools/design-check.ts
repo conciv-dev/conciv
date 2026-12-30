@@ -201,11 +201,15 @@ const DESIGN_MOVED =
 const CONTENT_MOVED =
   'content the pairing was settled against is no longer rendered anywhere in this reading, so it was not read back'
 
+const SEATED_NOTHING =
+  'the pairing the store holds seats no node of this design anywhere on this page, so there is no pair of it the page could have moved under, and the page now renders nodes the run that settled it never saw: it was settled against a page that did not hold them, which is what a pairing made before the region was built looks like'
+
 const MOVED_REASONS: Readonly<Record<Moved, string>> = {
   keys: KEYS_MOVED,
   page: PAGE_MOVED,
   design: DESIGN_MOVED,
   content: CONTENT_MOVED,
+  unseen: SEATED_NOTHING,
 }
 
 const PAIR_THE_PAGE = 'call design_get to pair the page as it stands now'
@@ -217,6 +221,7 @@ const MOVED_CALLS: Readonly<Record<Moved, string>> = {
   page: PAIR_THE_PAGE,
   design: PAIR_THE_DESIGN,
   content: PAIR_THE_PAGE,
+  unseen: PAIR_THE_PAGE,
 }
 
 const sayItWasNotReadBack = (moved: Moved): string => `${MOVED_REASONS[moved]}; ${MOVED_CALLS[moved]}`

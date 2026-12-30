@@ -500,24 +500,35 @@ appear under several designs. That is why `accounted`, `unpaired`, `unread` and 
 `frame` and cover every design the call read, rather than nesting under one of them or reporting the first.
 
 `overclaimed` is the one list about the designs rather than about the page. One row per page element or
-source opening that more than one design of this call seats a node on, naming the element in `at` and every
-claimant in `by`: its `frame`, the design node it seated there, and the `confidence` that pair was made at.
-Measured on `/features` with the Features and Team designs passed in one call, two source openings are
-claimed by both designs — `src/routes/features.tsx:36:7` and `src/components/ui/badge.tsx:35:5` — and
-before this field existed nothing in either answer could tell a reader it had happened.
+source opening that more than one design of this call seats a node on **at a width both of them govern**,
+naming the element in `at` and every claimant in `by`: its `frame`, the design node it seated there, and the
+`confidence` that pair was made at.
+Measured on `/features` with the Features and Team designs passed in one call, both drawn at 1440 and so both
+governing that width, two source openings are claimed by both designs — `src/routes/features.tsx:36:7` and
+`src/components/ui/badge.tsx:35:5` — and before this field existed nothing in either answer could tell a
+reader it had happened.
+
+The width is what tells a contest from a responsive pair. `SKILL.md` asks a caller to pass every frame of a
+section in one array, and those frames are one design drawn once per device: each governs the band from its
+own width up to the next frame's, so two of them govern no width in common, both seat on the same page, and
+neither claims anything the other does. That is one design read at two widths and not two designs claiming
+one element, so it is not in this list. Measured on `/blog` with the Blog section's `Device=Desktop` (1440)
+and `Device=Mobile` (375) frames passed in one call, as the skill asks: 38 elements are seated by both, and
+this list is empty, because at no width do both of them govern the page. Two designs drawn at one width, or
+at widths whose bands meet, are in it.
 
 It is not the `refusedWhy` value `contested`, which is one design node losing a candidate to another node
 of the same design inside one solve. This is several designs, each with a pairing of its own, landing on
-one element of one page.
+one element of one page at one width.
 
 The row names the double claim and resolves nothing. Two designs claiming one element is not in itself a fault:
 it is what a composed page looks like from the side of the documents. What would be a fault is an answer
 that picked one of them silently, which is what every field other than this one would have done. A check of
 one region still answers about one frame, so nothing here changes a verdict.
 
-An empty list says no element the designs of this call were paired against is claimed twice. It is not a
-statement about designs the call did not name: `overclaimed` reads the stored pairing of each design the call
-read, so a sibling design of the same route that this call did not pass is not in it.
+An empty list says no element the designs of this call were paired against is claimed twice at one width. It
+is not a statement about designs the call did not name: `overclaimed` reads the stored pairing of each design
+the call read, so a sibling design of the same route that this call did not pass is not in it.
 
 ## Field index for external_design_get
 
