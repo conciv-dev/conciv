@@ -127,6 +127,19 @@ export const rowById = Effect.fn('core.sessions.rowById')(function* (store: RowS
   return yield* sessionRecord(row)
 })
 
+export const liveSessionIds = Effect.fn('core.sessions.liveIds')(function* (store: RowStore) {
+  const rows = yield* store.db
+    .select({id: sessions.id})
+    .from(sessions)
+    .where(isNull(sessions.deletedAt))
+    .pipe(
+      Effect.mapError((cause) =>
+        engineErrors.SESSION_READ_FAILED({step: 'list the sessions that are not deleted', ...causeFrom(cause)}),
+      ),
+    )
+  return new Set(rows.map((row) => row.id))
+})
+
 export const rowByNativeRef = Effect.fn('core.sessions.rowByNativeRef')(function* (
   store: RowStore,
   ref: NativeSessionRef,

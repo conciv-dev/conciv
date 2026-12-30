@@ -8,6 +8,7 @@ import {causeFrom, engineErrors} from '@conciv/errors'
 import type {SessionSearch} from './session-search.js'
 import * as Job from '@conciv/backend-app-api/core/job'
 import type {CoreRuntime} from '../runtime/scope-types.js'
+import {releaseSessionImages} from '@conciv/home/state-dir'
 import {drafts, SessionInboxTable} from '../../db/schema.js'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
@@ -21,7 +22,7 @@ type SessionRenaming = {
 }
 
 type SessionDeletion = {
-  store: RowStore
+  store: RowStore & Pick<RowScope, 'cwd'>
   plane: Pick<ChatPlane, 'clear' | 'endRuns'>
   runtime: Pick<CoreRuntime, 'forSession'>
 }
@@ -87,6 +88,7 @@ export const deleteSession = Effect.fn('core.sessions.delete')(function* (
   yield* Job.Service.use((jobs) => jobs.cancelSession(id))
   yield* KV.Service.use((kv) => removeInstructionEntries(kv, sessionId))
   yield* tombstoneRow(deletion.store, sessionId)
+  yield* releaseSessionImages(deletion.store.cwd, sessionId)
   const cleanup = yield* Effect.all({
     'drafts and inbox': Effect.exit(
       Effect.all([

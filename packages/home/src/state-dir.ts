@@ -1,7 +1,7 @@
 import {Log} from '@internal/log'
 import {randomUUID} from 'node:crypto'
 import {dirname, join} from 'node:path'
-import {Effect, FileSystem} from 'effect'
+import {Effect, FileSystem, Result} from 'effect'
 import {CONCIV_STATE_DIR} from '@conciv/types/state-types'
 import {causeFrom, engineErrors, toolErrors} from '@conciv/errors'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
@@ -9,6 +9,65 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 export function concivStateDir(root: string): string {
   return join(root, CONCIV_STATE_DIR)
 }
+
+function projectImagesDir(root: string): string {
+  return join(concivStateDir(root), 'tmp', 'images')
+}
+
+export function sessionImagesDir(root: string, sessionId: string): string {
+  return join(projectImagesDir(root), sessionId)
+}
+
+export const releaseSessionImages = Effect.fn('core.home.releaseSessionImages')(
+  function* (root: string, sessionId: string) {
+    const fs = yield* FileSystem.FileSystem
+    yield* fs
+      .remove(sessionImagesDir(root, sessionId), {recursive: true, force: true})
+      .pipe(
+        Effect.catch((cause) =>
+          Log.warn('The attached images of a session could not be removed', {root, sessionId, cause}),
+        ),
+      )
+  },
+  Effect.uninterruptible,
+  Effect.provide(NodeFileSystem.layer),
+)
+
+export const sweepSessionImages = Effect.fn('core.home.sweepSessionImages')(
+  function* (root: string, live: ReadonlySet<string>) {
+    const fs = yield* FileSystem.FileSystem
+    const images = projectImagesDir(root)
+    const listed = yield* Effect.result(fs.readDirectory(images))
+    if (Result.isFailure(listed)) {
+      if (listed.failure.reason._tag === 'NotFound') return
+      return yield* Log.warn('The attached images of this project could not be listed', {
+        root,
+        cause: listed.failure,
+      })
+    }
+    const gone = listed.success.filter((sessionId) => !live.has(sessionId))
+    if (gone.length === 0) return
+    const removed = yield* Effect.forEach(
+      gone,
+      (sessionId) => Effect.result(fs.remove(join(images, sessionId), {recursive: true, force: true})),
+      {concurrency: 'unbounded'},
+    )
+    const failures = removed.filter((outcome) => Result.isFailure(outcome))
+    if (failures.length > 0)
+      yield* Log.warn('The attached images of sessions that are gone could not be removed', {
+        root,
+        count: failures.length,
+        cause: failures[0]?.failure,
+      })
+    if (failures.length < gone.length)
+      yield* Log.info('The attached images of sessions that are gone were removed', {
+        root,
+        count: gone.length - failures.length,
+      })
+  },
+  Effect.uninterruptible,
+  Effect.provide(NodeFileSystem.layer),
+)
 
 const CONCIV_STATE_GITIGNORE = ['*', '!.gitignore', '!settings/', '!settings/**', ''].join('\n')
 

@@ -2,10 +2,10 @@ import {join} from 'node:path'
 import {describe, vi} from 'vitest'
 import {TestLLM} from '../utils/engine.js'
 import {test} from '../utils/engine-test.js'
-import {realpathSync, symlinkSync} from 'node:fs'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
+import {mkdirSync, readdirSync, realpathSync, symlinkSync, writeFileSync} from 'node:fs'
 
 describe('sessions', () => {
   test("the list answers the newest session first, a page at a time, every run is listed with its model and outcome, and a plugin's engine part lists the same runs", async ({
@@ -166,6 +166,36 @@ describe('sessions', () => {
     expect(afterDelete.sessions.map((session) => session.id)).not.toContain(sessionId)
     expect(events).toContainEqual(expect.objectContaining({type: 'RUN_ERROR', code: 'session.DELETED'}))
     expect(afterRestore.sessions.map((session) => session.id)).toContain(sessionId)
+  })
+
+  test('the attached images of a session go when the session goes, and an engine start sweeps the images left by a session that is gone', async ({
+    createEngine,
+    connect,
+    expect,
+  }) => {
+    const engine = await createEngine()
+    const client = connect(engine)
+    const images = join(engine.root, '.conciv', 'tmp', 'images')
+    const kept = await client.sessions.create()
+    const deleted = await client.sessions.create()
+    const plant = (sessionId: string, names: string[]): void => {
+      mkdirSync(join(images, sessionId), {recursive: true})
+      for (const name of names) writeFileSync(join(images, sessionId, name), 'a pixel')
+    }
+    plant(kept.sessionId, ['img-1.png'])
+    plant(deleted.sessionId, ['img-2.png', 'img-3.jpg'])
+    plant('ses_crashed_run', ['img-4.png'])
+
+    const before = readdirSync(images).toSorted()
+    await client.sessions.delete({sessionId: deleted.sessionId})
+    const afterDelete = readdirSync(images).toSorted()
+    await engine.restart()
+    const afterStart = readdirSync(images).toSorted()
+
+    expect(before).toEqual([deleted.sessionId, kept.sessionId, 'ses_crashed_run'].toSorted())
+    expect(afterDelete).toEqual([kept.sessionId, 'ses_crashed_run'].toSorted())
+    expect(afterStart).toEqual([kept.sessionId])
+    expect(readdirSync(join(images, kept.sessionId))).toEqual(['img-1.png'])
   })
 })
 

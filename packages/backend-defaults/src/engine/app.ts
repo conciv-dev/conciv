@@ -15,7 +15,6 @@ import {makeHubInstaller} from './api/rpc/hub.js'
 import {makeRpcRouter} from './api/rpc/router.js'
 import {RPC_WS_PATH} from '@conciv/types/rpc-types'
 import {savedLogs} from '@conciv/home/log-settings'
-import {concivStateDir} from '@conciv/home/state-dir'
 import type {ResolvedConcivConfig} from './config.js'
 import {exposesPageData} from '../tools/log-level.js'
 import {requireHarness} from './lib/require-harness.js'
@@ -46,6 +45,7 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Search, sessionSearchLayer} from './sessions/session-search.js'
 import type {CoreRuntime, SessionScope} from './runtime/scope-types.js'
 import {makeWidgetPageApp, WIDGET_PAGE_PATH} from './api/widget-page.js'
+import {concivStateDir, sweepSessionImages} from '@conciv/home/state-dir'
 import mcpApp, {mcpCalled, type McpVars, readMcpBody} from './api/mcp.js'
 import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
 import {type HomeDatabase, openHomeDatabase} from '../core/database/home.js'
@@ -84,6 +84,7 @@ import {
   anonymousExternalRow,
   ensureAgentRow,
   ensureRow,
+  liveSessionIds,
   nativeIdFor,
   recordActivity,
   recordNativeId,
@@ -1261,6 +1262,12 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
 
   yield* Effect.gen(function* () {
     yield* ensureConfiguredRows(rows, opts.cfg)
+    yield* liveSessionIds(rows).pipe(
+      Effect.flatMap((live) => sweepSessionImages(opts.cwd, live)),
+      Effect.catch((cause) =>
+        Log.warn('conciv: the attached images of sessions that are gone were not swept', {cause}),
+      ),
+    )
     yield* plugins.supervise
     yield* Log.info('conciv: the engine started', {engineId, harness: harness.id, cwd: opts.cwd})
   }).pipe(unit('engine.start'), Effect.provide(pluginContext))

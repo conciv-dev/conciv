@@ -7,11 +7,12 @@ import {definedEntries} from '../_shared/env.js'
 import {createHash, randomUUID} from 'node:crypto'
 import {defineChatConfig} from '../_shared/contract.js'
 import {causeFrom, harnessErrors} from '@conciv/errors'
+import type {SessionId} from '@conciv/types/chat-types'
 import {lastUserImages} from '../_shared/text-adapter.js'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {concivStateDir, ensureStateDirectory} from '@conciv/home/state-dir'
 import {CLAUDE_BIN, declaredMcpServers, mcpConfigFile, type McpServers} from './args.js'
+import {concivStateDir, ensureStateDirectory, sessionImagesDir} from '@conciv/home/state-dir'
 import {FILE_REF_PREFIX, type HarnessChatDeps, type HarnessImage} from '@conciv/types/harness-types'
 
 const GIT_RISKS = [
@@ -84,20 +85,21 @@ const IMAGE_EXT: Record<string, string> = {
   'image/webp': 'webp',
 }
 
-export function imageRefs(images: HarnessImage[], cwd: string): Promise<string> {
-  return Effect.runPromise(writeImageRefs(images, cwd))
-}
-
-const writeImageRefs = Effect.fn('core.harness.imageRefs')(function* (images: HarnessImage[], cwd: string) {
-  const tmpDir = join(yield* ensureStateDirectory(concivStateDir(cwd)), 'tmp')
+const writeImageRefs = Effect.fn('core.harness.imageRefs')(function* (
+  images: HarnessImage[],
+  cwd: string,
+  sessionId: SessionId,
+) {
+  yield* ensureStateDirectory(concivStateDir(cwd))
+  const imagesDir = sessionImagesDir(cwd, sessionId)
   const fs = yield* FileSystem.FileSystem
   const failed = (cause: unknown) => harnessErrors.CLAUDE_FILES_FAILED(causeFrom(cause))
-  yield* fs.makeDirectory(tmpDir, {recursive: true}).pipe(Effect.mapError(failed))
+  yield* fs.makeDirectory(imagesDir, {recursive: true}).pipe(Effect.mapError(failed))
   const refs = yield* Effect.forEach(
     images,
     (img) => {
       const ext = IMAGE_EXT[img.mediaType] ?? 'png'
-      const path = join(tmpDir, `img-${randomUUID()}.${ext}`)
+      const path = join(imagesDir, `img-${randomUUID()}.${ext}`)
       return fs
         .writeFile(path, Buffer.from(img.dataBase64, 'base64'))
         .pipe(Effect.mapError(failed), Effect.as(`@${path}`))
@@ -132,10 +134,14 @@ function withLastUserText(messages: ModelMessage[], text: string): ModelMessage[
   return messages.map((message, index) => (index === lastUserIndex ? {...message, content: text} : message))
 }
 
-const withImageRefs = Effect.fn('core.harness.withImageRefs')(function* (messages: ModelMessage[], cwd: string) {
+const withImageRefs = Effect.fn('core.harness.withImageRefs')(function* (
+  messages: ModelMessage[],
+  cwd: string,
+  sessionId: SessionId,
+) {
   const images = lastUserImages(messages)
   if (!images.length) return messages
-  const refsText = `${FILE_REF_PREFIX} ${yield* writeImageRefs(images, cwd)}`
+  const refsText = `${FILE_REF_PREFIX} ${yield* writeImageRefs(images, cwd, sessionId)}`
   const lastUserIndex = messages.findLastIndex((message) => message.role === 'user')
   return messages.map((message, index): ModelMessage => {
     if (index !== lastUserIndex) return message
@@ -151,7 +157,7 @@ export const claudeChatConfig = defineChatConfig(
     const prepare = (messages: ModelMessage[]) =>
       deps.kind === 'compact'
         ? Effect.succeed(withLastUserText(messages, '/compact'))
-        : withImageRefs(messages, deps.cwd)
+        : withImageRefs(messages, deps.cwd, deps.sessionId)
     const servers = declaredMcpServers(deps.mcpServers ?? [])
     const [pluginDir, settingsFile, configFile] = yield* Effect.all([
       claudePluginDir(),
