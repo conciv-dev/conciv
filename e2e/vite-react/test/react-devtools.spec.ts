@@ -112,3 +112,24 @@ test.describe('the React DevTools tab on the vite react host page', () => {
     expect(await reactTools()).toEqual(attached)
   })
 })
+
+test.describe('editing a component in the React tab', () => {
+  test('changing a hook value in the panel changes what the host page shows', async ({page}) => {
+    await page.getByRole('tab', {name: 'React'}).click()
+    const devtools = page.getByTitle('React DevTools').contentFrame()
+    const firstRow = devtools.locator('[data-testname="ComponentTreeListItem"]').first()
+    await expect(firstRow).toHaveText('App')
+    await firstRow.click()
+
+    const counter = page.getByRole('button', {name: /Count is/u})
+    await expect(counter).toHaveText('Count is 0')
+
+    const hooks = devtools.locator('[data-testname="InspectedElementHooksTree"]')
+    const value = hooks.locator('[data-testname="EditableValue"]').first()
+    await value.click()
+    await value.fill('7')
+    await value.press('Enter')
+
+    await expect(counter).toHaveText('Count is 7')
+  })
+})
