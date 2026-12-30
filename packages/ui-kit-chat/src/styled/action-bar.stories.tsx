@@ -19,6 +19,22 @@ const REPLY: ChatMessage = {
   parts: [{type: 'text', content: 'Add the missing await on line 12.'}],
 }
 
+const FOLLOWING: ChatMessage = {
+  id: 'u2',
+  role: 'user',
+  parts: [
+    {type: 'text', content: 'Done — the await landed and the whole suite is green again, so nothing else is pending.'},
+  ],
+}
+
+function UserMessage(): JSX.Element {
+  return (
+    <Message.Root class="color-base flex flex-col gap-1 w-full">
+      <Message.Parts />
+    </Message.Root>
+  )
+}
+
 function AssistantMessage(): JSX.Element {
   return (
     <Message.Root class="color-base flex flex-col gap-1 self-start">
@@ -30,13 +46,13 @@ function AssistantMessage(): JSX.Element {
 
 function Frame(): JSX.Element {
   const chat = createChat({threadId: 'action-bar', connection: storyConnection()})
-  onMount(() => chat.setMessages([REPLY]))
+  onMount(() => chat.setMessages([REPLY, FOLLOWING]))
   return (
     <div class="p-3 bg-secondary w-sm">
       <ChatProvider chat={chat}>
         <Thread.Root>
           <Thread.Viewport>
-            <Thread.Messages components={{AssistantMessage}} />
+            <Thread.Messages components={{AssistantMessage, UserMessage}} />
           </Thread.Viewport>
         </Thread.Root>
       </ChatProvider>

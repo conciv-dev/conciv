@@ -124,7 +124,7 @@ export function PageHostProvider(props: ParentProps): JSX.Element {
     <PageHostContext.Provider value={page}>
       <LayerHostContext.Provider value={layer}>
         {props.children}
-        <div class="contents" ref={(element) => setSlot('layer', element)} />
+        <div class="contents font-sans color-base" ref={(element) => setSlot('layer', element)} />
       </LayerHostContext.Provider>
     </PageHostContext.Provider>
   )

@@ -48,3 +48,13 @@ before typing; a surface that did focus its own field had that focus pulled stra
 that opened it, because the trap read the layer as somewhere else on the page. The plugin overlay's
 trap now counts the layer as its own in both senses — it looks there for the field to focus first, and
 it leaves focus alone once a surface holds it.
+
+The layer is the widget's own place, but it was not a themed one. It is a sibling of the element that
+carries the colour scheme and the skin, so with the terminal skin chosen a dropdown opened in the
+default skin: the conciv red where the panel reads green, rounded corners where the panel is square,
+and the panel's font nowhere — mounted in a page the surfaces fell back to whatever the page sets, and
+mounted in a shadow root to the reset the host puts on itself, so a menu rendered in a serif face
+beside a monospace panel. The widget now gives the layer the resolved theme the same way it already
+gives it to the shadow host, so a surface opens in the skin the panel is wearing and follows a skin
+the user changes while it is open. `data-chat-width` stays off it: it sizes thread turns, and no
+thread turn opens in the layer.

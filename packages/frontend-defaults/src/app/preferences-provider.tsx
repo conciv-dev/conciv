@@ -1,10 +1,11 @@
 import {usePlatform} from './platform.js'
-import {createEffect, onCleanup} from 'solid-js'
 import {createClientSettings} from '@conciv/client'
 import {usePageHost} from './page-host-provider.js'
 import {useNotices} from '../shell/notice-context.js'
+import {LayerHostContext} from '@conciv/ui-kit-system'
 import {parseConcivSettings} from '../data/settings.js'
 import {useConnected, useRpc} from './engine-provider.js'
+import {createEffect, onCleanup, useContext} from 'solid-js'
 import {createSimpleContext} from '@conciv/frontend-plugin-api'
 import {createPreferences} from '../settings/create-preferences.js'
 import {applySchemeClass, applySkin, createHostTheme} from '../lib/color-scheme.js'
@@ -27,10 +28,17 @@ function createPreferencesScope() {
     colorScheme: preferences.read('colorScheme'),
     skin: preferences.read('skin'),
   }))
+  const layerHost = useContext(LayerHostContext)
+  const themedOutsideJsx = (): Element[] => {
+    const layer = layerHost?.()
+    const mountHost = rootNode instanceof ShadowRoot ? rootNode.host : undefined
+    return [mountHost, layer instanceof Element ? layer : undefined].filter((element) => element !== undefined)
+  }
   createEffect(() => {
-    if (!(rootNode instanceof ShadowRoot)) return
-    applySchemeClass(rootNode.host, theme().scheme)
-    applySkin(rootNode.host, theme().skin)
+    for (const element of themedOutsideJsx()) {
+      applySchemeClass(element, theme().scheme)
+      applySkin(element, theme().skin)
+    }
   })
   const localPersistence = createLocalPersistence({
     onStorageFull: () =>
