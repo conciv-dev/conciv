@@ -2,8 +2,8 @@ import {z} from 'zod'
 import {TokenSchema} from './amount.js'
 import {RefSchema} from '../model/ref.js'
 import type {Box} from '../model/geometry.js'
-import type {FomNode} from '../model/nodes.js'
 import {hasArea} from '../pairing/placement.js'
+import type {FomKind, FomNode} from '../model/nodes.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 
 const AXES = ['width', 'height'] as const
@@ -55,13 +55,15 @@ export const FIXED_AXES: readonly FixedAxis[] = [
   {axis: 'height', growth: 'v', dim: 'h'},
 ]
 
+const STATES_A_SIZE: readonly FomKind[] = ['frame', 'instance', 'component', 'text']
+
 export const fixesTheAxis = (input: {
   readonly node: FomNode
   readonly parent: FomNode | null
   readonly axis: FixedAxis
 }): boolean => {
   const {node, parent, axis} = input
-  if (node.sizing?.[axis.growth] !== 'fixed') return false
+  if (!STATES_A_SIZE.includes(node.kind) || node.sizing?.[axis.growth] !== 'fixed') return false
   return parent === null || node.box[axis.dim] <= parent.box[axis.dim] + lengthPx
 }
 
