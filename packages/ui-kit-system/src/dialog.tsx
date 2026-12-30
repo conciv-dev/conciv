@@ -1,11 +1,14 @@
 import {createMemo, Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
 import {Dialog as Ark, type DialogOpenChangeDetails} from '@ark-ui/solid/dialog'
 import * as dialog from '@zag-js/dialog'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
 import {cn} from './utils/cn.js'
+
+const dialogMachine = {...dialog, described: describeAnatomy(dialog.anatomy.build())}
 
 const LAYER = 'fixed z-modal'
 const BACKDROP =
@@ -30,7 +33,7 @@ type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
 
 function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}): JSX.Element {
   const [machine, rest] = splitProps(props, dialog.props)
-  const service = useMachine({machine: dialog, props: machine, agent: {actions: ['setOpen']}})
+  const service = useMachine({machine: dialogMachine, props: machine, agent: {actions: ['setOpen']}})
   const api = createMemo(() => dialog.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }

@@ -7,11 +7,14 @@ import {
   type SelectValueChangeDetails,
 } from '@ark-ui/solid/select'
 import * as select from '@zag-js/select'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import {POPUP_IN} from './popup-classes.js'
 import {cn} from './utils/cn.js'
+
+const selectMachine = {...select, described: describeAnatomy(select.anatomy.build())}
 
 const TRIGGER =
   'flex items-center justify-between w-full pad-optical-1.5 rounded-lg bg-sunken color-base text-sm leading-5 font-sans border border-solid border-control cursor-pointer trans-border focus-ring data-open:border-primary-edge data-invalid:border-error data-invalid:ring-3 data-invalid:ring-error-soft data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed'
@@ -37,7 +40,7 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
     },
   })
   const service = useMachine({
-    machine: select,
+    machine: selectMachine,
     props: machineProps,
     agent: {actions: ['setOpen', 'setValue', 'clearValue'], closed: true},
   })

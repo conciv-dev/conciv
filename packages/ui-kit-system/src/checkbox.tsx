@@ -7,9 +7,12 @@ import {
 } from '@ark-ui/solid/checkbox'
 import * as checkbox from '@zag-js/checkbox'
 import Check from 'lucide-solid/icons/check'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {cn} from './utils/cn.js'
+
+const checkboxMachine = {...checkbox, described: describeAnatomy(checkbox.anatomy.build())}
 
 const ROOT =
   'inline-flex items-center gap-2 min-h-8 cursor-pointer select-none font-sans data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default'
@@ -54,7 +57,7 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
     },
   }
   const machineProps = mergeProps(fromGroup, machine, toggle)
-  const service = useMachine({machine: checkbox, props: machineProps, agent: {actions: ['setChecked']}})
+  const service = useMachine({machine: checkboxMachine, props: machineProps, agent: {actions: ['setChecked']}})
   const api = createMemo(() => checkbox.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }

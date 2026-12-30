@@ -168,7 +168,6 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
     },
     getDragHandleProps({from}) {
       return normalize.element({
-        ...parts.panel.attrs,
         onPointerDown(event) {
           const target = event.target
           if (target instanceof scope.getWin().Element && !target.closest(NO_DRAG)) press(event, from)

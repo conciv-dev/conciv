@@ -79,18 +79,18 @@ type Uncommitted = ReadonlyMap<string, {details: Details; from: unknown}>
 
 type RegistryState = {
   readonly status: 'listening'
-  readonly count: number
-  readonly entries: ReadonlyMap<string, Entry>
-  readonly byId: ReadonlyMap<string, string>
-  readonly byToken: ReadonlyMap<symbol, string>
-  readonly retired: ReadonlyMap<string, {at: number; refs: readonly string[]}>
-  readonly offPage: ReadonlyMap<string, OffPageComponent>
-  readonly placeOf: ReadonlyMap<string, readonly string[]>
-  readonly leftFrom: ReadonlyMap<string, number>
-  readonly canceled: ReadonlyMap<string, string>
-  readonly failed: ReadonlyMap<string, unknown>
-  readonly uncommitted: ReadonlyMap<symbol, Uncommitted>
-  readonly listeners: ReadonlyMap<Listener, boolean>
+  count: number
+  readonly entries: Map<string, Entry>
+  readonly byId: Map<string, string>
+  readonly byToken: Map<symbol, string>
+  readonly retired: Map<string, {at: number; refs: readonly string[]}>
+  readonly offPage: Map<string, OffPageComponent>
+  readonly placeOf: Map<string, readonly string[]>
+  readonly leftFrom: Map<string, number>
+  readonly canceled: Map<string, string>
+  readonly failed: Map<string, unknown>
+  readonly uncommitted: Map<symbol, Uncommitted>
+  readonly listeners: Map<Listener, boolean>
 }
 
 type RegistryEvent =
@@ -168,7 +168,7 @@ type RegistryEffect =
       readonly details: Details
     }
 
-type RegistryTransition = {
+type RegistryStep = {
   readonly state: RegistryState
   readonly effects: readonly RegistryEffect[]
 }
@@ -207,13 +207,13 @@ function deleteIn<Key, Value>(map: ReadonlyMap<Key, Value>, key: Key) {
   return next
 }
 
-function moveToEnd<Key, Value>(map: ReadonlyMap<Key, Value>, key: Key, value: Value, limit: number) {
-  const next = deleteIn(map, key).set(key, value)
-  const oldest = next.keys().next()
-  if (next.size > limit && !oldest.done) {
-    next.delete(oldest.value)
+function moveToEnd<Key, Value>(map: Map<Key, Value>, key: Key, value: Value, limit: number) {
+  map.delete(key)
+  map.set(key, value)
+  const oldest = map.keys().next()
+  if (map.size > limit && !oldest.done) {
+    map.delete(oldest.value)
   }
-  return next
 }
 
 const sameList = (a: readonly string[] | undefined, b: readonly string[]) =>
@@ -222,21 +222,36 @@ const sameList = (a: readonly string[] | undefined, b: readonly string[]) =>
 const sameSeen = (a: Record<string, unknown> | undefined, b: Record<string, unknown>) =>
   !!a && Object.keys(a).length === Object.keys(b).length && Object.keys(b).every((key) => Object.is(a[key], b[key]))
 
-function pruneOffPage(state: RegistryState): RegistryState {
-  const kept = <Value>(map: ReadonlyMap<string, Value>) =>
-    [...map.keys()].every((ref) => state.offPage.has(ref))
-      ? map
-      : new Map([...map].filter(([ref]) => state.offPage.has(ref)))
-  return {...state, placeOf: kept(state.placeOf), leftFrom: kept(state.leftFrom)}
+function setOrDelete<Value>(map: Map<string, Value>, key: string, value: Value | undefined) {
+  if (value === undefined) {
+    map.delete(key)
+    return
+  }
+  map.set(key, value)
 }
 
-function step(state: RegistryState, effects: readonly RegistryEffect[] = []): RegistryTransition {
+function keptOnPage<Value>(map: Map<string, Value>, offPage: ReadonlyMap<string, OffPageComponent>) {
+  for (const ref of map.keys()) {
+    if (!offPage.has(ref)) {
+      map.delete(ref)
+    }
+  }
+}
+
+function pruneOffPage(state: RegistryState) {
+  keptOnPage(state.placeOf, state.offPage)
+  keptOnPage(state.leftFrom, state.offPage)
+}
+
+function step(state: RegistryState, effects: readonly RegistryEffect[] = []): RegistryStep {
   return {state, effects}
 }
 
 function updateEntry(state: RegistryState, ref: string, update: (entry: Entry) => Entry) {
   const entry = state.entries.get(ref)
-  return entry ? {...state, entries: setIn(state.entries, ref, update(entry))} : state
+  if (entry) {
+    state.entries.set(ref, update(entry))
+  }
 }
 
 function added(state: RegistryState, instance: AgentInstance, definition: AgentDefinition, token: symbol) {
@@ -253,13 +268,11 @@ function added(state: RegistryState, instance: AgentInstance, definition: AgentD
     token,
     secret: definition.secret,
   }
-  return step({
-    ...state,
-    count,
-    entries: setIn(state.entries, entry.ref, entry),
-    byId: setIn(state.byId, entry.id, entry.ref),
-    byToken: setIn(state.byToken, token, entry.ref),
-  })
+  state.entries.set(entry.ref, entry)
+  state.byId.set(entry.id, entry.ref)
+  state.byToken.set(token, entry.ref)
+  state.count = count
+  return step(state)
 }
 
 function selectEntryByToken(state: RegistryState, token: symbol) {
@@ -273,21 +286,21 @@ function retired(state: RegistryState, token: symbol) {
     return step(state)
   }
   const {ref, id} = entry
-  const removed = {
-    ...state,
-    entries: deleteIn(state.entries, ref),
-    byId: state.byId.get(id) === ref ? deleteIn(state.byId, id) : state.byId,
-    byToken: deleteIn(state.byToken, entry.token),
+  state.entries.delete(ref)
+  if (state.byId.get(id) === ref) {
+    state.byId.delete(id)
   }
+  state.byToken.delete(entry.token)
   if (!entry.key || !entry.shown || entry.secret || entry.offLimits) {
-    return step(removed)
+    return step(state)
   }
   const queued = state.retired.get(entry.key)
-  const retiredRefs =
-    queued?.at === state.count
-      ? setIn(state.retired, entry.key, {at: queued.at, refs: [...queued.refs, entry.ref]})
-      : moveToEnd(state.retired, entry.key, {at: state.count, refs: [entry.ref]}, retiredLimit)
-  return step({...removed, retired: retiredRefs}, [{type: 'keepOffPage', entry}])
+  if (queued?.at === state.count) {
+    state.retired.set(entry.key, {at: queued.at, refs: [...queued.refs, entry.ref]})
+  } else {
+    moveToEnd(state.retired, entry.key, {at: state.count, refs: [entry.ref]}, retiredLimit)
+  }
+  return step(state, [{type: 'keepOffPage', entry}])
 }
 
 function keptOffPage(state: RegistryState, entry: Entry, seen: Record<string, unknown> | undefined) {
@@ -315,17 +328,11 @@ function keptOffPage(state: RegistryState, entry: Entry, seen: Record<string, un
       last[key] = seen[key] ?? null
     }
   }
-  return step(
-    pruneOffPage({
-      ...state,
-      placeOf: entry.sections ? setIn(state.placeOf, entry.ref, entry.sections) : deleteIn(state.placeOf, entry.ref),
-      leftFrom:
-        entry.listed === undefined
-          ? deleteIn(state.leftFrom, entry.ref)
-          : setIn(state.leftFrom, entry.ref, entry.listed),
-      offPage: moveToEnd(state.offPage, entry.ref, last, offPageLimit),
-    }),
-  )
+  setOrDelete(state.placeOf, entry.ref, entry.sections)
+  setOrDelete(state.leftFrom, entry.ref, entry.listed)
+  moveToEnd(state.offPage, entry.ref, last, offPageLimit)
+  pruneOffPage(state)
+  return step(state)
 }
 
 function sameRemembered(entry: Entry, event: Extract<RegistryEvent, {type: 'remembered'}>) {
@@ -354,7 +361,10 @@ function remembered(state: RegistryState, event: Extract<RegistryEvent, {type: '
   }
   const unchanged = sameRemembered(entry, event)
   if (first && event.hidden && event.label === undefined) {
-    return unchanged ? step(state) : step({...state, entries: setIn(state.entries, entry.ref, fields)})
+    if (!unchanged) {
+      state.entries.set(entry.ref, fields)
+    }
+    return step(state)
   }
   const named = {...fields, key: `${entry.component}|${event.label}|${event.row}|${event.sections.join('>')}`}
   if (!first && unchanged && named.key === entry.key) {
@@ -363,23 +373,21 @@ function remembered(state: RegistryState, event: Extract<RegistryEvent, {type: '
   const queue = first ? state.retired.get(named.key)?.refs : undefined
   const ref = queue?.[0]
   if (!queue || !ref) {
-    return step({...state, entries: setIn(state.entries, entry.ref, named)})
+    state.entries.set(entry.ref, named)
+    return step(state)
   }
   const rest = queue.slice(1)
   const reclaimed = state.retired.get(named.key)
-  return step(
-    pruneOffPage({
-      ...state,
-      retired:
-        rest.length && reclaimed
-          ? setIn(state.retired, named.key, {at: reclaimed.at, refs: rest})
-          : deleteIn(state.retired, named.key),
-      offPage: deleteIn(state.offPage, ref),
-      entries: deleteIn(state.entries, entry.ref).set(ref, {...named, ref}),
-      byId: state.byId.get(entry.id) === entry.ref ? setIn(state.byId, entry.id, ref) : state.byId,
-      byToken: setIn(state.byToken, entry.token, ref),
-    }),
-  )
+  setOrDelete(state.retired, named.key, rest.length && reclaimed ? {at: reclaimed.at, refs: rest} : undefined)
+  state.offPage.delete(ref)
+  state.entries.delete(entry.ref)
+  state.entries.set(ref, {...named, ref})
+  if (state.byId.get(entry.id) === entry.ref) {
+    state.byId.set(entry.id, ref)
+  }
+  state.byToken.set(entry.token, ref)
+  pruneOffPage(state)
+  return step(state)
 }
 
 function changed(state: RegistryState, event: Extract<RegistryEvent, {type: 'changed'}>) {
@@ -389,23 +397,20 @@ function changed(state: RegistryState, event: Extract<RegistryEvent, {type: 'cha
   }
   const {key, value, previous, details} = event
   const {source} = details
-  const stepped =
-    source === 'agent' && entry.commits?.includes(key)
-      ? setIn(
-          state.uncommitted,
-          entry.token,
-          uncommittedStep(state.uncommitted.get(entry.token), key, details, previous),
-        )
-      : state.uncommitted
-  const next = {...state, uncommitted: stepped}
-  if (!next.listeners.size) {
-    return step(next)
+  if (source === 'agent' && entry.commits?.includes(key)) {
+    state.uncommitted.set(entry.token, uncommittedStep(state.uncommitted.get(entry.token), key, details, previous))
+  }
+  if (!state.listeners.size) {
+    return step(state)
   }
   const held = !!entry.commits?.includes(key) && source !== 'programmatic' && source !== 'agent'
-  const started = entry.started.has(key) === held ? entry.started : setIn(entry.started, key, held ? previous : value)
-  return step(started === entry.started ? next : updateEntry(next, entry.ref, (current) => ({...current, started})), [
-    {type: 'notify', ref: entry.ref, key, value, previous, details, live: held || undefined},
-  ])
+  if (entry.started.has(key) !== held) {
+    updateEntry(state, entry.ref, (current) => ({
+      ...current,
+      started: setIn(current.started, key, held ? previous : value),
+    }))
+  }
+  return step(state, [{type: 'notify', ref: entry.ref, key, value, previous, details, live: held || undefined}])
 }
 
 function uncommittedStep(changes: Uncommitted | undefined, key: string, details: Details, previous: unknown) {
@@ -416,14 +421,13 @@ function uncommittedStep(changes: Uncommitted | undefined, key: string, details:
 function committed(state: RegistryState, event: Extract<RegistryEvent, {type: 'committed'}>) {
   const entry = selectRegistryEntry(state, event.id)
   const changes = entry && state.uncommitted.get(entry.token)
-  const next =
-    entry && changes
-      ? {...state, uncommitted: setIn(state.uncommitted, entry.token, deleteIn(changes, event.key))}
-      : state
-  if (!next.listeners.size || !entry?.started.has(event.key)) {
-    return step(next)
+  if (entry && changes) {
+    state.uncommitted.set(entry.token, deleteIn(changes, event.key))
   }
-  return step(next, [
+  if (!state.listeners.size || !entry?.started.has(event.key)) {
+    return step(state)
+  }
+  return step(state, [
     {
       type: 'notify',
       ref: entry.ref,
@@ -442,14 +446,15 @@ function startedCleared(state: RegistryState, token: symbol, key: string) {
   if (!entry?.started.has(key)) {
     return step(state)
   }
-  return step(updateEntry(state, entry.ref, (current) => ({...current, started: deleteIn(current.started, key)})))
+  updateEntry(state, entry.ref, (current) => ({...current, started: deleteIn(current.started, key)}))
+  return step(state)
 }
 
 function stepCommitted(state: RegistryState, entry: Entry | undefined, current: Record<string, unknown> | undefined) {
   const changes = entry && state.uncommitted.get(entry.token)
-  const next = {...state, uncommitted: new Map()}
+  state.uncommitted.clear()
   if (!changes || !current || !entry) {
-    return step(next)
+    return step(state)
   }
   const effects: RegistryEffect[] = []
   for (const [key, {details, from}] of changes) {
@@ -458,7 +463,7 @@ function stepCommitted(state: RegistryState, entry: Entry | undefined, current: 
     }
     effects.push({type: 'commit', id: entry.id, key, value: current[key], details: {...details, source: 'agent'}})
   }
-  return step(next, effects)
+  return step(state, effects)
 }
 
 function canceling(
@@ -466,12 +471,18 @@ function canceling(
   event: Extract<RegistryEvent, {type: 'canceled' | 'canceledCleared' | 'failed'}>,
 ) {
   if (event.type === 'canceledCleared') {
-    return step({...state, canceled: new Map(), failed: new Map()})
+    state.canceled.clear()
+    state.failed.clear()
+    return step(state)
   }
   if (event.type === 'failed') {
-    return step({...state, failed: setIn(state.failed, event.id, event.error)})
+    state.failed.set(event.id, event.error)
+    return step(state)
   }
-  return step(event.source === 'agent' ? {...state, canceled: setIn(state.canceled, event.id, event.key)} : state)
+  if (event.source === 'agent') {
+    state.canceled.set(event.id, event.key)
+  }
+  return step(state)
 }
 
 function guarded(state: RegistryState, event: Extract<RegistryEvent, {type: 'guarded'}>) {
@@ -479,7 +490,8 @@ function guarded(state: RegistryState, event: Extract<RegistryEvent, {type: 'gua
   if (entry?.secret === event.secret && entry.offLimits === event.offLimits) {
     return step(state)
   }
-  return step(updateEntry(state, event.ref, (each) => ({...each, secret: event.secret, offLimits: event.offLimits})))
+  updateEntry(state, event.ref, (each) => ({...each, secret: event.secret, offLimits: event.offLimits}))
+  return step(state)
 }
 
 function sawEntry(state: RegistryState, event: Extract<RegistryEvent, {type: 'seen'}>) {
@@ -492,32 +504,41 @@ function sawEntry(state: RegistryState, event: Extract<RegistryEvent, {type: 'se
   if (same) {
     return step(state)
   }
-  return step(
-    updateEntry(state, event.ref, (each) => ({
-      ...each,
-      shown: event.shown ?? each.shown,
-      seen: event.seen ?? each.seen,
-      listed: event.listed ?? each.listed,
-    })),
-  )
+  updateEntry(state, event.ref, (each) => ({
+    ...each,
+    shown: event.shown ?? each.shown,
+    seen: event.seen ?? each.seen,
+    listed: event.listed ?? each.listed,
+  }))
+  return step(state)
 }
 
-function transitionRegistry(state: RegistryState, event: RegistryEvent): RegistryTransition {
+function forgotten(state: RegistryState, ref: string) {
+  state.offPage.delete(ref)
+  pruneOffPage(state)
+  return step(state)
+}
+
+function advanceRegistry(state: RegistryState, event: RegistryEvent): RegistryStep {
   if (event.type === 'added') return added(state, event.instance, event.definition, event.token)
   if (event.type === 'retired') return retired(state, event.token)
   if (event.type === 'keptOffPage') return keptOffPage(state, event.entry, event.seen)
   if (event.type === 'remembered') return remembered(state, event)
   if (event.type === 'guarded') return guarded(state, event)
   if (event.type === 'seen') return sawEntry(state, event)
-  if (event.type === 'forgotten') return step(pruneOffPage({...state, offPage: deleteIn(state.offPage, event.ref)}))
+  if (event.type === 'forgotten') return forgotten(state, event.ref)
   if (event.type === 'changed') return changed(state, event)
   if (event.type === 'committed') return committed(state, event)
   if (event.type === 'startedCleared') return startedCleared(state, event.token, event.key)
   if (event.type === 'canceled' || event.type === 'canceledCleared' || event.type === 'failed')
     return canceling(state, event)
   if (event.type === 'stepCommitted') return stepCommitted(state, event.entry, event.state)
-  if (event.type === 'listened') return step({...state, listeners: setIn(state.listeners, event.listener, event.live)})
-  return step({...state, listeners: deleteIn(state.listeners, event.listener)})
+  if (event.type === 'listened') {
+    state.listeners.set(event.listener, event.live)
+    return step(state)
+  }
+  state.listeners.delete(event.listener)
+  return step(state)
 }
 
 function selectRegistryEntry(state: RegistryState, id: string) {
@@ -530,8 +551,8 @@ export {
   retiredLimit,
   selectEntryByToken,
   selectRegistryEntry,
+  advanceRegistry,
   stateKeys,
-  transitionRegistry,
   type AgentDefinition,
   type AgentInstance,
   type Bound,

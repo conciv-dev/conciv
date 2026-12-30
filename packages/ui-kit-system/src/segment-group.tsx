@@ -6,6 +6,7 @@ import {
   type SegmentGroupValueChangeDetails,
 } from '@ark-ui/solid/segment-group'
 import * as radioGroup from '@zag-js/radio-group'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CapText} from './cap-text.js'
@@ -20,7 +21,11 @@ const ITEM =
 const ITEM_TEXT = 'inline-flex items-center gap-1.5'
 const LABEL = 'text-sm font-sans color-muted'
 
-const segmentGroup = {...radioGroup, anatomy: segmentGroupAnatomy}
+const segmentGroup = {
+  ...radioGroup,
+  anatomy: segmentGroupAnatomy,
+  described: describeAnatomy(segmentGroupAnatomy.build()),
+}
 
 type RootProps = Omit<SegmentGroupRootProps, 'onValueChange'> & {
   onValueChange?: (details: SegmentGroupValueChangeDetails, change: ChangeDetails) => void

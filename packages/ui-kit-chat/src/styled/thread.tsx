@@ -59,6 +59,7 @@ import {useViewportInternal} from '../primitives/thread/viewport-internal.js'
 import {useThreadViewport} from '../primitives/thread/viewport-context.js'
 import {TurnEstimateProvider} from '../primitives/thread/turn-estimate.js'
 import {createTurnEstimator} from './text-metrics.js'
+import {ThreadScrollbar} from './thread-scrollbar.js'
 import {
   ANSWER_ACTION_ROW_CLASS,
   ANSWER_CONTENT_CLASS,
@@ -715,17 +716,26 @@ function LatestStrip(): JSX.Element {
 }
 
 function ThreadViewport(props: ParentProps<{ref?: (element: HTMLElement) => void}>): JSX.Element {
+  const [parts, setParts] = createStore<{viewport?: HTMLElement; content?: HTMLElement}>({})
   return (
     <div class="flex flex-1 flex-col min-h-0 relative">
       <ThreadPrimitive.Viewport
-        ref={props.ref}
-        class="py-3 flex flex-1 flex-col min-h-0 items-center relative overflow-x-clip overflow-y-auto"
+        ref={(element) => {
+          setParts('viewport', element)
+          props.ref?.(element)
+        }}
+        class="pbe-3 pbs-[calc(var(--thread-inset-block-start,0px)+var(--spacing)*3)] flex flex-1 flex-col min-h-0 scrollbar-hidden items-center relative overflow-x-clip overflow-y-auto"
         role="log"
         tabindex="-1"
         aria-live="off"
-        footer={<LatestStrip />}
+        footer={
+          <>
+            <ThreadScrollbar viewport={() => parts.viewport} content={() => parts.content} />
+            <LatestStrip />
+          </>
+        }
       >
-        <div class={THREAD_COLUMN_CONTENT}>
+        <div ref={(element) => setParts('content', element)} class={THREAD_COLUMN_CONTENT}>
           <RowGlide />
           <GlideArea>{props.children}</GlideArea>
         </div>

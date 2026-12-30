@@ -100,6 +100,10 @@ function readRowStyle(box: HTMLElement, textHolder: HTMLElement): RowStyle {
   }
 }
 
+function gapBetween(above: HTMLElement, below: HTMLElement): number {
+  return Math.max(0, below.getBoundingClientRect().top - above.getBoundingClientRect().bottom)
+}
+
 function paragraphNode(): HTMLParagraphElement {
   const paragraph = document.createElement('p')
   paragraph.textContent = 'Probe'
@@ -166,7 +170,6 @@ function resolveMetrics(viewport: HTMLElement): Metrics {
   const frameStyle = getComputedStyle(frame)
   const rowStyle = readRowStyle(answerRow, firstParagraph)
   const assistant: RowStyle = {...rowStyle, maxWidth: measureMaxWidth(assistantRoot)}
-  const proseHeight = prose.getBoundingClientRect().height
   const columnStyle = getComputedStyle(column)
   const promptChrome = prompt.row.getBoundingClientRect().width - prompt.bubble.getBoundingClientRect().width
   const user: RowStyle = {
@@ -184,7 +187,7 @@ function resolveMetrics(viewport: HTMLElement): Metrics {
       num(rootStyle.borderBottomWidth),
     assistantGapY: num(rootStyle.rowGap),
     assistantActionY: actionRow.getBoundingClientRect().height,
-    paragraphGapY: Math.max(0, proseHeight - 2 * assistant.lineHeight),
+    paragraphGapY: gapBetween(firstParagraph, secondParagraph),
     viewportPadX: num(viewportStyle.paddingLeft) + num(viewportStyle.paddingRight),
     columnMaxWidth: measureMaxWidth(column),
     columnPadX: num(columnStyle.paddingLeft) + num(columnStyle.paddingRight),
@@ -308,7 +311,7 @@ export function createTurnEstimator(
           : proseHeight(stripMarkdown(segment.text), style, width, resolved.paragraphGapY)),
       0,
     )
-    return {height: rowChrome + stacked, exact: false}
+    return {height: rowChrome + stacked + resolved.paragraphGapY * (segments.length - 1), exact: false}
   }
 
   const nodesFor = (turn: Turn): readonly GroupNode[] => {
@@ -323,12 +326,14 @@ export function createTurnEstimator(
     if (nodes.length === 0) return undefined
     const estimates = nodes.map((node) => estimateNode(node, turn.parts, resolved, containerWidth))
     const content = estimates.reduce((sum, estimate) => sum + estimate.height, 0)
+    const answered = turn.parts.some((part) => part.type === 'text' && part.content.trim().length > 0)
+    const stackedChildren = nodes.length + (answered ? 1 : 0)
     return {
       height:
         resolved.turnPadY +
         resolved.assistantRootY +
-        resolved.assistantGapY * nodes.length +
-        resolved.assistantActionY +
+        resolved.assistantGapY * (stackedChildren - 1) +
+        (answered ? resolved.assistantActionY : 0) +
         content,
       exact: nodes.length === 1 && estimates.every((estimate) => estimate.exact),
     }

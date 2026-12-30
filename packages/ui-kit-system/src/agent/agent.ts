@@ -778,7 +778,8 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
 
   const scan = () => {
     const kept: {token: symbol; instance: AgentInstance; parts: Bound[]}[] = []
-    for (const listed of view().entries.values()) {
+    const scanning = [...view().entries.values()]
+    for (const listed of scanning) {
       const instance = listed.instance.deref()
       if (!instance) {
         view().retire(listed)

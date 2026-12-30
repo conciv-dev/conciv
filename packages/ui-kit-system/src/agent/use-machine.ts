@@ -19,6 +19,7 @@ import {useFieldsetContext} from '@ark-ui/solid/fieldset'
 import {useLocaleContext} from '@ark-ui/solid/locale'
 import {isHTMLElement} from '../realm.js'
 import {useAgentContext} from './agent-context.js'
+import {readAnatomy, type DescribedAnatomy} from './anatomy.js'
 import {
   createHeldState,
   selectHeldValue,
@@ -77,6 +78,7 @@ type AgentPackage<Schema extends MachineSchema, Api extends object> = {
   readonly machine: Machine<Schema>
   readonly connect: (service: Service<Schema>, normalize: typeof normalizeProps) => Api
   readonly anatomy: {build: () => Record<string, AnatomyPart>}
+  readonly described?: DescribedAnatomy
   readonly props: readonly PropKey<Schema>[]
 }
 
@@ -131,12 +133,12 @@ const fieldWiring: Readonly<Partial<Record<string, FieldWiring>>> = {
   'radio-group': {from: 'fieldset'},
 }
 
+const readApiValue = (api: object, key: string): unknown => Reflect.get(api, key)
+
 const numberState = (api: object): Record<string, unknown> => {
-  const valueAsNumber = new Map(Object.entries(api)).get('valueAsNumber')
+  const valueAsNumber = readApiValue(api, 'valueAsNumber')
   return typeof valueAsNumber === 'number' ? {value: Number.isNaN(valueAsNumber) ? null : valueAsNumber} : {}
 }
-
-const readApiValue = (api: object, key: string): unknown => new Map(Object.entries(api)).get(key)
 
 const actionState = (api: object) => ({pending: readApiValue(api, 'pending'), error: readApiValue(api, 'error')})
 
@@ -194,30 +196,32 @@ function outsideEvent(event: Event) {
 type NormalizerProps = Parameters<Parameters<typeof createNormalizer>[0]>[0]
 
 const isHandler = (key: string, value: unknown): value is (event: Event) => unknown =>
-  /^on[A-Z]/.test(key) && typeof value === 'function'
+  typeof value === 'function' && /^on[A-Z]/.test(key)
+
+function recordingHandler(handler: (event: Event) => unknown, handling: Handling) {
+  return (event: Event) => {
+    const outer = handling.event
+    handling.event = event
+    try {
+      return handler(event)
+    } finally {
+      handling.event = outer
+    }
+  }
+}
 
 function recordEvents(props: NormalizerProps, handling: Handling): NormalizerProps {
-  return Object.fromEntries(
-    Object.entries(props).map(([key, value]: [string, unknown]) => {
-      if (!isHandler(key, value)) {
-        return [key, value]
-      }
-      const recorded = (event: Event) => {
-        const outer = handling.event
-        handling.event = event
-        try {
-          return value(event)
-        } finally {
-          handling.event = outer
-        }
-      }
-      return [key, recorded]
-    }),
-  )
+  for (const key in props) {
+    const value: unknown = props[key]
+    if (isHandler(key, value)) {
+      props[key] = recordingHandler(value, handling)
+    }
+  }
+  return props
 }
 
 function recordingNormalizer(handling: Handling): typeof normalizeProps {
-  return createNormalizer<PropTypes>((props) => normalizeProps.element(recordEvents(props, handling)))
+  return createNormalizer<PropTypes>((props) => recordEvents(normalizeProps.element(props), handling))
 }
 
 function toHeldDetails({
@@ -259,10 +263,6 @@ function skipFocus<Schema extends MachineSchema>(
     actions: actions && {...actions, ...withoutFocus<Params<Schema>, void>(actions)},
     effects: effects && {...effects, ...withoutFocus<Params<Schema>, void | VoidFunction>(effects)},
   }
-}
-
-function readName(anatomy: {build: () => Record<string, AnatomyPart>}) {
-  return Object.values(anatomy.build())[0]?.attrs['data-scope'] ?? ''
 }
 
 function withFocusSkipped<Schema extends MachineSchema>(machine: Machine<Schema>): Machine<Schema> {
@@ -341,7 +341,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   props: AgentProps<Schema['props']>
   agent?: AgentKey<Api>
 }): RecordingService<Schema> {
-  const name = readName(zag.anatomy)
+  const {name, selector} = readAnatomy(zag)
   const wiring = fieldWiring[name]
   const machine = withFocusSkipped(zag.machine)
   const locale = useLocaleContext()
@@ -389,8 +389,11 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     const key = propKey(prop)
     return key === undefined ? undefined : (untrack(() => props[key] ?? readDefault(key)) ?? fallback(key))
   }
-  const readShown = (source: object, key: string, raw: unknown) =>
-    new Map(Object.entries({[exposed(key)]: raw, ...stateReaders[name]?.(source)})).get(exposed(key))
+  const readShown = (source: object, key: string, raw: unknown) => {
+    const shown = stateReaders[name]?.(source)
+    const named = exposed(key)
+    return shown && named in shown ? shown[named] : raw
+  }
   const [held, setHeld] = createSignal(createHeldState({keys, initial}))
   const [, machineView] = splitProps(props, [
     'dir',
@@ -654,21 +657,21 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
 
   const api = createMemo(() => zag.connect(windowService, normalize))
 
-  const started = new Map(Object.entries(untrack(api)))
   if (keys.some((key) => selectHeldValue(untrack(held), key) === undefined)) {
-    setHeld(createHeldState({keys, initial: (key) => selectHeldValue(untrack(held), key) ?? started.get(key) ?? null}))
+    const started = untrack(api)
+    setHeld(
+      createHeldState({
+        keys,
+        initial: (key) => selectHeldValue(untrack(held), key) ?? readApiValue(started, key) ?? null,
+      }),
+    )
   }
-
-  const selector = Object.values(zag.anatomy.build())
-    .map((part) => part.selector)
-    .join(', ')
 
   const instance: AgentInstance = {
     id,
     name: readPrimitiveName(name),
     get: () => {
       const current = api()
-      const values = new Map(Object.entries(current))
       const state: Record<string, unknown> = {}
       for (const key of zag.props) {
         const value: unknown = service.prop(key)
@@ -677,7 +680,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         }
       }
       for (const key of keys) {
-        state[exposed(key)] = values.get(key)
+        state[exposed(key)] = readApiValue(current, key)
       }
       return {...state, ...stateReaders[name]?.(current)}
     },
@@ -711,9 +714,9 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       if (zagCommitted.keys.delete(key) || life.destroying) {
         return
       }
-      const holds = new Map(Object.entries(untrack(api)))
+      const holds = untrack(api)
       const shape = Object.keys(lastChange.get(key) ?? {[key]: value})
-      const zagDetails = Object.fromEntries(shape.map((prop) => [prop, holds.get(prop)]))
+      const zagDetails = Object.fromEntries(shape.map((prop) => [prop, readApiValue(holds, prop)]))
       withCause(details, () => untrack(commitCallback)?.(zagDetails, toCommitDetails(details, undefined)))
     }
   }

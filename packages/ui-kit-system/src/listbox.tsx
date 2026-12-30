@@ -6,10 +6,13 @@ import {
   type ListboxValueChangeDetails,
 } from '@ark-ui/solid/listbox'
 import * as listbox from '@zag-js/listbox'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import {cn} from './utils/cn.js'
+
+const listboxMachine = {...listbox, described: describeAnatomy(listbox.anatomy.build())}
 
 const CONTENT = 'flex flex-col outline-none rounded-md focus-ring'
 const ITEM =
@@ -23,7 +26,7 @@ type RootProps<Item extends CollectionItem> = ListboxRootComponentProps<
 function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, listbox.props)
   const service = useMachine({
-    machine: listbox,
+    machine: listboxMachine,
     props: machine,
     agent: {actions: ['setValue', 'clearValue', 'selectAll'], closed: true},
   })

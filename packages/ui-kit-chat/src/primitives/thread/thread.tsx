@@ -16,7 +16,7 @@ import {
 import {Dynamic} from 'solid-js/web'
 import {keyBy} from 'es-toolkit'
 import {createStore} from 'solid-js/store'
-import {createResizeObserver} from '@solid-primitives/resize-observer'
+import {makeResizeObserver} from '@solid-primitives/resize-observer'
 import {SyntheticMetadataSchema, type ChatMessage} from '@conciv/types/chat-message-types'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
@@ -159,6 +159,11 @@ function PlainMessages(props: {messages: MessagesProps}): JSX.Element {
   )
 }
 
+function observeScrollportInset(scrollport: HTMLElement, onChanged: () => void): void {
+  makeResizeObserver(onChanged, {box: 'border-box'}).observe(scrollport)
+  makeResizeObserver(onChanged, {box: 'content-box'}).observe(scrollport)
+}
+
 function VirtualMessages(props: {
   messages: MessagesProps
   internal: ViewportInternalValue
@@ -167,15 +172,16 @@ function VirtualMessages(props: {
   const thread = useThread()
   const items = () => thread.turns
   const itemsByKey = createMemo(() => keyBy(items(), (item) => item.key))
-  const turnCount = createMemo(
+  const turnKeys = createMemo<readonly string[]>(
     () => {
       const list = items()
       for (const item of list.slice(0, -1)) item.turn()
-      return list.length
+      return list.map((item) => item.key)
     },
-    0,
+    [],
     {equals: false},
   )
+  const turnCount = (): number => turnKeys().length
   const estimator = useTurnEstimator()
   const [spacer, setSpacer] = createSignal<HTMLDivElement>()
   const [metrics, setMetrics] = createStore({scrollMargin: 0})
@@ -196,8 +202,7 @@ function VirtualMessages(props: {
   const virtualizer = createThreadVirtualizer({
     scrollElement: () => props.internal.element(),
     rowList: () => spacer(),
-    count: turnCount,
-    keyAt: (index) => items()[index]?.key,
+    turnKeys,
     estimateSizeAt: (index) => settledEstimate(index)?.height ?? ROW_ESTIMATE_PX,
     exactAt: (index) => settledEstimate(index)?.exact === true,
     scrollMargin: () => metrics.scrollMargin,
@@ -250,7 +255,7 @@ function VirtualMessages(props: {
     const list = spacer()
     if (viewport && list) {
       measureViewportMetrics()
-      createResizeObserver(viewport, scheduleMetricsRefresh)
+      observeScrollportInset(viewport, scheduleMetricsRefresh)
       const siblings = new MutationObserver(scheduleMetricsRefresh)
       siblings.observe(list.parentElement ?? viewport, {childList: true})
       onCleanup(() => siblings.disconnect())

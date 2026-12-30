@@ -23,6 +23,7 @@ import * as zagDrawer from '@zag-js/drawer'
 import {getActiveElement, whenNode} from '@zag-js/dom-query'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {mergeProps as mergePartProps, normalizeProps} from '@zag-js/solid'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
@@ -105,7 +106,11 @@ function measuredInOwnRootNode(machine: DrawerMachine): DrawerMachine {
   }
 }
 
-const drawer = {...zagDrawer, machine: measuredInOwnRootNode(zagDrawer.machine)}
+const drawer = {
+  ...zagDrawer,
+  machine: measuredInOwnRootNode(zagDrawer.machine),
+  described: describeAnatomy(zagDrawer.anatomy.build()),
+}
 
 function useStacked<Props extends object>(props: Props) {
   const stack = useContext(StackContext)
