@@ -24,7 +24,7 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on leaves over OTLP with its email masked, also nested in an array inside an object, a circular value leaves with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, a line logged inside a span leaves over OTLP with the trace id of that span, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
+  test('without an OTLP endpoint the engine has neither a tracer nor a meter and with one it has both, a log level set before the engine database is open applies at once, an Error logged while redaction is on leaves over OTLP with its email masked, also nested in an array inside an object, a circular value leaves with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, a line logged inside a span leaves over OTLP with the trace id of that span, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
     const project = (level: Level, redact: boolean) =>
@@ -49,6 +49,7 @@ describe('engine spans', () => {
       engineId: 'spans-untraced-engine',
     })
     const untracedTracer = untraced.tracer
+    const untracedMeter = untraced.meter
     await saved(untraced.context, project('debug', false))
     const levels = await Effect.runPromiseWith(untraced.context)(
       LogSettings.Service.use((settings) => Effect.sync(settings.read)),
@@ -61,6 +62,7 @@ describe('engine spans', () => {
       config: {},
     })
     expect(untracedTracer).toBeUndefined()
+    expect(untracedMeter).toBeUndefined()
 
     const observability = await startObservability({
       home: tempDir('conciv-spans-home-'),
@@ -70,6 +72,7 @@ describe('engine spans', () => {
     })
     try {
       expect(observability.tracer).toBeDefined()
+      expect(typeof observability.meter?.createHistogram).toBe('function')
       const bridge = await askingToolProvisioner(
         async () => ({allowed: false, message: 'no asks here'}),
         observability.tracer,

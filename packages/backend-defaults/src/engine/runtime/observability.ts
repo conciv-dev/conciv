@@ -1,7 +1,7 @@
 import {Log} from '@internal/log'
-import type {Tracer} from '../../ai.js'
 import type {DrainContext} from 'evlog'
 import {Observability} from '../../index.js'
+import type {Meter, Tracer} from '../../ai.js'
 import {Global} from '@conciv/backend-app-api'
 import {runWithProvider} from '../lib/engine-env.js'
 import {type LogSettings} from '@internal/log/server'
@@ -71,6 +71,7 @@ type ObservabilityServices = Global.Interface | LogSettings.Interface | LogStore
 export type EngineObservability = {
   context: Context.Context<ObservabilityServices>
   tracer: Tracer | undefined
+  meter: Meter | undefined
   dispose: () => Promise<void>
   disposeEffect: Effect.Effect<void>
 }
@@ -83,6 +84,7 @@ export const openObservability = Effect.fn('Engine.startObservability')(function
   return yield* Effect.gen(function* () {
     const context = yield* runtime.contextEffect
     const tracer = yield* Observability.tracer.pipe(Effect.provide(context))
-    return {context, tracer, dispose: runtime.dispose, disposeEffect: runtime.disposeEffect}
+    const meter = yield* Observability.meter.pipe(Effect.provide(context))
+    return {context, tracer, meter, dispose: runtime.dispose, disposeEffect: runtime.disposeEffect}
   }).pipe(Effect.onError(() => runtime.disposeEffect))
 })

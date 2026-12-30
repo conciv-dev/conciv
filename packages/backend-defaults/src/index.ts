@@ -26,7 +26,15 @@ import {cappedValue, type ChatHistoryWindow, type ChatHydration} from '@conciv/p
 import {chatToolSet, type CodeCapability, directValue, type UnavailableTool} from './code-mode.js'
 import {deletedSessionError, firstUserTitle, sessionDeleted, type TurnDeps, turnHooks} from './turn.js'
 import {createTranscriptImporter, messageHarnesses, normalizedMessages, toolNameNormalizer} from './transcript.js'
-import {type ChatJoin, type ChatSend, type CodeDriver, createChatServer, drizzleChatStores, type Tracer} from './ai.js'
+import {
+  type ChatJoin,
+  type ChatSend,
+  type CodeDriver,
+  createChatServer,
+  drizzleChatStores,
+  type Meter,
+  type Tracer,
+} from './ai.js'
 import {
   type ChatEvent,
   ChatEventType,
@@ -63,6 +71,7 @@ type ChatPlaneDeps = TurnDeps & {
   driver: CodeDriver | null
   openPermissions: (sessionId: SessionId) => Effect.Effect<ReadonlySet<string>>
   tracer: Tracer | undefined
+  meter: Meter | undefined
   inbox: {promote: (sessionId: SessionId) => Effect.Effect<number | undefined, EvlogError>}
   ids: Maker
   codeModeJob: CodeModeJob
@@ -164,6 +173,7 @@ export const createChatPlane = Effect.fn('Engine.createChatPlane')(function* (
     driver: deps.driver,
     askPermission: (threadId, ask) => deps.askPermission(SessionId.parse(threadId), ask),
     tracer: deps.tracer,
+    meter: deps.meter,
     ids: deps.ids,
     codeModeJob: deps.codeModeJob,
     codeModeWait: deps.codeModeWait,
