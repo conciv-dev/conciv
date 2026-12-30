@@ -35,7 +35,7 @@ export function htmlTags(
   opts: {widget?: ConcivSettingsInit | false; entry: string; installs?: Installs},
 ): HtmlTag[] {
   const base: HtmlTag[] = [
-    ...(opts.installs ?? []).map((plugin): HtmlTag => ({
+    ...(opts.installs ?? []).map(({plugin}): HtmlTag => ({
       tag: 'script',
       attrs: {type: 'module', src: installId(plugin)},
       injectTo: 'head',
@@ -57,11 +57,7 @@ function metaPresent(name: string): (html: string) => boolean {
   return (html) => marker.test(html)
 }
 
-function widgetTags(
-  apiBase: string,
-  installs: readonly string[],
-  widgetConfig?: ConcivSettingsInit | false,
-): WidgetTag[] {
+function widgetTags(apiBase: string, installs: Installs, widgetConfig?: ConcivSettingsInit | false): WidgetTag[] {
   const tags: WidgetTag[] = installs.map(({plugin}) => ({
     present: (html: string) => html.includes(installId(plugin)),
     html: `<script type="module" src="${escapeAttr(installId(plugin))}"></script>`,
