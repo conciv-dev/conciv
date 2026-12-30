@@ -131,6 +131,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     })
   }
 
+  const sizeChange = {keepsTheReadersPlace: false}
+
   const apply = (effect: ScrollEffect): void => {
     if (effect.type === 'write-the-end') writeTheEndOnce()
     if (effect.type === 'glide-to-the-end') glide()
@@ -175,9 +177,16 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     dispatch({type: 'asked-for-the-end', animate: !prefersReducedMotion() && endIsBelow()})
   }
 
+  const readerOwnsIt = (): boolean => state().type.startsWith('holding') || readerInput.holding()
+
+  const keepsTheReadersPlace = (correction: number, behavior: ScrollBehavior | undefined): boolean =>
+    correction === 0 ? behavior === undefined : sizeChange.keepsTheReadersPlace
+
   const scrollToFn: VirtualizerOptions<HTMLElement, Element>['scrollToFn'] = (offset, options) => {
     const correction = options.adjustments ?? 0
-    if (correction === 0 && options.behavior !== undefined && readerInput.holding()) return
+    const keepsThePlace = keepsTheReadersPlace(correction, options.behavior)
+    sizeChange.keepsTheReadersPlace = false
+    if (readerOwnsIt() && !keepsThePlace) return
     if (state().type === 'following') {
       writeTheEnd()
       return
@@ -238,11 +247,15 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const instance = new Virtualizer(resolveOptions())
   const isLastTurn = (index: number): boolean => untrack(() => index === config.turnKeys().length - 1)
-  instance.shouldAdjustScrollPositionOnItemSizeChange = (item) => {
+  const changedAboveTheReader = (item: VirtualItem): boolean => {
     const offset = instance.scrollOffset ?? 0
     if (item.end <= offset) return true
     if (item.start >= offset) return false
     return !instance.itemSizeCache.has(item.key) || !isLastTurn(item.index)
+  }
+  instance.shouldAdjustScrollPositionOnItemSizeChange = (item) => {
+    sizeChange.keepsTheReadersPlace = changedAboveTheReader(item)
+    return sizeChange.keepsTheReadersPlace
   }
 
   const [items, setItems] = createStore(instance.getVirtualItems())
