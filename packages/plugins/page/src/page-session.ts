@@ -1,15 +1,15 @@
 import {range, uniqBy} from 'es-toolkit'
+import {PAGE_ACT_TOOL_NAMES, PAGE_TOOL_PREFIX} from './page-helpers.js'
 import type {ChatPart, ToolCallPart} from '@conciv/types/chat-message-types'
 import {
   defaultGrouper,
+  type Grouper,
+  type GroupKey,
+  type GroupPath,
   isReplyText,
   readParentToolCallId,
   stickyGrouper,
-  type GroupKey,
-  type GroupPath,
-  type Grouper,
 } from '@conciv/ui-kit-chat'
-import {PAGE_ACT_TOOL_NAMES, PAGE_TOOL_PREFIX} from './page-helpers.js'
 
 type PageSessionThinkingPart = Extract<ChatPart, {type: 'thinking'}>
 

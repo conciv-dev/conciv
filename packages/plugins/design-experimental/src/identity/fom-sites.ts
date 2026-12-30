@@ -1,7 +1,7 @@
 import {z} from 'zod'
-import {anchorsItsPair, SOLVED_KIND, type Edge} from '../model/edge.js'
-import {edgeStanding, type Mapping} from '../model/mapping.js'
 import {MEASURED_BAND} from '../pairing/tolerances.js'
+import {edgeStanding, type Mapping} from '../model/mapping.js'
+import {anchorsItsPair, type Edge, SOLVED_KIND} from '../model/edge.js'
 
 const SITE_KIND: Edge['kind'] = 'com-src'
 

@@ -1,5 +1,5 @@
-import type {LogLevel} from 'evlog'
 import {z} from 'zod'
+import type {LogLevel} from 'evlog'
 import {EffectiveLogsSchema, LogLevelSchema} from '@conciv/types/config-types'
 
 export const LogLevels = EffectiveLogsSchema.extend({dropped: z.number().int().nonnegative()})

@@ -1,5 +1,5 @@
-import type {Dialect} from '../model/dialect.js'
 import type {Read} from '../model/stated.js'
+import type {Dialect} from '../model/dialect.js'
 import type {Tolerances} from '../model/nodes.js'
 
 export const MEASURED_TOLERANCES: Tolerances = {

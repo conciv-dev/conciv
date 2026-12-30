@@ -1,11 +1,11 @@
-import {Effect, type FileSystem} from 'effect'
-import {join} from 'node:path'
-import {parseSync, type Program} from 'oxc-parser'
 import {z} from 'zod'
-import {canonicalName, DEFAULT_EXPORT, type AvailableComponent} from '../model/component.js'
+import {join} from 'node:path'
+import {importLineFor} from './rank.js'
+import {Effect, type FileSystem} from 'effect'
+import {parseSync, type Program} from 'oxc-parser'
 import type {ModuleResolve} from '../identity/stamper.js'
 import {componentName, writtenName} from './read-module.js'
-import {importLineFor} from './rank.js'
+import {type AvailableComponent, canonicalName, DEFAULT_EXPORT} from '../model/component.js'
 
 const MANIFEST = 'package.json'
 

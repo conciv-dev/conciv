@@ -1,5 +1,5 @@
-import {Fragment, Node as ProseMirrorNode, type Schema} from '@tiptap/pm/model'
 import {fieldSchema} from './field-schema.js'
+import {Fragment, Node as ProseMirrorNode, type Schema} from '@tiptap/pm/model'
 
 export type LoweringNode = {
   type?: string

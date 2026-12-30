@@ -1,8 +1,8 @@
-import {execFileSync} from 'node:child_process'
-import {cpSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
-import {describe, expect, it} from 'vitest'
 import {cli} from '../utils/cli.js'
+import {cpSync, readdirSync} from 'node:fs'
+import {describe, expect, it} from 'vitest'
+import {execFileSync} from 'node:child_process'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 
 describe('dry run', () => {

@@ -1,4 +1,4 @@
-import {batch, createSignal, getOwner, runWithOwner, untrack, type Accessor} from 'solid-js'
+import {type Accessor, batch, createSignal, getOwner, runWithOwner, untrack} from 'solid-js'
 
 type MachineTransition<State, Command> = {readonly state: State; readonly effects: readonly Command[]}
 

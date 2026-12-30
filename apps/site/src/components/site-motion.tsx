@@ -1,5 +1,5 @@
-import {domMax, LazyMotion, MotionConfig} from 'motion/react'
 import type {ReactNode} from 'react'
+import {domMax, LazyMotion, MotionConfig} from 'motion/react'
 
 export function SiteMotion({children}: {children: ReactNode}) {
   return (

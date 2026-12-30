@@ -1,14 +1,14 @@
-import {LETTER_KEYS, NUMBER_KEYS, PUNCTUATION_CODE_MAP, parseHotkey} from '@tanstack/hotkeys'
-import {isSensitiveField, MASKED_VALUE} from './snapshot.js'
 import {frameDocument} from './cursors.js'
+import {isSensitiveField, MASKED_VALUE} from './snapshot.js'
 import {isHtml, isInput, isSelect, isTextArea} from './elements.js'
+import {LETTER_KEYS, NUMBER_KEYS, parseHotkey, PUNCTUATION_CODE_MAP} from '@tanstack/hotkeys'
 import {
   measureCenter,
   MOUSE_POINTER,
   setNativeValue,
+  type Simulator,
   typeByCommands,
   typeByEvents,
-  type Simulator,
 } from './simulator.js'
 
 const CODE_EDITORS = '.cm-editor, .CodeMirror, .monaco-editor'

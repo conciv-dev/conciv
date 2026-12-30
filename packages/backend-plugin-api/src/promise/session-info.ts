@@ -1,7 +1,7 @@
-import type {SessionId} from '@conciv/types/chat-types'
 import type {Json} from '@conciv/types/json'
-import type {PublicRef} from '@conciv/protocol/schema/location'
 import type {Ref} from '@conciv/protocol/schema/model'
+import type {SessionId} from '@conciv/types/chat-types'
+import type {PublicRef} from '@conciv/protocol/schema/location'
 import type {Ruleset} from '@conciv/protocol/schema/permission'
 
 export type SessionInboxDelivery = 'steer' | 'queue'

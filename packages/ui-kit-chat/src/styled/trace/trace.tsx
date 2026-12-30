@@ -1,7 +1,9 @@
-import {createMemo, createSelector, createSignal, For, Show, splitProps, type JSX} from 'solid-js'
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
-import {AgentRegistryProvider, createRegistry} from '@conciv/ui-kit-system/agent'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
+import {GLIDE_AREA, GlideArea, RowGlide, useInGlideArea} from '../row-glide.js'
+import {AgentRegistryProvider, createRegistry} from '@conciv/ui-kit-system/agent'
+import {createMemo, createSelector, createSignal, For, type JSX, Show, splitProps} from 'solid-js'
+import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_JOIN_ROW, RAIL_ROWS, RAIL_SPINE, TraceRail} from './rail.js'
 import {
   FOLD_ROW,
   FOLD_STACK,
@@ -11,8 +13,6 @@ import {
   TRACE_LINE,
   TRACE_MICROLABEL,
 } from './trace-row.js'
-import {GLIDE_AREA, GlideArea, RowGlide, useInGlideArea} from '../row-glide.js'
-import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_JOIN_ROW, RAIL_ROWS, RAIL_SPINE, TraceRail} from './rail.js'
 
 export type TraceBranch = {readonly ring: boolean}
 

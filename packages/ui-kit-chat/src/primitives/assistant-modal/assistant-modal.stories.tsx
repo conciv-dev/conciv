@@ -1,10 +1,10 @@
 import {type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createChat} from '@conciv/client/chat'
-import {ChatProvider} from '../../store/chat-context.js'
-import {storyConnection, createTextChunks} from '@internal/test-utils'
 import {AssistantModal} from './assistant-modal.js'
+import {ChatProvider} from '../../store/chat-context.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {createTextChunks, storyConnection} from '@internal/test-utils'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/AssistantModal'}
 export default meta

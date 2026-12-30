@@ -1,10 +1,10 @@
-import {contains, isLeftClick} from '@zag-js/dom-query'
-import type {normalizeProps} from '@zag-js/solid'
-import {prefersReducedMotion} from '@conciv/ui-kit-system'
-import {parts} from './fold.anatomy.js'
 import * as dom from './fold.dom.js'
-import type {FoldApi, FoldService} from './fold.types.js'
+import {parts} from './fold.anatomy.js'
+import type {normalizeProps} from '@zag-js/solid'
 import {TITLEBAR_FADE} from './title-bar-classes.js'
+import {contains, isLeftClick} from '@zag-js/dom-query'
+import type {FoldApi, FoldService} from './fold.types.js'
+import {prefersReducedMotion} from '@conciv/ui-kit-system'
 
 const FADED = `${TITLEBAR_FADE} pointer-events-none`
 const FADED_AT = 0.5

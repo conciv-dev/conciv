@@ -1,8 +1,8 @@
 import {readFileSync} from 'node:fs'
 import {describe, expect, it} from 'vitest'
 import {PAIRED_STATES} from '../../src/model/mapping.js'
-import {STORED_ANSWER_INVARIANTS, StoredAnswersSchema, hintsThatStillFit} from '../utils/stored-answers.js'
 import type {StoredAnswers} from '../utils/stored-answers.js'
+import {hintsThatStillFit, STORED_ANSWER_INVARIANTS, StoredAnswersSchema} from '../utils/stored-answers.js'
 
 describe('the answers the design store holds', () => {
   it('are true of themselves, and the corpus holds what would make each check fail', () => {

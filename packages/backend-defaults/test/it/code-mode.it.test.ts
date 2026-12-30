@@ -1,6 +1,6 @@
 import {describe, expect} from 'vitest'
-import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
+import {test} from '../utils/engine-test.js'
 
 describe('offered tools', () => {
   test.for<{effect: 'allow' | 'deny'; offered: boolean}>([

@@ -1,9 +1,9 @@
-import {createMemo, onCleanup, type Accessor, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {createResizeObserver} from '@solid-primitives/resize-observer'
-import {createEventListener} from '@solid-primitives/event-listener'
-import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {wheelPixels} from '../behaviors/wheel-reach.js'
+import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import {createEventListener} from '@solid-primitives/event-listener'
+import {createResizeObserver} from '@solid-primitives/resize-observer'
+import {type Accessor, createMemo, type JSX, onCleanup} from 'solid-js'
 
 const MIN_THUMB_PX = 24
 

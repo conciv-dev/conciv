@@ -1,36 +1,98 @@
+import {uniq} from 'es-toolkit'
+import {hostname} from 'node:os'
 import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {dirname, join} from 'node:path'
+import * as Tab from '../../core/tab/tab.js'
+import * as Job from '../../core/job/job.js'
+import * as EventFeed from '../event-feed.js'
 import type {HarnessAdapter} from '@conciv/harness'
-import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
-import * as Model from '@conciv/protocol/schema/model'
-import * as Identifier from '@conciv/protocol/schema/identifier'
 import type {createChatPlane} from '../../index.js'
 import type {ConcivDb} from '../../db/connection.js'
-import {dirname, join} from 'node:path'
-import {hostname} from 'node:os'
-import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcessSpawner'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import * as NodePath from '@effect/platform-node/NodePath'
-import {FetchHttpClient, type HttpClient} from 'effect/http'
 import {AbsolutePath} from '@conciv/protocol/schema'
+import {parseInput} from '../../util/parse-input.js'
+import {provideSessions} from './plugin-sessions.js'
+import * as Model from '@conciv/protocol/schema/model'
+import type {ResolvedConcivConfig} from '../config.js'
+import * as History from '../../core/history/history.js'
+import {permissionSessions} from './permission-cards.js'
+import {provideServersSource} from './servers-source.js'
+import * as NodePath from '@effect/platform-node/NodePath'
+import * as Bundler from '@conciv/protocol/schema/bundler'
+import * as TabCore from '@conciv/backend-app-api/core/tab'
+import * as TabProjector from '../../core/tab/projector.js'
+import * as DatabaseHome from '../../core/database/home.js'
+import type {EngineObservability} from './observability.js'
+import {FetchHttpClient, type HttpClient} from 'effect/http'
+import {buildHarnessMenuEntry} from '../api/rpc/sessions.js'
+import type {ConcivConfig} from '@conciv/types/config-types'
+import {devServerAddress} from '../../core/tab/dev-server.js'
+import type {HarnessModel} from '@conciv/types/harness-types'
+import * as Identifier from '@conciv/protocol/schema/identifier'
+import * as LogStore from '../../util/observability/log-store.js'
+import {provideInstructionEntries} from './instruction-entries.js'
+import corePackage from '../../../package.json' with {type: 'json'}
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import {LogsAttributesInput, LogsQueryInput} from '@conciv/protocol'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {LogSettings, makeUnitRuntime, unit} from '@internal/log/server'
+import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcessSpawner'
+import type {EngineServices, PluginHost as PluginHostRuntime} from '../api/rpc/mount.js'
+import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
+import {
+  ConfigAgentPlugin,
+  DatabaseLayer,
+  FileSystem,
+  FileSystemSearch,
+  ImageLayer,
+  PluginInternal,
+  Ripgrep,
+  RipgrepBinary,
+  SessionInbox,
+  SessionProjector,
+  SkillInstructions,
+} from '../../index.js'
+import {
+  ConfigProvider,
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  ManagedRuntime,
+  PlatformError,
+  FileSystem as PlatformFileSystem,
+  Queue,
+  Result,
+  Schedule,
+  Schema,
+  Scope,
+  Stream,
+  Tracer,
+} from 'effect'
 import {
   Agent,
+  App,
   Bus,
   ConfigPluginSource,
+  ConfigPolicy,
   EffectFlock,
-  Form,
-  Integration,
   EventJournalDrizzle,
+  Form,
   FSUtil,
+  Global,
+  Model as HostModel,
   InstancePlugins,
+  Integration,
   KV,
   Location,
+  ManagedPolicy,
   Mcp,
   Npm,
   Permission,
   PermissionSaved,
   Plugin,
   PluginHooks,
+  PluginHost,
   PluginSupervisor,
   PluginUpdate,
   Rpc,
@@ -39,69 +101,7 @@ import {
   Skill,
   Tool,
   Watcher,
-  Model as HostModel,
-  App,
-  ConfigPolicy,
-  Global,
-  ManagedPolicy,
-  PluginHost,
 } from '@conciv/backend-app-api'
-import {
-  FileSystem,
-  FileSystemSearch,
-  Ripgrep,
-  RipgrepBinary,
-  SessionInbox,
-  SessionProjector,
-  SkillInstructions,
-  ConfigAgentPlugin,
-  DatabaseLayer,
-  ImageLayer,
-  PluginInternal,
-} from '../../index.js'
-import {
-  ConfigProvider,
-  Effect,
-  Exit,
-  FileSystem as PlatformFileSystem,
-  Layer,
-  ManagedRuntime,
-  PlatformError,
-  Schedule,
-  Schema,
-  Scope,
-  Context,
-  Tracer,
-  Result,
-  Queue,
-  Stream,
-} from 'effect'
-import type {EngineServices, PluginHost as PluginHostRuntime} from '../api/rpc/mount.js'
-import type {ResolvedConcivConfig} from '../config.js'
-import * as EventFeed from '../event-feed.js'
-import * as Tab from '../../core/tab/tab.js'
-import * as TabCore from '@conciv/backend-app-api/core/tab'
-import {devServerAddress} from '../../core/tab/dev-server.js'
-import * as TabProjector from '../../core/tab/projector.js'
-import * as Job from '../../core/job/job.js'
-import * as History from '../../core/history/history.js'
-import {provideInstructionEntries} from './instruction-entries.js'
-import {permissionSessions} from './permission-cards.js'
-import {parseInput} from '../../util/parse-input.js'
-import {provideSessions} from './plugin-sessions.js'
-import {LogsAttributesInput, LogsQueryInput} from '@conciv/protocol'
-import {LogSettings, makeUnitRuntime, unit} from '@internal/log/server'
-import * as LogStore from '../../util/observability/log-store.js'
-import {provideServersSource} from './servers-source.js'
-import * as DatabaseHome from '../../core/database/home.js'
-import type {HarnessModel} from '@conciv/types/harness-types'
-import {uniq} from 'es-toolkit'
-import {buildHarnessMenuEntry} from '../api/rpc/sessions.js'
-import type {ConcivConfig} from '@conciv/types/config-types'
-import * as Bundler from '@conciv/protocol/schema/bundler'
-import corePackage from '../../../package.json' with {type: 'json'}
-import type {EngineObservability} from './observability.js'
-import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 
 export function provideBundlerSource(bundler: Bundler.BundlerBridge | undefined) {
   return Layer.succeed(PluginHost.BundlerSource, bundler)

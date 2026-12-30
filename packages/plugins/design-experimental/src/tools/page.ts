@@ -1,8 +1,8 @@
-import type {BrowserTabDomain} from '@conciv/backend-plugin-api/effect/plugin'
 import {Effect} from 'effect'
-import {designErrors, type DesignError} from '../errors/errors.js'
 import {findTab} from '../measure/browser-measurer.js'
-import {PageRefSchema, type PageRef} from './schemas.js'
+import {type PageRef, PageRefSchema} from './schemas.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import type {BrowserTabDomain} from '@conciv/backend-plugin-api/effect/plugin'
 
 export type OpenTabs = Pick<BrowserTabDomain, 'byId'>
 

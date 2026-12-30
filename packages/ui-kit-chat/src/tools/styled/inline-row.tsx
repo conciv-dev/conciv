@@ -1,4 +1,4 @@
-import {Show, type JSX} from 'solid-js'
+import {type JSX, Show} from 'solid-js'
 import {TruncatedText} from '@conciv/ui-kit-system'
 import {StatusVisual} from '../primitives/status-visual.js'
 import type {ToolStatus} from '../primitives/tool-status.js'

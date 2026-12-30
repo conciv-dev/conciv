@@ -1,10 +1,10 @@
 import type {Effect} from 'effect'
-import type {DesignError} from '../errors/errors.js'
+import type {Answer} from '../model/tree.js'
 import type {EdgeKind} from '../model/edge.js'
 import type {Mapping} from '../model/mapping.js'
-import type {Answer} from '../model/tree.js'
-import type {KindMatchers, NamedMatcher, PairInput} from '../model/pairing.js'
+import type {DesignError} from '../errors/errors.js'
 import {carriedPairing, joinPairing, undecided} from './joins.js'
+import type {KindMatchers, NamedMatcher, PairInput} from '../model/pairing.js'
 
 export const CANDIDATES_KEPT = 8
 

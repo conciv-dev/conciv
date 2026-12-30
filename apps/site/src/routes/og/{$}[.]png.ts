@@ -1,6 +1,6 @@
-import {createFileRoute} from '@tanstack/react-router'
-import {markdownPathToSlugs} from '@/lib/docs-paths'
 import {source} from '@/lib/source'
+import {markdownPathToSlugs} from '@/lib/docs-paths'
+import {createFileRoute} from '@tanstack/react-router'
 
 export const Route = createFileRoute('/og/{$}.png')({
   server: {

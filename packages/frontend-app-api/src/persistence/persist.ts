@@ -1,16 +1,16 @@
-import {useLog} from '@conciv/frontend-plugin-api/host'
 import {Debouncer} from '@tanstack/pacer'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import type {AsyncStorage, PersistenceSyncAPI, SyncStorage} from '@solid-primitives/storage'
-import {batch, createMemo, createSignal, getOwner, onCleanup, untrack} from 'solid-js'
 import {reconcile, type SetStoreFunction, type Store} from 'solid-js/store'
+import {batch, createMemo, createSignal, getOwner, onCleanup, untrack} from 'solid-js'
+import type {AsyncStorage, PersistenceSyncAPI, SyncStorage} from '@solid-primitives/storage'
 import {
   createPersistStoreState,
   isPersistReady,
   needsPersistFlush,
-  transitionPersistStore,
   type PersistStoreEffect,
   type PersistStoreEvent,
+  transitionPersistStore,
 } from './persist-machine'
 
 const persistSaveDelay = 100

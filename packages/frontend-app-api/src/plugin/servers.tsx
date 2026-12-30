@@ -1,15 +1,15 @@
+import {usePluginHost} from './host'
+import {widgetPluginErrors} from '@conciv/errors'
+import {createKeyed, Server, type ServerEntry} from '@conciv/frontend-plugin-api'
 import {
+  type Accessor,
   createContext,
   createMemo,
   createRenderEffect,
+  type ParentProps,
   untrack,
   useContext,
-  type Accessor,
-  type ParentProps,
 } from 'solid-js'
-import {createKeyed, Server, type ServerEntry} from '@conciv/frontend-plugin-api'
-import {usePluginHost} from './host'
-import {widgetPluginErrors} from '@conciv/errors'
 
 type PluginServer = {readonly key: string; readonly plugin: string; readonly entry: ServerEntry}
 

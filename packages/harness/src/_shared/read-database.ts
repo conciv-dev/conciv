@@ -1,7 +1,7 @@
-import {SqliteClient} from '@effect/sql-sqlite-node'
 import {Effect, FileSystem} from 'effect'
-import {causeFrom, harnessErrors} from '@conciv/errors'
 import type {SqlError} from 'effect/sql/SqlError'
+import {SqliteClient} from '@effect/sql-sqlite-node'
+import {causeFrom, harnessErrors} from '@conciv/errors'
 
 export function withDatabase<T>(
   path: string,

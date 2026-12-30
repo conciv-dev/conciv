@@ -1,8 +1,8 @@
+import {NowLine} from './now-line.js'
 import {createSignal, type JSX} from 'solid-js'
 import {createTimer} from '@solid-primitives/timer'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
-import {NowLine} from './now-line.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/NowLine'}
 export default meta

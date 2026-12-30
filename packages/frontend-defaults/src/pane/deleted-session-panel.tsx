@@ -1,20 +1,20 @@
-import {useLog} from '@conciv/frontend-plugin-api/host'
-import {createResource, Show, type JSX} from 'solid-js'
-import {useMutation} from '@conciv/client'
 import {Icon} from '@conciv/ui-kit-chat'
+import {useMutation} from '@conciv/client'
+import {usePane} from '../app/pane-context.js'
+import {SessionId} from '@conciv/types/chat-types'
 import {Button, Empty} from '@conciv/ui-kit-system'
 import {useAnnounce} from '../shell/notice-context.js'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {createResource, type JSX, Show} from 'solid-js'
 import {useLiveSessions} from '../app/live-sessions.js'
 import {
   carryMovedDraft,
   clearMovedDraft,
+  type MovedDraft,
   movesNothing,
   readMovedDraft,
   usePaneDrafts,
-  type MovedDraft,
 } from './draft-storage.js'
-import {SessionId} from '@conciv/types/chat-types'
-import {usePane} from '../app/pane-context.js'
 
 export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
   const log = useLog()

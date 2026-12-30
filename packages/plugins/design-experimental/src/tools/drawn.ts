@@ -1,7 +1,14 @@
-import {Effect, Result} from 'effect'
 import {z} from 'zod'
-import {imageReference, nameRefusal, type NameEvidence} from '../components/name-evidence.js'
+import {Effect, Result} from 'effect'
+import type {Tree} from '../model/tree.js'
+import {StatedRowSchema} from './stated.js'
+import type {FomNode} from '../model/nodes.js'
 import type {DesignError} from '../errors/errors.js'
+import {accountedNodes} from '../model/inventory.js'
+import type {ImageStore} from '../services/images.js'
+import {type AssetOpens, AssetOpensSchema, type DesignRef} from './schemas.js'
+import {imageReference, type NameEvidence, nameRefusal} from '../components/name-evidence.js'
+import {type AvailableComponent, canonicalName, type Component, type RankedCatalog} from '../model/component.js'
 import {
   AN_IMAGE_FILL_EXPIRES,
   FIGMA_IMAGE_FILLS_CALL,
@@ -9,13 +16,6 @@ import {
   FIGMA_REST_DESIGN_SOURCE,
   type FigmaApi,
 } from '../figma/figma-api.js'
-import {accountedNodes} from '../model/inventory.js'
-import {canonicalName, type AvailableComponent, type Component, type RankedCatalog} from '../model/component.js'
-import type {FomNode} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
-import type {ImageStore} from '../services/images.js'
-import {AssetOpensSchema, type AssetOpens, type DesignRef} from './schemas.js'
-import {StatedRowSchema} from './stated.js'
 
 const AN_INLINE_SVG_CEILING = 4096
 

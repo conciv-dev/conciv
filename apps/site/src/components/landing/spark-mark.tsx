@@ -1,6 +1,6 @@
+import {cn} from 'cn'
 import {m} from 'motion/react'
 import {Sparkle} from 'lucide-react'
-import {cn} from 'cn'
 
 export function SparkMark({className}: {className?: string}) {
   return (

@@ -1,13 +1,13 @@
 import {describe, expect, it} from 'vitest'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {readHints} from '../../src/hints/hint-reader.js'
-import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
 import type {FomPaint} from '../../src/model/paint.js'
+import type {Region} from '../../src/tools/schemas.js'
 import type {PageStamp} from '../../src/page/stamps.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import type {Region} from '../../src/tools/schemas.js'
-import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 
 describe('a pixel the design states a paint for, which the page element does not paint itself', () => {
   const REGION: Region = {model: 'fom', key: 'panel'}

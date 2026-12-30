@@ -1,10 +1,11 @@
 import {onCleanup} from 'solid-js'
 import {ManagedRuntime} from 'effect'
-import {Plugin, SettingsPage, Style, ToolRegistry} from '@conciv/frontend-plugin-api'
-import {Page, PageOperation, type PageCapture} from '@conciv/frontend-plugin-api/page'
+import {tolerances} from './tolerances.js'
 import pluginCss from './.generated/css.js'
 import {FIGMA_KEY_SETTINGS} from './key/figma-key-model.js'
 import {DesignGetFailed, FigmaKeySettings} from './key/figma-key-views.js'
+import {Plugin, SettingsPage, Style, ToolRegistry} from '@conciv/frontend-plugin-api'
+import {Page, type PageCapture, PageOperation} from '@conciv/frontend-plugin-api/page'
 import {MEASURE_OPERATION, PICTURES_OPERATION, ROUTE_OPERATION, SHOTS_OPERATION} from './model/live.js'
 import {
   measureOperation,
@@ -13,7 +14,6 @@ import {
   routeOperation,
   shotsOperation,
 } from './page/operations.js'
-import {tolerances} from './tolerances.js'
 
 const NO_CAPTURE: PageCapture = {exclude: '', plugins: []}
 

@@ -1,6 +1,6 @@
 export * as WhiteboardDrainMachine from './drain-machine.js'
-import {keyBy, mapValues, omit} from 'es-toolkit'
 import type {PendingRow} from './rows.js'
+import {keyBy, mapValues, omit} from 'es-toolkit'
 
 type DrainPhase =
   | {readonly phase: 'claiming' | 'running' | 'removing'; readonly attempt: number; readonly row: PendingRow}

@@ -1,7 +1,7 @@
 import {Clock, Effect, Layer, Ref} from 'effect'
-import {HttpClient, HttpClientResponse, type HttpClientRequest, type HttpMethod} from 'effect/http'
-import {HttpClientError, TransportError} from 'effect/http/HttpClientError'
 import type {NetworkLogEntry} from '@conciv/protocol/simulation'
+import {HttpClientError, TransportError} from 'effect/http/HttpClientError'
+import {HttpClient, type HttpClientRequest, HttpClientResponse, type HttpMethod} from 'effect/http'
 
 export type Route = {
   readonly match: (

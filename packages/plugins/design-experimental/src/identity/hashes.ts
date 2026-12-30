@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto'
-import type {Identified, Tree} from '../model/tree.js'
 import {digest} from './stamp-machine.js'
+import type {Identified, Tree} from '../model/tree.js'
 
 export const imageDigest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
 

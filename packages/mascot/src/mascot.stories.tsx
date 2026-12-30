@@ -1,13 +1,13 @@
-import {createEffect, onCleanup, onMount, Show, untrack, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {configureBinaryEffect} from './effects/binary.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {createEffect, type JSX, onCleanup, onMount, Show, untrack} from 'solid-js'
 import {
   createMascot,
-  robotLayers,
   type CurveStyle,
   type MascotConfig,
   type MascotFollow,
   type MascotState,
+  robotLayers,
 } from './index.js'
 
 const PRODUCT_FAB_ANTENNA_PX = 44

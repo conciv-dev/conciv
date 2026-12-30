@@ -1,9 +1,9 @@
-import {createMemo, Show, type JSX} from 'solid-js'
 import {z} from 'zod'
-import {Panel, SettingsPage, usePlugin, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
-import type {ReactTree} from '@conciv/frontend-plugin-api/page'
 import {ReactDevtoolsPane} from './panel.js'
+import {createMemo, type JSX, Show} from 'solid-js'
 import {DevtoolsSessionProvider} from './session.js'
+import type {ReactTree} from '@conciv/frontend-plugin-api/page'
+import {type Context, Panel, type PanelTab, SettingsPage, usePlugin} from '@conciv/frontend-plugin-api'
 
 const TAB: PanelTab = {id: 'react-devtools', title: 'React', pinned: true}
 

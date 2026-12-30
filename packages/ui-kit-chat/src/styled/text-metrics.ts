@@ -1,14 +1,14 @@
+import type {Accessor} from 'solid-js'
+import type {TurnEstimate, TurnEstimator} from '../primitives/thread/turn-estimate.js'
+import {type ChatPart, PromptPresentationSchema} from '@conciv/types/chat-message-types'
+import {defaultGrouper, type Grouping, type GroupNode, groupParts, type Turn} from '../store/grouping.js'
 import {
   clearCache,
   layout,
   measureNaturalWidth,
-  prepareWithSegments,
   type PreparedTextWithSegments,
+  prepareWithSegments,
 } from '@chenglou/pretext'
-import type {Accessor} from 'solid-js'
-import {PromptPresentationSchema, type ChatPart} from '@conciv/types/chat-message-types'
-import {defaultGrouper, groupParts, type GroupNode, type Grouping, type Turn} from '../store/grouping.js'
-import type {TurnEstimate, TurnEstimator} from '../primitives/thread/turn-estimate.js'
 import {
   ANSWER_ACTION_ROW_CLASS,
   ANSWER_CONTENT_SETTLED_CLASS,

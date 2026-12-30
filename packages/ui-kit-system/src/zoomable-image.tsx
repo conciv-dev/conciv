@@ -1,6 +1,6 @@
-import {Show, createSignal, splitProps, type JSX} from 'solid-js'
 import {Button} from './button.js'
 import {Dialog} from './dialog.js'
+import {createSignal, type JSX, Show, splitProps} from 'solid-js'
 
 type View = 'closed' | 'fit' | 'actual' | {failed: string}
 

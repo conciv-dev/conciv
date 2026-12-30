@@ -1,11 +1,11 @@
-import type {Accessor} from 'solid-js'
-import type {EngineClient} from '@conciv/client'
-import {Persist, persisted, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {z} from 'zod'
-import {field, keep, type Kept} from './launcher/kept.js'
-import {PlaceSchema, type Place} from './launcher/place.js'
+import type {Accessor} from 'solid-js'
 import type {Size} from './launcher/layout.js'
-import {PanelSizeSchema, SHEET_DEFAULT, SheetSchema, panelDefault} from './panel/size.js'
+import type {EngineClient} from '@conciv/client'
+import {field, keep, type Kept} from './launcher/kept.js'
+import {type Place, PlaceSchema} from './launcher/place.js'
+import {panelDefault, PanelSizeSchema, SHEET_DEFAULT, SheetSchema} from './panel/size.js'
+import {type LocalPersistence, Persist, persisted} from '@internal/frontend-app-api/persistence/storage'
 import {DOCK_DEFAULT_HEIGHT, DOCK_DEFAULT_WIDTH, DockHeightSchema, DockWidthSchema} from './panel/dock.js'
 
 const MagneticSchema = z.object({on: z.boolean()})

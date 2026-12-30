@@ -1,5 +1,5 @@
-import {fileURLToPath} from 'node:url'
 import {describe, it} from 'vitest'
+import {fileURLToPath} from 'node:url'
 import {RuleTester} from 'oxlint/plugins-dev'
 import rule from '../../src/lucide-per-icon.js'
 

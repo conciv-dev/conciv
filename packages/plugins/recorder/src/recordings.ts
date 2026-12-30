@@ -1,10 +1,10 @@
 export * as RecordingStoreModel from './recordings.js'
-import {Clock, Context, Effect, FileSystem, Layer, Path, Ref, Semaphore} from 'effect'
-import type {EvlogError} from 'evlog'
 import {z} from 'zod'
-import {RrwebEventSchema, jsonByteLength, type RrwebEvent} from './rpc.js'
+import type {EvlogError} from 'evlog'
 import {recorderErrors} from './errors/errors.js'
 import {Log} from '@conciv/backend-plugin-api/effect'
+import {jsonByteLength, type RrwebEvent, RrwebEventSchema} from './rpc.js'
+import {Clock, Context, Effect, FileSystem, Layer, Path, Ref, Semaphore} from 'effect'
 
 const StoredRecording = z.object({events: z.array(RrwebEventSchema)})
 const MAX_RECORDINGS = 50

@@ -1,7 +1,7 @@
-import {createEffect, onCleanup, onMount, untrack, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {ledConeEffect} from './effects/led-cone.js'
-import {createMascot, robotLayers, type MascotConfig, type MascotState} from './index.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {createEffect, type JSX, onCleanup, onMount, untrack} from 'solid-js'
+import {createMascot, type MascotConfig, type MascotState, robotLayers} from './index.js'
 
 const STAGE_SIZE_PX = 120
 

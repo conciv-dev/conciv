@@ -1,13 +1,13 @@
-import {mkdirSync, realpathSync, symlinkSync, writeFileSync} from 'node:fs'
+import {log} from 'evlog'
 import {join} from 'node:path'
-import {DatabaseSync} from 'node:sqlite'
 import {ConfigProvider} from 'effect'
-import {foldJsonlFile} from '../../src/_shared/fold-jsonl-file.js'
+import {DatabaseSync} from 'node:sqlite'
+import {codex} from '../../src/codex.js'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId} from '@conciv/types/chat-types'
-import {log} from 'evlog'
-import {codex} from '../../src/codex.js'
+import {foldJsonlFile} from '../../src/_shared/fold-jsonl-file.js'
+import {mkdirSync, realpathSync, symlinkSync, writeFileSync} from 'node:fs'
 
 describe('history', () => {
   it('a session in the CLI store lists for its project with its title and preview through a symlinked home, archived ones and rollouts outside the home left out, and opening it reads back the whole conversation, tool calls and results included, with its context size', async () => {

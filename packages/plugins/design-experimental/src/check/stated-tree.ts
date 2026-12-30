@@ -1,33 +1,31 @@
+import type {Ref} from '../model/ref.js'
+import type {Tree} from '../model/tree.js'
 import {scoreStated} from './spacing-scorer.js'
+import {hasArea} from '../pairing/placement.js'
+import {readLengthPx} from '../model/length.js'
 import {FONT_SIZE} from '../model/typography.js'
+import type {Declaration} from '../model/declaration.js'
+import {FIXED_AXES, fixesTheAxis} from '../hints/reach.js'
+import {anchorsItsPair, type Edge} from '../model/edge.js'
+import {edgeStanding, type Mapping} from '../model/mapping.js'
+import {readWords, TEXT_PROPERTY} from '../model/rendered-text.js'
+import {type Components, paintProperty, type Surface} from '../model/paint.js'
+import {LETTER_SPACING, LINE_HEIGHT, readTypeLength} from '../model/typography.js'
+import type {Agreement, Read, Spacing, Stated, StatedTree} from '../model/stated.js'
+import {type Axis, type Box, CORNERS, INSET_SIDES, type InsetSide} from '../model/geometry.js'
+import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
 import {
   along,
   castShadow,
   cornerProperty,
+  type GapSides,
   readGapLength,
   readGapSides,
   readPageCorners,
-  type GapSides,
 } from '../hints/declared-and-measured.js'
-import {FIXED_AXES, fixesTheAxis} from '../hints/reach.js'
 import {
-  borderColourProperty,
-  borderWidthProperty,
-  readEdgeStyle,
-  drawsItsEdgeAsAVector,
-  readBorderColour,
-  readVectorStroke,
-  STROKE_PAINT,
-  STROKE_WIDTH,
-} from '../hints/stroke.js'
-import type {Declaration} from '../model/declaration.js'
-import {anchorsItsPair, type Edge} from '../model/edge.js'
-import {CORNERS, INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
-import {edgeStanding, type Mapping} from '../model/mapping.js'
-import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
-import {
-  castPlaces,
   type Ancestry,
+  castPlaces,
   type CssomNode,
   type DomNode,
   type FomNode,
@@ -35,14 +33,16 @@ import {
   type FomStroke,
   type Measured,
 } from '../model/nodes.js'
-import type {Ref} from '../model/ref.js'
-import {paintProperty, type Components, type Surface} from '../model/paint.js'
-import {readWords, TEXT_PROPERTY} from '../model/rendered-text.js'
-import type {Agreement, Read, Spacing, Stated, StatedTree} from '../model/stated.js'
-import type {Tree} from '../model/tree.js'
-import {hasArea} from '../pairing/placement.js'
-import {readLengthPx} from '../model/length.js'
-import {LETTER_SPACING, LINE_HEIGHT, readTypeLength} from '../model/typography.js'
+import {
+  borderColourProperty,
+  borderWidthProperty,
+  drawsItsEdgeAsAVector,
+  readBorderColour,
+  readEdgeStyle,
+  readVectorStroke,
+  STROKE_PAINT,
+  STROKE_WIDTH,
+} from '../hints/stroke.js'
 
 const NONE = 0
 

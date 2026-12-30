@@ -1,13 +1,13 @@
 import {describe, expect, it} from 'vitest'
 import {
+  type ConnectionEvent,
   createConnectionState,
   defaultEngineConnectionTimings,
+  type PageEvent,
   reconnectDelay,
   REVOKED_SOCKET_CLOSE_CODE,
   transitionConnection,
   transitionPage,
-  type ConnectionEvent,
-  type PageEvent,
 } from '../../src/connection/engine-connection-machine.js'
 
 describe('the connection machine', () => {

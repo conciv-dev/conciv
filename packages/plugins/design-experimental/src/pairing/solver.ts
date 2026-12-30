@@ -1,9 +1,9 @@
 import {Clock, Effect} from 'effect'
-import {linearSumAssignment} from 'linear-sum-assignment'
-import {edgeModels, EdgeKindSchema, type Ballot, type Edge, type EdgeKind, type Score} from '../model/edge.js'
-import type {Model, Ref} from '../model/ref.js'
 import type {Answer} from '../model/tree.js'
+import type {Model, Ref} from '../model/ref.js'
+import {linearSumAssignment} from 'linear-sum-assignment'
 import type {CostMatrix, Differs, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
+import {type Ballot, type Edge, type EdgeKind, EdgeKindSchema, edgeModels, type Score} from '../model/edge.js'
 
 const UNASSIGNED = -1
 

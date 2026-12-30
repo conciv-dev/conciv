@@ -1,11 +1,11 @@
-import {createContext, createSignal, onCleanup, untrack, useContext, type Accessor, type JSX} from 'solid-js'
 import {EvlogError} from 'evlog'
-import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
+import type {TryItProbe} from './probe.js'
 import {tryItErrors} from './errors/errors.js'
 import {TryItConnectMachine} from './connect-machine.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
 import {createLocalNetworkAccess, type LocalNetworkAccessState} from './local-network-access.js'
-import type {TryItProbe} from './probe.js'
+import {type Accessor, createContext, createSignal, type JSX, onCleanup, untrack, useContext} from 'solid-js'
 
 export type ConnectTimings = {readonly probeMs: number; readonly holdMs: number; readonly slowMs: number}
 

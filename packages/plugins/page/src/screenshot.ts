@@ -1,7 +1,7 @@
-import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
-import type {SnapdomPlugin} from '@zumer/snapdom'
 import type {Page} from './page-root.js'
 import {isElement, isHtml} from './elements.js'
+import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
+import type {SnapdomPlugin} from '@zumer/snapdom'
 
 const WEBP_QUALITY = 0.8
 

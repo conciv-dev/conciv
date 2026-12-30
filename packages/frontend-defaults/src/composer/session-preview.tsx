@@ -1,5 +1,14 @@
-import {createMemo, createUniqueId, Match, Show, Suspense, Switch, untrack, type JSX} from 'solid-js'
+import {widgetErrors} from '@conciv/errors'
 import {useInfiniteQuery} from '@conciv/client'
+import {useRpc} from '../app/engine-provider.js'
+import {createResumeCopy} from './resume-copy.js'
+import {useAnnounce} from '../shell/notice-context.js'
+import {HIGHLIGHT_MARKS} from './highlight-classes.js'
+import {ConversationSkeleton} from '../pane/indicators.js'
+import type {ChatMessage} from '@conciv/types/chat-message-types'
+import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
+import {type Chat, ChatProvider, Icon, MarkdownHighlightProvider, Thread} from '@conciv/ui-kit-chat'
+import {createMemo, createUniqueId, type JSX, Match, Show, Suspense, Switch, untrack} from 'solid-js'
 import {
   Button,
   ClipboardCopyButton,
@@ -10,15 +19,6 @@ import {
   useFormatHotkey,
   useHotkeys,
 } from '@conciv/ui-kit-system'
-import {ChatProvider, Icon, MarkdownHighlightProvider, Thread, type Chat} from '@conciv/ui-kit-chat'
-import type {ChatMessage} from '@conciv/types/chat-message-types'
-import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
-import {useAnnounce} from '../shell/notice-context.js'
-import {ConversationSkeleton} from '../pane/indicators.js'
-import {createResumeCopy} from './resume-copy.js'
-import {widgetErrors} from '@conciv/errors'
-import {HIGHLIGHT_MARKS} from './highlight-classes.js'
-import {useRpc} from '../app/engine-provider.js'
 
 type PreviewTarget = {
   title: string

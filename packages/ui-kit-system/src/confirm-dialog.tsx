@@ -1,6 +1,6 @@
-import {Show, splitProps, type JSX} from 'solid-js'
-import {Button, buttonClass} from './button.js'
 import {Dialog} from './dialog.js'
+import {Button, buttonClass} from './button.js'
+import {type JSX, Show, splitProps} from 'solid-js'
 
 const DESCRIPTION = 'margin-reset text-sm leading-chat color-muted'
 const ACTIONS = 'flex items-center justify-end gap-1.5'

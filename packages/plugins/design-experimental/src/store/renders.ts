@@ -1,10 +1,10 @@
-import {and, desc, eq, isNotNull} from 'drizzle-orm'
 import {Effect} from 'effect'
+import {designs} from './store-schema.js'
+import type {DesignRef} from '../tools/schemas.js'
+import {and, desc, eq, isNotNull} from 'drizzle-orm'
 import type {DesignError} from '../errors/errors.js'
 import type {FigmaNode} from '../figma/figma-schema.js'
-import type {DesignRef} from '../tools/schemas.js'
-import {storeFailed, type StoreDatabase} from './database.js'
-import {designs} from './store-schema.js'
+import {type StoreDatabase, storeFailed} from './database.js'
 
 const READS_SEARCHED = 8
 

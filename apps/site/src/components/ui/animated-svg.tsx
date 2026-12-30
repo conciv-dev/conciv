@@ -1,6 +1,6 @@
-import {useId, useImperativeHandle, type ComponentProps, type ReactNode, type Ref} from 'react'
-import {m, useAnimate, useReducedMotion} from 'motion/react'
 import type {AnimatedIconHandle} from './types'
+import {m, useAnimate, useReducedMotion} from 'motion/react'
+import {type ComponentProps, type ReactNode, type Ref, useId, useImperativeHandle} from 'react'
 
 type Animate = ReturnType<typeof useAnimate>[1]
 

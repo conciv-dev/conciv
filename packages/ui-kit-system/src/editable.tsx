@@ -1,9 +1,9 @@
-import {createMemo, splitProps, type ComponentProps} from 'solid-js'
-import {Editable as Ark, type EditableRootProps} from '@ark-ui/solid/editable'
+import {cn} from './utils/cn.js'
 import * as editable from '@zag-js/editable'
 import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type CommitDetails} from './agent/use-machine.js'
-import {cn} from './utils/cn.js'
+import {type ComponentProps, createMemo, splitProps} from 'solid-js'
+import {type CommitDetails, useMachine} from './agent/use-machine.js'
+import {Editable as Ark, type EditableRootProps} from '@ark-ui/solid/editable'
 
 const editableMachine = {...editable, described: describeAnatomy(editable.anatomy.build())}
 

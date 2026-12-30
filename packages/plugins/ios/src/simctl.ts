@@ -1,8 +1,8 @@
 export * as Simctl from './simctl.js'
-import {Chunk, Context, Effect, Layer, Sink, Stream} from 'effect'
-import {ChildProcess, ChildProcessSpawner} from 'effect/process'
 import type {EvlogError} from 'evlog'
 import {iosErrors} from './errors/errors.js'
+import {ChildProcess, ChildProcessSpawner} from 'effect/process'
+import {Chunk, Context, Effect, Layer, Sink, Stream} from 'effect'
 
 export type RunOptions = {cwd?: string; env?: Record<string, string>}
 

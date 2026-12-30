@@ -1,9 +1,9 @@
 export * as DesignSessionMachine from './session-machine.js'
 import {omit} from 'es-toolkit'
 import type {Round} from '../model/check.js'
-import type {IdTree, Mapping} from '../check/id-tree-machine.js'
-import type {Bitmap} from '../raster/raster-machine.js'
 import type {Transition} from '../machine-driver.js'
+import type {Bitmap} from '../raster/raster-machine.js'
+import type {IdTree, Mapping} from '../check/id-tree-machine.js'
 
 export type FrameMemory = {
   readonly key: string

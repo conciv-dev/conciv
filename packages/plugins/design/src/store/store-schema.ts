@@ -1,5 +1,5 @@
-import {index, integer, primaryKey, sqliteTable, text} from 'drizzle-orm/sqlite-core'
 import type {Field} from './log-machine.js'
+import {index, integer, primaryKey, sqliteTable, text} from 'drizzle-orm/sqlite-core'
 
 export const checkLog = sqliteTable(
   'check_log',

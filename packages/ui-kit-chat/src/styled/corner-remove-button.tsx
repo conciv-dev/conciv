@@ -1,7 +1,7 @@
-import {createMemo, type JSX} from 'solid-js'
-import X from 'lucide-solid/icons/x'
-import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {REMOVE} from './classes.js'
+import X from 'lucide-solid/icons/x'
+import {createMemo, type JSX} from 'solid-js'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 
 export function CornerRemoveButton(props: {label: string; onRemove: () => void}): JSX.Element {
   const service = useMachine({machine: button, props: {type: 'button', action: () => props.onRemove()}})

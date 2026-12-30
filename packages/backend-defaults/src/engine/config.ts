@@ -1,21 +1,21 @@
 import {CHAT_SYSTEM_PROMPT} from './lib/chat-system-prompt.js'
+import {defaultConfigProvider} from './lib/default-config-provider.js'
+import {Config, type ConfigProvider, Effect, Option, Result} from 'effect'
+import {engineRuntimeErrors, observabilityErrors, persistenceErrors} from '@conciv/errors'
 import {
-  LogLevelSchema,
-  parseRetention,
   type ConcivConfig,
   type LogChoice,
+  LogLevelSchema,
+  parseRetention,
   type Retention,
 } from '@conciv/types/config-types'
 import {
-  isHarnessSessionId,
-  isSessionId,
   type HarnessSessionId,
   type HubAccess,
+  isHarnessSessionId,
+  isSessionId,
   type SessionId,
 } from '@conciv/types/chat-types'
-import {Config, type ConfigProvider, Effect, Option, Result} from 'effect'
-import {defaultConfigProvider} from './lib/default-config-provider.js'
-import {engineRuntimeErrors, observabilityErrors, persistenceErrors} from '@conciv/errors'
 
 export type {ConcivConfig} from '@conciv/types/config-types'
 export {defineConfig} from '@conciv/types/config-types'

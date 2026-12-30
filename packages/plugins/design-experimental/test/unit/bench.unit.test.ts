@@ -1,13 +1,13 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {
+  type Bench,
+  type Contest,
   ContestSchema,
   EditSchema,
   GoldLinkSchema,
-  ReportSchema,
-  type Bench,
-  type Contest,
   type Placed,
+  ReportSchema,
 } from '../utils/bench/service.js'
 
 describe('the bench report', () => {

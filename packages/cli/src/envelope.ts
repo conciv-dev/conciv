@@ -1,6 +1,6 @@
-import {description, name, toggle} from '@bomb.sh/router'
-import {isTTY, log} from '@clack/prompts'
 import pc from 'picocolors'
+import {isTTY, log} from '@clack/prompts'
+import {description, name, toggle} from '@bomb.sh/router'
 import {isRejected, readableFailure, readFailure} from './failure.js'
 
 export type JsonOutcome<Data> = {report: 'json'; data: Data; code?: number}

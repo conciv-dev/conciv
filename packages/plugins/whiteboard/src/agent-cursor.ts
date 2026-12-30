@@ -1,7 +1,7 @@
-import {Clock, Duration, Effect, Queue, Stream} from 'effect'
-import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {Store} from './store.js'
 import type {CursorEvent} from './rows.js'
+import {Clock, Duration, Effect, Queue, Stream} from 'effect'
+import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 
 const AGENT_COLOR = '#19c3b2'
 const PEER_IDLE = Duration.minutes(1)

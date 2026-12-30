@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import type {PlaygroundScriptId} from './playground-scripts'
 import type {PageEdit, PlaygroundProgress} from './script'
+import type {PlaygroundScriptId} from './playground-scripts'
 
 type StartPlaygroundOptions = {
   readonly host: HTMLElement

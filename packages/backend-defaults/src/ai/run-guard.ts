@@ -1,11 +1,11 @@
-import type {EngineRuntime} from '../engine/lib/logging.js'
-import {Cause, Effect, Stream} from 'effect'
-import {catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
-import {aborted} from '../engine/lib/aborted.js'
-import {EventType} from '@tanstack/ai'
-import type {TextAdapter} from '@conciv/harness/adapters'
-import type {ChatEvent} from '@conciv/types/chat-event-types'
 import {Log} from '@internal/log'
+import {EventType} from '@tanstack/ai'
+import {Cause, Effect, Stream} from 'effect'
+import {aborted} from '../engine/lib/aborted.js'
+import type {TextAdapter} from '@conciv/harness/adapters'
+import type {EngineRuntime} from '../engine/lib/logging.js'
+import type {ChatEvent} from '@conciv/types/chat-event-types'
+import {catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
 
 export type RunGuard = {
   runtime: EngineRuntime

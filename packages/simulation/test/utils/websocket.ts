@@ -1,10 +1,10 @@
+import getPort from 'get-port'
+import {Effect, type Scope} from 'effect'
 import {createORPCClient} from '@orpc/client'
 import {RPCLink} from '@orpc/client/websocket'
-import {Effect, type Scope} from 'effect'
-import getPort from 'get-port'
-import type {HandshakeParams, LlmNotification} from '@conciv/protocol/simulation'
-import * as SimulatedProvider from '../../src/backend/simulated-provider.js'
 import type {DriveClient} from '../../src/driver.js'
+import * as SimulatedProvider from '../../src/backend/simulated-provider.js'
+import type {HandshakeParams, LlmNotification} from '@conciv/protocol/simulation'
 
 export type RawDriver = {
   readonly websocket: WebSocket

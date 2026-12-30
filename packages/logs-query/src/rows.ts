@@ -1,5 +1,5 @@
-import {LogField, type LogEvent, type LogGroup, type LogsQuery, type RowField} from '@conciv/protocol'
 import {LOG_FIELDS} from './where.js'
+import {type LogEvent, LogField, type LogGroup, type LogsQuery, type RowField} from '@conciv/protocol'
 
 export type StoredLogEvent = Omit<LogEvent, 'data'> & {readonly data: string | null}
 

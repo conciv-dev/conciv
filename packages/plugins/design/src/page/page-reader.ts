@@ -1,11 +1,11 @@
-import {Context, Effect, Layer, Result} from 'effect'
 import type {EvlogError} from 'evlog'
-import {designErrors} from '../errors/errors.js'
-import type {Box} from '../model/design.js'
-import type {Tolerances} from '../tolerances.js'
-import {CascadeMachine} from './cascade-machine.js'
-import type {LiveMachine} from './live-machine.js'
 import {readableRules} from './mirror.js'
+import type {Box} from '../model/design.js'
+import {designErrors} from '../errors/errors.js'
+import type {Tolerances} from '../tolerances.js'
+import type {LiveMachine} from './live-machine.js'
+import {CascadeMachine} from './cascade-machine.js'
+import {Context, Effect, Layer, Result} from 'effect'
 import type {
   Clip,
   Confirmed,

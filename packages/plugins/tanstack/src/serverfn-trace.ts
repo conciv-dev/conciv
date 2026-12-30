@@ -1,8 +1,8 @@
+import {uniqBy} from 'es-toolkit'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {ServerFnTrace, ServerFnTraces} from './rpc.js'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {Context, Effect, Layer, Option, Ref, Schema} from 'effect'
-import {uniqBy} from 'es-toolkit'
-import type {ServerFnTrace, ServerFnTraces} from './rpc.js'
-import {Log} from '@conciv/backend-plugin-api/effect'
 
 type RequestTraceDiagnostic = Extract<Bundler.Diagnostic, {kind: 'request-trace'}>
 

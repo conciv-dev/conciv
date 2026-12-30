@@ -1,6 +1,6 @@
-import {createContext, Show, splitProps, useContext, type JSX} from 'solid-js'
-import {createActionButton} from '../util/create-action-button.js'
 import {Primitive} from '../util/primitive.js'
+import {createActionButton} from '../util/create-action-button.js'
+import {createContext, type JSX, Show, splitProps, useContext} from 'solid-js'
 
 export type BranchState = {count: number; index: number; previous: () => void; next: () => void}
 

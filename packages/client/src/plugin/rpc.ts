@@ -1,11 +1,11 @@
-import {makeRoute, type RouteFetch} from '../connection/plugin-route.js'
-import {disconnected, type EngineClient} from '../connection/rpc-client.js'
+import {z} from 'zod'
 import {Effect} from 'effect'
 import {Log} from '@internal/log'
-import {z} from 'zod'
-import type * as Rpc from '@conciv/protocol/schema/rpc'
-import type {ConcivEvent, RpcEvent} from './events.js'
 import {clientErrors} from '@conciv/errors'
+import type {ConcivEvent, RpcEvent} from './events.js'
+import type * as Rpc from '@conciv/protocol/schema/rpc'
+import {makeRoute, type RouteFetch} from '../connection/plugin-route.js'
+import {disconnected, type EngineClient} from '../connection/rpc-client.js'
 
 export type RpcCallOptions = {readonly signal?: AbortSignal}
 

@@ -1,12 +1,12 @@
-import {ErrorBoundary, Match, onCleanup, onMount, Show, Switch, type JSX} from 'solid-js'
-import {Dynamic} from 'solid-js/web'
-import type {UseQueryResult} from '@conciv/client'
-import type {Context} from '@conciv/frontend-plugin-api'
 import {z} from 'zod'
-import type {ChatCover} from './comments-model.js'
-import type {CanvasBackground} from './stores.js'
-import type {WhiteboardRuntime} from './solid-runtime.js'
+import {Dynamic} from 'solid-js/web'
 import {Log} from '@conciv/frontend-plugin-api'
+import type {CanvasBackground} from './stores.js'
+import type {UseQueryResult} from '@conciv/client'
+import type {ChatCover} from './comments-model.js'
+import type {Context} from '@conciv/frontend-plugin-api'
+import type {WhiteboardRuntime} from './solid-runtime.js'
+import {ErrorBoundary, type JSX, Match, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 type CanvasSurface = UseQueryResult<(typeof import('./canvas-surface.js'))['default']>
 

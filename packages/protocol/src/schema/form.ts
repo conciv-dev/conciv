@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
-import {ephemeral, inventory} from './event.js'
 import type {Maker} from './identifier.js'
+import {ephemeral, inventory} from './event.js'
 import {NonNegativeInt, optional, statics} from '../schema.js'
 
 const IdSchema = Schema.String.check(Schema.isStartingWith('frm_')).pipe(

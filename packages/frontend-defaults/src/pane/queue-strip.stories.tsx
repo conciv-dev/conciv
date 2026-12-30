@@ -1,9 +1,9 @@
-import {onMount, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {type JSX, onMount} from 'solid-js'
+import {QueueStrip} from './queue-strip.js'
 import {createChat} from '@conciv/client/chat'
 import {ChatProvider} from '@conciv/ui-kit-chat'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {createTextChunks, storyConnection} from '@internal/test-utils'
-import {QueueStrip} from './queue-strip.js'
 
 const meta: Meta = {title: 'conciv/pane/QueueStrip'}
 export default meta

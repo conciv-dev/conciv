@@ -1,23 +1,23 @@
-import {createMemo, type Accessor} from 'solid-js'
-import {createStore, reconcile} from 'solid-js/store'
-import {useLiveQuery} from '@tanstack/solid-db'
+import {useWhiteboardDb} from './db.js'
+import {createPinDrag} from './pin-drag.js'
 import {maxBy, uniq, uniqBy} from 'es-toolkit'
-import type {MentionItem, MentionSegment} from '@internal/frontend-app-api'
+import {useLiveQuery} from '@tanstack/solid-db'
+import {type Accessor, createMemo} from 'solid-js'
+import {createStore, reconcile} from 'solid-js/store'
 import {screenToScene, type Viewport} from './coords.js'
 import type {CommentRow, PinRow, ReadRow} from './rows.js'
-import {useWhiteboardDb} from './db.js'
+import type {MentionItem, MentionSegment} from '@internal/frontend-app-api'
+import {type InboxSort, WhiteboardCommentsViewMachine} from './comments-view-machine.js'
 import {
   deleteThreadRows,
-  insertComposedComment,
   detachCommentAnchor,
+  insertComposedComment,
   insertReply,
   markThreadRead,
   movePinRow,
-  resolveThread,
   type PinPatch,
+  resolveThread,
 } from './comment-writes.js'
-import {createPinDrag} from './pin-drag.js'
-import {WhiteboardCommentsViewMachine, type InboxSort} from './comments-view-machine.js'
 
 export type CommentsModel = ReturnType<typeof createCommentsModel>
 

@@ -1,6 +1,6 @@
-import {sandboxApprovalActivity, type StreamChunk} from '@tanstack/ai'
 import {z} from 'zod'
-import {isMetadataRecord, type ChatMessage, type ChatPart, type ToolCallPart} from './chat-message-types.js'
+import {sandboxApprovalActivity, type StreamChunk} from '@tanstack/ai'
+import {type ChatMessage, type ChatPart, isMetadataRecord, type ToolCallPart} from './chat-message-types.js'
 
 export type ApprovalAsk = {
   approvalId: string

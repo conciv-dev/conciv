@@ -1,12 +1,13 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
+import {CaptureContext} from './captures.js'
+import {SessionCard} from './session-card.js'
 import {Splitter} from '@conciv/ui-kit-system'
-import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
-import {type ElementCapture} from '@conciv/protocol/page'
-import {type ToolCaptureView} from './element-capture-types.js'
 import type {GroupNodeGroup} from '@conciv/ui-kit-chat'
 import {PAGE_SESSION_GROUP_KEY} from './page-session.js'
-import {SessionCard} from './session-card.js'
+import {type ElementCapture} from '@conciv/protocol/page'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {type ToolCaptureView} from './element-capture-types.js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {
   ELEMENT_CAPTURE_FIXTURE_CSS,
   ELEMENT_CAPTURE_FIXTURE_FULL,
@@ -19,7 +20,6 @@ import {
   storyPart,
   storyResult,
 } from './story.fixtures.js'
-import {CaptureContext} from './captures.js'
 
 function sessionNode(parts: readonly ToolCallPart[]): GroupNodeGroup {
   return {

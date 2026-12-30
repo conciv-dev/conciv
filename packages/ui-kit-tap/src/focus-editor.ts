@@ -1,4 +1,4 @@
-import {resolveFocusPosition, type Editor, type FocusPosition} from '@tiptap/core'
+import {type Editor, type FocusPosition, resolveFocusPosition} from '@tiptap/core'
 
 export function focusEditor(editor: Editor, position: FocusPosition = null): void {
   if (editor.isDestroyed) return

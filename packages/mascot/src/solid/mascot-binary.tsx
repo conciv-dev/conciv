@@ -1,9 +1,9 @@
+import {EffectHost} from './mascot-effect.js'
+import {useMascotContext} from './mascot-context.js'
 import {type JSX, splitProps, untrack} from 'solid-js'
+import type {MascotBinaryProps} from './mascot-props.js'
 import {configureBinaryEffect} from '../effects/binary.js'
 import type {CurveStyle, EmitterRect} from '../core/path.js'
-import {useMascotContext} from './mascot-context.js'
-import {EffectHost} from './mascot-effect.js'
-import type {MascotBinaryProps} from './mascot-props.js'
 
 export type BinaryEffectHostProps = MascotBinaryProps & {fallback?: boolean}
 

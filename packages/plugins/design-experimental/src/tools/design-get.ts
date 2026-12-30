@@ -1,41 +1,41 @@
-import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
-import {findingsAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
-import {designErrors} from '../errors/errors.js'
+import type {Targets} from './targets.js'
 import type {Edge} from '../model/edge.js'
-import type {Mapping} from '../model/mapping.js'
-import type {CssomNode, FomNode} from '../model/nodes.js'
-import {NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
-import {GET_DEADLINE} from '../pairing/tolerances.js'
-import {CheckScorer} from '../services/check-scorer.js'
-import {MappingStore} from '../services/mapping-store.js'
-import {Resolver} from '../services/resolver.js'
-import {Vocabulary} from '../services/vocabulary.js'
-import {settleTarget, type SettledFrame, type SettleServices} from '../pairing/settle.js'
-import {planAgainst, planFoms} from '../identity/fom-sites.js'
-import {settledMappings} from '../identity/settled-plan.js'
-import {readOverclaimed} from './overclaimed.js'
-import {readDeclared, type DeclaredFrame} from './declared.js'
-import {readDesignRefs} from './design-link.js'
-import {sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readAccounted} from './inventory.js'
+import {readPlaces} from './source-place.js'
+import {readDesignRefs} from './design-link.js'
+import {designErrors} from '../errors/errors.js'
+import type {Mapping} from '../model/mapping.js'
+import {Resolver} from '../services/resolver.js'
+import {readOverclaimed} from './overclaimed.js'
+import * as Tool from '@conciv/protocol/schema/tool'
+import {Vocabulary} from '../services/vocabulary.js'
+import {type OpenTabs, readPageRef} from './page.js'
+import {GET_DEADLINE} from '../pairing/tolerances.js'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import {narrowedReadToAPage} from './narrowed-read.js'
-import {readPageRef, type OpenTabs} from './page.js'
+import {CheckScorer} from '../services/check-scorer.js'
+import {readScored, readUnpaired} from './standings.js'
+import type {CssomNode, FomNode} from '../model/nodes.js'
+import {MappingStore} from '../services/mapping-store.js'
+import {parsedAnswer, toolFailure} from './tool-error.js'
+import {settledMappings} from '../identity/settled-plan.js'
+import {planAgainst, planFoms} from '../identity/fom-sites.js'
+import {type DeclaredFrame, readDeclared} from './declared.js'
+import {sayUnexpressible, unionOfUnexpressible} from './expressible.js'
+import {NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
+import {type SettledFrame, type SettleServices, settleTarget} from '../pairing/settle.js'
+import {findingsAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {
+  type DesignRef,
   GET_TOOL,
   GetInputSchema,
-  GetOutputSchema,
-  readWidths,
-  type DesignRef,
   type GetOutput,
+  GetOutputSchema,
   type IntervalFindings,
+  readWidths,
   type Region,
 } from './schemas.js'
-import {readPlaces} from './source-place.js'
-import {readScored, readUnpaired} from './standings.js'
-import {parsedAnswer, toolFailure} from './tool-error.js'
-import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
-import type {Targets} from './targets.js'
 
 const NO_EDGES: readonly Edge[] = []
 

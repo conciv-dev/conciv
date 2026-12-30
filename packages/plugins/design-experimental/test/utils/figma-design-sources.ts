@@ -1,14 +1,14 @@
-import {createHash} from 'node:crypto'
-import {once} from 'node:events'
-import {globSync, readFileSync} from 'node:fs'
-import {createServer, type IncomingMessage, type ServerResponse} from 'node:http'
+import {z} from 'zod'
+import {PNG} from 'pngjs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {once} from 'node:events'
+import {createHash} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
+import {globSync, readFileSync} from 'node:fs'
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js'
+import {createServer, type IncomingMessage, type ServerResponse} from 'node:http'
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import {PNG} from 'pngjs'
-import {z} from 'zod'
 
 const SwitchSchema = z.object({origin: z.url(), mode: z.enum(['rest', 'white', 'clear', 'close'])})
 

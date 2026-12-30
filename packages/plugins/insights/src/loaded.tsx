@@ -1,10 +1,10 @@
-import {ErrorBoundary, Show, Suspense, type JSX} from 'solid-js'
-import type {IconName} from '@conciv/frontend-plugin-api'
-import type {InternalUi} from '@internal/frontend-app-api'
+import type {Range} from './rpc.js'
+import {rangeLabel} from './format.js'
 import type {DetailsDeps} from './details-deps.js'
 import type {InsightsData} from './insights-data.js'
-import {rangeLabel} from './format.js'
-import type {Range} from './rpc.js'
+import type {IconName} from '@conciv/frontend-plugin-api'
+import type {InternalUi} from '@internal/frontend-app-api'
+import {ErrorBoundary, type JSX, Show, Suspense} from 'solid-js'
 
 export type SectionProps = DetailsDeps & {readonly data: InsightsData}
 

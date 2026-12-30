@@ -1,20 +1,20 @@
-import {For, Show, type Component, type JSX} from 'solid-js'
+import {Link} from '../lib/link.js'
 import {Dynamic} from 'solid-js/web'
 import X from 'lucide-solid/icons/x'
-import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
 import type {LinkOptions} from '@tanstack/solid-router'
+import type {IconName} from '@conciv/frontend-plugin-api'
+import {type Component, For, type JSX, Show} from 'solid-js'
 import {
   Button,
+  buttonClass,
   ButtonLabel,
+  createToaster,
   Loader,
   Toast,
   ToastGroup,
   Tooltip,
-  buttonClass,
-  createToaster,
 } from '@conciv/ui-kit-system'
-import {Link} from '../lib/link.js'
 
 export type NoticeTone = 'info' | 'success' | 'warn' | 'danger'
 

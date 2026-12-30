@@ -1,8 +1,8 @@
+import type {JSX} from 'solid-js'
+import {allowedReply} from '@conciv/types/permission-rows'
+import {toolStatus, type ToolStatus} from './tool-status.js'
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
-import {allowedReply} from '@conciv/types/permission-rows'
-import type {JSX} from 'solid-js'
-import {toolStatus, type ToolStatus} from './tool-status.js'
 
 export type ToolRowMark = 'pass' | 'warn' | 'fail' | 'run' | NonNullable<ToolResultPart['outcome']>
 

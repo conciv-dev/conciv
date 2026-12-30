@@ -1,5 +1,5 @@
-import {existsSync} from 'node:fs'
 import path from 'node:path'
+import {existsSync} from 'node:fs'
 
 export function missingPackageTarget(specifier: string, importer: string) {
   if (specifier.startsWith('#')) return undefined

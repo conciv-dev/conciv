@@ -1,17 +1,20 @@
 import {z} from 'zod'
 import {lowerCase} from 'es-toolkit'
-import {For, Show, splitProps, type JSX} from 'solid-js'
-import type {ToolProps} from '@conciv/frontend-plugin-api'
-import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
-import Clock from 'lucide-solid/icons/clock'
 import Code from 'lucide-solid/icons/code'
-import Component from 'lucide-solid/icons/component'
+import Clock from 'lucide-solid/icons/clock'
 import Keyboard from 'lucide-solid/icons/keyboard'
-import MousePointerClick from 'lucide-solid/icons/mouse-pointer-click'
-import ScanSearch from 'lucide-solid/icons/scan-search'
+import Component from 'lucide-solid/icons/component'
 import Wand2 from 'lucide-solid/icons/wand-sparkles'
+import ScanSearch from 'lucide-solid/icons/scan-search'
+import {For, type JSX, Show, splitProps} from 'solid-js'
+import type {ToolProps} from '@conciv/frontend-plugin-api'
+import {type Method, Operations} from '@conciv/protocol/page'
+import {PAGE_TOOL_PREFIX, pageVerbOfTool} from './page-helpers.js'
+import MousePointerClick from 'lucide-solid/icons/mouse-pointer-click'
+import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {
   BasicTool,
+  type CardChip,
   Chip,
   ChipRow as ChipRowShell,
   clip,
@@ -21,10 +24,7 @@ import {
   parseResultMedia,
   resultText,
   ToolErrorCard,
-  type CardChip,
 } from '@conciv/ui-kit-chat/tools'
-import {Operations, type Method} from '@conciv/protocol/page'
-import {PAGE_TOOL_PREFIX, pageVerbOfTool} from './page-helpers.js'
 
 type StepView = {
   readonly icon: (props: {class?: string}) => JSX.Element

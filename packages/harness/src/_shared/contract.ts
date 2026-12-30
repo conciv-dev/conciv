@@ -1,10 +1,11 @@
-import {Effect, type Scope} from 'effect'
 import type {EvlogError} from 'evlog'
-import {catalogError, causeFrom, harnessErrors} from '@conciv/errors'
-import type {HarnessLoginStatus} from '@conciv/types/chat-types'
-import type {HarnessCommand, HarnessCommandsContext, HarnessModel} from '@conciv/types/harness-types'
+import {Effect, type Scope} from 'effect'
 import type {TextAdapter} from '../adapters.js'
+import type {TtyCommand} from '@conciv/types/terminal-types'
+import type {HarnessLoginStatus} from '@conciv/types/chat-types'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
+import {catalogError, causeFrom, harnessErrors} from '@conciv/errors'
+import type {HarnessCommand, HarnessCommandsContext, HarnessModel} from '@conciv/types/harness-types'
 import type {
   HarnessCapabilities,
   HarnessChatDeps,
@@ -16,7 +17,6 @@ import type {
   HarnessModels,
   HarnessResume,
 } from '@conciv/types/harness-types'
-import type {TtyCommand} from '@conciv/types/terminal-types'
 
 export type HarnessChatConfig = {
   adapter: TextAdapter

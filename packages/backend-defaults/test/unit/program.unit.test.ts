@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest'
 import {
+  type ProgramEnd,
+  type ProgramEvent,
   readProgramEvent,
   startProgram,
   transitionCalls,
-  type ProgramEnd,
-  type ProgramEvent,
 } from '../../src/codemode/program.js'
 
 describe('the program a code mode job reports', () => {

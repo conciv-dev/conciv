@@ -1,16 +1,16 @@
-import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
+import {cn} from './utils/cn.js'
+import * as popover from '@zag-js/popover'
+import {LIST_PANEL} from './list-panel.js'
+import {POPUP_IN} from './popup-classes.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
 import {
   Popover as Ark,
   type PopoverOpenChangeDetails,
   type UsePopoverProps,
   type UsePopoverReturn,
 } from '@ark-ui/solid/popover'
-import * as popover from '@zag-js/popover'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {LIST_PANEL} from './list-panel.js'
-import {POPUP_IN} from './popup-classes.js'
-import {cn} from './utils/cn.js'
 
 const popoverMachine = {...popover, described: describeAnatomy(popover.anatomy.build())}
 

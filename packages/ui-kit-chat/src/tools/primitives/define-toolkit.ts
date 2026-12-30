@@ -1,6 +1,6 @@
 import type {Component} from 'solid-js'
-import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import type {ToolCardProps, ToolViewCtx} from '@conciv/types/tool-view-types'
+import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 
 export type ToolUIComponent = Component<ToolCardProps>
 

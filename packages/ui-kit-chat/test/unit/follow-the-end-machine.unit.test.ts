@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
-import {transitionScroll, type ScrollPlace} from '../../src/behaviors/follow-the-end-machine.js'
-import {SCROLL_END_THRESHOLD_PX} from '../../src/behaviors/scroll-end.js'
 import {walkScroll} from '../utils/walk-scroll.js'
+import {SCROLL_END_THRESHOLD_PX} from '../../src/behaviors/scroll-end.js'
+import {type ScrollPlace, transitionScroll} from '../../src/behaviors/follow-the-end-machine.js'
 
 describe('a reader takes a scroller that is following its end, and gives it back', () => {
   const held = {pointerHeld: true}

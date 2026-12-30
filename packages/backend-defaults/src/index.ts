@@ -1,40 +1,40 @@
 import {Result} from 'effect'
+import {RunId} from './run-id.js'
+import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
-import type {Caller} from '@conciv/protocol/schema/tool'
+import {markers} from './db/schema.js'
+import {MarkerId} from './marker-id.js'
+import {chatRuns} from './db/run-schema.js'
 import {and, eq, isNotNull} from 'drizzle-orm'
-import {Effect, type Scope, Fiber} from 'effect'
+import {createUiChannel} from './approvals.js'
+import {Effect, Fiber, type Scope} from 'effect'
+import type {RowStore} from './db/connection.js'
+import type {UiAnswer} from '@conciv/types/ui-types'
+import {withLostPrograms} from './codemode/program.js'
+import type {Caller} from '@conciv/protocol/schema/tool'
+import {clearThread, runningThreadIds} from './stores.js'
+import type {Maker} from '@conciv/protocol/schema/identifier'
+import type {ToolRequest} from '@conciv/types/tool-call-types'
+import {isSessionId, SessionId} from '@conciv/types/chat-types'
+import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
+import {sessions} from '@conciv/backend-app-api/core/session/sql'
+import type * as CodeModeCatalog from './core/codemode/catalog.js'
+import {deadRows, withRows} from './engine/runtime/permission-rows.js'
+import type {CodeModeJob, CodeModeWait, ProgramSink} from './code-mode-job.js'
+import {type ChatMessage, type ModelMessage} from '@conciv/types/chat-message-types'
+import {cappedValue, type ChatHistoryWindow, type ChatHydration} from '@conciv/protocol'
+import {chatToolSet, type CodeCapability, directValue, type UnavailableTool} from './code-mode.js'
+import {deletedSessionError, firstUserTitle, sessionDeleted, type TurnDeps, turnHooks} from './turn.js'
+import {createTranscriptImporter, messageHarnesses, normalizedMessages, toolNameNormalizer} from './transcript.js'
+import {type ChatJoin, type ChatSend, type CodeDriver, createChatServer, drizzleChatStores, type Tracer} from './ai.js'
 import {
+  type ChatEvent,
   ChatEventType,
   codeModeActivity,
+  type CodeModeProgram,
   codeModeRowId,
   sessionRunEvent,
-  type ChatEvent,
-  type CodeModeProgram,
 } from '@conciv/types/chat-event-types'
-import {type ChatMessage, type ModelMessage} from '@conciv/types/chat-message-types'
-import {createChatServer, drizzleChatStores, type Tracer, type ChatJoin, type ChatSend, type CodeDriver} from './ai.js'
-import {cappedValue, type ChatHistoryWindow, type ChatHydration} from '@conciv/protocol'
-import {chatRuns} from './db/run-schema.js'
-import {markers} from './db/schema.js'
-import {sessions} from '@conciv/backend-app-api/core/session/sql'
-import type {RowStore} from './db/connection.js'
-import {isSessionId, SessionId} from '@conciv/types/chat-types'
-import type {UiAnswer} from '@conciv/types/ui-types'
-import {createUiChannel} from './approvals.js'
-import {MarkerId} from './marker-id.js'
-import type {Maker} from '@conciv/protocol/schema/identifier'
-import {RunId} from './run-id.js'
-import {chatToolSet, directValue, type CodeCapability, type UnavailableTool} from './code-mode.js'
-import type {ToolRequest} from '@conciv/types/tool-call-types'
-import type * as CodeModeCatalog from './core/codemode/catalog.js'
-import {clearThread, runningThreadIds} from './stores.js'
-import {createTranscriptImporter, messageHarnesses, normalizedMessages, toolNameNormalizer} from './transcript.js'
-import {deletedSessionError, firstUserTitle, sessionDeleted, turnHooks, type TurnDeps} from './turn.js'
-import {aiErrors, engineErrors, causeFrom} from '@conciv/errors'
-import type {CodeModeJob, CodeModeWait, ProgramSink} from './code-mode-job.js'
-import {withLostPrograms} from './codemode/program.js'
-import {deadRows, withRows} from './engine/runtime/permission-rows.js'
-import {Log} from '@internal/log'
 
 export {
   assistCapabilities,

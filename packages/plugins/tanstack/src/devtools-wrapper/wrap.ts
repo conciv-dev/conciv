@@ -1,4 +1,5 @@
-import {createElement, useEffect, useRef, useState, type ReactElement, type ReactNode} from 'react'
+import type {Devtool} from '../devtools-flight-machine.js'
+import {createElement, type ReactElement, type ReactNode, useEffect, useRef, useState} from 'react'
 import {
   DEVTOOLS_ANNOUNCE_EVENT,
   DEVTOOLS_ASK_EVENT,
@@ -10,7 +11,6 @@ import {
   type DevtoolsGone,
   type DevtoolsPanel,
 } from '../devtools-channel.js'
-import type {Devtool} from '../devtools-flight-machine.js'
 
 function readShown(event: Event, devtool: Devtool): boolean | null {
   const detail: {devtool?: unknown; shown?: unknown} = (event instanceof CustomEvent ? event.detail : null) ?? {}

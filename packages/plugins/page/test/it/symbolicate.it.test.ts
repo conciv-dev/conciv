@@ -1,12 +1,12 @@
-import {readFile} from 'node:fs/promises'
+import {Effect, Layer} from 'effect'
 import {createServer} from 'node:http'
 import {fileURLToPath} from 'node:url'
-import {it, makeMethods} from '@effect/vitest'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import * as NodePath from '@effect/platform-node/NodePath'
-import {Effect, Layer} from 'effect'
 import {describe, expect} from 'vitest'
+import {readFile} from 'node:fs/promises'
+import {it, makeMethods} from '@effect/vitest'
 import {makeSymbolicator} from '../../src/symbolicate.js'
+import * as NodePath from '@effect/platform-node/NodePath'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 
 describe('locate names the source file and line that rendered an element', () => {
   const project = fileURLToPath(new URL('../fixtures/locate', import.meta.url))

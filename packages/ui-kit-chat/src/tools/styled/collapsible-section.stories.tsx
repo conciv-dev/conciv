@@ -1,7 +1,7 @@
 import {type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {CollapsibleSection} from './collapsible-section.js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/tools/CollapsibleSection'}
 export default meta

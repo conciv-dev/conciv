@@ -1,14 +1,15 @@
 export * as PairMachine from './pair-machine.js'
 import {keyBy, uniqBy} from 'es-toolkit'
-import type {Box, DesignNode} from '../model/design.js'
-import {walkTree} from '../model/tree-machine.js'
-import {BoxMachine} from '../geometry/box-machine.js'
-import {TextMachine} from '../geometry/text-machine.js'
 import type {Tolerances} from '../tolerances.js'
 import type {IdNode} from './id-tree-machine.js'
+import {walkTree} from '../model/tree-machine.js'
+import {BoxMachine} from '../geometry/box-machine.js'
+import type {Box, DesignNode} from '../model/design.js'
+import {TextMachine} from '../geometry/text-machine.js'
 import {
   blankFrame,
   designBox,
+  type Element,
   holdsChildren,
   holdsText,
   kindFit,
@@ -23,7 +24,6 @@ import {
   solidFill,
   textual,
   thickerThanLine,
-  type Element,
 } from './pair-terms-machine.js'
 
 type Entry = {readonly node: DesignNode; readonly parent: DesignNode | null; readonly depth: number; readonly box: Box}

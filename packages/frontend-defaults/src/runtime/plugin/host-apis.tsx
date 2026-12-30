@@ -1,5 +1,48 @@
+import {mountOverlay} from './overlay'
+import {createMobileViews} from './mobile'
+import {createORPCClient} from '@orpc/client'
+import {createServerData} from './server-data'
+import {usePanelOpen} from '../../lib/panel.js'
+import type {EngineClient} from '@conciv/client'
+import {Style} from '@conciv/frontend-plugin-api'
+import {usePlatform} from '../../app/platform.js'
+import {SessionId} from '@conciv/types/chat-types'
+import type {NoticeTone} from '../../shell/notices'
+import {AbsolutePath} from '@conciv/protocol/schema'
+import {quickSearchFor} from '../../lib/quick-search'
+import {useWidgetAddress} from '../../lib/navigate.js'
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import {useQuery, useQueryClient} from '@conciv/client'
+import {ui} from '@internal/frontend-app-api/plugin/ui'
+import {formatForDisplay} from '@tanstack/solid-hotkeys'
+import {writeClipboardText} from '@conciv/ui-kit-system'
+import {createPrefersDark} from '@solid-primitives/media'
+import type {StandardSchemaV1} from '@standard-schema/spec'
+import {usePageHost} from '../../app/page-host-provider.js'
+import {causeFrom, widgetPluginErrors} from '@conciv/errors'
+import type {ComposerContextValue} from '@conciv/ui-kit-chat'
+import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
+import {useRoutedSessions} from '../../lib/routed-sessions.js'
+import {createStore, produce, type Store} from 'solid-js/store'
+import {useBrowserTab} from '../browser-tab/browser-tab-provider'
+import {useUrlRedactors} from '../../app/url-redactors-provider.js'
+import type {Region} from '@internal/frontend-app-api/plugin/panels'
+import {useMatch, useRouter, useRouterState} from '@tanstack/solid-router'
+import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
+import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
+import {createLocatedWrites} from '@internal/frontend-app-api/plugin/located'
+import {version as appVersion} from '../../../package.json' with {type: 'json'}
+import {useAnnounce, useAttention, useNotices} from '../../shell/notice-context'
+import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
+import {isPluginView, panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
+import {type ClientConnectionStatus, Conciv, type ConcivClient} from '@conciv/client'
+import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
+import {type HostApiFactories, usePluginHost} from '@internal/frontend-app-api/plugin/host'
+import {useConnected, useEngine, usePluginClient, useRpc} from '../../app/engine-provider.js'
+import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
+import {Persist, persisted, removePersisted} from '@internal/frontend-app-api/persistence/storage'
 import {
+  type Accessor,
   batch,
   createMemo,
   createSignal,
@@ -9,22 +52,24 @@ import {
   onCleanup,
   runWithOwner,
   untrack,
-  type Accessor,
 } from 'solid-js'
-import {createStore, produce, type Store} from 'solid-js/store'
-import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
-import {useBrowserTab} from '../browser-tab/browser-tab-provider'
-import type {StandardSchemaV1} from '@standard-schema/spec'
-import {createORPCClient} from '@orpc/client'
-import {useMatch, useRouter, useRouterState} from '@tanstack/solid-router'
-import {formatForDisplay} from '@tanstack/solid-hotkeys'
-import {useQuery, useQueryClient} from '@conciv/client'
-import {SessionId} from '@conciv/types/chat-types'
-import type {EngineClient} from '@conciv/client'
-import {writeClipboardText} from '@conciv/ui-kit-system'
-import type {ComposerContextValue} from '@conciv/ui-kit-chat'
-import {Conciv, type ClientConnectionStatus, type ConcivClient} from '@conciv/client'
-import {AbsolutePath} from '@conciv/protocol/schema'
+import {
+  createHostApiAttachState,
+  type HostApiAttachEvent,
+  selectAttachAttempt,
+  selectAttached,
+  selectDraining,
+  transitionHostApiAttach,
+} from './attach-machine'
+import {
+  deferredHandle,
+  globalStoreTarget,
+  persistedHandle,
+  projectStoreTarget,
+  storeImports,
+  type StoreLoads,
+  storeName,
+} from '@internal/frontend-app-api/plugin/stores'
 import type {
   AttachedSession,
   Layout,
@@ -41,51 +86,6 @@ import type {
   Tabs,
   ToastOptions,
 } from '@conciv/frontend-plugin-api'
-import {Style} from '@conciv/frontend-plugin-api'
-import {version as appVersion} from '../../../package.json' with {type: 'json'}
-import {useRoutedSessions} from '../../lib/routed-sessions.js'
-import {usePanelOpen} from '../../lib/panel.js'
-import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
-import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
-import {createPrefersDark} from '@solid-primitives/media'
-import {quickSearchFor} from '../../lib/quick-search'
-import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
-import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
-import {useConnected, useEngine, usePluginClient, useRpc} from '../../app/engine-provider.js'
-import {useUrlRedactors} from '../../app/url-redactors-provider.js'
-import {usePlatform} from '../../app/platform.js'
-import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
-import {useNotices, useAnnounce, useAttention} from '../../shell/notice-context'
-import type {NoticeTone} from '../../shell/notices'
-import {Persist, persisted, removePersisted} from '@internal/frontend-app-api/persistence/storage'
-import {createServerData} from './server-data'
-import {
-  createHostApiAttachState,
-  selectAttachAttempt,
-  selectAttached,
-  selectDraining,
-  transitionHostApiAttach,
-  type HostApiAttachEvent,
-} from './attach-machine'
-import {usePluginHost, type HostApiFactories} from '@internal/frontend-app-api/plugin/host'
-import {createLocatedWrites} from '@internal/frontend-app-api/plugin/located'
-import {createMobileViews} from './mobile'
-import {mountOverlay} from './overlay'
-import {isPluginView, panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
-import type {Region} from '@internal/frontend-app-api/plugin/panels'
-import {
-  deferredHandle,
-  globalStoreTarget,
-  persistedHandle,
-  projectStoreTarget,
-  storeImports,
-  storeName,
-  type StoreLoads,
-} from '@internal/frontend-app-api/plugin/stores'
-import {ui} from '@internal/frontend-app-api/plugin/ui'
-import {causeFrom, widgetPluginErrors} from '@conciv/errors'
-import {usePageHost} from '../../app/page-host-provider.js'
-import {useWidgetAddress} from '../../lib/navigate.js'
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>

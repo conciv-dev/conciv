@@ -1,9 +1,9 @@
-import {describe, expect, onTestFinished} from 'vitest'
 import {page} from 'vitest/browser'
 import {screen} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
 import {test} from '@conciv/backend-test-utils'
 import {openPage} from '../utils/widget-page.js'
+import userEvent from '@testing-library/user-event'
+import {describe, expect, onTestFinished} from 'vitest'
 
 describe('the React DevTools panel on a page that renders no React', () => {
   test('the widget lists no React tab and the settings page offers no React row, because the page it sits on renders none', async ({

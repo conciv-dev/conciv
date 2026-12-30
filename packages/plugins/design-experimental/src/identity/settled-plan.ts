@@ -1,6 +1,6 @@
 import {Effect} from 'effect'
-import type {DesignError} from '../errors/errors.js'
 import type {Mapping} from '../model/mapping.js'
+import type {DesignError} from '../errors/errors.js'
 import type {MappingStore} from '../services/mapping-store.js'
 
 export const settledMappings = (store: MappingStore): Effect.Effect<readonly (Mapping | null)[], DesignError> =>

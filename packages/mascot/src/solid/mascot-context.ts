@@ -1,8 +1,8 @@
-import {createContext, useContext} from 'solid-js'
-import type {MascotPartProps, MascotService} from '../core/mascot.js'
-import type {CurveStyle} from '../core/path.js'
-import type {MascotPartName} from '../core/slot-contract.js'
 import {mascotErrors} from '@conciv/errors'
+import type {CurveStyle} from '../core/path.js'
+import {createContext, useContext} from 'solid-js'
+import type {MascotPartName} from '../core/slot-contract.js'
+import type {MascotPartProps, MascotService} from '../core/mascot.js'
 
 export type {MascotPartName}
 

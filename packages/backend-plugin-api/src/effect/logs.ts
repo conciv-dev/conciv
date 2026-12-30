@@ -1,5 +1,5 @@
-import type {Effect, Stream} from 'effect'
 import type {EvlogError} from 'evlog'
+import type {Effect, Stream} from 'effect'
 import type {
   LogEvent,
   LogLevels,

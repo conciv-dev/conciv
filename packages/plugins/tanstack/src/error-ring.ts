@@ -1,5 +1,5 @@
-import {createEventListener} from '@solid-primitives/event-listener'
 import type {AppError} from './rpc.js'
+import {createEventListener} from '@solid-primitives/event-listener'
 
 const CAPACITY = 50
 

@@ -1,26 +1,26 @@
-import {Outlet, createFileRoute} from '@tanstack/solid-router'
-import {Show, createMemo, onCleanup, type JSX, type ParentProps} from 'solid-js'
-import {useSettings} from '../app/preferences-provider.js'
-import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {usePanel} from '../lib/panel.js'
-import {usePlacement} from '../shell/placement.js'
 import {leaveOnEscape} from '../lib/escape.js'
+import {usePlacement} from '../shell/placement.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 import {useSettingsExitLink} from '../lib/view-link.js'
+import {usePanelMotion} from '../shell/panel-motion.js'
+import {useSettings} from '../app/preferences-provider.js'
+import {PanelFocusTrap} from '../shell/panel-focus-trap.js'
+import {createFileRoute, Outlet} from '@tanstack/solid-router'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
+import {EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
-import {PanelFocusTrap} from '../shell/panel-focus-trap.js'
-import {EngineUnreachableNotice} from '../shell/engine-notice.js'
-import {usePanelMotion} from '../shell/panel-motion.js'
+import {createMemo, type JSX, onCleanup, type ParentProps, Show} from 'solid-js'
 import {
   PanelBend,
+  panelClass,
   PanelClip,
   PanelHandles,
-  panelClass,
+  type PanelLook,
   panelRulers,
   panelStyle,
-  type PanelLook,
 } from '../shell/panel/place.js'
-import {useWidgetAddress} from '../lib/navigate.js'
 
 function PluginServerCover(props: ParentProps) {
   const servers = usePluginServers()

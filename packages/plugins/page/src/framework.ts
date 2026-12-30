@@ -1,6 +1,6 @@
-import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {reactIntrospector, rootFibers} from './react.js'
 import type {SolidIntrospector} from './solid/types.js'
+import {reactIntrospector, rootFibers} from './react.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
 
 export type ReactPage = {readonly kind: 'react'; readonly introspector: SolidIntrospector}
 

@@ -1,7 +1,7 @@
 import {log} from 'evlog'
+import {readPackageJSON} from 'pkg-types'
 import {access, realpath} from 'node:fs/promises'
 import {dirname, isAbsolute, join, sep} from 'node:path'
-import {readPackageJSON} from 'pkg-types'
 import {createIdResolver, type Environment, type ResolvedConfig} from 'vite'
 
 const SOLID_CORE = 'solid-js'

@@ -1,9 +1,9 @@
-import {createContext, createMemo, useContext, type Accessor, type JSX, type ParentProps} from 'solid-js'
-import type {ToolCallPart, ToolResultPart, ChatMessage} from '@conciv/types/chat-message-types'
 import {keyBy} from 'es-toolkit'
-import {coalesceTurns, type Turn} from '../../store/grouping.js'
-import {activeCallInParts} from '../../store/active-call.js'
 import {chatKitErrors} from '@conciv/errors'
+import {activeCallInParts} from '../../store/active-call.js'
+import {coalesceTurns, type Turn} from '../../store/grouping.js'
+import type {ChatMessage, ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {type Accessor, createContext, createMemo, type JSX, type ParentProps, useContext} from 'solid-js'
 
 export type ActivityLabeler = (part: ToolCallPart) => string
 

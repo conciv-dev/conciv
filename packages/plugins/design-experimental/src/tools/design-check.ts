@@ -1,68 +1,68 @@
-import * as Tool from '@conciv/protocol/schema/tool'
-import {Clock, Context, Effect, Result} from 'effect'
-import {comparedAt, comparedWidths, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
-import {nothingLooked, readPixels} from '../check/pixels.js'
-import {picturedAtTheWidthTheDesignStates, type Picture, type Picturing} from '../check/picture-width.js'
-import {readSuspect} from '../check/check-scorer.js'
-import {readQuality} from '../check/pairing-quality.js'
-import {readUnexplained} from '../check/unexplained.js'
-import {readDeltas} from '../check/read-deltas.js'
-import {designErrors, type DesignError} from '../errors/errors.js'
-import {readHints, readRegionKeys} from '../hints/hint-reader.js'
-import type {Hint} from '../hints/hint.js'
-import type {Delta, Scored} from '../model/check.js'
-import {SOLVED_KIND, type Edge} from '../model/edge.js'
-import {mappingOfKind, pairingMoved, type Mapping, type Moved, type Revision, type Seen} from '../model/mapping.js'
-import type {CssomNode, DomNode, FomNode, Measured, TakenFrom} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
+import type {Targets} from './targets.js'
+import type {Hint} from '../hints/hint.js'
+import {readPlaces} from './source-place.js'
+import {narrowedToAPage} from './narrowed.js'
 import type {PageStamp} from '../page/stamps.js'
-import {JUST_READ, NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
-import {EVERY_WIDTH, framesToMeasure, governFrames} from '../pairing/governs.js'
-import {CHECK_DEADLINE, MEASURED_TOLERANCES, PIXELS_DEADLINE} from '../pairing/tolerances.js'
-import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
-import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
-import {PageShots} from '../services/page-shots.js'
-import {PageWidths} from '../services/page-widths.js'
-import {CheckScorer} from '../services/check-scorer.js'
-import type {Concluded, MappingTarget} from '../model/row.js'
-import {MappingStore} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
 import {Resolver} from '../services/resolver.js'
-import type {CallerSession} from '../services/session.js'
+import {readDeltas} from '../check/read-deltas.js'
+import {PageShots} from '../services/page-shots.js'
+import * as Tool from '@conciv/protocol/schema/tool'
+import {readSuspect} from '../check/check-scorer.js'
+import type {Delta, Scored} from '../model/check.js'
 import {Vocabulary} from '../services/vocabulary.js'
-import {settleTarget, type SettleInput, type SettleServices} from '../pairing/settle.js'
+import {type OpenTabs, readPageRef} from './page.js'
+import {Clock, Context, Effect, Result} from 'effect'
+import {PageWidths} from '../services/page-widths.js'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+import {readQuality} from '../check/pairing-quality.js'
+import {readUnexplained} from '../check/unexplained.js'
+import {type Edge, SOLVED_KIND} from '../model/edge.js'
+import {CheckScorer} from '../services/check-scorer.js'
+import {readRunScored, readScored} from './standings.js'
+import {MappingStore} from '../services/mapping-store.js'
+import type {CallerSession} from '../services/session.js'
+import {parsedAnswer, toolFailure} from './tool-error.js'
+import {nothingLooked, readPixels} from '../check/pixels.js'
+import type {Concluded, MappingTarget} from '../model/row.js'
+import {readHints, readRegionKeys} from '../hints/hint-reader.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
+import {DesignSource, readDesignTree} from '../services/design-source.js'
+import {EVERY_WIDTH, framesToMeasure, governFrames} from '../pairing/governs.js'
+import {JUST_READ, NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
+import type {CssomNode, DomNode, FomNode, Measured, TakenFrom} from '../model/nodes.js'
+import {type SettleInput, type SettleServices, settleTarget} from '../pairing/settle.js'
+import {CHECK_DEADLINE, MEASURED_TOLERANCES, PIXELS_DEADLINE} from '../pairing/tolerances.js'
+import {type Picture, picturedAtTheWidthTheDesignStates, type Picturing} from '../check/picture-width.js'
+import {type Expressible, readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
+import {type Mapping, mappingOfKind, type Moved, pairingMoved, type Revision, type Seen} from '../model/mapping.js'
 import {behindTheReadings, groupedByCause, placedAtTheNode, readEveryReading, readViolations} from './departures.js'
-import {readExpressible, sayUnexpressible, unionOfUnexpressible, type Expressible} from './expressible.js'
-import {readPageRef, type OpenTabs} from './page.js'
-import {narrowedToAPage} from './narrowed.js'
+import {comparedAt, comparedWidths, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {
+  type Addressed,
   CHECK_TOOL,
   CheckInputSchema,
-  CheckOutputSchema,
-  ENTRIES_OF_A_PAGE,
-  MOST_ENTRIES,
-  pixelPassPending,
-  readWidths,
-  type Addressed,
   type CheckOutput,
-  type Looked,
+  CheckOutputSchema,
   type DesignRef,
-  type PageRef,
-  type Pasted,
-  type ReadingAt,
-  type PairingRead,
+  ENTRIES_OF_A_PAGE,
   type IntervalFindings,
+  type Looked,
+  MOST_ENTRIES,
+  type PageRef,
+  type PairingRead,
+  type Pasted,
   type Pictured,
+  pixelPassPending,
+  type ReadingAt,
+  readWidths,
   type Region,
   type SourcedTarget,
   type Unexplained,
 } from './schemas.js'
-import {readPlaces} from './source-place.js'
-import {readRunScored, readScored} from './standings.js'
-import {parsedAnswer, toolFailure} from './tool-error.js'
-import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
-import type {Targets} from './targets.js'
 
 const DESCRIPTION = `Check one region of the page against the design it was built from.
 

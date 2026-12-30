@@ -1,6 +1,8 @@
+import {docsRoute} from './shared'
 import {createElement} from 'react'
-import {loader} from 'fumadocs-core/source'
 import {docs} from 'collections/server'
+import {siteErrors} from '@conciv/errors'
+import {loader} from 'fumadocs-core/source'
 import {
   BookMarked,
   BookOpen,
@@ -8,6 +10,7 @@ import {
   FolderGit2,
   Info,
   Joystick,
+  type LucideIcon,
   MessagesSquare,
   Plug,
   Rocket,
@@ -15,10 +18,7 @@ import {
   ShieldCheck,
   Workflow,
   Wrench,
-  type LucideIcon,
 } from 'lucide-react'
-import {docsRoute} from './shared'
-import {siteErrors} from '@conciv/errors'
 
 const docsIcons: Record<string, LucideIcon> = {
   BookMarked,

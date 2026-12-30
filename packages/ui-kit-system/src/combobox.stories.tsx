@@ -1,9 +1,9 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {For} from 'solid-js'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
+import {Combobox} from './combobox.js'
 import {useFilter} from '@ark-ui/solid/locale'
 import {useListCollection} from '@ark-ui/solid/combobox'
-import {Combobox} from './combobox.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta<typeof Combobox.Root> = {title: 'ui-kit-system/Combobox', component: Combobox.Root}
 export default meta

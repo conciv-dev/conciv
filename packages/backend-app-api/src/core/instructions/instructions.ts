@@ -1,9 +1,9 @@
 import {createHash} from 'crypto'
-import * as Instruction from '@conciv/protocol/schema/instruction'
+import type {EvlogError} from 'evlog'
+import {instructionsErrors} from '@conciv/errors'
 import {Data, Effect, Option, Schema} from 'effect'
 import {canonicalJson} from '../util/canonical-json.js'
-import {instructionsErrors} from '@conciv/errors'
-import type {EvlogError} from 'evlog'
+import * as Instruction from '@conciv/protocol/schema/instruction'
 
 export const Key = Instruction.Key
 export type Key = Instruction.Key

@@ -1,22 +1,22 @@
-import {Context, Effect, Layer, Queue, Scope, Stream} from 'effect'
 import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {onPath} from '../_shared/on-path.js'
+import {claudePluginDir} from './plugin-dir.js'
+import {interruptedBy} from '../_shared/contract.js'
+import {CLAUDE_BIN, mcpServerConfig} from './args.js'
+import {causeFrom, harnessErrors} from '@conciv/errors'
+import type {HarnessLoginStatus} from '@conciv/types/chat-types'
+import {Context, Effect, Layer, Queue, Scope, Stream} from 'effect'
+import type {HarnessCommand, HarnessCommandsContext, HarnessModel} from '@conciv/types/harness-types'
 import type {
   AccountInfo,
   ModelInfo,
+  Options,
   Query,
   SDKControlInitializeResponse,
   SDKUserMessage,
   SlashCommand,
-  Options,
 } from '@anthropic-ai/claude-agent-sdk'
-import type {HarnessLoginStatus} from '@conciv/types/chat-types'
-import type {HarnessCommand, HarnessCommandsContext, HarnessModel} from '@conciv/types/harness-types'
-import {interruptedBy} from '../_shared/contract.js'
-import {onPath} from '../_shared/on-path.js'
-import {CLAUDE_BIN, mcpServerConfig} from './args.js'
-import {claudePluginDir} from './plugin-dir.js'
-import {causeFrom, harnessErrors} from '@conciv/errors'
 
 function probeFailed(cause: unknown) {
   return harnessErrors.CLAUDE_PROBE_FAILED(causeFrom(cause))

@@ -1,8 +1,8 @@
-import React, {useRef, useEffect, useState} from 'react'
 import {gsap} from 'gsap'
-import {ScrollTrigger} from 'gsap/ScrollTrigger'
-import {SplitText as GSAPSplitText} from 'gsap/SplitText'
 import {useGSAP} from '@gsap/react'
+import {ScrollTrigger} from 'gsap/ScrollTrigger'
+import React, {useEffect, useRef, useState} from 'react'
+import {SplitText as GSAPSplitText} from 'gsap/SplitText'
 
 if (!import.meta.env.SSR) gsap.registerPlugin(ScrollTrigger, GSAPSplitText, useGSAP)
 

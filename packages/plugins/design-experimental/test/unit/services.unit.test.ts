@@ -1,5 +1,5 @@
-import {readFile, readdir} from 'node:fs/promises'
 import {describe, expect, it} from 'vitest'
+import {readdir, readFile} from 'node:fs/promises'
 
 describe('the services', () => {
   it('reaches the browser only through the measurer', async () => {

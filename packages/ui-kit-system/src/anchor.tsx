@@ -1,6 +1,6 @@
-import {createMemo, splitProps, type JSX} from 'solid-js'
 import {useMachine} from './agent/use-machine.js'
 import * as zagButton from './machines/button/button.js'
+import {createMemo, type JSX, splitProps} from 'solid-js'
 
 export function Anchor(props: JSX.AnchorHTMLAttributes<HTMLAnchorElement>): JSX.Element {
   const [local, rest] = splitProps(props, ['id', 'onClick'])

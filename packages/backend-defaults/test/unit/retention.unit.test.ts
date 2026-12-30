@@ -1,11 +1,11 @@
 import {it} from '@effect/vitest'
-import {Effect, Result} from 'effect'
-import {TestClock} from 'effect/testing'
 import type {WideEvent} from 'evlog'
+import {Effect, Result} from 'effect'
 import {describe, expect} from 'vitest'
+import {TestClock} from 'effect/testing'
 import {engineLogLayer, makeRunId} from '@internal/log/server'
-import {effectiveLogs, parseRetention} from '@conciv/types/config-types'
 import {forkRetentionCleanup} from '../../src/util/retention.js'
+import {effectiveLogs, parseRetention} from '@conciv/types/config-types'
 
 describe('the retention cleanup', () => {
   it.effect('a cleanup run that fails is stored as an error row of its unit and the next run still runs', () => {

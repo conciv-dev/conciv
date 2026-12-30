@@ -1,9 +1,9 @@
-import {Effect, Schedule, Stream, SubscriptionRef} from 'effect'
-import type {Context} from '@conciv/frontend-plugin-api'
 import {z} from 'zod'
 import {Whiteboard} from './rpc.js'
-import {cursorEvent, type CursorEvent} from './rows.js'
 import {Log} from '@conciv/frontend-plugin-api'
+import {cursorEvent, type CursorEvent} from './rows.js'
+import type {Context} from '@conciv/frontend-plugin-api'
+import {Effect, Schedule, Stream, SubscriptionRef} from 'effect'
 
 const CURSOR_EVENT = 'rpc.whiteboard.cursor'
 const CURSOR_STALE_MS = 15_000

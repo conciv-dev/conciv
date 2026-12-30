@@ -1,17 +1,22 @@
+import {z} from 'zod'
+import {tanstackErrors} from './errors/errors.js'
+import {showMovedToast} from './devtools-toast.js'
+import * as FlightMachine from './devtools-flight-machine.js'
+import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
+import {createEventListener} from '@solid-primitives/event-listener'
+import {addFliers, type FlightTargets} from './devtools-flight-animation.js'
+import {type Context, createKeyed, type IconName, type PanelState} from '@conciv/frontend-plugin-api'
+import {addWrapper, type Announced, findWrapper, withoutWrapper, type Wrapper} from './devtools-wrappers.js'
 import {
+  type Accessor,
   createContext,
   createMemo,
   createSignal,
+  type JSX,
   onCleanup,
   untrack,
   useContext,
-  type Accessor,
-  type JSX,
 } from 'solid-js'
-import {createEventListener} from '@solid-primitives/event-listener'
-import {z} from 'zod'
-import {createKeyed, type Context, type IconName, type PanelState} from '@conciv/frontend-plugin-api'
-import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
 import {
   DEVTOOLS_ANNOUNCE_EVENT,
   DEVTOOLS_ASK_EVENT,
@@ -21,11 +26,6 @@ import {
   type DevtoolsAnnounce,
   type DevtoolsShown,
 } from './devtools-channel.js'
-import * as FlightMachine from './devtools-flight-machine.js'
-import {addFliers, type FlightTargets} from './devtools-flight-animation.js'
-import {addWrapper, findWrapper, withoutWrapper, type Announced, type Wrapper} from './devtools-wrappers.js'
-import {showMovedToast} from './devtools-toast.js'
-import {tanstackErrors} from './errors/errors.js'
 
 type Devtool = FlightMachine.Devtool
 

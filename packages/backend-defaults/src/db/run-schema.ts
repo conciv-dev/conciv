@@ -1,8 +1,8 @@
-import {index, integer, sqliteTable, text, primaryKey} from 'drizzle-orm/sqlite-core'
-import type {RunStatus} from '@conciv/types/chat-event-types'
-import type {ActivityRecord} from '@conciv/types/chat-message-types'
-import type {ModelMessage} from '@conciv/types/chat-message-types'
 import type {TokenUsage} from '@conciv/types/usage-types'
+import type {RunStatus} from '@conciv/types/chat-event-types'
+import type {ModelMessage} from '@conciv/types/chat-message-types'
+import type {ActivityRecord} from '@conciv/types/chat-message-types'
+import {index, integer, primaryKey, sqliteTable, text} from 'drizzle-orm/sqlite-core'
 
 export const chatRuns = sqliteTable(
   'chat_runs',

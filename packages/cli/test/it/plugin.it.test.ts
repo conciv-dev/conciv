@@ -1,6 +1,6 @@
+import {cli} from '../utils/cli.js'
 import {describe, expect} from 'vitest'
 import {test as it} from '@conciv/backend-test-utils'
-import {cli} from '../utils/cli.js'
 
 describe('plugin call', () => {
   it("the output prints, bad JSON sends nothing, a failing method prints its code, type and data, and a tool's own 5xx error keeps its fix and is not blamed on the caller, on either plugin flavour", async ({

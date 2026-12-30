@@ -1,8 +1,8 @@
-import {describe, expect} from 'vitest'
 import {z} from 'zod'
-import {defineTool} from '@conciv/types/chat-tool-types'
+import {describe, expect} from 'vitest'
 import {test} from '../utils/ai-test.js'
 import {codeModeTools} from '../../src/ai/code-mode.js'
+import {defineTool} from '@conciv/types/chat-tool-types'
 import {makeMaker} from '@conciv/protocol/schema/identifier'
 
 describe('the agent runs its own program', () => {

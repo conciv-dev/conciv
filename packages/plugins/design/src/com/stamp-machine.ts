@@ -1,10 +1,11 @@
 export * as StampMachine from './stamp-machine.js'
-import {createHash} from 'node:crypto'
-import {isAbsolute, relative, sep} from 'node:path'
 import {diffArrays} from 'diff'
-import {takeWhile} from 'es-toolkit'
-import MagicString from 'magic-string'
 import {Visitor} from 'oxc-parser'
+import {takeWhile} from 'es-toolkit'
+import {createHash} from 'node:crypto'
+import MagicString from 'magic-string'
+import type {Live} from '../model/live.js'
+import {isAbsolute, relative, sep} from 'node:path'
 import type {
   Expression,
   ImportDeclaration,
@@ -14,7 +15,6 @@ import type {
   JSXOpeningElement,
   Program,
 } from 'oxc-parser'
-import type {Live} from '../model/live.js'
 
 export const KEY_ATTRIBUTE = 'data-conciv-key'
 export const SITE_ATTRIBUTE = 'data-conciv-site'

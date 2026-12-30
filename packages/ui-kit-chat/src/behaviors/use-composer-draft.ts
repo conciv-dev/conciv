@@ -1,8 +1,8 @@
-import {createEffect, onCleanup} from 'solid-js'
 import {AsyncDebouncer} from '@tanstack/pacer'
+import {createEffect, onCleanup} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import type {ComposerDraft} from '../primitives/composer/composer-context.js'
-import {writeComposerDraft, type DraftStorage} from './composer-draft-storage.js'
+import {type DraftStorage, writeComposerDraft} from './composer-draft-storage.js'
 
 const DRAFT_WRITE_DELAY_MS = 300
 

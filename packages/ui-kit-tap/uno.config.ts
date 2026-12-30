@@ -1,5 +1,5 @@
-import {presetConciv} from '@internal/uno-preset'
 import {defineConfig} from 'unocss'
+import {presetConciv} from '@internal/uno-preset'
 
 export default defineConfig({
   content: {

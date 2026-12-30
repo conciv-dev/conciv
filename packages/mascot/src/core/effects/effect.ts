@@ -1,5 +1,5 @@
-import type {EmitterAnchor} from '../path.js'
 import type {MascotSkin} from '../skin.js'
+import type {EmitterAnchor} from '../path.js'
 
 export type EffectContext = {
   host: HTMLElement

@@ -1,15 +1,15 @@
-import {createContext, onCleanup, untrack, useContext, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {insert} from 'solid-js/web'
-import {makeEventListener} from '@solid-primitives/event-listener'
-import {createElementSize, createWindowSize, getElementSize, getWindowSize} from '@solid-primitives/resize-observer'
 import {widgetErrors} from '@conciv/errors'
-import type {ConcivSurface} from '@conciv/types/config-types'
-import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
-import {isPhoneBox} from '@internal/frontend-app-api/lib/media-query'
-import {registerFonts, registerWind4Properties} from '../lib/shadow.js'
 import {widgetSheet} from '../lib/widget-styles.js'
 import {WIDGET_LAYER} from '../lib/widget-layer.js'
-import {usePlatform, type Platform} from './platform.js'
+import {type Platform, usePlatform} from './platform.js'
+import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
+import type {ConcivSurface} from '@conciv/types/config-types'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {isPhoneBox} from '@internal/frontend-app-api/lib/media-query'
+import {registerFonts, registerWind4Properties} from '../lib/shadow.js'
+import {type Accessor, createContext, type JSX, onCleanup, type ParentProps, untrack, useContext} from 'solid-js'
+import {createElementSize, createWindowSize, getElementSize, getWindowSize} from '@solid-primitives/resize-observer'
 
 type PageHost = {
   readonly root: ShadowRoot | Document

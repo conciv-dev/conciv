@@ -1,11 +1,11 @@
 import {stat} from 'node:fs/promises'
 import {EventType} from '@tanstack/ai'
 import {describe, expect, it} from 'vitest'
-import type {ChatEvent} from '@conciv/types/chat-event-types'
-import {makeTextAdapter} from '@conciv/harness/adapters'
-import {runAdapterTurn} from '@conciv/simulation/ai-testkit'
-import {guardedAdapter} from '../../src/ai/run-guard.js'
 import {linesRuntime} from '../utils/runtime.js'
+import {makeTextAdapter} from '@conciv/harness/adapters'
+import {guardedAdapter} from '../../src/ai/run-guard.js'
+import {runAdapterTurn} from '@conciv/simulation/ai-testkit'
+import type {ChatEvent} from '@conciv/types/chat-event-types'
 
 describe('the run guard', () => {
   const started: ChatEvent = {type: EventType.RUN_STARTED, threadId: 'thread', runId: 'run'}

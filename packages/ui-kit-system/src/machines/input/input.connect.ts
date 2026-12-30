@@ -1,7 +1,7 @@
+import * as dom from './input.dom.js'
+import {parts} from './input.anatomy.js'
 import {dataAttr} from '@zag-js/dom-query'
 import type {normalizeProps} from '@zag-js/solid'
-import {parts} from './input.anatomy.js'
-import * as dom from './input.dom.js'
 import type {InputApi, InputService} from './input.types.js'
 
 function connect(service: InputService, normalize: typeof normalizeProps): InputApi {

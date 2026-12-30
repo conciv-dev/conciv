@@ -1,6 +1,6 @@
 import {clamp} from 'es-toolkit'
-import type {TriggerEdge} from '../launcher/geometry.js'
 import type {Box} from '../launcher/layout.js'
+import type {TriggerEdge} from '../launcher/geometry.js'
 
 export type Bend = {edge: TriggerEdge; depth: number; peak: number}
 type Axis = 'x' | 'y'

@@ -1,53 +1,53 @@
+import {Group} from './group.js'
+import X from 'lucide-solid/icons/x'
+import {Dynamic} from 'solid-js/web'
+import {SHIMMER} from './shimmer.js'
+import {Markdown} from './markdown.js'
+import Ban from 'lucide-solid/icons/ban'
+import {Key} from '@solid-primitives/keyed'
+import Check from 'lucide-solid/icons/check'
+import Loader from 'lucide-solid/icons/loader'
+import {FOCUS_INSET, SPIN} from './classes.js'
+import {INERT_TOOL_CTX} from '../store/tool-context.js'
+import ChevronDown from 'lucide-solid/icons/chevron-down'
+import type {ToolViewCtx} from '@conciv/types/tool-view-types'
+import {ToolCallCard} from '../tools/styled/tool-call-card.js'
+import ShieldQuestion from 'lucide-solid/icons/shield-question-mark'
+import {cn, Collapsible, TruncatedText} from '@conciv/ui-kit-system'
+import {OUTCOME_TONE} from '../tools/primitives/tool-presentation.js'
+import {toolFallbackCardView} from '../tools/styled/tool-fallback.js'
+import {createSettleFold} from '../primitives/util/create-settle-fold.js'
+import {toolStatus, type ToolStatus} from '../tools/primitives/tool-status.js'
+import type {ToolCardEntry, ToolCardView} from '../tools/primitives/define-toolkit.js'
+import type {ChatMessage, ChatPart, ToolCallPart} from '@conciv/types/chat-message-types'
+import {type ActivityLabeler, Activity as ActivityPrimitive, useActivity} from '../primitives/activity/activity.js'
 import {
   createContext,
   createMemo,
   createSignal,
   Index,
+  type JSX,
   Match,
+  type ParentProps,
   Show,
   Switch,
   useContext,
-  type JSX,
-  type ParentProps,
 } from 'solid-js'
-import Ban from 'lucide-solid/icons/ban'
-import Check from 'lucide-solid/icons/check'
-import ChevronDown from 'lucide-solid/icons/chevron-down'
-import Loader from 'lucide-solid/icons/loader'
-import ShieldQuestion from 'lucide-solid/icons/shield-question-mark'
-import X from 'lucide-solid/icons/x'
-import type {ChatPart, ToolCallPart, ChatMessage} from '@conciv/types/chat-message-types'
-import type {ToolViewCtx} from '@conciv/types/tool-view-types'
-import type {ToolCardEntry, ToolCardView} from '../tools/primitives/define-toolkit.js'
-import {Key} from '@solid-primitives/keyed'
-import {cn, Collapsible, TruncatedText} from '@conciv/ui-kit-system'
-import {INERT_TOOL_CTX} from '../store/tool-context.js'
-import {Activity as ActivityPrimitive, useActivity, type ActivityLabeler} from '../primitives/activity/activity.js'
 import {
   CHAIN_GROUP_KEY,
   childCallsFor,
-  groupEntryFor,
   defaultGrouping,
-  groupParts,
-  readParentToolCallId,
   type GroupEntry,
+  groupEntryFor,
+  type Grouping,
   type GroupNode,
   type GroupNodeGroup,
-  type GroupNodePart,
-  type Grouping,
-  type Turn,
   groupNodeIdentity,
+  type GroupNodePart,
+  groupParts,
+  readParentToolCallId,
+  type Turn,
 } from '../store/grouping.js'
-import {Dynamic} from 'solid-js/web'
-import {toolStatus, type ToolStatus} from '../tools/primitives/tool-status.js'
-import {OUTCOME_TONE} from '../tools/primitives/tool-presentation.js'
-import {createSettleFold} from '../primitives/util/create-settle-fold.js'
-import {ToolCallCard} from '../tools/styled/tool-call-card.js'
-import {Group} from './group.js'
-import {toolFallbackCardView} from '../tools/styled/tool-fallback.js'
-import {Markdown} from './markdown.js'
-import {SHIMMER} from './shimmer.js'
-import {FOCUS_INSET, SPIN} from './classes.js'
 
 type ActivityConfig = {
   tools: () => ToolCardEntry[]

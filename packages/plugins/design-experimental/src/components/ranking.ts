@@ -1,9 +1,9 @@
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
-import {identityKey, identityName, RankingSchema, type ComponentRank, type Ranking} from '../model/component.js'
+import {Effect} from 'effect'
 import type {RouteSeed} from '../model/route.js'
 import type {ModuleComponents} from './read-module.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {type ComponentRank, identityKey, identityName, type Ranking, RankingSchema} from '../model/component.js'
 
 const NONE = 0
 

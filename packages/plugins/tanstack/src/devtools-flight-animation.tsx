@@ -1,9 +1,9 @@
+import {delay} from 'es-toolkit'
 import {For, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {delay} from 'es-toolkit'
-import {Slot, type Context} from '@conciv/frontend-plugin-api'
-import * as FlightMachine from './devtools-flight-machine.js'
 import {tanstackLogo} from './tanstack-logo.js'
+import * as FlightMachine from './devtools-flight-machine.js'
+import {type Context, Slot} from '@conciv/frontend-plugin-api'
 
 type Devtool = FlightMachine.Devtool
 

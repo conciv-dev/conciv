@@ -1,14 +1,14 @@
 import {z} from 'zod'
+import {pageErrors} from './errors/errors.js'
 import {
-  GrabId,
-  Operations,
   type Action,
   type Command,
+  GrabId,
   type Method,
   type Operation,
+  Operations,
   type PageQueueResult,
 } from '@conciv/protocol/page'
-import {pageErrors} from './errors/errors.js'
 
 export const PAGE_NAMESPACE = 'page'
 export const GRAB_NOTE_ORIGIN = 'page'

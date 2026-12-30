@@ -1,6 +1,6 @@
-import {render} from '@solidjs/testing-library'
-import {For, Show, createSignal} from 'solid-js'
 import {createStore} from 'solid-js/store'
+import {render} from '@solidjs/testing-library'
+import {createSignal, For, Show} from 'solid-js'
 
 function Row(props: {label: string}) {
   return <li>{props.label}</li>

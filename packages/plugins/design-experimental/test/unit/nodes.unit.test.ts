@@ -1,6 +1,6 @@
-import {readFile, readdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
+import {readdir, readFile} from 'node:fs/promises'
 
 describe('the node model', () => {
   it('declares every field, leaving unknown only to the pasted document', async () => {

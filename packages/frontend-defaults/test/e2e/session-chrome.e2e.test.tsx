@@ -1,9 +1,9 @@
-import {describe, expect, test} from 'vitest'
 import {page} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
+import {describe, expect, test} from 'vitest'
 import userEvent from '@testing-library/user-event'
-import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {paneEngine} from '../utils/sample-engines.js'
+import {screen, within} from '@solidjs/testing-library'
+import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 
 describe('refreshing the conversation', () => {

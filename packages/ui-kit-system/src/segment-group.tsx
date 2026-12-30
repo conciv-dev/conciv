@@ -1,16 +1,16 @@
-import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
+import {cn} from './utils/cn.js'
+import {CapText} from './cap-text.js'
+import * as radioGroup from '@zag-js/radio-group'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
 import {
   SegmentGroup as Ark,
   segmentGroupAnatomy,
   type SegmentGroupRootProps,
   type SegmentGroupValueChangeDetails,
 } from '@ark-ui/solid/segment-group'
-import * as radioGroup from '@zag-js/radio-group'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
-import {CapText} from './cap-text.js'
-import {cn} from './utils/cn.js'
 
 const ROOT =
   'relative inline-flex items-center gap-0.5 p-0.5 rounded-md bg-hover border border-control data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch data-disabled:opacity-50'

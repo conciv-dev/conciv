@@ -1,6 +1,6 @@
-import {Layer, Logger, References} from 'effect'
-import {initLogger, log} from 'evlog'
 import {z} from 'zod'
+import {initLogger, log} from 'evlog'
+import {Layer, Logger, References} from 'effect'
 
 const LogLevelSchema = z.enum(['off', 'error', 'warn', 'info', 'debug', 'trace'])
 type LogLevel = z.infer<typeof LogLevelSchema>

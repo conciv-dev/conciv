@@ -1,6 +1,6 @@
+import {isIframe} from './elements.js'
 import {ReactiveMap} from '@solid-primitives/map'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
-import {isIframe} from './elements.js'
 
 export type Point = {x: number; y: number}
 

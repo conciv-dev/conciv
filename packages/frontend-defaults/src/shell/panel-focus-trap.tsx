@@ -1,12 +1,12 @@
-import {FocusTrap, useEnvironmentContext} from '@conciv/ui-kit-system'
-import {createMemo, type JSX, type ParentProps} from 'solid-js'
-import {createActiveElement} from '@solid-primitives/active-element'
-import {PLUGIN_OVERLAY_ATTR} from '@conciv/types/ui-types'
-import {useLayers} from '@internal/frontend-app-api/lib/layers'
-import {makePanelComposerFocus, PanelComposerFocusContext} from '../app/panel-focus.js'
-import type {ComposerInputHandle} from '../pane/composer-input-adapter.js'
-import {hostFocusTarget} from '../lib/host-focus.js'
 import {usePanel} from '../lib/panel.js'
+import {hostFocusTarget} from '../lib/host-focus.js'
+import {PLUGIN_OVERLAY_ATTR} from '@conciv/types/ui-types'
+import {createMemo, type JSX, type ParentProps} from 'solid-js'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
+import {createActiveElement} from '@solid-primitives/active-element'
+import {FocusTrap, useEnvironmentContext} from '@conciv/ui-kit-system'
+import type {ComposerInputHandle} from '../pane/composer-input-adapter.js'
+import {makePanelComposerFocus, PanelComposerFocusContext} from '../app/panel-focus.js'
 
 function focusedOverlay(): Element | null {
   return document.activeElement?.closest(`[${PLUGIN_OVERLAY_ATTR}]`) ?? null

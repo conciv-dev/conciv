@@ -1,7 +1,7 @@
 import gsap from 'gsap'
 import type {EmitterPoint} from '../core/path.js'
-import {createParticleNozzleEmitter} from '../core/effects/effect-support.js'
 import type {EffectMount} from '../core/effects/effect.js'
+import {createParticleNozzleEmitter} from '../core/effects/effect-support.js'
 
 export const NOTE_GLYPHS = ['♪', '♫', '♩']
 const NOTE_LEFT_PX = -4

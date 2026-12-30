@@ -1,8 +1,8 @@
-import {Clock, Context, Effect, Exit, Layer, Option, PubSub, Stream} from 'effect'
+import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import * as Npm from '../../util/npm.js'
 import * as KeyedMutex from '../effect/keyed-mutex.js'
-import {Log} from '@internal/log'
+import {Clock, Context, Effect, Exit, Layer, Option, PubSub, Stream} from 'effect'
 
 const interval = 24 * 60 * 60 * 1_000
 

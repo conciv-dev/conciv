@@ -1,10 +1,10 @@
 import type {EvlogError} from 'evlog'
-import {persistenceErrors} from '@conciv/errors'
-import type {HistoryCommand, WidgetHistoryAppendOutcome, WidgetHistoryBatch} from '@conciv/protocol/schema/browser-tab'
-import type {HistoryAdapter, HistoryTrust} from '../../src/adapter.js'
-import {replay} from '../../src/history-log.js'
-import type {Stack} from '../../src/stack.js'
 import {listeners} from './listeners.js'
+import type {Stack} from '../../src/stack.js'
+import {replay} from '../../src/history-log.js'
+import {persistenceErrors} from '@conciv/errors'
+import type {HistoryAdapter, HistoryTrust} from '../../src/adapter.js'
+import type {HistoryCommand, WidgetHistoryAppendOutcome, WidgetHistoryBatch} from '@conciv/protocol/schema/browser-tab'
 
 type Outcome = 'written' | 'taken' | 'failed'
 

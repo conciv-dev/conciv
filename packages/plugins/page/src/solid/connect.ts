@@ -1,10 +1,10 @@
 import {DEV as WIDGET_DEV} from 'solid-js'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {pageErrors} from '../errors/errors.js'
 import {makeV1Introspector} from './adapter-v1.js'
 import {makeV2Introspector} from './adapter-v2.js'
-import {detectSolidHost, servedByThisOrigin} from './detect.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {SolidHost, SolidIntrospector} from './types.js'
+import {detectSolidHost, servedByThisOrigin} from './detect.js'
 
 const OWNER_BUFFER_CAP = 5_000
 

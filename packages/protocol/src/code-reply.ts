@@ -1,5 +1,5 @@
-import {imageBlocks, imagesIn, isContentParts, withoutImages, type ContentPart} from '@conciv/types/chat-message-types'
 import type {CodeDiscoverResult, CodeExecuteResult} from './contract.js'
+import {type ContentPart, imageBlocks, imagesIn, isContentParts, withoutImages} from '@conciv/types/chat-message-types'
 
 export const RESULT_CAP_CHARS = 50_000
 

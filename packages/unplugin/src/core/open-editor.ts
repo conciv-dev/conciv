@@ -1,6 +1,6 @@
-import {isAbsolute, resolve, sep} from 'node:path'
 import {access} from 'node:fs/promises'
 import launchEditor from 'launch-editor'
+import {isAbsolute, resolve, sep} from 'node:path'
 
 const exists = (file: string): Promise<boolean> =>
   access(file).then(

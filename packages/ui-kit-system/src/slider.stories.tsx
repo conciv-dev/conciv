@@ -1,11 +1,11 @@
-import {createSignal, For, Show} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
+import {Slider} from './slider.js'
 import {createStore} from 'solid-js/store'
-import {useFieldContext} from '@ark-ui/solid/field'
 import {FieldShell} from './field-shell.js'
 import {NumberInput} from './number-input.js'
-import {Slider} from './slider.js'
+import {createSignal, For, Show} from 'solid-js'
+import {useFieldContext} from '@ark-ui/solid/field'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/Slider'}
 export default meta

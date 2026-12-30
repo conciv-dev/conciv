@@ -1,6 +1,6 @@
 export * as QueryMachine from './query-machine.js'
-import type {ASTNode} from '@marcbachmann/cel-js'
 import {orderBy} from 'es-toolkit'
+import type {ASTNode} from '@marcbachmann/cel-js'
 import type {StoredRecord} from './check-store.js'
 
 export type Order = {readonly field: string; readonly dir: 'asc' | 'desc'}

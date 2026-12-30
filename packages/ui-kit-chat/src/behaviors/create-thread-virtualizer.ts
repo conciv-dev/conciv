@@ -1,4 +1,14 @@
+import {wheelReachesEnd} from './wheel-reach.js'
+import {createStore, reconcile} from 'solid-js/store'
+import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
+import {createReaderInput} from './create-reader-input.js'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {createResizeObserver} from '@solid-primitives/resize-observer'
+import {createReaderTravel, type ReaderScroll} from './reader-travel.js'
+import {prefersReducedMotion, useEnvironmentContext} from '@conciv/ui-kit-system'
+import {createSharedMutationObserver, getAncestorElements, raf} from '@zag-js/dom-query'
 import {
+  type Accessor,
   createComputed,
   createEffect,
   createMemo,
@@ -6,30 +16,20 @@ import {
   onCleanup,
   onMount,
   untrack,
-  type Accessor,
 } from 'solid-js'
-import {createStore, reconcile} from 'solid-js/store'
-import {createResizeObserver} from '@solid-primitives/resize-observer'
-import {makeEventListener} from '@solid-primitives/event-listener'
-import {prefersReducedMotion, useEnvironmentContext} from '@conciv/ui-kit-system'
-import {createSharedMutationObserver, getAncestorElements, raf} from '@zag-js/dom-query'
-import {createReaderInput} from './create-reader-input.js'
-import {createReaderTravel, type ReaderScroll} from './reader-travel.js'
-import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
 import {
   restsAtTheEnd,
-  transitionScroll,
   type ScrollEffect,
   type ScrollEvent,
   type ScrollPlace,
+  transitionScroll,
 } from './follow-the-end-machine.js'
-import {wheelReachesEnd} from './wheel-reach.js'
 import {
-  Virtualizer,
   elementScroll,
   observeElementOffset,
   observeElementRect,
   type VirtualItem,
+  Virtualizer,
   type VirtualizerOptions,
 } from '@tanstack/solid-virtual'
 

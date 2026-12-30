@@ -1,16 +1,16 @@
-import {createContext, createMemo, For, useContext, type Accessor, type JSX} from 'solid-js'
-import {SolidPatchDiff, type FileDiffOptions} from '@conciv/solid-diffs'
-import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {chatKitErrors} from '@conciv/errors'
 import {toolStatus, type ToolStatus} from '@conciv/ui-kit-chat/tools'
+import {type FileDiffOptions, SolidPatchDiff} from '@conciv/solid-diffs'
+import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {type Accessor, createContext, createMemo, For, type JSX, useContext} from 'solid-js'
 import {
+  type ApplyPatchBlock,
+  type ApplyPatchInfo,
   claudeBlockToUnifiedDiff,
   parseClaudePatchBlocks,
   patchInfo,
   readPatchText,
-  type ApplyPatchBlock,
-  type ApplyPatchInfo,
 } from './apply-patch-text.js'
-import {chatKitErrors} from '@conciv/errors'
 
 type ApplyPatchContextValue = {
   name: Accessor<string>

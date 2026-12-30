@@ -1,9 +1,9 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Viewport} from '@conciv/plugin-viewport/rpc'
 import {Effect, Layer} from 'effect'
-import {findTab, type Pages} from '../measure/browser-measurer.js'
 import {unreadable} from '../measure/reading.js'
-import {PageWidths, type PageWidth} from '../services/page-widths.js'
+import {Viewport} from '@conciv/plugin-viewport/rpc'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {findTab, type Pages} from '../measure/browser-measurer.js'
+import {type PageWidth, PageWidths} from '../services/page-widths.js'
 
 const NO_VIEWPORT =
   'no viewport plugin answers in this project, so the page cannot be put at the width the design states and the two sides were kept apart instead'

@@ -1,4 +1,4 @@
-import {readFingerprint, type Fingerprint} from './tree.js'
+import {type Fingerprint, readFingerprint} from './tree.js'
 
 const LANES: readonly {readonly seed: number; readonly prime: number}[] = [
   {seed: 0x81_1c_9d_c5, prime: 0x01_00_01_93},

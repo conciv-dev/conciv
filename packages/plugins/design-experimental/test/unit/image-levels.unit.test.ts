@@ -1,6 +1,14 @@
 import {describe, expect, it} from 'vitest'
+import type {Edge} from '../../src/model/edge.js'
+import type {Tree} from '../../src/model/tree.js'
+import type {Box} from '../../src/model/geometry.js'
+import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
+import {grownToHold, paintedOutside} from '../../src/check/outside.js'
+import type {Bitmap, Compare, Render} from '../../src/check/renders.js'
+import type {DomNode, FomEffect, FomNode, FomShadow, Mark} from '../../src/model/nodes.js'
 import {
   A_CROP_IS_UNMARKED,
+  type Look,
   readAssetCandidates,
   readImageLevels,
   readPairedFrames,
@@ -8,17 +16,9 @@ import {
   readSideFrames,
   readTextRegions,
   sayWhatNoCropWasCutFor,
-  type Look,
   type SideFrame,
   type TextRegions,
 } from '../../src/check/image-levels.js'
-import {grownToHold, paintedOutside} from '../../src/check/outside.js'
-import type {Compare, Bitmap, Render} from '../../src/check/renders.js'
-import type {Edge} from '../../src/model/edge.js'
-import type {Box} from '../../src/model/geometry.js'
-import type {DomNode, FomEffect, FomNode, FomShadow, Mark} from '../../src/model/nodes.js'
-import type {Tree} from '../../src/model/tree.js'
-import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 
 describe('three levels of looking attribute a difference to the node whose box owns it', () => {
   const CHANNELS = 4

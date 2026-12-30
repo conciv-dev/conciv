@@ -1,8 +1,8 @@
 import '@testing-library/jest-dom/vitest'
-import {afterEach, beforeAll, beforeEach, inject} from 'vitest'
+import {vitestErrors} from '@conciv/errors'
 import {commands, page, server} from 'vitest/browser'
 import {cleanup, configure} from '@solidjs/testing-library'
-import {vitestErrors} from '@conciv/errors'
+import {afterEach, beforeAll, beforeEach, inject} from 'vitest'
 
 configure({asyncUtilTimeout: inject('concivPollTimeoutMs')})
 

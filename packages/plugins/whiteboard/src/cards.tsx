@@ -1,6 +1,6 @@
-import {For, Show, type JSX} from 'solid-js'
 import {z} from 'zod'
 import {groupBy} from 'es-toolkit'
+import {For, type JSX, Show} from 'solid-js'
 import type {ToolComponent, ToolProps} from '@conciv/frontend-plugin-api'
 import type {InternalBasicToolProps, InternalUi} from '@internal/frontend-app-api'
 

@@ -1,9 +1,9 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {createStore} from 'solid-js/store'
 import {Button} from './button.js'
-import {ComboboxSelect} from './combobox-select.js'
+import {createStore} from 'solid-js/store'
 import {FieldShell} from './field-shell.js'
+import {ComboboxSelect} from './combobox-select.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/ComboboxSelect'}
 export default meta

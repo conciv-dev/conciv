@@ -1,9 +1,9 @@
-import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {structuredPatch} from 'diff'
 import picocolors from 'picocolors'
-import {readOptionalText} from '../../interrupt.js'
+import {structuredPatch} from 'diff'
+import {writeFile} from 'node:fs/promises'
 import type {InitContext} from '../../pipeline.js'
+import {readOptionalText} from '../../interrupt.js'
 
 type ConfigFile = {name: string; path: string; content: string}
 

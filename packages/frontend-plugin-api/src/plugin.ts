@@ -1,5 +1,5 @@
-import type {SetupContext} from './context.js'
 import type {Cleanup} from './core.js'
+import type {SetupContext} from './context.js'
 import type {Declarations, Icons, Stores} from './declarations.js'
 
 export type {Cleanup, Declarations}

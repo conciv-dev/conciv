@@ -1,7 +1,7 @@
-import {createMemo, createUniqueId, For, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {Key} from '@solid-primitives/keyed'
 import type {InternalUi} from '@internal/frontend-app-api'
+import {createMemo, createUniqueId, For, type JSX, Show} from 'solid-js'
 
 export type Column<Row> = {
   readonly id: string

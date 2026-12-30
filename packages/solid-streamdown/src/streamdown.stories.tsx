@@ -1,8 +1,8 @@
-import {createEffect, createSignal, onCleanup} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, userEvent, waitFor, within} from 'storybook/test'
-import {Streamdown, type CaretVariant, type FenceView, type HighlightCode} from './streamdown.js'
 import {storyErrors} from '@conciv/errors'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {createEffect, createSignal, onCleanup} from 'solid-js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {type CaretVariant, type FenceView, type HighlightCode, Streamdown} from './streamdown.js'
 
 const demoHighlight: HighlightCode = (code, lang) => ({
   type: 'element',

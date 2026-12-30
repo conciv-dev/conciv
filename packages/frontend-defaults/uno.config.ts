@@ -1,6 +1,6 @@
-import {presetConciv} from '@internal/uno-preset'
-import {fileURLToPath} from 'node:url'
 import {defineConfig} from 'unocss'
+import {fileURLToPath} from 'node:url'
+import {presetConciv} from '@internal/uno-preset'
 
 export default defineConfig({
   content: {

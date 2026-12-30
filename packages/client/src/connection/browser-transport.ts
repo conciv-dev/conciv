@@ -1,12 +1,12 @@
-import {Effect, Exit, Scope} from 'effect'
 import {Socket} from 'effect/socket'
+import {Effect, Exit, Scope} from 'effect'
+import {defaultEngineConnectionTimings, type EngineConnectionTimings} from './engine-connection-machine.js'
 import {
-  makeEngineConnection,
-  normalizeApiBase,
   type EngineConnection,
   type EngineConnectionSetup,
+  makeEngineConnection,
+  normalizeApiBase,
 } from './engine-connection.js'
-import {defaultEngineConnectionTimings, type EngineConnectionTimings} from './engine-connection-machine.js'
 
 export {
   createConnectionState,

@@ -1,5 +1,5 @@
-import {Check, Minus, X, type LucideIcon} from 'lucide-react'
 import {cn} from 'cn'
+import {Check, type LucideIcon, Minus, X} from 'lucide-react'
 
 function Status({icon: Icon, label, className}: {icon: LucideIcon; label: string; className: string}) {
   return (

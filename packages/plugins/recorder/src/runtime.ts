@@ -1,10 +1,10 @@
-import {Effect, Option} from 'effect'
-import type {RrwebEvent} from './rpc.js'
-import {ClientRings} from './rings.js'
-import {RendererCache} from './renderer-cache.js'
 import {distill} from './distill.js'
-import {pickKeyframeTimestamps, recordingParts} from './format.js'
+import {Effect, Option} from 'effect'
+import {ClientRings} from './rings.js'
+import type {RrwebEvent} from './rpc.js'
+import {RendererCache} from './renderer-cache.js'
 import {Log} from '@conciv/backend-plugin-api/effect'
+import {pickKeyframeTimestamps, recordingParts} from './format.js'
 
 export const MAX_SECONDS_BACK = 600
 

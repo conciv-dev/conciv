@@ -1,5 +1,5 @@
-import type {ReactNode} from 'react'
 import {cn} from 'cn'
+import type {ReactNode} from 'react'
 
 const INDICATOR =
   '[grid-area:1/1] inline-flex transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] data-hidden:scale-[0.92] data-hidden:opacity-0 motion-reduce:transition-none'

@@ -1,30 +1,30 @@
-import {useLog} from '@conciv/frontend-plugin-api/host'
-import type {Log} from 'evlog'
 import {z} from 'zod'
-import {differenceBy, intersectionBy, isEqual, keyBy, union, uniqBy} from 'es-toolkit'
+import type {Log} from 'evlog'
 import {untrack} from 'solid-js'
-import {createStore, unwrap} from 'solid-js/store'
-import {isCancelledError} from '@conciv/client'
+import {widgetErrors} from '@conciv/errors'
 import type {DraftRow} from '@conciv/protocol'
-import {DraftItemSchema, ReasoningEffortSchema, type DraftItem} from '@conciv/types/chat-types'
-import type {AttachmentState, ComposerDraft, ComposerDraftWriter} from '@conciv/ui-kit-chat'
+import {isCancelledError} from '@conciv/client'
+import {createStore, unwrap} from 'solid-js/store'
+import {useEngine} from '../app/engine-provider.js'
+import type {DraftSink} from './pane-attachments.js'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {useSessions} from '../app/sessions-provider.js'
+import type {WebStorage} from '@internal/storage-history'
+import {type Drafts, useDrafts} from '../app/drafts-provider.js'
+import type {SelectionOffsets} from './composer-input-adapter.js'
 import {encodeAttachments} from '@conciv/ui-kit-chat/draft-storage'
 import {persistStore} from '@internal/frontend-app-api/persistence/persist'
+import {decodeNotes, durableNote, noteValue} from '../composer/note-schema.js'
 import type {BlobReference, DraftStore} from '../runtime/persistence/drafts.js'
+import {differenceBy, intersectionBy, isEqual, keyBy, union, uniqBy} from 'es-toolkit'
+import type {AttachmentState, ComposerDraft, ComposerDraftWriter} from '@conciv/ui-kit-chat'
+import {type DraftItem, DraftItemSchema, ReasoningEffortSchema} from '@conciv/types/chat-types'
 import {
   dropLeavingCopy,
   keepLeavingCopy,
   readLeavingCopy,
   settleLeavingCopy,
 } from '../runtime/persistence/leaving-copy.js'
-import type {WebStorage} from '@internal/storage-history'
-import {useDrafts, type Drafts} from '../app/drafts-provider.js'
-import {useEngine} from '../app/engine-provider.js'
-import {useSessions} from '../app/sessions-provider.js'
-import type {SelectionOffsets} from './composer-input-adapter.js'
-import type {DraftSink} from './pane-attachments.js'
-import {decodeNotes, durableNote, noteValue} from '../composer/note-schema.js'
-import {widgetErrors} from '@conciv/errors'
 
 const PendingAttachmentSchema = z.object({
   id: z.string(),

@@ -1,5 +1,5 @@
-import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
 import type {Plugin} from 'vite'
+import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
 
 export function annotateSiteFile(code: string, id: string, root: string): ReturnType<typeof addSourceToJsx> | null {
   const file = id.split('?')[0] ?? id

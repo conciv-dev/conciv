@@ -1,10 +1,10 @@
-import {execFile} from 'node:child_process'
-import {chmodSync, existsSync, writeFileSync} from 'node:fs'
-import {createRequire} from 'node:module'
-import {delimiter, dirname, join} from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {promisify} from 'node:util'
+import {fileURLToPath} from 'node:url'
+import {createRequire} from 'node:module'
+import {execFile} from 'node:child_process'
+import {delimiter, dirname, join} from 'node:path'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import {chmodSync, existsSync, writeFileSync} from 'node:fs'
 
 const LIST_IN_CHILD = [
   "import {ConfigProvider} from 'effect'",

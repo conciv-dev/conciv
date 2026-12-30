@@ -1,3 +1,11 @@
+import {z} from 'zod'
+import {causeFrom} from './errors/cause.js'
+import {Log} from '@conciv/frontend-plugin-api'
+import {elementRow, type ElementRow} from './rows.js'
+import {canvasErrors} from './errors/canvas-errors.js'
+import {Effect, Fiber, Option, Ref, Stream} from 'effect'
+import type {WhiteboardRuntime} from './solid-runtime.js'
+import type {ChangeFeed, ChangeMessage} from './change-feed.js'
 import {createPacedMutations, throttleStrategy} from '@tanstack/solid-db'
 import type {
   DeleteMutationFnParams,
@@ -5,14 +13,6 @@ import type {
   SyncConfig,
   UpdateMutationFnParams,
 } from '@tanstack/solid-db'
-import {Effect, Fiber, Option, Ref, Stream} from 'effect'
-import type {WhiteboardRuntime} from './solid-runtime.js'
-import {z} from 'zod'
-import {elementRow, type ElementRow} from './rows.js'
-import type {ChangeFeed, ChangeMessage} from './change-feed.js'
-import {canvasErrors} from './errors/canvas-errors.js'
-import {causeFrom} from './errors/cause.js'
-import {Log} from '@conciv/frontend-plugin-api'
 
 const ELEMENT_WRITE_THROTTLE_MS = 50
 

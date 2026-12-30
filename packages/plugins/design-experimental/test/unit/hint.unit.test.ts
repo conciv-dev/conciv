@@ -1,5 +1,5 @@
-import {readFile, readdir} from 'node:fs/promises'
 import {describe, expect, it} from 'vitest'
+import {readdir, readFile} from 'node:fs/promises'
 import {EscapeSchema} from '../../src/hints/escape.js'
 import {HINT_KINDS, HintSchema} from '../../src/hints/hint.js'
 

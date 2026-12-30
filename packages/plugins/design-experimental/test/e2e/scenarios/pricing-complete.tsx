@@ -1,6 +1,6 @@
-import {render} from '@solidjs/testing-library'
 import {For, Show} from 'solid-js'
 import {onTestFinished} from 'vitest'
+import {render} from '@solidjs/testing-library'
 
 export const PRICING_CSS = [
   'body {--space: 2px}',

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import {describe, expect, it} from 'vitest'
-import {mintCssomIdentity, mintDomIdentity, type StatedCascade, type StatedElement} from '../../src/model/nodes.js'
-import {readCssom} from '../../src/page/cssom-reader.js'
 import {readDom} from '../../src/page/dom-reader.js'
+import {readCssom} from '../../src/page/cssom-reader.js'
+import {mintCssomIdentity, mintDomIdentity, type StatedCascade, type StatedElement} from '../../src/model/nodes.js'
 
 describe('what the page states is hashed once, in one order, with no fact left out', () => {
   const CARD = 'card'

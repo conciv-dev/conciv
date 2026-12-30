@@ -1,18 +1,18 @@
 import {z} from 'zod'
+import type {CssomNode} from './nodes.js'
 import {readAppearance} from './appearance.js'
+import {type Model, type Ref, RefSchema} from './ref.js'
+import type {Fingerprint, Identified, Tree} from './tree.js'
 import {
   BallotSchema,
-  EdgeKindSchema,
-  EdgeSchema,
-  edgeModels,
-  ReasonTagSchema,
-  SOLVED_KIND,
   type Edge,
   type EdgeKind,
+  EdgeKindSchema,
+  edgeModels,
+  EdgeSchema,
+  ReasonTagSchema,
+  SOLVED_KIND,
 } from './edge.js'
-import type {CssomNode} from './nodes.js'
-import {RefSchema, type Model, type Ref} from './ref.js'
-import type {Fingerprint, Identified, Tree} from './tree.js'
 
 const RunsSchema = z.number().int().nonnegative()
 

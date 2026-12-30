@@ -1,7 +1,7 @@
 import {type JSX} from 'solid-js'
+import {BasicTool} from './basic-tool.js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
-import {BasicTool} from './basic-tool.js'
 
 const meta: Meta = {title: 'ui-kit-chat/tools/styled/BasicTool'}
 export default meta

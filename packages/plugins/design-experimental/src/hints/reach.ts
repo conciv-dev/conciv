@@ -1,10 +1,10 @@
 import {z} from 'zod'
-import type {Axis, Box, InsetSide} from '../model/geometry.js'
-import type {FomKind, FomNode} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {hasArea} from '../pairing/placement.js'
+import type {FomKind, FomNode} from '../model/nodes.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import {authoredAs, TokenSchema, type Token} from './amount.js'
+import type {Axis, Box, InsetSide} from '../model/geometry.js'
+import {authoredAs, type Token, TokenSchema} from './amount.js'
 
 const AXES = ['width', 'height'] as const
 

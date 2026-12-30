@@ -1,16 +1,16 @@
 import {Duration, Effect, Exit} from 'effect'
-import type {createMirror, Mirror, serializeNodeWithId, stringifyStylesheet} from 'rrweb-snapshot'
-import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {isElement, isImage} from './elements.js'
+import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
+import {componentHostAt, describe, sourceFromAttr} from './react.js'
 import {isDangerousTag, neutralizeSubtree} from './element-capture-sanitize.js'
+import type {createMirror, Mirror, serializeNodeWithId, stringifyStylesheet} from 'rrweb-snapshot'
+import {MASKED_VALUE, readAccessibleName, readCheckedState, readRole, readValue} from './snapshot.js'
 import {
+  type CssBundle,
   type ElementCapture,
   type ElementCaptureKind,
-  type CssBundle,
   type ElementDescriptor,
 } from '@conciv/protocol/page'
-import {MASKED_VALUE, readAccessibleName, readCheckedState, readRole, readValue} from './snapshot.js'
-import {componentHostAt, describe, sourceFromAttr} from './react.js'
 
 const TARGET_MARKER = 'data-rr-target'
 

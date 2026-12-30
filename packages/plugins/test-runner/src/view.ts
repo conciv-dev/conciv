@@ -1,5 +1,5 @@
 import {uniq} from 'es-toolkit'
-import {TestRunResultSchema, type Summary, type TestError, type TestRow, type TestRunResult} from './events.js'
+import {type Summary, type TestError, type TestRow, type TestRunResult, TestRunResultSchema} from './events.js'
 
 export type FileGroup = {readonly file: string; readonly tests: readonly TestRow[]}
 

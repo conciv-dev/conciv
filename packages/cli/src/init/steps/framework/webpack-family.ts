@@ -1,8 +1,8 @@
+import type {Transform} from './engine.js'
 import type {Detected} from '../../detect.js'
 import type {ManualCard} from '../../ledger.js'
 import type {InitStep} from '../../pipeline.js'
 import {readConfig, writeConfigChange} from './config-edit.js'
-import type {Transform} from './engine.js'
 import {addToPluginsArray, addToPluginsArrayRequire, moduleStyle, pluginCallWired} from './engine.js'
 
 type FamilyName = 'webpack' | 'rspack'

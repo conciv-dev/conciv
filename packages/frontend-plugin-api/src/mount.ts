@@ -1,7 +1,7 @@
-import {createMemo, observable, onCleanup, onMount, type JSX} from 'solid-js'
+import {useLog} from './internal.js'
 import type {Cleanup} from './core.js'
 import {widgetPluginErrors} from '@conciv/errors'
-import {useLog} from './internal.js'
+import {createMemo, type JSX, observable, onCleanup, onMount} from 'solid-js'
 
 /**
  * A contribution's props as a mount reads them. `current()` returns the props as they are now, the same object until a

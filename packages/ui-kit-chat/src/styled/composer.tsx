@@ -1,16 +1,16 @@
-import {createMemo, Show, type Component, type JSX, children, type ParentProps} from 'solid-js'
+import {FOCUS} from './classes.js'
 import {Dynamic} from 'solid-js/web'
-import Paperclip from 'lucide-solid/icons/paperclip'
 import {Tooltip} from '@conciv/ui-kit-system'
+import Paperclip from 'lucide-solid/icons/paperclip'
+import {useComposer} from '../store/chat-context.js'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
-import {Composer as ComposerPrimitive} from '../primitives/composer/composer.js'
+import {QueueItem} from '../primitives/queue-item/queue-item.js'
+import {AttachmentUI, type RemoveAttachment} from './attachment-ui.js'
 import {useComposerContext} from '../primitives/composer/composer-context.js'
 import {useComposerHandlers} from '../primitives/composer/composer-handlers.js'
-import {useComposer} from '../store/chat-context.js'
+import {Composer as ComposerPrimitive} from '../primitives/composer/composer.js'
 import type {AttachmentAdapter} from '../primitives/attachment/attachment-adapter.js'
-import {AttachmentUI, type RemoveAttachment} from './attachment-ui.js'
-import {QueueItem} from '../primitives/queue-item/queue-item.js'
-import {FOCUS} from './classes.js'
+import {children, type Component, createMemo, type JSX, type ParentProps, Show} from 'solid-js'
 
 function Slot(props: ParentProps<{fallback?: JSX.Element; class?: string}>): JSX.Element {
   const resolved = children(() => props.children)

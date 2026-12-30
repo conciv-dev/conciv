@@ -1,7 +1,7 @@
-import {createMemo, createRoot, onCleanup, type Accessor} from 'solid-js'
-import {createKeyed, type BaseContext} from '@conciv/frontend-plugin-api'
 import {RecorderBootMachine} from './boot-machine.js'
 import {makeMachineDriver} from './browser-driver.js'
+import {type Accessor, createMemo, createRoot, onCleanup} from 'solid-js'
+import {type BaseContext, createKeyed} from '@conciv/frontend-plugin-api'
 
 export type Boot = {
   readonly state: Accessor<RecorderBootMachine.BootState>

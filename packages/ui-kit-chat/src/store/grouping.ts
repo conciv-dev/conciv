@@ -1,17 +1,17 @@
-import {isEqual, keyBy, range} from 'es-toolkit'
 import type {JSX} from 'solid-js'
-import {
-  isCompactionMetadata,
-  isOutsideCallMetadata,
-  type ChatPart,
-  type ToolCallPart,
-  type ToolResultPart,
-  type ChatMessage,
-} from '@conciv/types/chat-message-types'
+import {isEqual, keyBy, range} from 'es-toolkit'
 import {foldCodeModeRows} from '@conciv/types/code-mode-rows'
 import {foldPermissionRows} from '@conciv/types/permission-rows'
 import type {ToolCardEntry} from '../tools/primitives/define-toolkit.js'
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
+import {
+  type ChatMessage,
+  type ChatPart,
+  isCompactionMetadata,
+  isOutsideCallMetadata,
+  type ToolCallPart,
+  type ToolResultPart,
+} from '@conciv/types/chat-message-types'
 
 export type ToolCallPartWithParent = ToolCallPart & {metadata?: {parentToolCallId?: unknown}}
 

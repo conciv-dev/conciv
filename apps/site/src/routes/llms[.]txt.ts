@@ -1,7 +1,7 @@
-import {createFileRoute} from '@tanstack/react-router'
-import {llms} from 'fumadocs-core/source'
 import {source} from '@/lib/source'
 import {SITE} from '@/lib/site-urls'
+import {llms} from 'fumadocs-core/source'
+import {createFileRoute} from '@tanstack/react-router'
 
 const details = [
   'conciv is an open-source (MIT) dev-only AI agent that lives inside the web app you are already running. Add it to your Vite, Next.js, webpack or Rspack config and a conciv button appears in your dev preview. The agent sees the page you are building, drives it, edits your source and runs your tests, in the same window, through a real coding CLI (Claude Code by default, or Codex, OpenCode, Gemini CLI or Pi). It never ships to production.',

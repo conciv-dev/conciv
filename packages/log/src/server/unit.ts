@@ -1,11 +1,11 @@
-import {Cause, Context, Effect, Exit, Option, Stream, type Fiber, type ManagedRuntime} from 'effect'
-import type {AuditableLogger, Log as EvlogLog, LogLevel} from 'evlog'
-import {EvlogLogger, withLogger, type WithLoggerOptions} from 'evlog/effect'
-import {createLoggerStorage} from 'evlog/toolkit/storage'
-import {Log, type LogFields} from '../effect-api.js'
-import {evlogLoggerLayer} from '../effect-log.js'
 import {evlogLog} from '../evlog-log.js'
 import * as LogSettings from './log-settings.js'
+import {evlogLoggerLayer} from '../effect-log.js'
+import {Log, type LogFields} from '../effect-api.js'
+import {createLoggerStorage} from 'evlog/toolkit/storage'
+import type {AuditableLogger, Log as EvlogLog, LogLevel} from 'evlog'
+import {EvlogLogger, withLogger, type WithLoggerOptions} from 'evlog/effect'
+import {Cause, Context, Effect, Exit, type Fiber, type ManagedRuntime, Option, Stream} from 'effect'
 
 export type UnitOptions = Pick<WithLoggerOptions, 'fields' | 'emit' | 'traceparent' | 'tracestate'>
 

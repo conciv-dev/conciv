@@ -1,9 +1,9 @@
-import {createMemo, createUniqueId, For, Match, on, onMount, Show, Switch, type JSX} from 'solid-js'
-import {createElementSize} from '@solid-primitives/resize-observer'
-import type {InternalUi} from '@internal/frontend-app-api'
-import {DataList} from './data-list.js'
 import {plural} from './format.js'
+import {DataList} from './data-list.js'
 import {Count, Duration} from './numbers.js'
+import type {InternalUi} from '@internal/frontend-app-api'
+import {createElementSize} from '@solid-primitives/resize-observer'
+import {createMemo, createUniqueId, For, type JSX, Match, on, onMount, Show, Switch} from 'solid-js'
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'running'
 

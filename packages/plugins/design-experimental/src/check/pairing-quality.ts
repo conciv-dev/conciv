@@ -1,7 +1,7 @@
-import {anchorsItsPair, type Edge} from '../model/edge.js'
-import {readUnpaired, type Mapping} from '../model/mapping.js'
-import {DOCUMENT_SOURCES, type Served} from '../model/tree.js'
 import {MEASURED_BAND} from '../pairing/tolerances.js'
+import {anchorsItsPair, type Edge} from '../model/edge.js'
+import {type Mapping, readUnpaired} from '../model/mapping.js'
+import {DOCUMENT_SOURCES, type Served} from '../model/tree.js'
 
 const CERTAIN = 1
 

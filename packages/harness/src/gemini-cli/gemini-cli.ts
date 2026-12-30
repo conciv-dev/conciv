@@ -1,6 +1,6 @@
 import {Effect} from 'effect'
-import {defineHarness, defineChatConfig} from '../_shared/contract.js'
 import {acp} from '../adapters.js'
+import {defineChatConfig, defineHarness} from '../_shared/contract.js'
 import type {HarnessChatDeps, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 
 type AcpPermissionOption = {optionId: string; name: string; kind: string}

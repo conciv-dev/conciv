@@ -1,24 +1,22 @@
-import {describe, expect, test, it, onTestFinished} from 'vitest'
-import {lazy, onCleanup, type Component} from 'solid-js'
-import {Panel, Plugin} from '@conciv/frontend-plugin-api'
-import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
-import {cleanup, render, screen, within} from '@solidjs/testing-library'
-import {createMemoryHistory} from '@tanstack/solid-router'
-import userEvent, {type UserEvent} from '@testing-library/user-event'
-import {createFakeEngine, FakeLLM} from '@internal/test-utils'
-import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
-import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
-import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
-import {addSession, browserTabsOnceCounted, readSession} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
-import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {boardEngine} from '../utils/sample-engines.js'
+import {type Component, lazy, onCleanup} from 'solid-js'
+import {Panel, Plugin} from '@conciv/frontend-plugin-api'
+import {createMemoryHistory} from '@tanstack/solid-router'
+import {createFakeEngine, FakeLLM} from '@internal/test-utils'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
+import {describe, expect, it, onTestFinished, test} from 'vitest'
+import userEvent, {type UserEvent} from '@testing-library/user-event'
+import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
+import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
+import {returningUser, PLACED_SIZE as SIZE} from '../utils/returning-user.js'
+import {addSession, browserTabsOnceCounted, readSession} from '../utils/engine-client.js'
+import {userEvent as browserInput, userEvent as browserUserEvent, page} from 'vitest/browser'
 import {expectConnectionClosed, findSettingsRow, openConnection, pressSettings} from '../utils/connection-card.js'
 import {
   BOTTOM_LEFT,
-  PANEL,
-  SETTINGS,
   button,
   centreOn,
   dragBelowAndBack,
@@ -26,10 +24,12 @@ import {
   expectNoNotice,
   launcherGroup,
   letGo,
+  PANEL,
   pointAway,
   pressAndMove,
   reload,
   reopenOverDelayedLoader,
+  SETTINGS,
 } from '../utils/launcher-place.js'
 
 describe('the panel size', () => {

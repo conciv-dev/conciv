@@ -1,8 +1,8 @@
 import {For, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within} from 'storybook/test'
 import {StatusVisual} from './status-visual.js'
 import type {ToolStatus} from './tool-status.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/StatusVisual'}
 export default meta

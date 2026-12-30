@@ -1,13 +1,13 @@
 import {describe, expect, it} from 'vitest'
-import {readHints} from '../../src/hints/hint-reader.js'
-import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {Box, Padding} from '../../src/model/geometry.js'
-import type {CssomNode, DomNode, FomNode} from '../../src/model/nodes.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import {fitUnit, type Unit} from '../../src/resolve/unit-fit.js'
 import type {Region} from '../../src/tools/schemas.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import type {Box, Padding} from '../../src/model/geometry.js'
+import {fitUnit, type Unit} from '../../src/resolve/unit-fit.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import type {CssomNode, DomNode, FomNode} from '../../src/model/nodes.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 
 describe('a padding is read from what the page states, side by side', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}

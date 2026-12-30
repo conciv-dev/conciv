@@ -1,6 +1,6 @@
-import {Show, createMemo, onMount, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
 import {createVirtualizer} from '@tanstack/solid-virtual'
+import {createMemo, type JSX, onMount, Show} from 'solid-js'
 
 export type VirtualListProps<Row> = {
   rows: readonly Row[]

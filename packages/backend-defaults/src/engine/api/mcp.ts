@@ -1,37 +1,19 @@
-import {Effect} from 'effect'
-import type {EvlogError} from 'evlog'
-import {aiErrors, declaredText, catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
-import {Hono} from 'hono'
 import {z} from 'zod'
-import {defineTool} from '@conciv/types/chat-tool-types'
-import {failureText, safeStringify, type CodeReply} from '@conciv/protocol'
-import {HTTPException} from 'hono/http-exception'
-import {
-  BrowserTabId,
-  CONCIV_HARNESS_SESSION_HEADER,
-  CONCIV_SESSION_HEADER,
-  isHarnessSessionId,
-  isSessionId,
-  SessionId,
-  type HarnessSessionId,
-} from '@conciv/types/chat-types'
-import corePackage from '../../../package.json' with {type: 'json'}
-import {type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../index.js'
-import {createMCPServer, nestedInput} from '../../ai.js'
-import {loopbackHostAllowlist} from '../lib/cors.js'
+import {Hono} from 'hono'
+import {Effect} from 'effect'
+import {Log} from '@internal/log'
+import type {EvlogError} from 'evlog'
 import {callTrace} from './call-trace.js'
-import {
-  admit,
-  admitCaller,
-  failedReply,
-  openCodeSession,
-  refusedReply,
-  resolveCaller,
-  type CallDeps,
-  type CallKind,
-  type CallRequest,
-  type CodeSession,
-} from './call-session.js'
+import {HTTPException} from 'hono/http-exception'
+import {loopbackHostAllowlist} from '../lib/cors.js'
+import {defineTool} from '@conciv/types/chat-tool-types'
+import {createMCPServer, nestedInput} from '../../ai.js'
+import corePackage from '../../../package.json' with {type: 'json'}
+import {type CodeReply, failureText, safeStringify} from '@conciv/protocol'
+import {EXECUTE_TOOL_NAME, ExecuteInputSchema} from '@conciv/protocol/execute-schemas'
+import {type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../index.js'
+import {aiErrors, catalogError, causeFrom, declaredText, engineRuntimeErrors} from '@conciv/errors'
+import {WAIT_JOBS_DESCRIPTION, WAIT_JOBS_TOOL_NAME, WaitJobsInputSchema} from '../../code-mode-job.js'
 import {
   DISCOVER_TOOLS_DESCRIPTION,
   executeDescription,
@@ -39,9 +21,27 @@ import {
   SESSION_DESCRIPTION,
   TAB_DESCRIPTION,
 } from './mcp-descriptions.js'
-import {WaitJobsInputSchema, WAIT_JOBS_DESCRIPTION, WAIT_JOBS_TOOL_NAME} from '../../code-mode-job.js'
-import {EXECUTE_TOOL_NAME, ExecuteInputSchema} from '@conciv/protocol/execute-schemas'
-import {Log} from '@internal/log'
+import {
+  BrowserTabId,
+  CONCIV_HARNESS_SESSION_HEADER,
+  CONCIV_SESSION_HEADER,
+  type HarnessSessionId,
+  isHarnessSessionId,
+  isSessionId,
+  SessionId,
+} from '@conciv/types/chat-types'
+import {
+  admit,
+  admitCaller,
+  type CallDeps,
+  type CallKind,
+  type CallRequest,
+  type CodeSession,
+  failedReply,
+  openCodeSession,
+  refusedReply,
+  resolveCaller,
+} from './call-session.js'
 
 function sessionIdFromHeaders(headers: Headers): SessionId | null {
   const raw = headers.get(CONCIV_SESSION_HEADER)?.trim()

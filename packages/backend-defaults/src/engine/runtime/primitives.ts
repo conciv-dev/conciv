@@ -1,5 +1,5 @@
-import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {SessionId} from '@conciv/types/chat-types'
+import type {ChatEvent} from '@conciv/types/chat-event-types'
 
 type Listener = (chunk: ChatEvent) => void
 

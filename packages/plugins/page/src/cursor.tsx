@@ -1,5 +1,5 @@
-import {createDebouncer} from '@tanstack/solid-pacer'
 import {For, onCleanup, untrack} from 'solid-js'
+import {createDebouncer} from '@tanstack/solid-pacer'
 import type {CursorLook, Cursors} from './cursors.js'
 
 const STILL_MS = 600

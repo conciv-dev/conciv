@@ -1,7 +1,7 @@
 import type {SizeAxis} from '../hints/reach.js'
-import type {Box, InsetSide} from '../model/geometry.js'
-import type {DomNode, FomNode} from '../model/nodes.js'
 import {hasArea} from '../pairing/placement.js'
+import type {DomNode, FomNode} from '../model/nodes.js'
+import type {Box, InsetSide} from '../model/geometry.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 
 const {lengthPx} = MEASURED_TOLERANCES

@@ -1,7 +1,7 @@
 import gsap from 'gsap'
 import type {EmitterPoint} from '../core/path.js'
-import {createParticleNozzleEmitter} from '../core/effects/effect-support.js'
 import type {EffectMount} from '../core/effects/effect.js'
+import {createParticleNozzleEmitter} from '../core/effects/effect-support.js'
 
 const PIXEL_BUBBLES_ACCENT_COLOR = '#e0218a'
 

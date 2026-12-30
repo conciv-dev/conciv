@@ -1,10 +1,10 @@
-import {readFile, readdir} from 'node:fs/promises'
 import {describe, expect, it} from 'vitest'
+import {readdir, readFile} from 'node:fs/promises'
 import type {SettledBy} from '../../src/model/code.js'
 import type {ChosenStrategies} from '../../src/model/run.js'
+import {reuseMachine} from '../../src/store/code-machine.js'
 import type {MeasuredAgainst} from '../../src/model/checkout.js'
 import {comparabilityMachine} from '../../src/store/checkout-machine.js'
-import {reuseMachine} from '../../src/store/code-machine.js'
 import {chunkRenderIds, sentBytes} from '../../src/figma/render-chunks-machine.js'
 
 describe('the machines', () => {

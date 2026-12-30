@@ -1,9 +1,9 @@
-import {createMemo, createSignal, Show, splitProps, type JSX} from 'solid-js'
+import {FOCUS} from './classes.js'
+import {MorphLabel} from './morph-label.js'
 import {createTimer} from '@solid-primitives/timer'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
-import {MorphLabel} from './morph-label.js'
-import {FOCUS} from './classes.js'
+import {createMemo, createSignal, type JSX, Show, splitProps} from 'solid-js'
 
 const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 const FROZEN_FRAME = '⠿'

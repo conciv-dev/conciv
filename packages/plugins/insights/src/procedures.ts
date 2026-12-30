@@ -1,11 +1,12 @@
 import {Clock, Effect} from 'effect'
-import {groupBy, mapValues, sumBy, uniq} from 'es-toolkit'
-import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
-import type {LogGroup, LogsQueryOutput} from '@conciv/protocol'
 import {isSessionId} from '@conciv/types/chat-types'
+import {groupBy, mapValues, sumBy, uniq} from 'es-toolkit'
+import {bucketStart, readScope, type Scope} from './scope.js'
+import type {LogGroup, LogsQueryOutput} from '@conciv/protocol'
+import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {
-  hasActivity,
   type Chart,
+  hasActivity,
   type Overview,
   type Range,
   type Run,
@@ -13,7 +14,6 @@ import {
   type SessionRow,
   type TotalRow,
 } from './rpc.js'
-import {bucketStart, readScope, type Scope} from './scope.js'
 
 const ERRORS = 'level in ["error", "fatal"]'
 

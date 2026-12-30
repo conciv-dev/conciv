@@ -1,8 +1,8 @@
-import {mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import getPort from 'get-port'
-import type {SemanticSnapshot, UiState} from '@conciv/protocol/simulation'
+import {mkdirSync, writeFileSync} from 'node:fs'
 import {connectDriver, text} from '@conciv/simulation/driver'
+import type {SemanticSnapshot, UiState} from '@conciv/protocol/simulation'
 import {clickByRole, connectUi, typeInto} from '@conciv/simulation/frontend'
 
 export type EngineDrive = {

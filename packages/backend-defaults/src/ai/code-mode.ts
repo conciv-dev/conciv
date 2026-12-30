@@ -1,56 +1,56 @@
-import {Cause, Context, Effect, Exit, Fiber, Layer} from 'effect'
 import {z} from 'zod'
-import {EvlogError} from 'evlog'
 import {uniq} from 'es-toolkit'
-import {
-  CapabilityRegistry,
-  convertSchemaToJsonSchema,
-  createCapability,
-  isStandardSchema,
-  parseWithStandardSchema,
-  type Capability,
-  type DebugConfig,
-  type JSONSchema,
-  type SchemaInput,
-  type ToolExecutionContext,
-  type ToolResultOutcome,
-} from '@tanstack/ai'
-import {createCodeMode, createCodeModeTool, jsonSchemaToTypeScript, type CodeModeTool} from '@tanstack/ai-code-mode'
-import type {Maker} from '@conciv/protocol/schema/identifier'
+import {EvlogError} from 'evlog'
+import {Log} from '@internal/log'
+import {inSpan, type Tracer} from './spans.js'
+import {safeStringify} from '@conciv/protocol'
 import {CallId} from '@conciv/protocol/schema/tool'
+import {isApprovalDenied} from './approval-denied.js'
+import {defineTool} from '@conciv/types/chat-tool-types'
+import {HarnessCallSchema} from './tool-bridge-server.js'
+import type {ChatTool} from '@conciv/types/chat-tool-types'
+import type {EngineRuntime} from '../engine/lib/logging.js'
+import type {Maker} from '@conciv/protocol/schema/identifier'
+import {Cause, Context, Effect, Exit, Fiber, Layer} from 'effect'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
+import {type CodeDriver, quickJSThreadDriver} from './quickjs-thread.js'
+import {type ChatContentPart, ChatContentPartSchema} from '@conciv/types/chat-types'
+import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/chat-types'
+import {aiErrors, causeFrom, engineErrors, engineRuntimeErrors, SECRET_REFUSAL} from '@conciv/errors'
+import {type CodeModeTool, createCodeMode, createCodeModeTool, jsonSchemaToTypeScript} from '@tanstack/ai-code-mode'
 import {
   codeModeActivity,
   codeModeCallEvent,
   codeModeErrorEvent,
+  type CodeModeProgram,
   codeModeResultEvent,
   codeModeRowId,
-  type CodeModeProgram,
 } from '@conciv/types/chat-event-types'
-import {ChatContentPartSchema, type ChatContentPart} from '@conciv/types/chat-types'
-import type {ChatTool} from '@conciv/types/chat-tool-types'
-import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/chat-types'
-import {quickJSThreadDriver, type CodeDriver} from './quickjs-thread.js'
-import type {EngineRuntime} from '../engine/lib/logging.js'
-import {isApprovalDenied} from './approval-denied.js'
-import {engineErrors, engineRuntimeErrors, causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
-import {inSpan, type Tracer} from './spans.js'
-import {safeStringify} from '@conciv/protocol'
-import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
-import {defineTool} from '@conciv/types/chat-tool-types'
 import {
-  handedOffReply,
-  waitedReply,
-  WaitJobsInputSchema,
-  WAIT_JOBS_DESCRIPTION,
-  WAIT_JOBS_TOOL_NAME,
   type CodeModeJob,
   type CodeModeOutcome,
   type CodeModeWait,
+  handedOffReply,
   type ProgramEmit,
   type ProgramSink,
+  WAIT_JOBS_DESCRIPTION,
+  WAIT_JOBS_TOOL_NAME,
+  waitedReply,
+  WaitJobsInputSchema,
 } from '../code-mode-job.js'
-import {HarnessCallSchema} from './tool-bridge-server.js'
-import {Log} from '@internal/log'
+import {
+  type Capability,
+  CapabilityRegistry,
+  convertSchemaToJsonSchema,
+  createCapability,
+  type DebugConfig,
+  isStandardSchema,
+  type JSONSchema,
+  parseWithStandardSchema,
+  type SchemaInput,
+  type ToolExecutionContext,
+  type ToolResultOutcome,
+} from '@tanstack/ai'
 
 const QUICKJS_MEMORY_LIMIT_MB = 256
 

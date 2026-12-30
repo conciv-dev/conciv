@@ -1,5 +1,5 @@
-import {createContext, onCleanup, onMount, useContext, type Accessor, type JSX} from 'solid-js'
 import type {EmbeddedCardHeader} from '../primitives/tool-row.js'
+import {type Accessor, createContext, type JSX, onCleanup, onMount, useContext} from 'solid-js'
 
 export type CardChrome = 'card' | 'embedded'
 

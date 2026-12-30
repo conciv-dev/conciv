@@ -1,9 +1,9 @@
 import {relative} from 'node:path'
-import {fileURLToPath} from 'node:url'
-import {brandAssetsAlias} from '@internal/brand/vite-alias'
 import solid from 'vite-plugin-solid'
+import {fileURLToPath} from 'node:url'
 import {defineConfig} from 'vitest/config'
 import {isE2eApp, workspacePackages} from './shards.ts'
+import {brandAssetsAlias} from '@internal/brand/vite-alias'
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url))
 

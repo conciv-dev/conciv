@@ -1,5 +1,5 @@
-import {For, Show, type JSX} from 'solid-js'
 import {groupBy} from 'es-toolkit'
+import {For, type JSX, Show} from 'solid-js'
 import {TruncatedText} from '@conciv/ui-kit-system'
 import {CodeBlockContent} from '@conciv/ui-kit-chat/tools'
 

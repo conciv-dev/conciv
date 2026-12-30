@@ -1,7 +1,7 @@
 import {diffArrays} from 'diff'
+import {digest} from './stamp-machine.js'
 import type {Machine} from '../model/machine.js'
 import type {KeyedFile, Opening} from '../model/opening.js'
-import {digest} from './stamp-machine.js'
 
 export type KeyInput = {
   readonly file: string

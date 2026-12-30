@@ -1,9 +1,9 @@
-import cliTruncate from 'cli-truncate'
 import pc from 'picocolors'
-import stringWidth from 'string-width'
 import {unzip} from 'es-toolkit'
+import cliTruncate from 'cli-truncate'
+import stringWidth from 'string-width'
+import {type CliOutcome, type JsonOutcome, readableOutput} from './envelope.js'
 import type {LogEvent, LogsAttributesOutput, LogsQueryOutput} from '@conciv/protocol'
-import {readableOutput, type CliOutcome, type JsonOutcome} from './envelope.js'
 
 type Paint = (text: string) => string
 

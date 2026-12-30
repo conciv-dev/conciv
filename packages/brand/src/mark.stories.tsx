@@ -1,9 +1,9 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import mark16 from '../assets/marks/mark-16.svg'
 import {ConcivMark} from './solid/conciv-lockup.js'
 import markWhite from '../assets/marks/mark-white.svg'
-import markCharcoal from '../assets/marks/mark-charcoal.svg'
 import markCream from '../assets/marks/mark-cream.svg'
-import mark16 from '../assets/marks/mark-16.svg'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import markCharcoal from '../assets/marks/mark-charcoal.svg'
 
 const meta: Meta<typeof ConcivMark> = {title: 'brand/Mark', component: ConcivMark}
 export default meta

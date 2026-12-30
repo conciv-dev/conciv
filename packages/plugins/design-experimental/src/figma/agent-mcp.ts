@@ -1,6 +1,6 @@
-import type {Context as PluginContext, Registration} from '@conciv/backend-plugin-api/effect/plugin'
 import type {Effect, Scope} from 'effect'
 import {BUNDLE_HEADER, FIGMA_MCP_SERVER, FIGMA_PLUGIN_BUNDLE} from './mcp-server.js'
+import type {Context as PluginContext, Registration} from '@conciv/backend-plugin-api/effect/plugin'
 
 export const FIGMA_AGENT_MCP_NAME = 'plugin:figma:figma'
 

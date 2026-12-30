@@ -1,5 +1,5 @@
-import {Tool} from '@conciv/backend-plugin-api'
 import {TABS_LIST_TOOLS} from '@conciv/errors'
+import {Tool} from '@conciv/backend-plugin-api'
 
 export const ACCESS = [{action: 'page', resource: '*'}] as const
 

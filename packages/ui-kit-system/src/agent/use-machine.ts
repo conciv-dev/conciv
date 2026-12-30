@@ -1,3 +1,19 @@
+import {readReason} from './reasons.js'
+import {isHTMLElement} from '../realm.js'
+import {createNormalizer} from '@zag-js/types'
+import type {AnatomyPart} from '@zag-js/anatomy'
+import {useAgentContext} from './agent-context.js'
+import {useFieldContext} from '@ark-ui/solid/field'
+import {useLocaleContext} from '@ark-ui/solid/locale'
+import {parse as parseColor} from '@zag-js/color-picker'
+import {useFieldsetContext} from '@ark-ui/solid/fieldset'
+import type {AgentInstance, Part} from './registry-machine.js'
+import {useEnvironmentContext} from '@ark-ui/solid/environment'
+import {type DescribedAnatomy, readAnatomy} from './anatomy.js'
+import {type ChangeSource, inputSource, resolveSource, withSource} from './modality.js'
+import {mergeProps, normalizeProps, type PropTypes, useMachine as useZagMachine} from '@zag-js/solid'
+import {createScope, type Machine, type MachineSchema, type Params, type Service} from '@zag-js/core'
+import {readPrimitiveActions, readPrimitiveHeld, readPrimitiveName, withPrimitiveActions} from './primitives.js'
 import {
   createMemo,
   createRenderEffect,
@@ -8,30 +24,14 @@ import {
   splitProps,
   untrack,
 } from 'solid-js'
-import {mergeProps, normalizeProps, useMachine as useZagMachine, type PropTypes} from '@zag-js/solid'
-import {createNormalizer} from '@zag-js/types'
-import type {AnatomyPart} from '@zag-js/anatomy'
-import {parse as parseColor} from '@zag-js/color-picker'
-import {createScope, type Machine, type MachineSchema, type Params, type Service} from '@zag-js/core'
-import {useEnvironmentContext} from '@ark-ui/solid/environment'
-import {useFieldContext} from '@ark-ui/solid/field'
-import {useFieldsetContext} from '@ark-ui/solid/fieldset'
-import {useLocaleContext} from '@ark-ui/solid/locale'
-import {isHTMLElement} from '../realm.js'
-import {useAgentContext} from './agent-context.js'
-import {readAnatomy, type DescribedAnatomy} from './anatomy.js'
 import {
   createHeldState,
-  selectHeldValue,
-  transitionHeld,
   type HeldDetails,
   type HeldEffect,
   type HeldEvent,
+  selectHeldValue,
+  transitionHeld,
 } from './held-machine.js'
-import {inputSource, resolveSource, withSource, type ChangeSource} from './modality.js'
-import {readPrimitiveActions, readPrimitiveHeld, readPrimitiveName, withPrimitiveActions} from './primitives.js'
-import {readReason} from './reasons.js'
-import type {AgentInstance, Part} from './registry-machine.js'
 
 type MethodName<Api> = {
   [Key in keyof Api]: Api[Key] extends (...args: never[]) => unknown ? Key : never

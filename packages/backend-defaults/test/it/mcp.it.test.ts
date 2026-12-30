@@ -1,11 +1,11 @@
-import {describe} from 'vitest'
 import {z} from 'zod'
+import {describe} from 'vitest'
 import {test} from '../utils/engine-test.js'
-import {devServerBridge} from '../utils/bundler-bridge.js'
-import {pendingAsks} from '@conciv/types/permission-rows'
-import {aiErrors, toolErrors} from '@conciv/errors'
-import {createBrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {browserClient} from '@internal/engine-kit'
+import {aiErrors, toolErrors} from '@conciv/errors'
+import {pendingAsks} from '@conciv/types/permission-rows'
+import {devServerBridge} from '../utils/bundler-bridge.js'
+import {createBrowserTabId, SessionId} from '@conciv/types/chat-types'
 
 describe.concurrent('agent tools', () => {
   test('a capability answers, an oversized answer is truncated, a photo comes back as an image, and a direct tool is called by name', async ({

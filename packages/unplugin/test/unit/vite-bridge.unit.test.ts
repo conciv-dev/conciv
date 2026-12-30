@@ -1,9 +1,9 @@
-import {realpathSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {describe, expect} from 'vitest'
-import type {Diagnostic} from '@conciv/protocol/schema/bundler'
-import {makeViteBridge} from '../../src/vite-bridge.js'
 import {test} from '../utils/unplugin-test.js'
+import {realpathSync, writeFileSync} from 'node:fs'
+import {makeViteBridge} from '../../src/vite-bridge.js'
+import type {Diagnostic} from '@conciv/protocol/schema/bundler'
 
 describe('the vite bridge', () => {
   test('the agent reads the config, resolves, transforms and walks the graph, gets the urls and restarts the server', async ({

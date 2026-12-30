@@ -1,11 +1,11 @@
-import {untrack, type JSX} from 'solid-js'
+import {type JSX, untrack} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, fn, userEvent, waitFor, within} from 'storybook/test'
-import type {ApprovalAsk} from '@conciv/types/permission-rows'
-import type {PermissionReply} from '@conciv/types/chat-types'
-import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import {PermissionStrip} from './permission-strip.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import type {PermissionReply} from '@conciv/types/chat-types'
+import type {ApprovalAsk} from '@conciv/types/permission-rows'
+import type {ToolViewCtx} from '@conciv/types/tool-view-types'
+import {expect, fn, userEvent, waitFor, within} from 'storybook/test'
 
 type StripArgs = {respond: (approvalId: string, reply: PermissionReply) => void}
 

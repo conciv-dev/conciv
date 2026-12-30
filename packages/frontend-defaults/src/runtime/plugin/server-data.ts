@@ -1,4 +1,4 @@
-import {useQuery, type QueryUtils} from '@conciv/client'
+import {type QueryUtils, useQuery} from '@conciv/client'
 import type {ServerData} from '@conciv/frontend-plugin-api'
 
 export function createServerData(utils: QueryUtils): ServerData {

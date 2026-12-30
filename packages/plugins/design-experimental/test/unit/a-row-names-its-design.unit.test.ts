@@ -1,11 +1,11 @@
+import {framed} from '../utils/nodes.js'
 import {describe, expect, it} from 'vitest'
 import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
-import {readOverclaimed} from '../../src/tools/overclaimed.js'
+import type {FomNode} from '../../src/model/nodes.js'
 import {readDeclared} from '../../src/tools/declared.js'
-import {framed} from '../utils/nodes.js'
+import {readOverclaimed} from '../../src/tools/overclaimed.js'
+import {edgeStanding, type Mapping, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 
 describe('a call over several designs', () => {
   const LANDING = {file: 'OeGlUQ32uOTCQS1uxqMzTL', node: '2570:1747'}

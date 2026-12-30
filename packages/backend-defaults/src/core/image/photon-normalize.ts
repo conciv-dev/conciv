@@ -1,7 +1,7 @@
 import {Effect, type Scope} from 'effect'
 import photonWasm from './photon-wasm.node.js'
-import type {Content as ImageContent, Limits} from '@conciv/backend-app-api/core/image'
 import {causeFrom, imageErrors} from '@conciv/errors'
+import type {Content as ImageContent, Limits} from '@conciv/backend-app-api/core/image'
 
 export type Photon = typeof import('@silvia-odwyer/photon-node')
 export type Content = ImageContent & {readonly encoding: 'base64'}

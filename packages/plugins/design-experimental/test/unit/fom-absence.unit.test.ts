@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest'
-import {FigmaNodesDocumentSchema, readVariableNames} from '../../src/figma/figma-schema.js'
-import {pickFrame, readFomTree, type BoundNames} from '../../src/figma/fom-reader.js'
 import {readMcpFacts} from '../../src/figma/mcp-facts.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {readStatedRows, StatedRowSchema} from '../../src/tools/stated.js'
+import {type BoundNames, pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
+import {FigmaNodesDocumentSchema, readVariableNames} from '../../src/figma/figma-schema.js'
 
 describe('a reading the Figma answer carries states what it read and no more', () => {
   const framed = (node: Record<string, unknown>) =>

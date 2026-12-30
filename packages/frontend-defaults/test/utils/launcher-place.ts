@@ -1,12 +1,12 @@
 import {expect} from 'vitest'
-import {cdp, page, userEvent as browserUserEvent} from 'vitest/browser'
-import {cleanup, render, screen, within} from '@solidjs/testing-library'
-import type {UserEvent} from '@testing-library/user-event'
-import type {ConcivSettingsInit} from '@conciv/types/config-types'
-import {expectConnectionClosed, openConnection} from './connection-card.js'
 import {recordSettling} from './frames.js'
 import {mountShell} from './mount-shell.js'
 import {returningUser} from './returning-user.js'
+import type {UserEvent} from '@testing-library/user-event'
+import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {userEvent as browserUserEvent, cdp, page} from 'vitest/browser'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
+import {expectConnectionClosed, openConnection} from './connection-card.js'
 
 type Point = {x: number; y: number}
 

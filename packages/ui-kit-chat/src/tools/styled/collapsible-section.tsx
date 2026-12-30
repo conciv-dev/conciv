@@ -1,7 +1,7 @@
-import {splitProps, type JSX} from 'solid-js'
-import ChevronDown from 'lucide-solid/icons/chevron-down'
-import {cn, Collapsible} from '@conciv/ui-kit-system'
+import {type JSX, splitProps} from 'solid-js'
 import {FOCUS} from '../../styled/classes.js'
+import {cn, Collapsible} from '@conciv/ui-kit-system'
+import ChevronDown from 'lucide-solid/icons/chevron-down'
 
 const TRIGGER = `group w-full flex items-center pad-optical-0 text-start text-sm color-muted rounded-sm cursor-pointer select-none bg-transparent transition-colors duration-120 ease-out hover:color-base ${FOCUS}`
 const CHEVRON =

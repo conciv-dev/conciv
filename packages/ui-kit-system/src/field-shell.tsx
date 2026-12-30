@@ -1,10 +1,10 @@
-import {createUniqueId, Show, splitProps, type JSX} from 'solid-js'
+import {cn} from './utils/cn.js'
 import {Field} from '@ark-ui/solid/field'
 import {Fieldset} from '@ark-ui/solid/fieldset'
-import CircleAlert from 'lucide-solid/icons/circle-alert'
 import {useMachine} from './agent/use-machine.js'
 import * as field from './machines/field/field.js'
-import {cn} from './utils/cn.js'
+import CircleAlert from 'lucide-solid/icons/circle-alert'
+import {createUniqueId, type JSX, Show, splitProps} from 'solid-js'
 
 const ROOT = 'flex min-w-0 margin-reset p-0 border-none font-sans'
 const LAYOUT = {

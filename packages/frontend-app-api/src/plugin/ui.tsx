@@ -1,4 +1,11 @@
-import {children, createUniqueId, For, mergeProps, onCleanup, Show, splitProps, type JSX} from 'solid-js'
+import {useLayers} from '../lib/layers'
+import {isPlainObject} from 'es-toolkit'
+import {LoadingState} from './plugin-loader'
+import {MentionField} from '@conciv/ui-kit-tap'
+import {Icon as KitIcon, Markdown} from '@conciv/ui-kit-chat'
+import {ActionRow, Group, SettingsHeader} from './settings-layout'
+import {type InternalStatusDotProps, OpaqueUi} from '../frontend-app-api.js'
+import {children, createUniqueId, For, type JSX, mergeProps, onCleanup, Show, splitProps} from 'solid-js'
 import {
   type Ui,
   type UiIconProps,
@@ -7,8 +14,6 @@ import {
   type UiMenuRadioGroup,
   type UiMenuSubProps,
 } from '@conciv/frontend-plugin-api'
-import {OpaqueUi, type InternalStatusDotProps} from '../frontend-app-api.js'
-import {Icon as KitIcon, Markdown} from '@conciv/ui-kit-chat'
 import {
   BasicTool,
   Chip,
@@ -21,11 +26,11 @@ import {
   ResultImage,
   StatusVisual,
 } from '@conciv/ui-kit-chat/tools'
-import {MentionField} from '@conciv/ui-kit-tap'
-import {isPlainObject} from 'es-toolkit'
 import {
   Avatar,
   Button,
+  type ButtonSize,
+  type ButtonVariant,
   Callout,
   ClipboardCopyButton,
   Collapsible,
@@ -33,30 +38,25 @@ import {
   Dialog,
   Drawer,
   Empty,
+  FormatNumber,
   Kbd,
   LIST_PANEL_ITEM,
   Loader,
+  type LoaderSize,
   Menu,
   NumberInput,
   Popover,
   RelativeTime,
-  FormatNumber,
   SegmentGroup,
   Select,
   StatusDot,
+  type StatusDotTone,
   Switch,
   Tabs,
   TextField,
   Tooltip,
   TruncatedText,
-  type ButtonSize,
-  type StatusDotTone,
-  type ButtonVariant,
-  type LoaderSize,
 } from '@conciv/ui-kit-system'
-import {ActionRow, Group, SettingsHeader} from './settings-layout'
-import {LoadingState} from './plugin-loader'
-import {useLayers} from '../lib/layers'
 
 const loaderIndicatorSize = {small: 'size-3.5', normal: 'size-4', large: 'size-5'}
 

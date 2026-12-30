@@ -1,8 +1,8 @@
 import {For} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import type {SessionStatus} from '@conciv/ui-kit-chat'
-import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {StatusBar, StatusBarTab, type StatusBarView} from './status-bar.js'
+import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
 
 const meta: Meta<typeof StatusBar> = {title: 'conciv/pane/StatusBar', component: StatusBar}
 export default meta

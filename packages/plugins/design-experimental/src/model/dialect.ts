@@ -1,7 +1,7 @@
+import type {Components} from './paint.js'
+import type {Binding} from '../hints/amount.js'
 import type {Ch, Percent, Ratio, Relation} from '../hints/amount.js'
 import type {Authored, EscapeDeparture, TokenRead} from '../hints/escape.js'
-import type {Binding} from '../hints/amount.js'
-import type {Components} from './paint.js'
 
 export type AuthoredForm = string
 

@@ -1,21 +1,21 @@
 export * as MappingMachine from './mapping-machine.js'
 import {groupBy, keyBy} from 'es-toolkit'
-import type {DesignNode} from '../model/design.js'
-import type {Coverage} from '../model/check.js'
 import type {Live} from '../model/live.js'
+import type {Coverage} from '../model/check.js'
 import type {Tolerances} from '../tolerances.js'
+import type {DesignNode} from '../model/design.js'
+import {type Ballot, pairNodes, type Pin} from './pair-machine.js'
 import {
-  readIds,
-  selector,
-  walkIds,
-  walkLive,
   type Fom,
   type IdNode,
   type IdReads,
   type IdTree,
   type Mapping,
+  readIds,
+  selector,
+  walkIds,
+  walkLive,
 } from './id-tree-machine.js'
-import {pairNodes, type Ballot, type Pin} from './pair-machine.js'
 
 export type Mapped = {
   readonly mapping: Mapping

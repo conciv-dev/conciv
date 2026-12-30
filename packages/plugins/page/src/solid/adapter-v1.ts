@@ -1,8 +1,8 @@
-import type {SolidComponentInfo, SolidFindResult, SolidIntrospector, SolidLocateResult} from './types.js'
-import type {SolidOverrideResult, SolidOverrideTarget, SolidTreeResult} from './types.js'
-import type {InspectResult, Rect, TreeNode} from '../page-introspect-types.js'
-import type {RefAdder} from '../snapshot.js'
 import {isElement} from '../elements.js'
+import type {RefAdder} from '../snapshot.js'
+import type {InspectResult, Rect, TreeNode} from '../page-introspect-types.js'
+import type {SolidOverrideResult, SolidOverrideTarget, SolidTreeResult} from './types.js'
+import type {SolidComponentInfo, SolidFindResult, SolidIntrospector, SolidLocateResult} from './types.js'
 
 const REFRESH_PREFIX = '[solid-refresh]'
 const UNNAMED = '?'

@@ -1,7 +1,7 @@
-import {createContext, Show, useContext, type Accessor, type JSX} from 'solid-js'
 import {Portal} from 'solid-js/web'
-import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {isShadowRoot} from './realm.js'
+import {useEnvironmentContext} from '@ark-ui/solid/environment'
+import {type Accessor, createContext, type JSX, Show, useContext} from 'solid-js'
 
 export const LayerAreaContext = createContext<Accessor<Readonly<Record<string, string>>>>()
 

@@ -1,6 +1,6 @@
 export * as FigmaFactsMachine from './facts-machine.js'
-import type {Effect, Facts, FigmaFacts, Fill, Font, Layer, Stop, Tokens} from '../model/design.js'
 import type {FigmaColor, FigmaEffect, FigmaNode, FigmaPaint} from './figma-schema.js'
+import type {Effect, Facts, FigmaFacts, Fill, Font, Layer, Stop, Tokens} from '../model/design.js'
 
 export type Origin = {readonly x: number; readonly y: number; readonly scale: number}
 

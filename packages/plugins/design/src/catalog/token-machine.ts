@@ -1,8 +1,8 @@
 export * as TokenMachine from './token-machine.js'
-import {formatHex8, interpolate, parse} from 'culori'
 import {groupBy, uniqBy} from 'es-toolkit'
-import postcss, {type ChildNode, type Rule} from 'postcss'
 import type {Row} from '../model/check.js'
+import {formatHex8, interpolate, parse} from 'culori'
+import postcss, {type ChildNode, type Rule} from 'postcss'
 import type {Component, Scheme, Token} from '../model/catalog.js'
 
 const VAR = 'var('

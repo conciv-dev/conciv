@@ -1,7 +1,7 @@
-import type * as Event from '@conciv/protocol/schema/event'
-import type * as EventManifest from '@conciv/protocol/schema/event-manifest'
-import type * as Location from '@conciv/protocol/schema/location'
 import type {Effect, Scope, Stream} from 'effect'
+import type * as Event from '@conciv/protocol/schema/event'
+import type * as Location from '@conciv/protocol/schema/location'
+import type * as EventManifest from '@conciv/protocol/schema/event-manifest'
 
 type RpcEvent = {
   readonly id: Event.Id

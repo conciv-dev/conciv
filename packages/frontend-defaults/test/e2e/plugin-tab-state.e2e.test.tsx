@@ -1,15 +1,15 @@
-import {describe, expect, onTestFinished, test} from 'vitest'
-import {cdp, page} from 'vitest/browser'
-import {cleanup, screen} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
-import {ORPCError} from '@orpc/client'
 import {z} from 'zod'
-import {Plugin, Slot} from '@conciv/frontend-plugin-api'
-import {paneEngine} from '../utils/sample-engines.js'
+import {ORPCError} from '@orpc/client'
+import {cdp, page} from 'vitest/browser'
 import {mountShell} from '../utils/mount-shell.js'
+import userEvent from '@testing-library/user-event'
+import {PANE_SESSION} from '../utils/sample-data.js'
+import {paneEngine} from '../utils/sample-engines.js'
 import {ledgerPlugin} from '../utils/ledger-plugin.js'
 import {choosePlace} from '../utils/launcher-place.js'
-import {PANE_SESSION} from '../utils/sample-data.js'
+import {cleanup, screen} from '@solidjs/testing-library'
+import {Plugin, Slot} from '@conciv/frontend-plugin-api'
+import {describe, expect, onTestFinished, test} from 'vitest'
 
 describe('a plugin works the layout', () => {
   test('its tab is open while listed once the widget opens, visible while active in the open widget, and closed while the widget is closed, and a draft it opens starts a new session whose composer holds the prompt, unsent, hiding its tab leaves a minimized widget minimized, and the settings page it opens from a minimized settings screen shows the widget again', async () => {

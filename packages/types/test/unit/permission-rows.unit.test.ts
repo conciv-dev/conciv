@@ -1,16 +1,16 @@
 import {describe, expect, it} from 'vitest'
 import {sandboxApprovalActivity} from '@tanstack/ai'
-import {codeModeActivity} from '../../src/chat-event-types.js'
 import {foldCodeModeRows} from '../../src/code-mode-rows.js'
+import {codeModeActivity} from '../../src/chat-event-types.js'
 import type {ChatMessage, ToolCallPart} from '../../src/chat-message-types.js'
 import {
   foldPermissionRows,
   pendingAsks,
-  permissionRowId,
-  transitionPermission,
   type PermissionAsked,
   type PermissionRowContent,
+  permissionRowId,
   type PermissionRows,
+  transitionPermission,
 } from '../../src/permission-rows.js'
 
 describe('permission events become approval rows', () => {

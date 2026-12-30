@@ -1,13 +1,13 @@
-import {createResizeObserver} from '@solid-primitives/resize-observer'
-import {makeEventListener} from '@solid-primitives/event-listener'
-import {createReaderInput} from './create-reader-input.js'
 import {wheelReachesEnd} from './wheel-reach.js'
+import {createReaderInput} from './create-reader-input.js'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {
   restsAtTheEnd,
-  transitionScroll,
   type ScrollEffect,
   type ScrollEvent,
   type ScrollPlace,
+  transitionScroll,
 } from './follow-the-end-machine.js'
 
 export function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; live: () => boolean}): void {

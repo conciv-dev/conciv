@@ -1,6 +1,6 @@
-import type {SolidComponentInfo, SolidLocateResult} from '@conciv/frontend-plugin-api/page'
-import type {InspectResult, TreeResult} from '../page-introspect-types.js'
 import type {RefAdder} from '../snapshot.js'
+import type {InspectResult, TreeResult} from '../page-introspect-types.js'
+import type {SolidComponentInfo, SolidLocateResult} from '@conciv/frontend-plugin-api/page'
 
 export type {SolidComponentInfo, SolidLocateResult}
 

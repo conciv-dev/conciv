@@ -1,10 +1,10 @@
-import {anchorsItsPair, SOLVED_KIND, type Edge} from '../model/edge.js'
-import type {FomRefusal, FomRefused} from '../identity/fom-sites.js'
-import type {Mapping} from '../model/mapping.js'
-import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
-import type {PageClaim, PageStamp} from '../page/stamps.js'
+import type {FomNode} from '../model/nodes.js'
+import type {Mapping} from '../model/mapping.js'
 import type {Declared, DesignRef} from './schemas.js'
+import type {PageClaim, PageStamp} from '../page/stamps.js'
+import type {FomRefusal, FomRefused} from '../identity/fom-sites.js'
+import {anchorsItsPair, type Edge, SOLVED_KIND} from '../model/edge.js'
 
 const NAMES_NOTHING =
   'the page declares this design node and no design this call read holds a node under that key, so the declaration names nothing to compare against'

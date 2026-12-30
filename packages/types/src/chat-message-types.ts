@@ -1,16 +1,16 @@
+import {z} from 'zod'
+import type {ToolCallState as LibraryToolCallState} from '@tanstack/ai/client'
 import {
   isContentPartArray,
-  uiMessageToModelMessages,
   type ContentPart as LibraryContentPart,
-  type MessagePart,
   type ModelMessage as LibraryModelMessage,
   type ThinkingPart as LibraryThinkingPart,
   type ToolCallPart as LibraryToolCallPart,
   type ToolResultPart as LibraryToolResultPart,
+  type MessagePart,
   type UIMessage,
+  uiMessageToModelMessages,
 } from '@tanstack/ai'
-import type {ToolCallState as LibraryToolCallState} from '@tanstack/ai/client'
-import {z} from 'zod'
 
 export {generateMessageId} from '@tanstack/ai'
 

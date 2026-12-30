@@ -1,5 +1,5 @@
-import type {Context} from '@conciv/frontend-plugin-api'
 import type {DesignRef} from '../../tools/schemas.js'
+import type {Context} from '@conciv/frontend-plugin-api'
 import {DesignOverlay, type NodePicture} from '../overlay-rpc.js'
 
 export type PictureTaken = Extract<NodePicture, {readonly pictured: 'held'}>

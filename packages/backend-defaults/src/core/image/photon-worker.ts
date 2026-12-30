@@ -1,7 +1,7 @@
 import {Effect} from 'effect'
 import {parentPort} from 'node:worker_threads'
-import type {Limits} from '@conciv/backend-app-api/core/image'
 import * as PhotonNormalize from './photon-normalize.js'
+import type {Limits} from '@conciv/backend-app-api/core/image'
 
 export type Request = {
   readonly content: PhotonNormalize.Content

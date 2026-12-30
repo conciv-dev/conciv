@@ -1,6 +1,6 @@
-import type {Context, IconName, UiMenuItem} from '@conciv/frontend-plugin-api'
-import {figmaEditorUrl, sayPlace} from '../../model/place.js'
 import type {NodePlaces} from '../overlay-place-machine.js'
+import {figmaEditorUrl, sayPlace} from '../../model/place.js'
+import type {Context, IconName, UiMenuItem} from '@conciv/frontend-plugin-api'
 
 const SOURCE_ICON: IconName = 'code'
 

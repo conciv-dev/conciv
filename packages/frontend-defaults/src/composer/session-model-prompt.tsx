@@ -1,15 +1,15 @@
-import {Suspense, type JSX} from 'solid-js'
-import {useMutation, useQuery} from '@conciv/client'
-import type {SessionMeta} from '@conciv/protocol'
-import {HarnessModelSelector, type ModelMenu, type ModelSwitchTarget} from '@conciv/ui-kit-chat'
-import {useLayers} from '@internal/frontend-app-api/lib/layers'
+import {type JSX, Suspense} from 'solid-js'
 import {usePane} from '../app/pane-context.js'
+import {useRpc} from '../app/engine-provider.js'
+import type {SessionMeta} from '@conciv/protocol'
+import {useMutation, useQuery} from '@conciv/client'
 import {useSessionModels} from '../data/harness-meta.js'
-import {useNotices, useAnnounce} from '../shell/notice-context.js'
-import {rpcErrorCode, sessionGone, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
 import type {HarnessMenuEntry} from '@conciv/types/chat-types'
 import type {PaneDraftStorage} from '../pane/draft-storage.js'
-import {useRpc} from '../app/engine-provider.js'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
+import {useAnnounce, useNotices} from '../shell/notice-context.js'
+import {HarnessModelSelector, type ModelMenu, type ModelSwitchTarget} from '@conciv/ui-kit-chat'
+import {rpcErrorCode, SESSION_NOT_FOUND_MESSAGE, sessionGone} from '../shell/rpc-error-message.js'
 
 type SessionModelPromptProps = {
   sessionId: string

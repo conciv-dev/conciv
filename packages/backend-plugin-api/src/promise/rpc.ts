@@ -1,6 +1,6 @@
-import type {RpcApi, RpcCallOptions} from '@conciv/client'
-import type * as Rpc from '@conciv/protocol/schema/rpc'
 import type {Registration} from './registration.js'
+import type * as Rpc from '@conciv/protocol/schema/rpc'
+import type {RpcApi, RpcCallOptions} from '@conciv/client'
 
 export type {RpcEventPayload} from '@conciv/client'
 

@@ -1,25 +1,25 @@
+import type {Tree} from '../model/tree.js'
+import {readChildren} from './placement.js'
+import {drawPairs, SAMPLES} from './noise.js'
+import {address, type Sided} from './sides.js'
+import {scorePaint} from './paint-agreement.js'
+import type {Candidacy} from '../services/candidates.js'
+import {statedAlpha, writtenColor} from '../model/paint.js'
 import {readPageFill, readSolidComponents} from '../model/fill.js'
 import type {AnyNode, CssomNode, Tolerances} from '../model/nodes.js'
-import {statedAlpha, writtenColor} from '../model/paint.js'
-import type {Tree} from '../model/tree.js'
-import type {Candidacy} from '../services/candidates.js'
+import {readsText, type TextReading, type TextStrategy} from './text.js'
 import {
+  type Framing,
   measureOverlap,
   measureSiblingOverlap,
   measureSpread,
+  type Nearness,
   NO_SHIFT,
   readDelta,
-  shiftBox,
-  type Framing,
-  type Nearness,
   type Shift,
+  shiftBox,
   type Vote,
 } from './geometry.js'
-import {drawPairs, SAMPLES} from './noise.js'
-import {scorePaint} from './paint-agreement.js'
-import {readChildren} from './placement.js'
-import {address, type Sided} from './sides.js'
-import {readsText, type TextReading, type TextStrategy} from './text.js'
 
 export type TermName = 'geometry' | 'text' | 'label' | 'family' | 'mark' | 'extent' | 'color'
 

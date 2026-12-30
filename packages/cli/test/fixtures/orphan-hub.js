@@ -1,5 +1,5 @@
-import {spawn} from 'node:child_process'
 import {once} from 'node:events'
+import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 
 const [bin, home] = process.argv.slice(2)

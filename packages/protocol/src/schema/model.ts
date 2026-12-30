@@ -1,8 +1,8 @@
-import {Schema, Struct} from 'effect'
-import {optional, statics} from '../schema.js'
-import * as Provider from './provider.js'
-import {Compatibility} from './model-compatibility.js'
 import * as Money from './money.js'
+import {Schema, Struct} from 'effect'
+import * as Provider from './provider.js'
+import {optional, statics} from '../schema.js'
+import {Compatibility} from './model-compatibility.js'
 
 export const Id = Schema.String.pipe(Schema.brand('Model.ID'))
 export type Id = typeof Id.Type

@@ -1,33 +1,42 @@
-import {resolveHarnessCommands} from '@conciv/harness'
-import {handlerGen} from '@orpc/effect'
 import {z} from 'zod'
-import type {Maker} from '@conciv/protocol/schema/identifier'
-import {ORPCError, withEventMeta, type ContractedRouter} from '@orpc/server'
 import {EvlogError} from 'evlog'
+import {Log} from '@internal/log'
+import {tabsRouter} from './tabs.js'
+import {logsRouter} from './logs.js'
+import {runsRouter} from './runs.js'
+import {handlerGen} from '@orpc/effect'
 import {asc, eq, sql} from 'drizzle-orm'
-import type {HarnessAdapter} from '@conciv/harness'
-import {drafts, markers} from '../../../db/schema.js'
-import {Cause, Effect, Exit, Option, Result, Stream, Queue} from 'effect'
-import type {TtySession} from '../../pty/pty-sessions.js'
-import {Agent, Event, Location, Permission, Plugin, Rpc, Skill, Tool} from '@conciv/backend-app-api'
 import {FileSystem} from '../../../index.js'
 import {approvalDenied} from '../../../ai.js'
-import {deletedSessionError} from '../../../turn.js'
-import * as EventFeed from '../../event-feed.js'
-import {
-  cappedText,
-  contractError,
-  failureText,
-  isCatalogError,
-  pluginRpcError,
-  PluginExperimentalBundleSchema,
-  PluginExperimentalChunksSchema,
-  safeStringify,
-  type contract,
-} from '@conciv/protocol'
+import {relayEvents} from './relay-events.js'
 import {widgetCaller} from '../../lib/cors.js'
+import * as EventFeed from '../../event-feed.js'
+import {credentialRouter} from './credential.js'
+import {readProject} from '../../lib/project.js'
 import {engineMcpUrl} from '../../engine-login.js'
+import {integrationRouter} from './integration.js'
+import type {HarnessAdapter} from '@conciv/harness'
+import {deletedSessionError} from '../../../turn.js'
+import {drafts, markers} from '../../../db/schema.js'
+import {resolveHarnessCommands} from '@conciv/harness'
 import {rowById} from '../../sessions/session-rows.js'
+import {makeEngineLevelGate} from '@internal/log/server'
+import {type CallEnd, callTrace} from '../call-trace.js'
+import type {Caller} from '@conciv/protocol/schema/tool'
+import type {TtySession} from '../../pty/pty-sessions.js'
+import * as History from '../../../core/history/history.js'
+import {readHeldExit} from '../../runtime/outside-calls.js'
+import type {Maker} from '@conciv/protocol/schema/identifier'
+import type {SessionScope} from '../../runtime/scope-types.js'
+import {type RpcContext, rpcHeader} from '@conciv/types/rpc-types'
+import type {TtyServerControl} from '@conciv/types/terminal-types'
+import {decidePermissionCard} from '../../runtime/permission-cards.js'
+import {Cause, Effect, Exit, Option, Queue, Result, Stream} from 'effect'
+import {type ContractedRouter, ORPCError, withEventMeta} from '@orpc/server'
+import {aiErrors, catalogError, causeFrom, engineErrors} from '@conciv/errors'
+import type {ChatCommand, ChatCommands, SessionId} from '@conciv/types/chat-types'
+import {Agent, Event, Location, Permission, Plugin, Rpc, Skill, Tool} from '@conciv/backend-app-api'
+import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
 import {
   buildHarnessMenuEntry,
   buildHarnessMeta,
@@ -35,36 +44,27 @@ import {
   streamHarnessMenu,
   switchSessionChoice,
 } from './sessions.js'
-import {relayEvents} from './relay-events.js'
-import {makeEngineLevelGate} from '@internal/log/server'
-import {tabsRouter} from './tabs.js'
-import * as History from '../../../core/history/history.js'
-import {credentialRouter} from './credential.js'
-import {integrationRouter} from './integration.js'
-import {logsRouter} from './logs.js'
-import {runsRouter} from './runs.js'
-import {readProject} from '../../lib/project.js'
 import {
   admitOutsideCall,
   callerPage,
+  type EngineRpcContext,
   headerNativeId,
   makeHubAdmission,
   makeToolCallOs,
   os,
-  type EngineRpcContext,
   type RpcDeps,
 } from './mount.js'
-import type {SessionScope} from '../../runtime/scope-types.js'
-import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
-import {callTrace, type CallEnd} from '../call-trace.js'
-import {readHeldExit} from '../../runtime/outside-calls.js'
-import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
-import type {Caller} from '@conciv/protocol/schema/tool'
-import {decidePermissionCard} from '../../runtime/permission-cards.js'
-import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
-import type {TtyServerControl} from '@conciv/types/terminal-types'
-import {catalogError, causeFrom, engineErrors, aiErrors} from '@conciv/errors'
-import {Log} from '@internal/log'
+import {
+  cappedText,
+  type contract,
+  contractError,
+  failureText,
+  isCatalogError,
+  PluginExperimentalBundleSchema,
+  PluginExperimentalChunksSchema,
+  pluginRpcError,
+  safeStringify,
+} from '@conciv/protocol'
 
 function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, EngineRpcContext> {
   return {

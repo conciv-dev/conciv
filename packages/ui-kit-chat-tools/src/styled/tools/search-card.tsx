@@ -1,9 +1,9 @@
-import {createMemo, Show, type JSX} from 'solid-js'
 import SearchIcon from 'lucide-solid/icons/search'
-import type {ToolCardProps} from '@conciv/types/tool-view-types'
-import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
+import {createMemo, type JSX, Show} from 'solid-js'
 import {TruncatedText} from '@conciv/ui-kit-system'
 import type {ToolStatus} from '@conciv/ui-kit-chat/tools'
+import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
+import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import {Search, useSearch} from '../../primitives/tools/search.js'
 import {groupSearchMatches, parseSearchMatches, SearchMatches} from './search-matches.js'
 import {
@@ -18,8 +18,8 @@ import {
   formatDuration,
   QUIET_TEXT_CLASS,
   StatusVisual,
-  toolStatus,
   ToolCard,
+  toolStatus,
   TraceOutputBlock,
   useEmbeddedCard,
   useToolCallDuration,

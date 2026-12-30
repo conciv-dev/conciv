@@ -1,7 +1,7 @@
 import {describe, expect, test} from 'vitest'
-import {RESOLVED_RUNTIME_ID, RUNTIME_ID, claims, withRuntimeImport} from '../../src/inject.js'
-import {asProbeQuery, literalUnits, rewriteQuery, rewriteSizes, rewriteUnits, sizeish} from '../../src/rewrite.js'
 import {initial, transition} from '../../src/viewport-machine.js'
+import {claims, RESOLVED_RUNTIME_ID, RUNTIME_ID, withRuntimeImport} from '../../src/inject.js'
+import {asProbeQuery, literalUnits, rewriteQuery, rewriteSizes, rewriteUnits, sizeish} from '../../src/rewrite.js'
 
 describe('the css rewriters', () => {
   const matches = (leaf: string) => leaf.includes('max-width: 600px')

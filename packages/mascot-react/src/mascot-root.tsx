@@ -1,11 +1,11 @@
-import {type ReactElement, useMemo, useRef} from 'react'
-import {installStageSize} from '@conciv/mascot/adapter'
-import {BinaryEffectHost} from './mascot-binary.js'
-import {MascotProvider} from './mascot-context.js'
 import {MascotLayer} from './mascot-layer.js'
-import {composeRefs, type MascotProps, mergeStyle} from './mascot-props.js'
-import {useIsomorphicLayoutEffect} from './use-layout-effect.js'
 import {useMascotHost} from './use-mascot.js'
+import {MascotProvider} from './mascot-context.js'
+import {BinaryEffectHost} from './mascot-binary.js'
+import {installStageSize} from '@conciv/mascot/adapter'
+import {type ReactElement, useMemo, useRef} from 'react'
+import {useIsomorphicLayoutEffect} from './use-layout-effect.js'
+import {composeRefs, type MascotProps, mergeStyle} from './mascot-props.js'
 
 export function MascotRoot(props: MascotProps): ReactElement {
   const {state, working, follow, activity, curve, initialSkin, style, ref, children, ...rest} = props

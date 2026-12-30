@@ -1,12 +1,12 @@
-import {access} from 'node:fs/promises'
-import {resolve} from 'node:path'
 import {z} from 'zod'
+import {resolve} from 'node:path'
 import {kebabCase} from 'es-toolkit'
-import {argument, cli, command, description, multiple, name, option, schema, toggle, type Schema} from '@bomb.sh/router'
-import {envelopeFlag, type CliOutcome} from './envelope.js'
+import {access} from 'node:fs/promises'
 import {handler} from './router/handler.js'
 import type {CliTarget} from './request.js'
 import {sessionFlag, tabFlag} from './tab-flag.js'
+import {type CliOutcome, envelopeFlag} from './envelope.js'
+import {argument, cli, command, description, multiple, name, option, schema, type Schema, toggle} from '@bomb.sh/router'
 
 type WireToolSignature = {summary: string; positional?: string; inputSchema: unknown}
 

@@ -1,6 +1,6 @@
-import {createSignal, type Accessor} from 'solid-js'
-import type {QueryClient, QueryKey, ChatSession, QueryUtils} from '@conciv/client'
+import {type Accessor, createSignal} from 'solid-js'
 import type {LiveSessions} from '../app/live-sessions.js'
+import type {ChatSession, QueryClient, QueryKey, QueryUtils} from '@conciv/client'
 
 type RefreshCoordinator = {
   refresh: () => void

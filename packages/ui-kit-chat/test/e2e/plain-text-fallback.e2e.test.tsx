@@ -1,11 +1,11 @@
-import {render, screen} from '@solidjs/testing-library'
-import {describe, expect, test} from 'vitest'
 import type {JSX} from 'solid-js'
+import {describe, expect, test} from 'vitest'
 import {createChat} from '@conciv/client/chat'
-import type {ChatMessage} from '@conciv/types/chat-message-types'
-import {storyConnection} from '@internal/test-utils'
-import {ChatProvider} from '../../src/store/chat-context.js'
 import {Thread} from '../../src/styled/thread.js'
+import {storyConnection} from '@internal/test-utils'
+import {render, screen} from '@solidjs/testing-library'
+import {ChatProvider} from '../../src/store/chat-context.js'
+import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {CodeBlock, CodeBlockContent} from '../../src/tools/styled/code-block.js'
 
 describe('a reader opens a thread whose renderers have not loaded', () => {

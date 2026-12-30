@@ -1,5 +1,5 @@
-import {useMatch, useParams} from '@tanstack/solid-router'
 import {createMemo} from 'solid-js'
+import {useMatch, useParams} from '@tanstack/solid-router'
 
 export function useRoutedSessions() {
   const params = useParams({strict: false})

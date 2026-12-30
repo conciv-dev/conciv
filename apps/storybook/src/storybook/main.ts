@@ -1,5 +1,5 @@
-import type {StorybookConfig} from 'storybook-solidjs-vite'
 import {fileURLToPath} from 'node:url'
+import type {StorybookConfig} from 'storybook-solidjs-vite'
 
 const config: StorybookConfig = {
   stories: [

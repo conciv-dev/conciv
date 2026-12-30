@@ -1,5 +1,5 @@
-import type {FakeEngineOptions} from '@internal/test-utils'
 import {textMessage} from '../utils/sample-data.js'
+import type {FakeEngineOptions} from '@internal/test-utils'
 
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS

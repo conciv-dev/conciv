@@ -1,11 +1,11 @@
-import {createMemo, splitProps, type ComponentProps} from 'solid-js'
-import {Tabs as Ark, type TabsRootProps, type TabsValueChangeDetails} from '@ark-ui/solid/tabs'
-import * as tabs from '@zag-js/tabs'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
-import {CapText} from './cap-text.js'
 import {cn} from './utils/cn.js'
+import * as tabs from '@zag-js/tabs'
+import {CapText} from './cap-text.js'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {type ComponentProps, createMemo, splitProps} from 'solid-js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {Tabs as Ark, type TabsRootProps, type TabsValueChangeDetails} from '@ark-ui/solid/tabs'
 
 const tabsMachine = {...tabs, described: describeAnatomy(tabs.anatomy.build())}
 

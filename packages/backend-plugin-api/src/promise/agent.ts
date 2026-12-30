@@ -1,6 +1,6 @@
+import type {Transform} from './registration.js'
 import type * as Agent from '@conciv/protocol/schema/agent'
 import type {Rule} from '@conciv/protocol/schema/permission'
-import type {Transform} from './registration.js'
 
 type MutableInfo = {
   -readonly [Key in keyof Agent.Info]: Key extends 'permissions'

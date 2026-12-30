@@ -1,6 +1,6 @@
 import {Context, type Effect} from 'effect'
-import type {AvailableComponent, ComponentMark, Obtain, RankedCatalog} from '../model/component.js'
 import type {ModuleComponents} from '../components/read-module.js'
+import type {AvailableComponent, ComponentMark, Obtain, RankedCatalog} from '../model/component.js'
 
 export type ProjectComponents = {
   readonly obtain: Effect.Effect<Obtain>

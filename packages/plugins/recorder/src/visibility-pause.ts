@@ -1,7 +1,7 @@
 import {onCleanup} from 'solid-js'
-import {createEventListener} from '@solid-primitives/event-listener'
 import {makeTimer} from '@solid-primitives/timer'
 import {makeMachineDriver} from './browser-driver.js'
+import {createEventListener} from '@solid-primitives/event-listener'
 import {RecorderVisibilityPauseMachine} from './visibility-pause-machine.js'
 
 export function runVisibilityPause(options: {readonly pause: () => void; readonly resume: () => void}): void {

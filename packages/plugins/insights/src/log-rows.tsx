@@ -1,11 +1,11 @@
 import {Show} from 'solid-js'
-import {capitalize, groupBy, isPlainObject} from 'es-toolkit'
-import type {InternalUi} from '@internal/frontend-app-api'
-import type {Tone} from './details.js'
-import {countLabel, parseMessageJson, shortId} from './format.js'
 import {Count} from './numbers.js'
-import type {LogRow} from './insights-data.js'
+import type {Tone} from './details.js'
 import type {Column} from './table.js'
+import type {LogRow} from './insights-data.js'
+import type {InternalUi} from '@internal/frontend-app-api'
+import {capitalize, groupBy, isPlainObject} from 'es-toolkit'
+import {countLabel, parseMessageJson, shortId} from './format.js'
 
 export type LogEntry = {readonly row: LogRow; readonly count: number}
 

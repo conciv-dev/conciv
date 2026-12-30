@@ -1,10 +1,10 @@
-import {drawsWhatThisDesignSourceDidNotExpand} from '../model/inventory.js'
-import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Tree} from '../model/tree.js'
-import {hasArea, readLabel, readModel, readPlacement, type Placement} from './placement.js'
 import {readLineage} from './settled.js'
+import type {Tree} from '../model/tree.js'
+import type {AnyNode} from '../model/nodes.js'
 import {normaliseText, readBigrams} from './text.js'
+import {drawsWhatThisDesignSourceDidNotExpand} from '../model/inventory.js'
+import {hasArea, type Placement, readLabel, readModel, readPlacement} from './placement.js'
 
 export type Sided = {
   readonly ref: Ref

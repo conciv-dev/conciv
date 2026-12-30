@@ -1,7 +1,7 @@
-import {createMemo, untrack} from 'solid-js'
 import type {JSX} from 'solid-js'
-import type {MountedSession, PanelTab} from '@conciv/frontend-plugin-api'
 import {Contribution} from './render'
+import {createMemo, untrack} from 'solid-js'
+import type {MountedSession, PanelTab} from '@conciv/frontend-plugin-api'
 
 export function PanelTrigger(props: {
   value: string

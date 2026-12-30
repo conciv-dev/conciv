@@ -1,7 +1,7 @@
+import {z} from 'zod'
 import {readFileSync} from 'node:fs'
 import {describe, expect, it} from 'vitest'
-import {z} from 'zod'
-import {LabelledSetSchema, SeatSchema, scoreSeats} from '../utils/seat-score.js'
+import {LabelledSetSchema, scoreSeats, SeatSchema} from '../utils/seat-score.js'
 
 describe('a labelled frame is scored against the answer the instrument gave', () => {
   const TallySchema = z.strictObject({

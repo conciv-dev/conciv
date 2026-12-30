@@ -1,12 +1,12 @@
-import {Context, Effect, Fiber, Layer, Schema, Stream} from 'effect'
 import {EvlogError} from 'evlog'
 import {ChildProcess} from 'effect/process'
-import {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
-import {NonNegativeInt, PositiveInt, RelativePath} from '@conciv/protocol/schema'
 import {Entry, Match} from '../schema/filesystem.js'
-import {collectStream, waitForAbort} from '../util/process.js'
 import * as RipgrepBinary from './ripgrep/binary.js'
 import {causeFrom, ripgrepErrors} from '@conciv/errors'
+import {collectStream, waitForAbort} from '../util/process.js'
+import {Context, Effect, Fiber, Layer, Schema, Stream} from 'effect'
+import {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
+import {NonNegativeInt, PositiveInt, RelativePath} from '@conciv/protocol/schema'
 
 const ERROR_BYTES = 8 * 1024
 const MAX_SUBMATCHES = 100

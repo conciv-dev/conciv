@@ -1,11 +1,11 @@
-import {describe, expect} from 'vitest'
 import {z} from 'zod'
-import {page, userEvent} from 'vitest/browser'
-import {cleanup, screen, within} from '@solidjs/testing-library'
+import {describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
-import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
-import {test, TestLLM} from '@conciv/backend-test-utils'
+import {page, userEvent} from 'vitest/browser'
 import {mountShell} from '../utils/mount-shell.js'
+import {test, TestLLM} from '@conciv/backend-test-utils'
+import {cleanup, screen, within} from '@solidjs/testing-library'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {openTab, releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
 
 describe('an agent reaches the page it names', () => {

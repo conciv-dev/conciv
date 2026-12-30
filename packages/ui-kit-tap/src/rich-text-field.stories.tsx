@@ -1,7 +1,7 @@
-import {Show, createSignal} from 'solid-js'
+import {createSignal, Show} from 'solid-js'
+import {Button} from '@conciv/ui-kit-system'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
-import {Button} from '@conciv/ui-kit-system'
 import {RichTextField, type RichTextFieldHandle, type RichTextFieldSelection} from './rich-text-field.js'
 
 const FIELD_SKIN =

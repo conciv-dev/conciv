@@ -1,21 +1,22 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect, FileSystem, Layer} from 'effect'
-import {parseSync} from 'oxc-parser'
-import type {JSXOpeningElement, Program} from 'oxc-parser'
-import {isAbsolute, join, relative, sep} from 'node:path'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {parseSync} from 'oxc-parser'
+import {fomsBySite} from './fom-sites.js'
+import {carryKeys} from './key-machine.js'
+import {Effect, FileSystem, Layer} from 'effect'
+import {settledMappings} from './settled-plan.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {isAbsolute, join, relative, sep} from 'node:path'
+import {MappingStore} from '../services/mapping-store.js'
+import type {JSXOpeningElement, Program} from 'oxc-parser'
+import {ProjectComponents} from '../services/components.js'
+import {type SourceMap, Stamper} from '../services/stamper.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
 import type {KeyedFile, KeyedOpening, Opening} from '../model/opening.js'
 import {readModuleComponents, type ResolvedFiles} from '../components/read-module.js'
-import {ProjectComponents} from '../services/components.js'
-import {MappingStore} from '../services/mapping-store.js'
-import {Stamper, type SourceMap} from '../services/stamper.js'
-import {carryKeys} from './key-machine.js'
-import {fomsBySite} from './fom-sites.js'
-import {settledMappings} from './settled-plan.js'
 import {
   declinedKeys,
   declinedLists,
+  type Imports,
   insertAt,
   lineMappings,
   listReading,
@@ -24,13 +25,12 @@ import {
   parseOpenings,
   readImports,
   readOpenings,
+  type Stamp,
   stampable,
   stampedCode,
   stampFom,
   stampKey,
   writtenFoms,
-  type Imports,
-  type Stamp,
 } from './stamp-machine.js'
 
 const MAP_VERSION = 3

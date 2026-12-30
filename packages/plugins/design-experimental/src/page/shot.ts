@@ -1,7 +1,7 @@
-import type {PageCapture} from '@conciv/frontend-plugin-api/page'
 import {z} from 'zod'
-import {readKeyedElements, type KeyedElement} from './keys.js'
 import {CONCIV_UI, type PageElement} from './walk.js'
+import {type KeyedElement, readKeyedElements} from './keys.js'
+import type {PageCapture} from '@conciv/frontend-plugin-api/page'
 
 export const SHOT_OPERATION = 'design-experimental.shot'
 

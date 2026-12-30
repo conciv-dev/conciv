@@ -1,8 +1,8 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, userEvent, waitFor, within} from 'storybook/test'
-import {EnvironmentProvider} from './environment.js'
 import {Tooltip} from './tooltip.js'
 import {TruncatedText} from './truncated-text.js'
+import {EnvironmentProvider} from './environment.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/TruncatedText'}
 export default meta

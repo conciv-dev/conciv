@@ -1,5 +1,5 @@
-import {Cause, Effect, Predicate} from 'effect'
 import {createError, EvlogError} from 'evlog'
+import {Cause, Effect, Predicate} from 'effect'
 
 export type LogFields = Readonly<Record<string, unknown>>
 

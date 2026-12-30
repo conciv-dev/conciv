@@ -1,8 +1,8 @@
-import {createMemo, onCleanup, untrack, type JSX} from 'solid-js'
-import {FileDiff, getSingularPatch, type FileDiffOptions} from '@pierre/diffs'
 import {syncRender} from './render-sync.js'
 import {withHighlights} from './highlighter.js'
 import {withScrollableCode} from './scrollable-code.js'
+import {createMemo, type JSX, onCleanup, untrack} from 'solid-js'
+import {FileDiff, type FileDiffOptions, getSingularPatch} from '@pierre/diffs'
 
 export type SolidPatchDiffProps = {
   patch: string

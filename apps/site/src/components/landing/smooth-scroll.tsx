@@ -1,7 +1,7 @@
 import {gsap} from 'gsap'
+import {type ReactNode, useState} from 'react'
 import {ScrollTrigger} from 'gsap/ScrollTrigger'
-import {ReactLenis, useLenis, type LenisRef} from 'lenis/react'
-import {useState, type ReactNode} from 'react'
+import {type LenisRef, ReactLenis, useLenis} from 'lenis/react'
 
 if (!import.meta.env.SSR) gsap.registerPlugin(ScrollTrigger)
 

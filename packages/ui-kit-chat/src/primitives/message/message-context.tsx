@@ -1,8 +1,8 @@
-import {createContext, useContext, type Accessor} from 'solid-js'
-import type {ChatPart} from '@conciv/types/chat-message-types'
-import type {Turn} from '../../store/grouping.js'
-import type {createTurnParts} from '../../store/turn-parts.js'
 import {chatKitErrors} from '@conciv/errors'
+import type {Turn} from '../../store/grouping.js'
+import type {ChatPart} from '@conciv/types/chat-message-types'
+import type {createTurnParts} from '../../store/turn-parts.js'
+import {type Accessor, createContext, useContext} from 'solid-js'
 
 export type MessageContextValue = {
   key: string

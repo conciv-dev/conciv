@@ -1,5 +1,5 @@
-import {createPolled} from '@solid-primitives/timer'
 import type {Accessor} from 'solid-js'
+import {createPolled} from '@solid-primitives/timer'
 import {isRunPhaseTerminal, type RunClockSource} from '@conciv/types/chat-event-types'
 
 export type {RunClockSource}

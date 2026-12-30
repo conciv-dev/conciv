@@ -1,6 +1,6 @@
 import {Layer} from 'effect'
-import {BLEED_SIDE} from '../hints/flow.js'
 import type {Hint} from '../hints/hint.js'
+import {BLEED_SIDE} from '../hints/flow.js'
 import type {Delta, Scored} from '../model/check.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import type {Departure, Verdict} from '../tools/schemas.js'

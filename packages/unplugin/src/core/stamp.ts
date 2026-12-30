@@ -1,17 +1,17 @@
 import MagicString from 'magic-string'
-import {parseSync, Visitor} from 'oxc-parser'
 import type {ParamPattern} from 'oxc-parser'
+import {parseSync, Visitor} from 'oxc-parser'
 import {
   insertAt,
   lineStarts,
+  type Place,
   placeAt,
   propsName,
   sourceFile,
   sourceLabel,
   sourceLanguage,
-  stampAttribute,
   stampable,
-  type Place,
+  stampAttribute,
 } from './stamp-machine.js'
 
 const NO_BODY = Number.MAX_SAFE_INTEGER

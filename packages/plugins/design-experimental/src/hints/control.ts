@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import type {DomNode, FomKind, FomNode} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
+import type {DomNode, FomKind, FomNode} from '../model/nodes.js'
 
 const BehaviourSchema = z.enum(['drag', 'arrow-keys', 'type', 'toggle', 'open-menu', 'select'])
 

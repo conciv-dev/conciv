@@ -1,8 +1,8 @@
 import type {Accessor} from 'solid-js'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {
-  BaseContext,
   App,
+  BaseContext,
   Cleanup,
   Contract,
   DeclaredIcons,

@@ -1,21 +1,21 @@
+import {Log} from '@internal/log'
 import {basename} from 'node:path'
-import {engineTooOld, makeBrowserEngineConnection, makeEngineRpcClient, type EngineConnection} from '@conciv/client'
-import {
-  probeEngines,
-  listEngines,
-  prepareRegistry,
-  acquireHomeDb,
-  type EngineRow,
-  type PreparedHome,
-} from '@conciv/home'
 import {Conciv} from '@conciv/client'
 import {PluginHost} from '@conciv/backend-app-api'
-import {Context, Effect, Result, Latch, Layer, Ref, Schedule, Semaphore, Stream, Tracer} from 'effect'
-import {differenceBy, isEqual, memoize, uniqBy} from 'es-toolkit'
 import {homeDbReads} from '../lib/home-db-watch.js'
+import {differenceBy, isEqual, memoize, uniqBy} from 'es-toolkit'
 import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
-import {Log} from '@internal/log'
 import {contextUnitRuntime, LogSettings, unit} from '@internal/log/server'
+import {Context, Effect, Latch, Layer, Ref, Result, Schedule, Semaphore, Stream, Tracer} from 'effect'
+import {type EngineConnection, engineTooOld, makeBrowserEngineConnection, makeEngineRpcClient} from '@conciv/client'
+import {
+  acquireHomeDb,
+  type EngineRow,
+  listEngines,
+  type PreparedHome,
+  prepareRegistry,
+  probeEngines,
+} from '@conciv/home'
 
 const SERVER_HEALTH_POLL_MS = 10_000
 

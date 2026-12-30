@@ -1,7 +1,7 @@
-import {namesLayerKind} from '../figma/mcp-metadata.js'
 import type {FomNode} from '../model/nodes.js'
-import {beyondChance, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {readLogRatio} from '../pairing/weights.js'
+import {namesLayerKind} from '../figma/mcp-metadata.js'
+import {beyondChance, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 
 const NAME_FLOOR = beyondChance(MEASURED_TOLERANCES.asymmetry.missingCost)
 

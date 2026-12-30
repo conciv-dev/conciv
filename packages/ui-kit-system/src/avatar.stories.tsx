@@ -1,6 +1,6 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, waitFor} from 'storybook/test'
 import {Avatar} from './avatar.js'
+import {expect, waitFor, within} from 'storybook/test'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 
 const meta: Meta = {title: 'ui-kit-system/Avatar'}
 export default meta

@@ -1,10 +1,10 @@
-import {createResource, createRoot, type Accessor, createSignal} from 'solid-js'
-import {type Grab, type GrabActions, type ElementSource, type GrabFrame, composeGrabText} from '@conciv/grab'
 import type {SourceInfo} from 'react-grab'
 import {capturePreview} from './grab-preview.js'
 import {framesForElement, sourceFromAttr} from './react.js'
-import type {SourceLoc} from '@conciv/frontend-plugin-api/page'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
+import type {SourceLoc} from '@conciv/frontend-plugin-api/page'
+import {type Accessor, createResource, createRoot, createSignal} from 'solid-js'
+import {composeGrabText, type ElementSource, type Grab, type GrabActions, type GrabFrame} from '@conciv/grab'
 
 export type ReactGrab = {api: GrabActions; dispose: () => void}
 

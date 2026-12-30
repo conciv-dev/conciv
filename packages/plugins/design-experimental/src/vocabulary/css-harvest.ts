@@ -1,8 +1,10 @@
+import {readLengthPx} from '../model/length.js'
+import {readLab, statedAlpha} from '../model/paint.js'
 import postcss, {type AtRule, type ChildNode, type Declaration, type Rule} from 'postcss'
 import {
-  readRoles,
   type AuthoredForm,
   type Dialect,
+  readRoles,
   type ScaleEntry,
   type TokenEntry,
   type TokenRole,
@@ -10,8 +12,6 @@ import {
   type TokenSource,
   type UtilityEntry,
 } from '../model/dialect.js'
-import {readLengthPx} from '../model/length.js'
-import {readLab, statedAlpha} from '../model/paint.js'
 
 export type DeclaredToken = {
   readonly name: string

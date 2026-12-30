@@ -1,8 +1,8 @@
 import {it} from '@effect/vitest'
 import {Effect, Exit} from 'effect'
-import {HttpClientRequest} from 'effect/http'
-import {TestClock} from 'effect/testing'
 import {describe, expect} from 'vitest'
+import {TestClock} from 'effect/testing'
+import {HttpClientRequest} from 'effect/http'
 import * as SimulationNetwork from '../../src/backend/network.js'
 
 describe('simulation network', () => {

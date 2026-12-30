@@ -1,8 +1,8 @@
-import type {FomNode, Measured} from '../model/nodes.js'
-import type {WidthBand} from '../page/intervals.js'
-import type {Tree, Unreached, Unserved} from '../model/tree.js'
-import type {DesignRef} from '../tools/schemas.js'
 import {PAGE_WIDTHS} from './tolerances.js'
+import type {DesignRef} from '../tools/schemas.js'
+import type {WidthBand} from '../page/intervals.js'
+import type {FomNode, Measured} from '../model/nodes.js'
+import type {Tree, Unreached, Unserved} from '../model/tree.js'
 
 export type DesignFrame = {readonly design: DesignRef; readonly tree: Tree<FomNode>}
 

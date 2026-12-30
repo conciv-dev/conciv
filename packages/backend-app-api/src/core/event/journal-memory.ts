@@ -1,5 +1,5 @@
-import {Context, Effect, Exit, Layer, Ref, Semaphore} from 'effect'
 import * as EventJournal from './journal.js'
+import {Context, Effect, Exit, Layer, Ref, Semaphore} from 'effect'
 
 interface State {
   readonly sequences: ReadonlyMap<string, EventJournal.Sequence>

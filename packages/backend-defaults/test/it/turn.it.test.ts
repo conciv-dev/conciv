@@ -1,6 +1,6 @@
 import {describe} from 'vitest'
-import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
+import {test} from '../utils/engine-test.js'
 import {sendTurn} from '../utils/program-rows.js'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 

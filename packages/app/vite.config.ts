@@ -1,6 +1,6 @@
-import {defineConfig, type Plugin} from 'vite'
-import solid from 'vite-plugin-solid'
 import UnoCSS from 'unocss/vite'
+import solid from 'vite-plugin-solid'
+import {defineConfig, type Plugin} from 'vite'
 import {concivTest} from '@internal/vitest-config/conciv-test'
 
 function classicScriptLoaders(): Plugin {

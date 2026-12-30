@@ -1,5 +1,5 @@
 import {cva} from 'class-variance-authority'
-import {Show, splitProps, type JSX} from 'solid-js'
+import {type JSX, Show, splitProps} from 'solid-js'
 import {cn, createClipCheck, Tooltip} from '@conciv/ui-kit-system'
 
 type ChipKind = 'field' | 'pill'

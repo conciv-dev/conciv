@@ -1,5 +1,5 @@
-import {render} from '@solidjs/testing-library'
 import {Markdown} from '@conciv/ui-kit-chat'
+import {render} from '@solidjs/testing-library'
 
 const SAMPLE =
   '```ts\nconst warm = 1\n```\n\n```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n\n```mermaid\nnot a diagram\n```'

@@ -1,43 +1,43 @@
-import {createMemo, For, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
+import {usePlaces} from './places.js'
 import {createStore} from 'solid-js/store'
+import {StatusGroup} from './status-group.js'
 import Pencil from 'lucide-solid/icons/pencil'
-import RotateCw from 'lucide-solid/icons/rotate-cw'
 import Square from 'lucide-solid/icons/square'
+import {useFilter} from '@ark-ui/solid/locale'
+import {useAnnounce} from './notice-context.js'
+import type {SessionMeta} from '@conciv/protocol'
+import {SiteCard} from './title-bar/site-card.js'
+import RotateCw from 'lucide-solid/icons/rotate-cw'
+import {useMutation, useQuery} from '@conciv/client'
+import {useHarnesses} from '../data/harness-meta.js'
+import {SKIN_ATTRIBUTE} from '../lib/color-scheme.js'
+import type {StatusBarView} from '../pane/status-bar.js'
+import type {TitlebarItem} from '@conciv/frontend-plugin-api'
+import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
+import type {AddressItem, AddressSource} from './address-item.js'
 import {createElementSize} from '@solid-primitives/resize-observer'
-import {createEventSignal, makeEventListener} from '@solid-primitives/event-listener'
+import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
+import {useEngineReachability, useRpc} from '../app/engine-provider.js'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
 import {clearCache, measureNaturalWidth, prepare} from '@chenglou/pretext'
-import {useMutation, useQuery} from '@conciv/client'
+import {TITLEBAR_BAR_ICON, TITLEBAR_DOT} from './title-bar/title-bar-classes.js'
+import {createEventSignal, makeEventListener} from '@solid-primitives/event-listener'
+import {type Accessor, createMemo, For, type JSX, type ParentProps, Show} from 'solid-js'
 import {
+  Button,
   Combobox,
   createListCollection,
-  Button,
-  Popover,
-  StatusDot,
-  type StatusDotTone,
   Editable,
   LIST_PANEL,
   LIST_PANEL_GROUP_LABEL,
   LIST_PANEL_ITEM,
+  Popover,
+  prefersReducedMotion,
+  StatusDot,
+  type StatusDotTone,
   Tooltip,
   TruncatedText,
-  prefersReducedMotion,
 } from '@conciv/ui-kit-system'
-import {SKIN_ATTRIBUTE} from '../lib/color-scheme.js'
-import {useAnnounce} from './notice-context.js'
-import {useHarnesses} from '../data/harness-meta.js'
-import {useFilter} from '@ark-ui/solid/locale'
-import type {AddressItem, AddressSource} from './address-item.js'
-import {TITLEBAR_BAR_ICON, TITLEBAR_DOT} from './title-bar/title-bar-classes.js'
-import {usePlaces} from './places.js'
-import type {StatusBarView} from '../pane/status-bar.js'
-import type {TitlebarItem} from '@conciv/frontend-plugin-api'
-import type {SessionMeta} from '@conciv/protocol'
-import {StatusGroup} from './status-group.js'
-import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
-import {SiteCard} from './title-bar/site-card.js'
-import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
-import {useEngineReachability, useRpc} from '../app/engine-provider.js'
 
 const ROOT = 'flex flex-1 min-w-0 h-full'
 const ADDRESS_FRAME = 'relative flex flex-1 items-center gap-1 min-w-0 h-full px-1 rounded-xl trans-chip'

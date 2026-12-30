@@ -1,7 +1,8 @@
-import {For, Show, createSignal} from 'solid-js'
+import {storyErrors} from '@conciv/errors'
+import {Button} from '@conciv/ui-kit-system'
+import {createSignal, For, Show} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
-import {Button} from '@conciv/ui-kit-system'
 import {
   RichTextField,
   type RichTextFieldHandle,
@@ -10,7 +11,6 @@ import {
   type RichTextFieldTriggerItem,
   type RichTextFieldTriggerSource,
 } from './rich-text-field.js'
-import {storyErrors} from '@conciv/errors'
 
 const COMMANDS: RichTextFieldTriggerItem[] = [
   {id: 'clear', label: '/clear', group: 'Commands', description: 'Clear the transcript'},

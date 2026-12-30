@@ -1,10 +1,10 @@
-import {createEffect, onCleanup, Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
+import {getIcon, isIconName} from './catalog.js'
+import {useIconRegistry} from './icon-registry-provider.js'
 import type {AppIconName} from '@conciv/frontend-plugin-api'
 import {isDocument, isShadowRoot} from '@conciv/ui-kit-system'
-import {getIcon, isIconName} from './catalog.js'
 import {isRegisteredIconName, type RegisteredIconName} from './registry.js'
-import {useIconRegistry} from './icon-registry-provider.js'
+import {type ComponentProps, createEffect, type JSX, onCleanup, Show, splitProps} from 'solid-js'
 
 export interface IconProps extends ComponentProps<'svg'> {
   name: AppIconName | RegisteredIconName | (string & {})

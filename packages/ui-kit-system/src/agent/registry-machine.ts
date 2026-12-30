@@ -1,5 +1,5 @@
-import type {ChangeSource} from './modality.js'
 import {sameValue} from './support.js'
+import type {ChangeSource} from './modality.js'
 
 type ObservedChange = {
   ref: string

@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {RefSchema, type Model} from './ref.js'
+import {type Model, RefSchema} from './ref.js'
 
 export const EdgeKindSchema = z.enum([
   'fom-com',
