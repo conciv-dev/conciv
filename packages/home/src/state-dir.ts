@@ -2,6 +2,7 @@ import {Log} from '@internal/log'
 import {randomUUID} from 'node:crypto'
 import {dirname, join} from 'node:path'
 import {Effect, FileSystem, Result} from 'effect'
+import {isSessionId} from '@conciv/types/chat-types'
 import {CONCIV_STATE_DIR} from '@conciv/types/state-types'
 import {causeFrom, engineErrors, toolErrors} from '@conciv/errors'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
@@ -18,15 +19,62 @@ export function sessionImagesDir(root: string, sessionId: string): string {
   return join(projectImagesDir(root), sessionId)
 }
 
+const imagesDirWithin = Effect.fn('core.home.imagesDirWithin')(function* (root: string) {
+  const fs = yield* FileSystem.FileSystem
+  const images = projectImagesDir(root)
+  const found = yield* Effect.result(fs.lstat(images))
+  if (Result.isFailure(found)) {
+    if (found.failure.reason._tag === 'NotFound') return null
+    yield* Log.warn('The attached images of this project could not be read, so none were removed', {
+      root,
+      cause: found.failure,
+    })
+    return null
+  }
+  if (found.success.type !== 'Directory') {
+    yield* Log.warn('The attached images of this project are not a folder, so none were removed', {
+      root,
+      type: found.success.type,
+    })
+    return null
+  }
+  const resolved = yield* Effect.result(Effect.all([fs.realPath(root), fs.realPath(images)]))
+  if (Result.isFailure(resolved)) {
+    yield* Log.warn('The attached images of this project could not be resolved, so none were removed', {
+      root,
+      cause: resolved.failure,
+    })
+    return null
+  }
+  const [realRoot, realImages] = resolved.success
+  if (realImages !== join(realRoot, CONCIV_STATE_DIR, 'images')) {
+    yield* Log.warn('The attached images of this project resolve outside it, so none were removed', {
+      root,
+      resolved: realImages,
+    })
+    return null
+  }
+  return realImages
+})
+
 export const removeSessionImages = Effect.fn('core.home.removeSessionImages')(function* (
   root: string,
   sessionIds: readonly string[],
 ) {
   if (sessionIds.length === 0) return 0
+  const images = yield* imagesDirWithin(root)
+  if (images === null) return 0
+  const named = sessionIds.filter(isSessionId)
+  const refused = sessionIds.filter((sessionId) => !isSessionId(sessionId))
+  if (refused.length > 0)
+    yield* Log.warn('Some names this project records are not session ids, so their attached images were kept', {
+      root,
+      count: refused.length,
+      example: refused[0],
+    })
   const fs = yield* FileSystem.FileSystem
-  const images = projectImagesDir(root)
   const removed = yield* Effect.forEach(
-    sessionIds,
+    named,
     (sessionId) => Effect.result(fs.remove(join(images, sessionId), {recursive: true, force: true})),
     {concurrency: 'unbounded'},
   )
@@ -37,7 +85,7 @@ export const removeSessionImages = Effect.fn('core.home.removeSessionImages')(fu
       count: failures.length,
       cause: failures[0]?.failure,
     })
-  return sessionIds.length - failures.length
+  return named.length - failures.length
 }, Effect.uninterruptible)
 
 export const sweepSessionImages = Effect.fn('core.home.sweepSessionImages')(function* (
@@ -45,7 +93,9 @@ export const sweepSessionImages = Effect.fn('core.home.sweepSessionImages')(func
   recorded: ReadonlySet<string>,
 ) {
   const fs = yield* FileSystem.FileSystem
-  const listed = yield* Effect.result(fs.readDirectory(projectImagesDir(root)))
+  const images = yield* imagesDirWithin(root)
+  if (images === null) return
+  const listed = yield* Effect.result(fs.readDirectory(images))
   if (Result.isFailure(listed)) {
     if (listed.failure.reason._tag === 'NotFound') return
     return yield* Log.warn('The attached images of this project could not be listed', {
