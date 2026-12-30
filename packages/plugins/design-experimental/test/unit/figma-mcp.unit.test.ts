@@ -10,7 +10,7 @@ import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
 import {readMcpStyles} from '../../src/figma/mcp-context.js'
 import {variableKey} from '../../src/figma/mcp-facts.js'
 import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
-import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
+import {readMcpShapes, unexpandedUnder} from '../../src/figma/mcp-metadata.js'
 import {DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
 import {readWindowDocument, type WindowFigma, type WindowNode} from '../../src/figma/window-document.js'
 
@@ -22,6 +22,8 @@ describe('the payloads Figma itself answers with', () => {
   const RecordedCallsSchema = z.object({metadata: CallSchema, context: CallSchema, variables: CallSchema})
 
   const VariableTableSchema = z.record(z.string(), z.string())
+
+  const ExpandedAnswersSchema = z.object({metadata: z.array(z.string()), context: z.string()})
 
   const readFixture = async (path: string): Promise<unknown> =>
     JSON.parse(await readFile(new URL(`../fixtures/${path}`, import.meta.url), 'utf8'))
@@ -204,6 +206,51 @@ describe('the payloads Figma itself answers with', () => {
         name: 'Pick the plan that fits your start-up',
         box: {x: 60, y: 0, w: 224, h: 72},
       })
+
+      const expanding = ExpandedAnswersSchema.parse(await readFixture('figma-mcp/an-instance-expands.json'))
+      const [frameAnswer] = expanding.metadata
+      const alone = pickShape(readMcpShapes(frameAnswer ?? ''), '2683:2123')
+      if (alone === null) throw new Error('the frame answer holds no 2683:2123')
+
+      expect(
+        unexpandedUnder(alone),
+        'get_metadata leaves every component instance of this frame self-closing, and each is a node a further call of the same tool answers the parts of',
+      ).toEqual([
+        '2682:18949',
+        '2670:886',
+        '2670:12774',
+        '2670:12802',
+        '2670:12770',
+        '2670:13323',
+        '2682:13457',
+        '2682:14152',
+      ])
+
+      const grafted = readMcpShapes(expanding.metadata.join('\n'))
+      const whole = pickShape(grafted, '2683:2123')
+      if (whole === null) throw new Error('the handed-in answers hold no 2683:2123')
+
+      expect(
+        grafted.map((shape) => shape.id),
+        'an answer whose node another answer states is grafted under it and is no root of its own',
+      ).toEqual(['2683:2123'])
+      expect(unexpandedUnder(whole), 'nothing of this frame is left self-closing').toEqual([])
+      expect(
+        pickShape(grafted, '2682:13457')?.children.map((child) => [child.id, child.kind]),
+        'a child of an instance states its id as the instance path Figma gives it',
+      ).toEqual([
+        ['I2682:13457;2523:7363', 'text'],
+        ['I2682:13457;2523:7364', 'frame'],
+      ])
+      expect(
+        pickShape(grafted, 'I2682:18949;2547:738'),
+        'the arrows of the badge carry hidden="true", so expanding it adds its label and neither arrow',
+      ).toBeNull()
+      expect(pickShape(grafted, 'I2682:13457;2570:1443;2425:4194')?.kind, 'expansion is recursive').toBe('vector')
+      expect(
+        Object.keys(styledByTheCode(expanding.context)),
+        'get_design_context writes the parts of an instance under that same instance path, and the code reader keys every one of them',
+      ).toEqual(['2683:3326', 'I2683:3326;2523:7255', 'I2683:3326;2523:7256', 'I2683:3326;2570:1436'])
     })
   })
 

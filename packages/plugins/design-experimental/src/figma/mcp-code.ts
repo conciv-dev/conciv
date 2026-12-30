@@ -29,6 +29,23 @@ export const unreadBy = (designSource: string, call: McpTool) => ({
   call,
 })
 
+const UNEXPANDED_FACTS: readonly UnreadFact[] = ['children']
+
+export const THE_PARTS_ARE_A_CALL_AWAY = `${METADATA_CALL} states a component instance as a self-closing node and names none of its parts, and the same call asked with that node's own id answers them, so a node named here states where it is laid out and nothing about what is drawn inside it`
+
+export const unexpandedNodes = (input: {
+  readonly designSource: string
+  readonly nodes: readonly string[]
+  readonly reason: string
+}): Unread => ({
+  facts: [...UNEXPANDED_FACTS],
+  how: 'unspoken',
+  designSource: input.designSource,
+  call: METADATA_CALL,
+  nodes: [...input.nodes],
+  reason: input.reason,
+})
+
 const DefsSchema = z.record(z.string(), z.string())
 
 const XML_ANSWER = '<'

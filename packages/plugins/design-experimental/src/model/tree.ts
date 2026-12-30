@@ -14,6 +14,7 @@ const UnreadFactSchema = z.enum([
   'constraints',
   'tokens',
   'ink',
+  'children',
 ])
 
 export type UnreadFact = z.infer<typeof UnreadFactSchema>

@@ -29,11 +29,13 @@ import {
   spelling,
   statesANodesDocument,
   statesATable,
+  THE_PARTS_ARE_A_CALL_AWAY,
+  unexpandedNodes,
   type Coded,
 } from './mcp-code.js'
 import type {McpStyles} from './mcp-context.js'
 import {namesTheOpenDocument, pickShape, readMcpDesign} from './mcp-fom.js'
-import {readMcpShapes, type McpShape} from './mcp-metadata.js'
+import {readMcpShapes, unexpandedUnder, type McpShape} from './mcp-metadata.js'
 
 const FIGMA_AGENT_DESIGN_SOURCE = DOCUMENT_SOURCES.agent
 
@@ -115,6 +117,8 @@ const unhanded = (input: {
   reason: input.reason,
   instead: theAgentCanCall({calls: [input.call], ref: input.ref}),
 })
+
+const UNEXPANDED_PARTS = `${THE_PARTS_ARE_A_CALL_AWAY}; the answers the caller handed in state no parts for the nodes named here, so ${METADATA_CALL} is the call to make with each of their own ids, and those answers go back in ${PASTED_FIELD} beside the ones already here, where this design source grafts each one under the node it states`
 
 const STATES_A_TREE = '<'
 
@@ -205,6 +209,7 @@ const readPayloadDesign = (handed: Handed): Effect.Effect<Tree<FomNode>, DesignE
       )
     const design = readMcpDesign(shape, handed.coded?.styles ?? NO_STYLES, named, FIGMA_AGENT_DESIGN_SOURCE)
     const rungs = countRungs(design.tree.root)
+    const unexpanded = unexpandedUnder(shape)
     yield* Log.info('a design was read from the Figma MCP answers the caller handed in', {
       file: ref.file,
       node: shape.id,
@@ -216,12 +221,20 @@ const readPayloadDesign = (handed: Handed): Effect.Effect<Tree<FomNode>, DesignE
       bare: rungs.bare,
       nodes: design.absence.nodes,
       withoutStyles: design.absence.withoutStyles,
+      metadataAnswers: sorted.metadata.length,
+      unexpanded: unexpanded.length,
     })
     const sourced = keepUnreached(
       design.tree,
       namesTheOpenDocument(ref.node) || shape.id === ref.node ? [] : [sayAnotherNode(ref.node, shape.id)],
     )
-    return keepServed(keepUnread(sourced, whatItDoesNotCarry(handed)), freshlyRead(FIGMA_AGENT_DESIGN_SOURCE))
+    const unread = [
+      ...whatItDoesNotCarry(handed),
+      ...(unexpanded.length === NOTHING_HANDED_IN
+        ? []
+        : [unexpandedNodes({designSource: FIGMA_AGENT_DESIGN_SOURCE, nodes: unexpanded, reason: UNEXPANDED_PARTS})]),
+    ]
+    return keepServed(keepUnread(sourced, unread), freshlyRead(FIGMA_AGENT_DESIGN_SOURCE))
   })
 
 export const figmaMcpPayloadSource = (handedIn: HandedIn): DesignSource => ({
