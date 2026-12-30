@@ -43,7 +43,7 @@ function Plan({tint, plan, blurb, price, features}: (typeof PLANS)[number]) {
       <div className="flex w-full flex-col items-start gap-6 xl:flex-row xl:gap-10">
         <div className="flex w-full flex-col items-start gap-6 xl:flex-1 xl:justify-between xl:gap-12 xl:self-stretch">
           <div className="flex w-full flex-col items-start gap-3">
-            <Badge className="px-3 py-1 text-sm font-normal">{plan}</Badge>
+            <Badge className="rounded-xl border-0 px-3 py-1 text-sm font-normal">{plan}</Badge>
             <p className="w-full text-sm whitespace-pre-line text-muted-foreground">{blurb}</p>
           </div>
           <div className="flex w-full flex-col items-start gap-4">
