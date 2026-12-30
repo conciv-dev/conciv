@@ -78,7 +78,7 @@ export function Playground(props: {page: string; script: string}) {
               page={page}
               script={script}
               app={<App page={INITIAL_PAGE} onCount={ignoreCount} />}
-              panel={<p className={PANEL_WAIT}>{PANEL_START}</p>}
+              panel={state.failure === undefined && <p className={PANEL_WAIT}>{PANEL_START}</p>}
             />
           </div>
           <ClientOnly>
