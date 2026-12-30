@@ -77,6 +77,7 @@ type MountShellOptions = {
   readonly drafts?: DraftStore | 'browser'
   readonly loginCode?: string
   readonly host?: 'document' | 'element'
+  readonly hostScale?: number
 }
 
 function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' | 'timings'> {
@@ -123,6 +124,10 @@ function shellContainer(options: MountShellOptions): HTMLElement {
   container.style.inset = '0'
   container.style.pointerEvents = 'none'
   container.style.zIndex = String(WIDGET_LAYER)
+  if (options.hostScale !== undefined) {
+    container.style.transformOrigin = 'top left'
+    container.style.transform = `scale(${options.hostScale})`
+  }
   document.body.append(container)
   return container
 }
