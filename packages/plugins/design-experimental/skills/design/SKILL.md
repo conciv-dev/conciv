@@ -156,6 +156,15 @@ without a second `external_design_get` between them. What that costs and what it
   `external_design_get({repair: true})` pairs the region again whatever the stored pairing says; call it
   after an edit that moved where things sit rather than what they are, then check the revision it wrote.
 
+**Never delete rows from the store to force a fresh pairing.** `repair: true` is the one way to make a
+pairing again, and `reread: true` is the one way to drop the design the store held. One store file under
+`plugin-storage` serves every checkout on the machine, so a wipe by hand scoped to your own project still
+removes rows every other lane is reading, and the sqlite3 CLI enforces none of the references the schema
+states: it will drop a run that findings, assets and readings still name and leave them naming nothing.
+That is how the 266 orphaned rows at revisions 180-194 and 205-213 were made
+(`docs/design-a-run-row-is-not-removed-after-commit-2026-12-30.md`). The connection the plugin opens does
+enforce them and refuses the same delete.
+
 `region` is required on `external_design_check` — it never defaults to the node the design names, the
 way `external_design_get` does. `page` defaults to the calling tab as the others do, so pass it only
 when you mean a page other than the one you are in:
