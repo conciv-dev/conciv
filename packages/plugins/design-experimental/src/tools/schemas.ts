@@ -7,7 +7,7 @@ import {StandsSchema} from '../model/check.js'
 import {ComponentRankSchema} from '../model/component.js'
 import {CoverSchema, EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
-import {DesignRefSchema, RefSchema, type DesignRef} from '../model/ref.js'
+import {DesignRefSchema, RefSchema, type DesignRef, type Ref} from '../model/ref.js'
 import {
   cutByTransport,
   PAGE_REPLY_LIMIT,
@@ -262,22 +262,37 @@ export const readWidths = (
   unserved: unserved.filter((one) => !cutByTransport(one)),
 })
 
+const THE_PIXEL_PASS = 'pixels'
+
+export const pixelPassPending = (region: Region): Ref => ({model: 'fom', key: `${THE_PIXEL_PASS}:${region.key}`})
+
+const namesThePixelPass = (ref: {readonly key: string}): boolean => ref.key.startsWith(`${THE_PIXEL_PASS}:`)
+
 const nothingPendingWhenNothingIsOutstanding = (answer: {
   measured: readonly number[]
   unserved: readonly unknown[]
   transportCut: readonly unknown[]
   unanswered?: readonly unknown[]
   unreached: readonly unknown[]
-  pending: readonly unknown[]
+  pending: readonly {readonly key: string}[]
 }) =>
-  answer.pending.length === NOTHING ||
+  answer.pending.every(namesThePixelPass) ||
   answer.measured.length === NOTHING ||
   answer.unserved.length > NOTHING ||
   answer.transportCut.length > NOTHING ||
   (answer.unanswered !== undefined && (answer.unanswered.length > NOTHING || answer.unreached.length > NOTHING))
 
 const NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING =
-  'an answer with readings and no outstanding widths or pairings lists nothing pending'
+  'an answer with readings and no outstanding widths or pairings lists nothing pending but the pixel pass, which is work of its own and outstanding whatever the widths did'
+
+const theUncomparedPixelPassIsPending = (answer: {
+  region: Region
+  pixels: {compared: unknown}
+  pending: readonly {readonly key: string}[]
+}) => answer.pixels.compared !== null || answer.pending.some((ref) => ref.key === pixelPassPending(answer.region).key)
+
+const A_PASS_THAT_COMPARED_NOTHING_IS_PENDING =
+  'a check whose pixel pass compared nothing names that pass in pending, because pairs and unexplained are then empty for want of the measurement and a reader of two zeroes would take them for a region nothing differed in'
 
 export const GET_TOOL = 'design_get'
 
@@ -1006,6 +1021,7 @@ export const CheckOutputSchema = z
     served: z.array(ServedFrameSchema).readonly(),
   })
   .refine(nothingPendingWhenNothingIsOutstanding, NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING)
+  .refine(theUncomparedPixelPassIsPending, A_PASS_THAT_COMPARED_NOTHING_IS_PENDING)
   .refine(checkHintsNameNoCallOfTheirOwn, A_HINT_NAMES_WHAT_TO_DO_NEXT)
 
 export type CheckOutput = z.infer<typeof CheckOutputSchema>

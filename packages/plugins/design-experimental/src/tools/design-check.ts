@@ -42,6 +42,7 @@ import {
   CheckOutputSchema,
   ENTRIES_OF_A_PAGE,
   MOST_ENTRIES,
+  pixelPassPending,
   readWidths,
   type Addressed,
   type CheckOutput,
@@ -89,7 +90,7 @@ The readings entries are ordered as a queue of what to edit next and not in the 
 
 The order is the whole of what this answer says about one cause explaining another: no entry claims that fixing it resolves a second, because nothing the check reads establishes that. unexplained is ordered the same way, by the differing pixels of each region and then by the pixels it weighed there.
 
-measured lists the sampled widths returned to this call. sampling explains when get and check select the same widths. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve, including measured widths no frame governs. The check compares only readings in the selected frame’s band. Read unread separately for facts missing from the design source.
+measured lists the sampled widths returned to this call. sampling explains when get and check select the same widths. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve, including measured widths no frame governs. The check compares only readings in the selected frame’s band. Read unread separately for facts missing from the design source. pending names what this answer still owes, the pixel pass among it: where pixels.compared is null the pass compared nothing, so pixels.pairs and unexplained are empty for want of the measurement rather than because nothing differed, and pending carries pixels: before the region key to say so.
 
 Call design_get first; a region outside a pairing it made comes back unpaired, because this call makes no first pairing of a route and a design the store holds none for.
 
@@ -289,6 +290,8 @@ const NO_STAMPS: readonly PageStamp[] = []
 const NO_EDGES: readonly Edge[] = []
 
 const NO_READINGS: readonly ReadingAt[] = []
+
+const NO_PIXELS_OWED: readonly Ref[] = []
 
 const regionTarget = (mapping: Mapping, region: Region): Ref | null =>
   mapping.edges.find((edge) => edge.kind === 'fom-dom' && edge.left.key === region.key)?.right ?? null
@@ -534,6 +537,9 @@ const pixelsOfTheRegion = (input: {
       ),
   })
 
+const whatThePixelPassStillOwes = (input: {readonly pixels: Looked; readonly region: Region}): readonly Ref[] =>
+  input.pixels.compared === null ? [pixelPassPending(input.region)] : NO_PIXELS_OWED
+
 const readAtThePicturedWidth = (input: {readonly width: number; readonly at: number | null}): boolean =>
   input.at !== null && input.width === input.at
 
@@ -727,7 +733,7 @@ export const designCheckTool = (input: {
         tentative: [...coverage.tentative],
         lost: [...coverage.lost],
         ...read.widths,
-        pending: [...measured.pending],
+        pending: [...measured.pending, ...whatThePixelPassStillOwes({pixels, region: args.region})],
         unreached: [...read.unreached],
         unread: [...read.unread],
         served: servedToFrame({frame: read.design, served: read.served ?? undefined}),

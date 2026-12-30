@@ -56,7 +56,7 @@ describe('the page measurement reply', () => {
 })
 
 describe('the tool schemas', () => {
-  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that lists pending work although it measured a width and left none unserved, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, refuses an answer whose hint names the call that carried it, names the design every row of a pooled list belongs to, and reports an element several designs claim without picking one of them', () => {
+  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that lists a design node pending although it measured a width and left none unserved, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, refuses an answer whose hint names the call that carried it, names the design every row of a pooled list belongs to, and reports an element several designs claim without picking one of them', () => {
     expect(RegionSchema.safeParse({model: 'fom', key: '100-1110'}).success).toBe(true)
     expect(RegionSchema.safeParse({model: 'com', key: 'abc'}).success).toBe(false)
     expect(CheckInputSchema.safeParse({page: null}).success).toBe(false)
@@ -85,7 +85,10 @@ describe('the tool schemas', () => {
       honoured: [],
       unpaired: [],
       ...readWidths([], []),
-      pending: [{model: 'fom', key: '100-1114'}],
+      pending: [
+        {model: 'fom', key: '100-1114'},
+        {model: 'fom', key: 'pixels:100-1110'},
+      ],
       unreached: [],
       unread: [],
       served: [{...freshlyRead('the Figma REST API'), frame: CHECKED_FRAME}],
@@ -212,7 +215,7 @@ describe('the tool schemas', () => {
     ).toBe(false)
     expect(
       CheckOutputSchema.safeParse({...output, measured: [1440]}).success,
-      'an answer that measured a width and served every width it asked for still lists pending work, which is refused',
+      'an answer that measured a width and served every width it asked for still lists a design node pending, which is refused, because a node outstanding does follow from the widths where the pixel pass does not',
     ).toBe(false)
     expect(CheckOutputSchema.safeParse({...output, intervals: undefined}).success).toBe(false)
     expect(
@@ -362,7 +365,7 @@ describe('the tool schemas', () => {
     const nodes = [frame.design.node, '0:2'].map((key) => ({model: 'fom', key}))
     const late = GetOutputSchema.parse({...timedOut, pending: nodes})
     expect(narrowedReadToAPage({answer: late, limit: 1}).pending).toEqual(nodes)
-    const checked = CheckOutputSchema.parse({...output, ...sample, pending: []})
+    const checked = CheckOutputSchema.parse({...output, ...sample})
     expect(narrowedToAPage({answer: checked, limit: 1})).toMatchObject(sample)
     expect(CheckOutputSchema.safeParse({...checked, transportCut: [refused]}).success).toBe(false)
     expect(CheckOutputSchema.safeParse({...checked, sampling: undefined}).success).toBe(false)
@@ -574,6 +577,8 @@ describe('what an answer that measured every width it asked for does and does no
     call: 'get_design_context',
   }
 
+  const THE_PIXEL_PASS = {model: 'fom', key: 'pixels:2547:18348'}
+
   const measuredOverAThinDesignSource = {
     region: {model: 'fom', key: '2547:18348'},
     verdict: 'done',
@@ -606,7 +611,7 @@ describe('what an answer that measured every width it asked for does and does no
     honoured: [],
     unpaired: [],
     ...readWidths([{width: 1440}], []),
-    pending: [],
+    pending: [THE_PIXEL_PASS],
     unreached: [],
     unread: [THIN_DESIGN_SOURCE],
     served: [{...freshlyRead(THIN_DESIGN_SOURCE.designSource), frame: THIN_FRAME}],
@@ -630,14 +635,124 @@ describe('what an answer that measured every width it asked for does and does no
       'an answer may measure every width it asked for and still name text, fills and autoLayout as unread',
     ).toBe(true)
     expect(
-      CheckOutputSchema.safeParse({...measuredOverAThinDesignSource, pending: [{model: 'fom', key: '2547:18349'}]})
-        .success,
-      'what measured beside an empty unserved does claim is that nothing is pending, and an answer that lists pending work over them is refused',
+      CheckOutputSchema.safeParse({
+        ...measuredOverAThinDesignSource,
+        pending: [THE_PIXEL_PASS, {model: 'fom', key: '2547:18349'}],
+      }).success,
+      'what measured beside an empty unserved does claim is that no design node is pending, and an answer that lists one over them is refused',
     ).toBe(false)
     expect(
       CheckOutputSchema.safeParse({...measuredOverAThinDesignSource, unread: []}).success,
       'the same answer over a design source that carried everything is the same shape with nothing unread, so a reader tells them apart by unread and never by what was measured',
     ).toBe(true)
+  })
+})
+
+describe('a check whose pixel pass has not landed', () => {
+  const REGION = {model: 'fom', key: '2671:615'}
+
+  const THE_PIXEL_PASS = {model: 'fom', key: 'pixels:2671:615'}
+
+  const NEVER_COMPARED = {
+    page: null,
+    design: null,
+    compared: null,
+    differences: [],
+    unattributed: [],
+    pairs: [],
+    sides: [],
+    unweighed: [],
+    unread: [
+      {
+        level: 'shot',
+        at: REGION,
+        reason: 'the Figma REST API: it did not export the node inside the budget this call gave it',
+      },
+    ],
+  }
+
+  const CROP = {x: 0, y: 0, w: 1024, h: 204}
+
+  const COMPARED = {
+    ...NEVER_COMPARED,
+    page: 'a page picture of the region',
+    design: 'a design export of the region',
+    compared: {
+      region: {x: 0, y: 0, w: 1024, h: 940},
+      outside: {page: 0, design: 0},
+      scale: 1,
+      differing: 85114,
+      text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
+    },
+    unread: [],
+    pairs: [
+      {
+        level: 'shot',
+        target: {model: 'dom', key: '1'},
+        design: {model: 'fom', key: '2609:1046'},
+        box: CROP,
+        cut: {
+          sides: 'both',
+          inPage: CROP,
+          inDesign: CROP,
+          grew: {grew: 'nothing', reason: 'the design states nothing at this node that paints outside its own box'},
+        },
+        pixels: 208680,
+        differing: 85114,
+        excluded: 0,
+        registered: {put: 'measured', dx: 5, dy: 1, atZero: 12, atOffset: 44},
+        pictures: {pictured: 'crops', page: 'a', design: 'b', difference: 'c', alike: false},
+      },
+    ],
+  }
+
+  const answered = (pixels: {readonly compared: unknown}, pending: readonly unknown[]) => ({
+    region: REGION,
+    verdict: 'done',
+    pairing: {read: 'stored', revision: '911', age: 8089},
+    quality: null,
+    behind: null,
+    unsent: [],
+    departures: [],
+    tentative: [],
+    lost: [],
+    addressed: [],
+    readings: [],
+    unexplained: [],
+    unexpressible: [],
+    intervals: [],
+    places: [],
+    honoured: [],
+    unpaired: [],
+    ...readWidths([{width: 1440}], []),
+    pending,
+    unreached: [],
+    unread: [],
+    served: [{...freshlyRead('the Figma REST API'), frame: {file: 'OeGlUQ32uOTCQS1uxqMzTL', node: '2671:615'}}],
+    pictures:
+      pixels.compared === null
+        ? {held: 'unread', reason: 'this answer kept no picture, so it names no folder'}
+        : {held: 'folder', folder: 'images', suffix: '.png'},
+    pixels,
+  })
+
+  it('is refused while it reports no pair and no unexplained region as though it had looked, names that pass in pending instead, and drops the entry on the later call that did compare', () => {
+    expect(
+      CheckOutputSchema.safeParse(answered(NEVER_COMPARED, [])).success,
+      'a verdict of done over a pass that compared nothing, with two empty counts and nothing outstanding, is the answer that says no region differed when none was weighed',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse(answered(NEVER_COMPARED, [THE_PIXEL_PASS])).success,
+      'the same answer stands once it names the pass in pending, over the measured width and the empty unserved that used to forbid every entry there',
+    ).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse(answered(COMPARED, [])).success,
+      'the later identical call compared the region, so the pair it cut stands with nothing pending and the two answers are no longer read as one',
+    ).toBe(true)
+    expect(
+      narrowedToAPage({answer: CheckOutputSchema.parse(answered(NEVER_COMPARED, [THE_PIXEL_PASS])), limit: 1}).pending,
+      'the page narrowing cuts the lists a limit reaches and never the outstanding work, so the entry survives the cap the tool answers under',
+    ).toEqual([THE_PIXEL_PASS])
   })
 })
 
