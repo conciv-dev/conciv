@@ -1,11 +1,11 @@
-import {createSignal, For, Show, type JSX} from 'solid-js'
+import {createSignal, For, type JSX, Show} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
+import {CornerRemoveButton} from './corner-remove-button.js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 import {ComposerProvider} from '../primitives/composer/composer-context.js'
+import {AttachmentByMime, type AttachmentCardProps} from './attachment-dispatch.js'
 import type {CompleteAttachment} from '../primitives/attachment/attachment-adapter.js'
 import {AttachmentProvider, useAttachment} from '../primitives/attachment/attachment.js'
-import {AttachmentByMime, type AttachmentCardProps} from './attachment-dispatch.js'
-import {CornerRemoveButton} from './corner-remove-button.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/AttachmentByMime'}
 export default meta

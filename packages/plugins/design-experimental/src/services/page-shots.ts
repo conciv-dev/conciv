@@ -1,9 +1,9 @@
-import {Context, type Effect} from 'effect'
-import type {DesignError} from '../errors/errors.js'
 import type {Shot} from '../model/shot.js'
+import {Context, type Effect} from 'effect'
 import type {Deadline} from '../model/tree.js'
-import type {PageRef} from '../tools/schemas.js'
 import type {CallerSession} from './session.js'
+import type {PageRef} from '../tools/schemas.js'
+import type {DesignError} from '../errors/errors.js'
 
 export type PageShot = Shot & {readonly devicePixelRatio: number | null}
 

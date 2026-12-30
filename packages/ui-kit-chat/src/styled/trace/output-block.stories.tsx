@@ -1,8 +1,8 @@
 import {type JSX} from 'solid-js'
+import {TraceOutputBlock} from './output-block.js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
 import {CodeBlock, CodeBlockContent} from '../../tools/styled/code-block.js'
-import {TraceOutputBlock} from './output-block.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/trace/OutputBlock'}
 export default meta

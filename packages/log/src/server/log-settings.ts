@@ -1,21 +1,21 @@
+import {z} from 'zod'
 import {isEqual} from 'es-toolkit'
+import {jsonText} from './shared.js'
+import {EventLevel} from '@conciv/protocol'
+import type {EvlogWrite} from '../effect-log.js'
+import {LOG_REDACTION} from '../start-logger.js'
+import type {EffectiveLogs} from '@conciv/types/config-types'
 import {Context, Effect, Layer, Stream, SubscriptionRef} from 'effect'
+import {type BaseEvlogOptions, redactEvent, resolveRedactConfig, runEnrichAndDrain} from 'evlog/toolkit'
 import {
   createLogger,
   definePlugin,
-  isLevelEnabled,
   type DrainContext,
+  isLevelEnabled,
   type LogLevel,
   type RequestLogger,
   type WideEvent,
 } from 'evlog'
-import {redactEvent, resolveRedactConfig, runEnrichAndDrain, type BaseEvlogOptions} from 'evlog/toolkit'
-import {z} from 'zod'
-import {EventLevel} from '@conciv/protocol'
-import type {EffectiveLogs} from '@conciv/types/config-types'
-import type {EvlogWrite} from '../effect-log.js'
-import {LOG_REDACTION} from '../start-logger.js'
-import {jsonText} from './shared.js'
 
 export type LogDrain = (context: DrainContext) => void
 

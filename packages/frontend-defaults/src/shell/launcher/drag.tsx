@@ -1,20 +1,20 @@
-import {Show, untrack, type Accessor, type JSX} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
-import {Tooltip, cn} from '@conciv/ui-kit-system'
 import type {PartBox} from './boxes.js'
-import {
-  EDGE_TAB_BUTTON,
-  EDGE_TAB_RING,
-  EdgeTabFace,
-  edgeTabName,
-  edgeTabSlides,
-  type EdgeLabelGrowth,
-  type EdgeTabState,
-} from './edge-tab.js'
-import {besideLauncher, isSideEdge, quadrantCorner, type TriggerCorner, type TriggerEdge} from './geometry.js'
 import type {Box, Size} from './layout.js'
 import {bandFilter} from '../panel/band.js'
 import {usePlacement} from '../placement.js'
+import {cn, Tooltip} from '@conciv/ui-kit-system'
+import {type Accessor, type JSX, Show, untrack} from 'solid-js'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {besideLauncher, isSideEdge, quadrantCorner, type TriggerCorner, type TriggerEdge} from './geometry.js'
+import {
+  EDGE_TAB_BUTTON,
+  EDGE_TAB_RING,
+  type EdgeLabelGrowth,
+  EdgeTabFace,
+  edgeTabName,
+  edgeTabSlides,
+  type EdgeTabState,
+} from './edge-tab.js'
 
 function holds(active: Element): boolean {
   return active.closest('[data-holds]') !== null

@@ -1,9 +1,9 @@
 import {Effect} from 'effect'
-import {createRequestLogger, type LogLevel, type WideEvent} from 'evlog'
-import {describe, expect, it} from 'vitest'
-import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import {Log} from '../../src/index.js'
+import {describe, expect, it} from 'vitest'
+import {createRequestLogger, type LogLevel, type WideEvent} from 'evlog'
 import {engineLogLayer, LogSettings, unit} from '../../src/server/index.js'
+import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 
 describe('a unit is a row only when it has something to say at the engine level', () => {
   const lines = {

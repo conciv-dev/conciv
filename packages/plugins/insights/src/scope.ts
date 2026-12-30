@@ -1,5 +1,5 @@
-import type {LogsQueryInput} from '@conciv/protocol'
 import type {Range} from './rpc.js'
+import type {LogsQueryInput} from '@conciv/protocol'
 
 type BucketSize = {
   readonly step: number

@@ -1,6 +1,6 @@
-import {createContext, useContext, type Accessor} from 'solid-js'
-import type {ChatSessionMeta} from '@conciv/types/chat-types'
 import {chatKitErrors} from '@conciv/errors'
+import type {ChatSessionMeta} from '@conciv/types/chat-types'
+import {type Accessor, createContext, useContext} from 'solid-js'
 
 export type ThreadListActions = {
   sessions: Accessor<ChatSessionMeta[]>

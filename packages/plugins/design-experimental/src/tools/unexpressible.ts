@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import {HINT_KINDS} from '../hints/hint.js'
 import {RefSchema} from '../model/ref.js'
+import {HINT_KINDS} from '../hints/hint.js'
 
 export const UnexpressibleSchema = z.strictObject({
   kind: z.enum(HINT_KINDS),

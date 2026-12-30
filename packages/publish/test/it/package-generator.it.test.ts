@@ -1,9 +1,9 @@
-import * as NodeServices from '@effect/platform-node/NodeServices'
-import {describe, expect, it} from '@effect/vitest'
-import {Effect, FileSystem, Path} from 'effect'
-import {ChildProcess, ChildProcessSpawner} from 'effect/process'
 import nodePlop from 'node-plop'
+import {Effect, FileSystem, Path} from 'effect'
+import {describe, expect, it} from '@effect/vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import {ChildProcess, ChildProcessSpawner} from 'effect/process'
+import * as NodeServices from '@effect/platform-node/NodeServices'
 
 describe('turbo gen package', () => {
   const REPO = new URL('../../../../', import.meta.url).pathname

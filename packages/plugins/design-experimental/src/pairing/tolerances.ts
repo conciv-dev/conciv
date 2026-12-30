@@ -1,5 +1,5 @@
-import type {Dialect} from '../model/dialect.js'
 import type {Read} from '../model/stated.js'
+import type {Dialect} from '../model/dialect.js'
 import type {Tolerances} from '../model/nodes.js'
 
 export const MEASURED_TOLERANCES: Tolerances = {
@@ -16,6 +16,10 @@ export const MEASURED_TOLERANCES: Tolerances = {
   wrapper: {openCost: 1, extendCost: 0.5},
   reportWhenExpectedByChanceBelow: 1,
 }
+
+const PAIR_ENDS = 2
+
+export const beyondChance = (cost: number): number => PAIR_ENDS * Math.log(cost)
 
 const AUTHORED_FLOOR = {lengthPx: 0.5}
 

@@ -1,9 +1,9 @@
-import {Context, Effect, Result} from 'effect'
-import type {DesignError} from '../errors/errors.js'
-import type {FomNode} from '../model/nodes.js'
 import type {Shot} from '../model/shot.js'
-import {THE_DESIGN_SOURCE, NOTHING_UNREACHED, type Deadline, type Tree, type Unreached} from '../model/tree.js'
+import {Context, Effect, Result} from 'effect'
+import type {FomNode} from '../model/nodes.js'
+import type {DesignError} from '../errors/errors.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
+import {type Deadline, NOTHING_UNREACHED, THE_DESIGN_SOURCE, type Tree, type Unreached} from '../model/tree.js'
 
 export type Exported = {readonly shot: Shot} | {readonly unreached: Unreached}
 

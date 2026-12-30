@@ -1,7 +1,7 @@
-import {linkOptions} from '@tanstack/solid-router'
-import {opensElsewhere} from '../lib/modified-click.js'
 import {openPipTarget} from './pip.js'
+import {linkOptions} from '@tanstack/solid-router'
 import {useWidgetAddress} from '../lib/navigate.js'
+import {opensElsewhere} from '../lib/modified-click.js'
 
 function followedInPlace(event: MouseEvent): boolean {
   return !opensElsewhere(event) && !event.defaultPrevented

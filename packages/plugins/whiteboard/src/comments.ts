@@ -1,8 +1,8 @@
 import {onCleanup} from 'solid-js'
-import {createSimpleContext} from '@conciv/frontend-plugin-api'
-import {createCommentsModel} from './comments-model.js'
-import {useCommentCompose} from './comment-compose.js'
 import {useWhiteboardRoom} from './room.js'
+import {useCommentCompose} from './comment-compose.js'
+import {createCommentsModel} from './comments-model.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 export const {use: useComments, provider: CommentsProvider} = createSimpleContext({
   name: 'Comments',

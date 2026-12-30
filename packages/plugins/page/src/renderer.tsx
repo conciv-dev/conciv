@@ -1,38 +1,40 @@
-import {Effect, Fiber, Layer, Scope} from 'effect'
 import {z} from 'zod'
-import {onCleanup} from 'solid-js'
+import {from, onCleanup} from 'solid-js'
+import {dehydrate} from './dehydrate.js'
+import {createReactGrab} from './grab.js'
+import {GrabNoteCard} from './grab-card.js'
+import pluginCss from './.generated/css.js'
+import {makeHighlight} from './highlight.js'
+import {makeSimulator} from './simulator.js'
 import {useQueryClient} from '@conciv/client'
+import {SessionCaptures} from './captures.js'
+import {redactedUrl} from './redacted-url.js'
+import {answerCommands} from './attachment.js'
+import {capturePlugins} from './screenshot.js'
+import {addRef, type Refs} from './snapshot.js'
+import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
+import {makeGrabNotePicker} from './grab-note.js'
+import {Effect, Fiber, Layer, Scope} from 'effect'
+import {makePageOperations} from './operations.js'
+import {symbolicateInSession} from './open-source.js'
+import {PageFailedTool, PageToolCard} from './cards.js'
+import {addReactDevtools} from './react-devtools/index.js'
+import {GrabPicker} from '@conciv/frontend-plugin-api/grab'
+import {Definition, Operations} from '@conciv/protocol/page'
+import {NoteCard, OpaqueNoteCard} from '@internal/frontend-app-api'
+import {GRAB_NOTE_ORIGIN, PAGE_TOOL_PREFIX} from './page-helpers.js'
+import {BrowserTabUrl, Page, PageOperation, ReactTree, SolidTree} from '@conciv/frontend-plugin-api/page'
+import {makePageIntrospector, type PageFramework, type PageIntrospector, type SolidPage} from './framework.js'
+import {describe, followRootFibers, installReactBridge, locate, makeTracker, reactBridge, watchFibers} from './react.js'
 import {
-  createScopedRuntime,
+  type BaseContext,
   createKeyed,
+  createScopedRuntime,
   Plugin,
   Slot,
   Style,
   ToolRegistry,
-  type BaseContext,
 } from '@conciv/frontend-plugin-api'
-import {NoteCard, OpaqueNoteCard} from '@internal/frontend-app-api'
-import {BrowserTabUrl, Page, PageOperation, ReactTree} from '@conciv/frontend-plugin-api/page'
-import {GrabPicker} from '@conciv/frontend-plugin-api/grab'
-import {answerCommands} from './attachment.js'
-import {makeHighlight} from './highlight.js'
-import {symbolicateInSession} from './open-source.js'
-import {makePageOperations} from './operations.js'
-import {GrabNoteCard} from './grab-card.js'
-import {PageFailedTool, PageToolCard} from './cards.js'
-import {SessionCaptures} from './captures.js'
-import {Definition, Operations} from '@conciv/protocol/page'
-import {PAGE_TOOL_PREFIX, GRAB_NOTE_ORIGIN} from './page-helpers.js'
-import {makeSimulator} from './simulator.js'
-import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
-import {addRef, type Refs} from './snapshot.js'
-import {dehydrate} from './dehydrate.js'
-import {describe, followRootFibers, installReactBridge, locate, makeTracker, reactBridge, watchFibers} from './react.js'
-import {createReactGrab} from './grab.js'
-import {makeGrabNotePicker} from './grab-note.js'
-import {capturePlugins} from './screenshot.js'
-import {redactedUrl} from './redacted-url.js'
-import pluginCss from './.generated/css.js'
 
 const PageOptionsSchema = z
   .object({taskTimeoutMs: z.number().int().positive().optional(), root: z.string().min(1).optional()})
@@ -70,6 +72,28 @@ export default Plugin.define({
     )
     const tracker = makeTracker(ctx.log)
     onCleanup(tracker.dispose)
+    const resolveFramework = makePageIntrospector(ctx.log)
+    const published: {set: ((resolved: PageFramework | null) => void) | null} = {set: null}
+    const setup = {live: true}
+    onCleanup(() => {
+      setup.live = false
+    })
+    const pageIntrospector: PageIntrospector = async () => {
+      const resolved = await resolveFramework()
+      if (!setup.live) {
+        if (resolved?.kind === 'solid') resolved.dispose()
+        return null
+      }
+      if (resolved !== null) published.set?.(resolved)
+      return resolved
+    }
+    const framework = from<PageFramework | null>((set) => {
+      published.set = set
+      void pageIntrospector()
+      return () => {
+        published.set = null
+      }
+    })
     const operations = makePageOperations(
       [highlight.effect],
       simulator,
@@ -79,6 +103,18 @@ export default Plugin.define({
       root,
       () => ctx.servers.list().flatMap((id) => ctx.servers.get(id)?.url ?? []),
       () => ctx.app.inspectable(),
+      pageIntrospector,
+    )
+
+    createKeyed(
+      () => {
+        const read = framework()
+        return read?.kind === 'solid' ? read : undefined
+      },
+      (solid) => {
+        onCleanup(ctx.provide(SolidTree, makeSolidTree(solid)))
+        onCleanup(solid.dispose)
+      },
     )
 
     createKeyed(
@@ -176,7 +212,9 @@ export default Plugin.define({
       pick: () => grab.api.comment(),
       symbolicate: (input) => symbolicate(input.frames),
     })
-    ctx.provide(ReactTree, makeReactTree(ctx.log))
+    const reactTree = makeReactTree(ctx.log)
+    addReactDevtools(ctx, reactTree)
+    ctx.provide(ReactTree, reactTree)
     ctx.add(BrowserTabUrl, {redact: redactedUrl})
 
     return () => {
@@ -185,6 +223,15 @@ export default Plugin.define({
     }
   },
 })
+
+function makeSolidTree(page: SolidPage): SolidTree {
+  const refs: Refs = {map: new Map(), n: 0}
+  return {
+    major: () => page.major,
+    describe: (element) => page.introspector.describe(element),
+    locate: (element) => page.introspector.locate(element, (found) => addRef(found, refs)),
+  }
+}
 
 function makeReactTree(log: BaseContext['log']): ReactTree {
   const refs: Refs = {map: new Map(), n: 0}

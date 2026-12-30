@@ -1,7 +1,7 @@
 import {createUniqueId, type JSX} from 'solid-js'
 import ChevronLeft from 'lucide-solid/icons/chevron-left'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
-import {cn, buttonClass, Tooltip} from '@conciv/ui-kit-system'
+import {buttonClass, cn, Tooltip} from '@conciv/ui-kit-system'
 import {BranchPicker as BranchPickerPrimitive, useBranch} from '../primitives/branch-picker/branch-picker.js'
 
 const STEP = buttonClass({variant: 'ghost', size: 'icon-xs'})

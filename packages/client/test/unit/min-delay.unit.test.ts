@@ -1,6 +1,6 @@
+import {minDelay} from '../../src/min-delay.js'
 import {describe, expect, test, vi} from 'vitest'
 import {MIN_DELAY, type MinDelayTiming} from '@conciv/types/min-delay'
-import {minDelay} from '../../src/min-delay.js'
 
 describe('min delay timing', () => {
   const it = test.extend<{clock: typeof vi}>({

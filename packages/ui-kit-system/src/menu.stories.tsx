@@ -1,12 +1,12 @@
-import {For, createSignal} from 'solid-js'
+import {Menu} from './menu.js'
+import {createSignal, For} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import Check from 'lucide-solid/icons/check'
-import PanelBottom from 'lucide-solid/icons/panel-bottom'
 import PanelTop from 'lucide-solid/icons/panel-top'
-import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
+import PanelBottom from 'lucide-solid/icons/panel-bottom'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {Menu} from './menu.js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 
 const meta: Meta = {title: 'ui-kit-system/Menu'}
 export default meta

@@ -1,12 +1,12 @@
-import {cp} from 'node:fs/promises'
 import {join} from 'node:path'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import * as NodePath from '@effect/platform-node/NodePath'
-import {Clock, ConfigProvider, Effect, Latch, Layer, type Scope} from 'effect'
+import {cp} from 'node:fs/promises'
 import {TestClock} from 'effect/testing'
-import {effectiveLogs} from '@conciv/types/config-types'
 import {LogSettings} from '@internal/log/server'
+import {effectiveLogs} from '@conciv/types/config-types'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import * as NodePath from '@effect/platform-node/NodePath'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {Clock, ConfigProvider, Effect, Latch, Layer, type Scope} from 'effect'
 import {EffectFlock, FSUtil, Global, ManagedPolicy, Npm, Watcher} from '../../src/index.js'
 
 export const temporaryPlugins = Effect.promise(async () => {

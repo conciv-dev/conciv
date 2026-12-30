@@ -1,6 +1,6 @@
 // @vitest-environment node
-import {fileURLToPath} from 'node:url'
 import {build} from 'vite'
+import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
 import {experimental} from '../../src/vite.js'
 

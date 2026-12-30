@@ -1,5 +1,5 @@
-import {clamp} from 'es-toolkit'
 import {z} from 'zod'
+import {clamp} from 'es-toolkit'
 import type {Side, Spot} from './place.js'
 import type {Box, Size} from './layout.js'
 

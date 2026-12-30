@@ -1,5 +1,5 @@
-import * as Rpc from '@conciv/protocol/schema/rpc'
 import {z} from 'zod'
+import * as Rpc from '@conciv/protocol/schema/rpc'
 import {
   commentRow,
   commentRowInsert,

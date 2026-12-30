@@ -1,12 +1,12 @@
 import type {EvlogError} from 'evlog'
 import {engineErrors} from '@conciv/errors'
-import {Cause, Effect, Queue, Stream} from 'effect'
-import type {SessionId} from '@conciv/types/chat-types'
 import type {ChatPlane} from '../../index.js'
-import {sessionRunEvent, type ChatEvent} from '@conciv/types/chat-event-types'
+import {Cause, Effect, Queue, Stream} from 'effect'
 import type {SessionPrimitives} from './primitives.js'
-import {readMirroredCall, type OutsideCalls} from './outside-calls.js'
+import type {SessionId} from '@conciv/types/chat-types'
 import type {CoreRuntime, SessionScope} from './scope-types.js'
+import {type OutsideCalls, readMirroredCall} from './outside-calls.js'
+import {type ChatEvent, sessionRunEvent} from '@conciv/types/chat-event-types'
 
 export type CoreRuntimeDeps = {
   primitives: SessionPrimitives

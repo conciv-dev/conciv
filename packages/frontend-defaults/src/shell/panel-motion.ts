@@ -1,6 +1,6 @@
-import {createResource, onCleanup, type Accessor} from 'solid-js'
-import {createEventSignal} from '@solid-primitives/event-listener'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import {type Accessor, createResource, onCleanup} from 'solid-js'
+import {createEventSignal} from '@solid-primitives/event-listener'
 import {usePluginAttachment} from '../runtime/plugin/attachment.js'
 
 const TRANSITION_EVENTS = ['transitionrun', 'transitionend', 'transitioncancel']

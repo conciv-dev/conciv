@@ -1,7 +1,7 @@
-import {Context, type Effect, type Schema} from 'effect'
 import type {EvlogError} from 'evlog'
-import * as InstructionEntry from '@conciv/protocol/schema/instruction-entry'
+import {Context, type Effect, type Schema} from 'effect'
 import type * as Session from '@conciv/protocol/schema/session'
+import * as InstructionEntry from '@conciv/protocol/schema/instruction-entry'
 
 export const Key = InstructionEntry.Key
 export type Key = typeof Key.Type

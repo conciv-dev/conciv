@@ -1,20 +1,20 @@
-import {StreamReconnectLimitError, type SubscribeConnectionAdapter} from '@tanstack/ai-client'
-import {useChat, type UseChatReturn} from '@tanstack/ai-solid'
-import {createMemo, createSignal, onCleanup, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
+import {clientErrors} from '@conciv/errors'
+import {chatBusy} from '@conciv/types/chat-busy'
+import {useChat, type UseChatReturn} from '@tanstack/ai-solid'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createScheduled, throttle} from '@solid-primitives/scheduled'
+import {type Accessor, createMemo, createSignal, onCleanup} from 'solid-js'
+import {type ApprovalAsk, pendingAsks} from '@conciv/types/permission-rows'
+import type {ChatMessage, ToolCallPart} from '@conciv/types/chat-message-types'
+import {CHAT_HISTORY_PAGE_SIZE, type PermissionReply} from '@conciv/types/chat-types'
+import {StreamReconnectLimitError, type SubscribeConnectionAdapter} from '@tanstack/ai-client'
 import {
   isRunPhaseTerminal,
+  type OutsideCall,
   type RunClockSource,
   type RunLifecycle,
-  type OutsideCall,
 } from '@conciv/types/chat-event-types'
-import {pendingAsks, type ApprovalAsk} from '@conciv/types/permission-rows'
-import type {ChatMessage, ToolCallPart} from '@conciv/types/chat-message-types'
-import {chatBusy} from '@conciv/types/chat-busy'
-import {CHAT_HISTORY_PAGE_SIZE, type PermissionReply} from '@conciv/types/chat-types'
-import {clientErrors} from '@conciv/errors'
 
 export type Chat = UseChatReturn
 

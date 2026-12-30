@@ -1,6 +1,6 @@
 export * as LookMachine from './look-machine.js'
-import type {Design, DesignNode, Sides} from '../model/design.js'
 import {walkTree} from '../model/tree-machine.js'
+import type {Design, DesignNode, Sides} from '../model/design.js'
 import {laidLine, lineKind, type LineKind} from '../read/document-machine.js'
 
 export type Stop = {readonly color: string; readonly opacity: number}

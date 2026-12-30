@@ -1,10 +1,10 @@
-import {FONT_FAMILY} from '../hints/typeface.js'
-import type {ContainerContext, Declaration, Specificity} from '../model/declaration.js'
-import {mintCssomIdentity, type CssomNode, type StatedCascade} from '../model/nodes.js'
-import type {CssomReader} from '../services/measurer.js'
 import {createFaceProbe} from './faces.js'
-import {readKeyedElements, type KeyedElement} from './keys.js'
 import type {PageElement} from './walk.js'
+import {FONT_FAMILY} from '../hints/typeface.js'
+import type {CssomReader} from '../services/measurer.js'
+import {type KeyedElement, readKeyedElements} from './keys.js'
+import type {ContainerContext, Declaration, Specificity} from '../model/declaration.js'
+import {type CssomNode, mintCssomIdentity, type StatedCascade} from '../model/nodes.js'
 
 type View = Window & typeof globalThis
 

@@ -1,11 +1,11 @@
 import {z} from 'zod'
-import {Plugin, Server, Style, type ServerEntry} from '@conciv/frontend-plugin-api'
-import {connectPorts} from '@conciv/types/connect-ports'
-import {ConnectProvider, createConnect} from './connect.js'
-import {TryItConnectMachine} from './connect-machine.js'
-import {ConnectPane} from './connect-pane.js'
 import {probeCore} from './probe.js'
 import pluginCss from './.generated/css.js'
+import {ConnectPane} from './connect-pane.js'
+import {connectPorts} from '@conciv/types/connect-ports'
+import {TryItConnectMachine} from './connect-machine.js'
+import {ConnectProvider, createConnect} from './connect.js'
+import {Plugin, Server, type ServerEntry, Style} from '@conciv/frontend-plugin-api'
 
 const Milliseconds = z.number().int().positive()
 

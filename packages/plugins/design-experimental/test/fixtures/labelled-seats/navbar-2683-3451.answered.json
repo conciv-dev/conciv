@@ -1,0 +1,45 @@
+{
+  "note": "what the instrument answered, recorded so the score reproduces on a commit without a live page; the labels beside it were not read off this file",
+  "head": "dbb1d8f17ca30cc83ad2f6a2af81bf2a759d57bb",
+  "rightPage": {
+    "route": "/navbar",
+    "revision": "582",
+    "designSource": "the Figma REST API",
+    "verdict": "disputed",
+    "edges": {"total": 25, "matched": 20, "orphan": 3, "unevaluable": 0},
+    "quality": {"score": 0.9236017097829889, "nodes": 23, "seated": 20, "missed": 3},
+    "seats": [
+      {"design": "2683:3451", "line": 22, "key": "/S0QHjA/xZE4zQ"},
+      {"design": "2683:3308", "line": 23, "key": "/S0QHjA/xZE4zQ/-ZGVZA"},
+      {"design": "2821:4537", "line": 24, "key": "/S0QHjA/xZE4zQ/-ZGVZA/et_xlA"},
+      {"design": "2683:3313", "line": 27, "key": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g"},
+      {"design": "2683:3314", "line": 29, "key": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@About us"},
+      {"design": "2683:3316", "line": 29, "key": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@Services"},
+      {"design": "2683:3318", "line": 29, "key": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@Work"},
+      {"design": "2683:3320", "line": 29, "key": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@Team"},
+      {"design": "2683:3322", "line": 29, "key": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@Pricing"},
+      {"design": "2683:3324", "line": 29, "key": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@Awards"},
+      {"design": "2683:3326", "line": null},
+      {"design": "I2683:3326;2523:7256", "line": 39, "key": "/S0QHjA/xZE4zQ/-ZGVZA/aO9u6A/lcauKA"}
+    ]
+  },
+  "wrongPage": {
+    "route": "/about-us",
+    "designSource": "the Figma REST API",
+    "edges": {"total": 23, "matched": 1, "orphan": 22, "unevaluable": 0},
+    "seats": [
+      {"design": "2683:3451", "line": null},
+      {"design": "2683:3308", "line": null},
+      {"design": "2821:4537", "line": null},
+      {"design": "2683:3313", "line": null},
+      {"design": "2683:3314", "line": null},
+      {"design": "2683:3316", "line": null},
+      {"design": "2683:3318", "line": null},
+      {"design": "2683:3320", "line": null},
+      {"design": "2683:3322", "line": null},
+      {"design": "2683:3324", "line": null},
+      {"design": "2683:3326", "line": null},
+      {"design": "I2683:3326;2523:7256", "line": null}
+    ]
+  }
+}

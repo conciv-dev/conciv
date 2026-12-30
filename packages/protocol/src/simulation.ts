@@ -1,13 +1,13 @@
-import {asyncIteratorObject, oc} from '@orpc/contract'
-import {COMMON_ERROR_STATUS_MAP} from '@orpc/client'
 import {z} from 'zod'
 import {pick} from 'es-toolkit'
 import type {EvlogError} from 'evlog'
-import {simulationErrorEntries, simulationErrors} from '@conciv/errors'
-import type {ModelMessage} from '@conciv/types/chat-message-types'
-import {ReasoningEffortSchema} from '@conciv/types/chat-types'
 import {define as defineRpc} from './schema/rpc.js'
+import {COMMON_ERROR_STATUS_MAP} from '@orpc/client'
+import {asyncIteratorObject, oc} from '@orpc/contract'
 import {declareErrors, errorStatuses} from './errors.js'
+import {ReasoningEffortSchema} from '@conciv/types/chat-types'
+import type {ModelMessage} from '@conciv/types/chat-message-types'
+import {simulationErrorEntries, simulationErrors} from '@conciv/errors'
 
 export const PROTOCOL_VERSION = 1
 
@@ -130,13 +130,17 @@ export const MouseParamsSchema = z.discriminatedUnion('action', [
 ])
 export type MouseParams = z.infer<typeof MouseParamsSchema>
 
-export const TypeParamsSchema = z.object({text: z.string()})
+export const TypeParamsSchema = z.object({text: z.string(), target: z.number().optional()})
 export type TypeParams = z.infer<typeof TypeParamsSchema>
 
 export const MatchesParamsSchema = z.object({text: z.string()})
 export type MatchesParams = z.infer<typeof MatchesParamsSchema>
 
-export const PressParamsSchema = z.object({key: z.string(), modifiers: KeyModifiersSchema.optional()})
+export const PressParamsSchema = z.object({
+  key: z.string(),
+  modifiers: KeyModifiersSchema.optional(),
+  target: z.number().optional(),
+})
 export type PressParams = z.infer<typeof PressParamsSchema>
 
 export function pressParams(key: string, modifiers?: KeyModifiers): PressParams {

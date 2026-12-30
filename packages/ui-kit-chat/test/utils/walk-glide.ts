@@ -1,9 +1,9 @@
 import {expect} from 'vitest'
 import {
-  transitionGlide,
   type GlideEffect,
   type GlideEvent,
   type GlideState,
+  transitionGlide,
 } from '../../src/styled/row-glide-machine.js'
 
 type Step = {

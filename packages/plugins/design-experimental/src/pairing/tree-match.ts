@@ -1,15 +1,15 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import {digest} from '../identity/stamp-machine.js'
-import {edgeModels, type Ballot, type Edge} from '../model/edge.js'
-import type {AnyNode} from '../model/nodes.js'
-import type {Matcher} from '../model/pairing.js'
-import type {Model, Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
-import type {Refusal} from '../services/solver.js'
+import type {AnyNode} from '../model/nodes.js'
+import type {Model, Ref} from '../model/ref.js'
+import type {Matcher} from '../model/pairing.js'
+import {digest} from '../identity/stamp-machine.js'
+import {readContests, readVoted} from './solver.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {Differs, Refusal} from '../services/solver.js'
+import {type Ballot, type Edge, edgeModels} from '../model/edge.js'
 import {readChildren, readLabel, readPlacement} from './placement.js'
-import {NOTHING_INVERTS} from './settled.js'
-import {readVoted} from './solver.js'
+import {NOTHING_INVERTS, readDiffers, readLineage} from './settled.js'
 
 const MIN_HEIGHT = 2
 
@@ -209,13 +209,14 @@ const matchBottomUp = (input: {
   return chosen
 }
 
-const readEdge = (input: {readonly pair: Chosen; readonly kind: Edge['kind']}): Edge =>
+const readEdge = (input: {readonly pair: Chosen; readonly kind: Edge['kind']; readonly differs: Differs}): Edge =>
   readVoted({
     kind: input.kind,
     left: input.pair.one.ref,
     right: input.pair.other.ref,
     total: input.pair.score,
     ballots: input.pair.tried,
+    differs: input.differs,
   })
 
 export const treePairing: Matcher = (input) =>
@@ -226,12 +227,17 @@ export const treePairing: Matcher = (input) =>
     const {chosen: anchors, contested} = matchTopDown({left, right})
     const grown = matchBottomUp({left, right, already: anchors})
     const pairs = [...anchors, ...grown]
-    const edges = pairs.map((pair) => readEdge({pair, kind: input.kind}))
+    const differs = readDiffers(readLineage(input.right))
+    const edges = pairs.map((pair) => readEdge({pair, kind: input.kind, differs}))
     const held = new Set(pairs.map((pair) => pair.one.ref.key))
     const claimedAway = new Map(contested.map((one): [string, readonly Ballot[]] => [one.node.key, one.tried]))
     const refused = [...left.values()]
       .filter((one) => !held.has(one.ref.key))
-      .map((one): Refusal => ({node: one.ref, tried: claimedAway.get(one.ref.key) ?? [], unseparated: null}))
+      .map((one): Refusal => {
+        const tried = claimedAway.get(one.ref.key) ?? []
+        return {node: one.ref, tried, unseparated: null, why: tried.length > NOTHING ? 'unjoined' : 'unscored'}
+      })
+      .map(readContests(edges))
     const claimed = refused.filter((refusal) => refusal.tried.length > NOTHING)
     yield* Log.debug('design pairing matched two trees by shape and then by what settled below', {
       kind: input.kind,

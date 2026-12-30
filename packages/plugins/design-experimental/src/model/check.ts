@@ -1,7 +1,7 @@
 import {z} from 'zod'
-import type {Hint} from '../hints/hint.js'
-import type {Edge} from './edge.js'
 import type {Ref} from './ref.js'
+import type {Edge} from './edge.js'
+import type {Hint} from '../hints/hint.js'
 
 export const StandsSchema = z.enum(['confident', 'unconfident', 'tentative', 'covered'])
 
@@ -19,13 +19,18 @@ export type Delta = {
   readonly stands: Stands
   readonly honoured: 'honoured' | 'violated' | 'advisory'
   readonly observed: string | null
+  readonly statedPx?: number
   readonly commonRegion: Ref | null
   readonly expectedByChance: number
 }
 
+type Pair = {readonly design: Ref; readonly page: Ref}
+
 export type Coverage = {
   readonly paired: readonly Edge[]
   readonly missing: readonly Ref[]
+  readonly tentative: readonly Pair[]
+  readonly lost: readonly Pair[]
 }
 
 export type Counts = {

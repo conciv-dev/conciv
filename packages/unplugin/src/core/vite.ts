@@ -1,34 +1,49 @@
-import type {EvlogError} from 'evlog'
 import {log} from 'evlog'
-import {drainHostLogToEngine, readHostLogs} from './host-log.js'
-import {Effect, Exit, Scope} from 'effect'
-import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
-import {access, readFile, writeFile} from 'node:fs/promises'
-import type {Plugin, Rolldown, ViteDevServer} from 'vite'
+import type {EvlogError} from 'evlog'
+import {stampSource} from './stamp.js'
+import type {Builtins} from './boot.js'
 import {crawlFrameworkPkgs} from 'vitefu'
 import {readPackageJSON} from 'pkg-types'
-import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
+import {Effect, Exit, Scope} from 'effect'
 import type {Engine} from '@conciv/backend'
+import type {Place} from './stamp-machine.js'
+import {makeViteBridge} from '../vite-bridge.js'
+import {makeOpenInEditor} from './open-editor.js'
+import {installConcivBinShim} from './bin-shim.js'
+import {causeFrom, unpluginErrors} from '@conciv/errors'
+import type {Plugin, Rolldown, ViteDevServer} from 'vite'
+import {access, readFile, writeFile} from 'node:fs/promises'
+import {drainHostLogToEngine, readHostLogs} from './host-log.js'
+import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
 import {browserGrantRequester} from '@conciv/protocol/schema/browser-grant'
 import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
-import {installConcivBinShim} from './bin-shim.js'
+import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
+import {AnyMap, originalPositionFor, type TraceMap} from '@jridgewell/trace-mapping'
+import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
 import {
-  WIDGET_DOCK_ROUTE,
-  WIDGET_ROUTE,
+  findPackageManifest,
+  makeWidgetSolidResolver,
+  standaloneWidgetEntry,
+  type WidgetSolidResolver,
+} from './widget-solid.js'
+import {
   isWidgetModule,
-  WIDGET_RESOLVED_IDS,
   loadWidgetModule,
   resolveWidgetModule,
+  WIDGET_DOCK_ROUTE,
+  WIDGET_RESOLVED_IDS,
+  WIDGET_ROUTE,
 } from './widget-module.js'
-import {makeOpenInEditor} from './open-editor.js'
-import {makeViteBridge} from '../vite-bridge.js'
-import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
-import type {Builtins} from './boot.js'
-import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
-import {causeFrom, unpluginErrors} from '@conciv/errors'
 
 const STAMPED_SOURCES = {include: /\.[jt]sx(?:$|\?)/, exclude: [/\?raw/, /\/dist\//, /\/build\//, /node_modules/]}
+
+const MAP_VERSION = 3
+
+function authoredPlace(traced: TraceMap, place: Place): Place | null {
+  const found = originalPositionFor(traced, place)
+  return found.line === null || found.column === null ? null : {line: found.line, column: found.column}
+}
 
 const SOLID_SINGLETONS = [
   'solid-js',
@@ -45,14 +60,7 @@ function readPackageName(id: string): string {
 }
 
 async function resolvableFrom(id: string, dir: string): Promise<boolean> {
-  const found = await access(join(dir, 'node_modules', readPackageName(id), 'package.json')).then(
-    () => true,
-    () => false,
-  )
-  if (found) return true
-  const parent = dirname(dir)
-  if (parent === dir) return false
-  return resolvableFrom(id, parent)
+  return (await findPackageManifest(readPackageName(id), dir)) !== null
 }
 
 async function concivSolidConfig(opts: {root?: string; warmupFiles?: readonly string[]} = {}) {
@@ -444,6 +452,8 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
   let docked = false
   let testing = false
   let solidOptimizeDeps: Promise<SolidOptimizeDeps> | undefined
+  let widgetSolid: Promise<WidgetSolidResolver | null> | undefined
+  let standaloneEntry: Promise<string> | undefined
   const serverGate: Plugin = {
     name: 'conciv:server-gate',
     apply: 'serve',
@@ -532,6 +542,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
     async configResolved(config) {
       testing = config.mode === 'test'
       if (testing) return
+      widgetSolid ??= makeWidgetSolidResolver(config, builtins.embedEntry)
       const {resolveConfig} = await import('@conciv/backend-defaults/backend')
       docked =
         options.widget !== false &&
@@ -541,16 +552,21 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
     async buildStart() {
       await runningEngine()
     },
-    resolveId(id) {
-      return resolveWidgetModule(id)
+    async resolveId(id, importer) {
+      const widget = resolveWidgetModule(id)
+      if (widget !== null) return widget
+      return (await widgetSolid)?.resolveId(this.environment, id, importer) ?? null
     },
     async load(id) {
       if (!isWidgetModule(id)) return null
       const engine = await runningEngine()
       const logs = engine?.logs.current() ?? readHostLogs(options, projectRoot)
+      const entry = builtins.embedEntry ?? '@conciv/app'
+      const carryingItsOwnSolid =
+        ((await widgetSolid) ?? null) === null ? undefined : (standaloneEntry ??= standaloneWidgetEntry(entry))
       return loadWidgetModule(id, {
         apiBase: engine === undefined ? undefined : engineApiBase(engine),
-        embedEntry: builtins.embedEntry ?? '@conciv/app',
+        embedEntry: (await carryingItsOwnSolid) ?? entry,
         logRedact: logs.redact,
       })
     },
@@ -558,7 +574,8 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       filter: {id: STAMPED_SOURCES},
       handler(code, id) {
         if (options.enabled === false || options.widget === false || testing) return null
-        return addSourceToJsx(code, id) ?? null
+        const traced = new AnyMap({...this.getCombinedSourcemap(), version: MAP_VERSION})
+        return stampSource({code, id, cwd: process.cwd(), authored: (place) => authoredPlace(traced, place)})
       },
     },
     transformIndexHtml: {

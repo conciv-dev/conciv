@@ -1,4 +1,32 @@
+import type {BuiltinPlugins} from './builtins'
+import type {ConcivClient} from '@conciv/client'
+import {widgetPluginErrors} from '@conciv/errors'
+import {createContext, useContext} from 'solid-js'
+import {useLogin} from '../../app/login-provider.js'
+import {useEngine} from '../../app/engine-provider.js'
 import {IconRegistryProvider} from '@conciv/ui-kit-chat'
+import {useSessions} from '../../app/sessions-provider.js'
+import {UiAgentHost, UiAgentTab} from '../../agent/ui-agent'
+import type {PluginOptions} from '@conciv/frontend-plugin-api'
+import {HostApisProvider, useHostApis} from './host-apis-context'
+import {type Entry, useLog} from '@conciv/frontend-plugin-api/host'
+import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
+import {isShadowRoot, useEnvironmentContext} from '@conciv/ui-kit-system'
+import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
+import type {InstalledSource} from '@internal/frontend-app-api/plugin/startup'
+import {PluginServersProvider} from '@internal/frontend-app-api/plugin/servers'
+import {PluginHostProvider, usePluginHost} from '@internal/frontend-app-api/plugin/host'
+import {createHostApis, createPluginAttachment, PluginAttachmentProvider} from './host-apis'
+import {
+  type BundleSource,
+  createBundleSource,
+  type PluginManager,
+} from '@internal/frontend-app-api/plugin/bundle-source'
+import {
+  type PluginExperimental,
+  PluginExperimentalLoader,
+  type PluginExperimentalSource,
+} from '@internal/frontend-app-api/plugin/plugins'
 import {
   createMemo,
   createResource,
@@ -6,39 +34,11 @@ import {
   lazy,
   on,
   onCleanup,
+  type ParentProps,
   Show,
   Suspense,
   untrack,
-  type ParentProps,
 } from 'solid-js'
-import {useLog, type Entry} from '@conciv/frontend-plugin-api/host'
-import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
-import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import type {ConcivClient} from '@conciv/client'
-import {isShadowRoot, useEnvironmentContext} from '@conciv/ui-kit-system'
-import type {BuiltinPlugins} from './builtins'
-import {
-  createBundleSource,
-  type BundleSource,
-  type PluginManager,
-} from '@internal/frontend-app-api/plugin/bundle-source'
-import {
-  PluginExperimentalLoader,
-  type PluginExperimental,
-  type PluginExperimentalSource,
-} from '@internal/frontend-app-api/plugin/plugins'
-import {PluginHostProvider, usePluginHost} from '@internal/frontend-app-api/plugin/host'
-import type {InstalledSource} from '@internal/frontend-app-api/plugin/startup'
-import {createPluginAttachment, createHostApis, PluginAttachmentProvider} from './host-apis'
-import {HostApisProvider, useHostApis} from './host-apis-context'
-import {PluginServersProvider} from '@internal/frontend-app-api/plugin/servers'
-import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
-import {createContext, useContext} from 'solid-js'
-import {widgetPluginErrors} from '@conciv/errors'
-import {UiAgentHost, UiAgentTab} from '../../agent/ui-agent'
-import {useSessions} from '../../app/sessions-provider.js'
-import {useEngine} from '../../app/engine-provider.js'
-import {useLogin} from '../../app/login-provider.js'
 
 const PluginsContext = createContext<{
   source: () => PluginExperimentalSource | undefined

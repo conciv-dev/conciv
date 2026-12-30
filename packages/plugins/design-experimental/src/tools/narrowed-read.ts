@@ -1,8 +1,8 @@
 import {
   ENTRIES_OF_A_PAGE,
-  MOST_ENTRIES,
   type GetOutput,
   type IntervalFindings,
+  MOST_ENTRIES,
   type ReachedBy,
   type ReadUnsent,
   type ReadUnsentField,
@@ -65,13 +65,13 @@ export const narrowedReadToAPage = (input: {
   const {answer} = input
   const narrowed: GetOutput = {
     ...answer,
-    hints: narrowList(at, 'hints', answer.hints),
     unexpressible: narrowList(at, 'unexpressible', answer.unexpressible),
     intervals: narrowIntervals(at, answer.intervals),
     places: narrowList(at, 'places', answer.places),
     accounted: narrowList(at, 'accounted', answer.accounted),
     declared: narrowList(at, 'declared', answer.declared),
     unpaired: narrowList(at, 'unpaired', answer.unpaired),
+    overclaimed: narrowList(at, 'overclaimed', answer.overclaimed),
   }
   return {...narrowed, unsent: at.unsent}
 }

@@ -1,15 +1,15 @@
 import {describe, expect, it} from 'vitest'
-import {deltaE2000, readComponents, readLab, type Lab} from '../../src/model/paint.js'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {readHints} from '../../src/hints/hint-reader.js'
-import type {Dialect} from '../../src/model/dialect.js'
-import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
-import type {Color, FomPaint} from '../../src/model/paint.js'
-import type {PageStamp} from '../../src/page/stamps.js'
-import {MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import type {Region} from '../../src/tools/schemas.js'
 import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {Region} from '../../src/tools/schemas.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import type {Color, FomPaint} from '../../src/model/paint.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
+import {deltaE2000, type Lab, readComponents, readLab} from '../../src/model/paint.js'
 
 describe('a colour the design states is read against the colour the page paints', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -111,7 +111,7 @@ describe('a colour the design states is read against the colour the page paints'
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

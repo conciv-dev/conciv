@@ -1,8 +1,8 @@
+import type {Tree} from '../../../src/model/tree.js'
+import type {Edit, LabelledPage} from './service.js'
+import {readChildren} from '../../../src/pairing/placement.js'
 import {mintFingerprint} from '../../../src/model/fingerprint.js'
 import type {AnyNode, DomNode, FomNode} from '../../../src/model/nodes.js'
-import type {Tree} from '../../../src/model/tree.js'
-import {readChildren} from '../../../src/pairing/placement.js'
-import type {Edit, LabelledPage} from './service.js'
 
 export const WRAPPED = '~wrapped'
 

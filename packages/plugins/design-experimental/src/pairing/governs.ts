@@ -1,7 +1,8 @@
-import type {FomNode, Measured} from '../model/nodes.js'
-import type {WidthBand} from '../page/intervals.js'
-import type {Tree, Unreached, Unserved} from '../model/tree.js'
+import {PAGE_WIDTHS} from './tolerances.js'
 import type {DesignRef} from '../tools/schemas.js'
+import type {WidthBand} from '../page/intervals.js'
+import type {FomNode, Measured} from '../model/nodes.js'
+import type {Tree, Unreached, Unserved} from '../model/tree.js'
 
 export type DesignFrame = {readonly design: DesignRef; readonly tree: Tree<FomNode>}
 
@@ -27,11 +28,19 @@ const ONE_PIXEL = 1
 
 const ONE_FRAME = 1
 
+const ONE_WIDTH = 1
+
 const NO_WIDTHS = 0
 
 const UNBOUNDED = null
 
 export const EVERY_WIDTH: WidthBand = {from: NO_WIDTHS, to: UNBOUNDED}
+
+export const NOTHING_IN_THE_BAND =
+  'the page measured nothing in the band this frame governs, so there was no page side to pair it against'
+
+export const PAST_THE_DEADLINE =
+  'the page pairing timed out, so pending lists every design node in this frame. Any pairing shown for it was stored earlier'
 
 const FRAME_WIDTH_DESIGN_SOURCE = 'the design frame width'
 
@@ -48,19 +57,25 @@ const frameWidth = (tree: Tree<FomNode>): number | null => {
 
 const ascending = (left: number, right: number): number => left - right
 
-export const frameWidths = (frames: readonly DesignFrame[]): readonly number[] =>
+const frameWidths = (frames: readonly DesignFrame[]): readonly number[] =>
   [...new Set(frames.map((frame) => frameWidth(frame.tree)).filter((width) => width !== null))].toSorted(ascending)
+
+export const framesToMeasure = (read: readonly {readonly design: DesignRef; readonly tree: Tree<FomNode> | null}[]) => {
+  const frames = read.flatMap(({design, tree}) => (tree === null ? [] : [{design, tree}]))
+  const stated = frameWidths(frames)
+  return {frames, widths: stated.length === NO_WIDTHS ? PAGE_WIDTHS : stated}
+}
 
 const readBand = (width: number, widths: readonly number[]): WidthBand => {
   const after = widths[widths.indexOf(width) + NEXT]
   return {from: width, to: after === undefined ? UNBOUNDED : after - ONE_PIXEL}
 }
 
-const within = (band: WidthBand, width: number): boolean =>
+export const withinBand = (band: WidthBand, width: number): boolean =>
   width >= band.from && (band.to === UNBOUNDED || width <= band.to)
 
 export const governingWidth = (input: {readonly widths: readonly number[]; readonly width: number}): number | null =>
-  input.widths.find((frame) => within(readBand(frame, input.widths), input.width)) ?? null
+  input.widths.find((frame) => withinBand(readBand(frame, input.widths), input.width)) ?? null
 
 const statedWidths = (widths: readonly number[]): string => widths.map((width) => `${String(width)}px`).join(', ')
 
@@ -89,8 +104,8 @@ export const governFrames = (input: {
   const banded = input.frames.map((frame) => ({frame, width: frameWidth(frame.tree)}))
   const governed = banded.flatMap((one): readonly GovernedFrame[] => {
     if (one.width === null) return []
-    const band = readBand(one.width, widths)
-    const readings = input.readings.filter((reading) => within(band, Math.round(reading.width)))
+    const band = widths.length === ONE_WIDTH ? EVERY_WIDTH : readBand(one.width, widths)
+    const readings = input.readings.filter((reading) => withinBand(band, Math.round(reading.width)))
     return [{frame: one.frame, band, readings: nearestFirst(readings, one.width)}]
   })
   const taken = new Set(governed.flatMap((one) => one.readings.map((reading) => Math.round(reading.width))))

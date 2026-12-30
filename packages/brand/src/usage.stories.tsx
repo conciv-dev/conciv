@@ -1,6 +1,6 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {For} from 'solid-js'
 import {ConcivMark} from './solid/conciv-lockup.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 
 const meta: Meta = {title: 'brand/Usage'}
 export default meta

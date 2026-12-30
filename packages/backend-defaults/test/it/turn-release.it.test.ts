@@ -1,6 +1,6 @@
 import {assert, expect} from 'vitest'
-import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
+import {test} from '../utils/engine-test.js'
 import {startCollector} from '../utils/otlp-collector.js'
 
 test('Stop closes the adapter iterator once while its reply is still gated', async ({launch}) => {

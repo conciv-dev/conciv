@@ -1,6 +1,6 @@
 import {once} from 'node:events'
-import {text} from 'node:stream/consumers'
 import {describe, expect} from 'vitest'
+import {text} from 'node:stream/consumers'
 import {readLine, test} from '../utils/unplugin-test.js'
 
 describe('the shutdown deadline', () => {

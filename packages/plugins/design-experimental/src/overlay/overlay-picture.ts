@@ -1,11 +1,11 @@
 import {Effect} from 'effect'
-import {Log} from '@conciv/backend-plugin-api/effect'
+import type {DesignRef} from '../tools/schemas.js'
 import type {DesignError} from '../errors/errors.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import type {ImageStore} from '../services/images.js'
 import type {MappingStore} from '../services/mapping-store.js'
-import type {DesignRef} from '../tools/schemas.js'
+import {type NodePicture, OVERLAY_ROW_CEILING} from './overlay-rpc.js'
 import {overlayPicture, type PictureChosen} from './overlay-picture-machine.js'
-import {OVERLAY_ROW_CEILING, type NodePicture} from './overlay-rpc.js'
 
 const PICTURE_TYPE = 'image/png'
 

@@ -1,14 +1,14 @@
+import {usePlatform} from './platform.js'
 import {createEffect, onCleanup} from 'solid-js'
 import {createClientSettings} from '@conciv/client'
-import {createLocalPersistence} from '@internal/frontend-app-api/persistence/storage'
-import {parseConcivSettings} from '../data/settings.js'
-import {applySchemeClass, applySkin, createHostTheme} from '../lib/color-scheme.js'
-import {createPreferences} from '../settings/create-preferences.js'
-import {useNotices} from '../shell/notice-context.js'
-import {useConnected, useRpc} from './engine-provider.js'
 import {usePageHost} from './page-host-provider.js'
-import {usePlatform} from './platform.js'
+import {useNotices} from '../shell/notice-context.js'
+import {parseConcivSettings} from '../data/settings.js'
+import {useConnected, useRpc} from './engine-provider.js'
 import {createSimpleContext} from '@conciv/frontend-plugin-api'
+import {createPreferences} from '../settings/create-preferences.js'
+import {applySchemeClass, applySkin, createHostTheme} from '../lib/color-scheme.js'
+import {createLocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 
 function createPreferencesScope() {
   const notices = useNotices()

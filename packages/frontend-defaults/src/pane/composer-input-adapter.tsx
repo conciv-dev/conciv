@@ -1,13 +1,13 @@
-import {useLog} from '@conciv/frontend-plugin-api/host'
 import {type JSX} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
-import {createHotkeys} from '@tanstack/solid-hotkeys'
-import {useComposer, useComposerContext, useComposerHandlers} from '@conciv/ui-kit-chat'
-import {RichTextField, type RichTextFieldTriggerSource} from '@conciv/ui-kit-tap'
 import {widgetErrors} from '@conciv/errors'
-import {SENDS_AS_YOU, useOwnComposer} from '../agent/ui-agent.js'
-import {usePreferences} from '../app/preferences-provider.js'
 import {toRawHotkey} from '../lib/hotkey.js'
+import {createHotkeys} from '@tanstack/solid-hotkeys'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {usePreferences} from '../app/preferences-provider.js'
+import {SENDS_AS_YOU, useOwnComposer} from '../agent/ui-agent.js'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {RichTextField, type RichTextFieldTriggerSource} from '@conciv/ui-kit-tap'
+import {useComposer, useComposerContext, useComposerHandlers} from '@conciv/ui-kit-chat'
 
 export type SelectionOffsets = {start: number; end: number}
 

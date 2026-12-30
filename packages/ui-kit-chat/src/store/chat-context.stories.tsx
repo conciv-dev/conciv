@@ -1,10 +1,10 @@
 import {For, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createChat} from '@conciv/client/chat'
-import {ChatProvider, useThread, useComposer} from './chat-context.js'
-import {storyConnection, createTextChunks, createReasoningChunks, createToolCallChunks} from '@internal/test-utils'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import type {ChatPart} from '@conciv/types/chat-message-types'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {ChatProvider, useComposer, useThread} from './chat-context.js'
+import {createReasoningChunks, createTextChunks, createToolCallChunks, storyConnection} from '@internal/test-utils'
 
 const meta: Meta = {title: 'ui-kit-chat/store/ChatProvider'}
 export default meta

@@ -1,5 +1,5 @@
-import {isIdentifier, readCalleeName, walk} from './ast-walk.js'
 import {DATA_MATCHERS} from './test-time.js'
+import {isIdentifier, readCalleeName, walk} from './ast-walk.js'
 
 const CAPS = {expect: 10_000, test: 30_000}
 const SLOW_FACTOR = 3

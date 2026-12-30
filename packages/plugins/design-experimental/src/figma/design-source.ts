@@ -1,49 +1,49 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
-import type {PluginOptions} from '@conciv/protocol/options'
-import {readFile} from 'node:fs/promises'
-import {isAbsolute, join, resolve} from 'node:path'
-import {Effect, FileSystem, Layer, Result, type Scope} from 'effect'
-import {FetchHttpClient} from 'effect/http'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {readFile} from 'node:fs/promises'
+import {FetchHttpClient} from 'effect/http'
 import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
-import {freshlyRead, keepServed, keepUnreached, type Instead, type Tree} from '../model/tree.js'
-import {DesignSource, type Exported} from '../services/design-source.js'
-import {figmaShoot, unreachedShot} from '../shots/design-shots.js'
+import {isAbsolute, join, resolve} from 'node:path'
+import {FIGMA_AGENT_MCP_NAME} from './agent-mcp.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {paintedShoot} from '../shots/painted-shots.js'
+import {mcpDesignSource} from './mcp-design-source.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
+import type {PluginOptions} from '@conciv/protocol/options'
+import type {FigmaBrowser} from '../services/figma-browser.js'
+import {type StoreDatabase, StoreDb} from '../store/database.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {figmaShoot, unreachedShot} from '../shots/design-shots.js'
+import {Effect, FileSystem, Layer, Result, type Scope} from 'effect'
+import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
+import {DesignSource, type Exported} from '../services/design-source.js'
+import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js'
+import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
+import {type BoundNames, pickFrame, pickStyleNames, readFomTree} from './fom-reader.js'
+import {type FigmaNodesDocument, FigmaNodesDocumentSchema, NO_VARIABLE_NAMES} from './figma-schema.js'
+import {connectFigmaMcp, DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from './mcp-server.js'
+import {DOCUMENT_SOURCES, freshlyRead, type Instead, keepServed, keepUnreached, type Tree} from '../model/tree.js'
+import {
+  figmaMcpPayloadSource,
+  PASTED_FIELD,
+  readHandedInAnswers,
+  THE_THREE_CALLS,
+  THE_TOOLS_THAT_TAKE_IT,
+} from './mcp-payload.js'
 import {
   cachedFigmaApiLayer,
   FIGMA_API,
-  FIGMA_REST_DESIGN_SOURCE,
   FIGMA_NODES_CALL,
+  FIGMA_REST_DESIGN_SOURCE,
   FIGMA_VARIABLES_CALL,
   FigmaApi,
   readNodesDocument,
   refName,
 } from './figma-api.js'
-import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
-import {FigmaNodesDocumentSchema, NO_VARIABLE_NAMES, type FigmaNodesDocument} from './figma-schema.js'
-import {pickFrame, pickStyleNames, readFomTree, type BoundNames} from './fom-reader.js'
-import {mcpDesignSource} from './mcp-design-source.js'
-import {
-  figmaMcpPayloadSource,
-  readHandedInAnswers,
-  PASTED_FIELD,
-  THE_THREE_CALLS,
-  THE_TOOLS_THAT_TAKE_IT,
-} from './mcp-payload.js'
-import {connectFigmaMcp, DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from './mcp-server.js'
-import {FIGMA_AGENT_MCP_NAME} from './agent-mcp.js'
-import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js'
-import {StoreDb, type StoreDatabase} from '../store/database.js'
-import type {FigmaBrowser} from '../services/figma-browser.js'
 
-const PASTED = 'the pasted design'
+const PASTED = DOCUMENT_SOURCES.pasted
 
-const BROWSER_DESIGN_SOURCE = 'the Figma editor in a browser'
+const BROWSER_DESIGN_SOURCE = DOCUMENT_SOURCES.browser
 
 const BROWSER_VARIABLES_CALL = 'figma.variables.getVariableById'
 
@@ -176,7 +176,7 @@ const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
         ),
 })
 
-const FILE_DESIGN_SOURCE = 'the design document on disk'
+const FILE_DESIGN_SOURCE = DOCUMENT_SOURCES.file
 
 const FILE_READ = freshlyRead(FILE_DESIGN_SOURCE)
 

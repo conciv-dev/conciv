@@ -1,15 +1,15 @@
-import {Match, Switch, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
+import Ban from 'lucide-solid/icons/ban'
 import {cva} from 'class-variance-authority'
 import Check from 'lucide-solid/icons/check'
-import CircleAlert from 'lucide-solid/icons/circle-alert'
-import Ban from 'lucide-solid/icons/ban'
-import CircleX from 'lucide-solid/icons/circle-x'
-import LoaderCircle from 'lucide-solid/icons/loader-circle'
 import type {LucideIcon} from 'lucide-solid'
-import {StatusDot, type StatusDotTone} from '@conciv/ui-kit-system'
+import {type JSX, Match, Switch} from 'solid-js'
 import type {ToolStatus} from './tool-status.js'
+import CircleX from 'lucide-solid/icons/circle-x'
 import {OUTCOME_TONE} from './tool-presentation.js'
+import CircleAlert from 'lucide-solid/icons/circle-alert'
+import LoaderCircle from 'lucide-solid/icons/loader-circle'
+import {StatusDot, type StatusDotTone} from '@conciv/ui-kit-system'
 
 const STATUS_LABEL: Record<ToolStatus, string> = {
   running: 'running',

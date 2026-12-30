@@ -1,7 +1,7 @@
 import {type ConfigProvider, Effect} from 'effect'
 import type {App, Replacements} from '@conciv/simulation/backend'
 
-import {engineRuntimeErrors, engineErrors, catalogError, causeFrom} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 export type SimulationParts = Pick<Replacements, 'httpClient' | 'plugins'>
 
 export type Simulation = Replacements & {close: () => Promise<void>}

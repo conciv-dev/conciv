@@ -1,8 +1,8 @@
 export * as VerdictMachine from './verdict-machine.js'
+import type {Tolerances} from '../tolerances.js'
+import {walkTree} from '../model/tree-machine.js'
 import type {DesignNode} from '../model/design.js'
 import type {Counts, Coverage, Progress, Round, Row, Verdict} from '../model/check.js'
-import {walkTree} from '../model/tree-machine.js'
-import type {Tolerances} from '../tolerances.js'
 
 export type Status = {
   readonly verdict: Verdict

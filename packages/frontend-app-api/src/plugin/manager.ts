@@ -1,10 +1,10 @@
 import type {Log} from 'evlog'
-import {useLog} from '@conciv/frontend-plugin-api/host'
-import type {SettingsScope} from '@conciv/protocol'
-import type {ConcivClient} from '@conciv/client'
 import type {EnableState} from './installed'
 import {readEnableState} from './enable-state'
+import type {ConcivClient} from '@conciv/client'
 import {widgetPluginErrors} from '@conciv/errors'
+import type {SettingsScope} from '@conciv/protocol'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 
 const WHERE: {readonly scope: SettingsScope; readonly namespace: string} = {scope: 'global', namespace: 'plugin-enable'}
 

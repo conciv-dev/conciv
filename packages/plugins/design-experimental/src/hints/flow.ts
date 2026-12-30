@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
-import {RelationSchema, SpacedSchema, type Spaced} from './amount.js'
+import {RelationSchema, type Spaced, SpacedSchema} from './amount.js'
 
 const PAD_SIDE_WORDS = ['agreed', 'unstated', 'unread', 'unnamed'] as const
 
@@ -66,6 +66,8 @@ export const AlignSchema = z.strictObject({
 })
 
 export type Align = z.infer<typeof AlignSchema>
+
+export const BLEED_SIDE = 'design'
 
 export const BleedSchema = z.strictObject({
   kind: z.literal('bleed'),

@@ -1,8 +1,8 @@
-import {Context, Effect, Layer, Redacted, Schema} from 'effect'
-import {Headers, HttpClient, type HttpClientResponse} from 'effect/http'
 import type {EvlogError} from 'evlog'
 import {designErrors} from '../errors/errors.js'
-import {readRefusal, type FigmaLink} from './link-machine.js'
+import {type FigmaLink, readRefusal} from './link-machine.js'
+import {Context, Effect, Layer, Redacted, Schema} from 'effect'
+import {Headers, HttpClient, type HttpClientResponse} from 'effect/http'
 import {
   FigmaFailure,
   FigmaImageFills,

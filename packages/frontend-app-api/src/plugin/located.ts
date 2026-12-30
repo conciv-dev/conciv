@@ -1,14 +1,14 @@
-import {useLog} from '@conciv/frontend-plugin-api/host'
-import {batch, createEffect, createMemo, createSignal, getOwner, onCleanup, untrack} from 'solid-js'
-import type {SessionRef} from '@conciv/frontend-plugin-api'
 import {same} from '../persistence/equality'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {SessionRef} from '@conciv/frontend-plugin-api'
+import {batch, createEffect, createMemo, createSignal, getOwner, onCleanup, untrack} from 'solid-js'
 import {
   createLocatedWritesState,
+  type LocatedWritesEvent,
   selectLocatedDraining,
   selectLocatedSessionBusy,
   selectLocatedWaitingKeys,
   transitionLocatedWrites,
-  type LocatedWritesEvent,
 } from './located-machine'
 
 export function createLocatedWrites() {

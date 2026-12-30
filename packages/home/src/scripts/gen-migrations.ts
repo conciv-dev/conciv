@@ -1,5 +1,5 @@
-import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {readMigrationFiles} from 'drizzle-orm/migrator'
 

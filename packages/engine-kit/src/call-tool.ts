@@ -1,9 +1,9 @@
-import {Client} from '@modelcontextprotocol/sdk/client/index.js'
-import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import {z} from 'zod'
-import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
-import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {causeFrom, testKitErrors} from '@conciv/errors'
+import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
+import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
 const DEADLINE_MS = 60_000
 

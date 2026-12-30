@@ -1,11 +1,11 @@
-import {onCleanup, type JSX, type ParentProps} from 'solid-js'
+import {usePlatform} from './platform.js'
+import {useRpc} from './engine-provider.js'
+import {useSetupErrors} from './setup-errors.js'
 import {startWidgetLog} from '@internal/log/client'
 import {readLogRedact} from '@conciv/types/config-types'
+import {type JSX, onCleanup, type ParentProps} from 'solid-js'
 import {WidgetLogContext} from '@conciv/frontend-plugin-api/host'
 import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
-import {useRpc} from './engine-provider.js'
-import {usePlatform} from './platform.js'
-import {useSetupErrors} from './setup-errors.js'
 
 export function WidgetLogProvider(props: ParentProps): JSX.Element {
   const platform = usePlatform()

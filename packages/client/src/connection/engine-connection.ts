@@ -1,19 +1,14 @@
-import {
-  createORPCClient,
-  ORPCError,
-  wrapAsyncIteratorPreservingEventMeta,
-  type ClientLink,
-  type ClientOptions,
-} from '@orpc/client'
-import {
-  RPCLinkCodec,
-  StandardLink,
-  type StandardLinkInterceptor,
-  type StandardLinkPlugin,
-  type StandardLinkTransport,
-} from '@orpc/client/standard'
-import {engineTarget, type RouteFetch} from './plugin-route.js'
+import {z} from 'zod'
+import {EvlogError} from 'evlog'
+import {Log} from '@internal/log'
+import {Socket} from 'effect/socket'
 import {createEffectClient} from '@orpc/effect'
+import {focusManager} from '@tanstack/query-core'
+import {clientErrors, engineErrors} from '@conciv/errors'
+import {engineTarget, type RouteFetch} from './plugin-route.js'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import {contract, contractCode, type ExchangeResult, SOCKET_TRUST_FRAME} from '@conciv/protocol'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
 import {RetryLinkPlugin, type RetryLinkPluginAttemptOptions, type RetryLinkPluginContext} from '@orpc/client/plugins'
 import {
   getAsyncIteratorObjectSchemasDetails,
@@ -22,12 +17,33 @@ import {
   type RouterContractClient,
 } from '@orpc/contract'
 import {
+  type ClientLink,
+  type ClientOptions,
+  createORPCClient,
+  ORPCError,
+  wrapAsyncIteratorPreservingEventMeta,
+} from '@orpc/client'
+import {
   ClientPeer,
+  type ClientPeerSendMessage,
   decodePeerMessage,
   encodePeerMessage,
   isServerPeerSendMessage,
-  type ClientPeerSendMessage,
 } from '@standard-server/peer'
+import {
+  RPCLinkCodec,
+  StandardLink,
+  type StandardLinkInterceptor,
+  type StandardLinkPlugin,
+  type StandardLinkTransport,
+} from '@orpc/client/standard'
+import {
+  CONCIV_CLIENT_HEADER,
+  CONCIV_HARNESS_SESSION_HEADER,
+  CONCIV_ORIGIN_HEADER,
+  CONCIV_SESSION_HEADER,
+  type HarnessSessionId,
+} from '@conciv/types/chat-types'
 import {
   Clock,
   Deferred,
@@ -46,34 +62,18 @@ import {
   Stream,
   SubscriptionRef,
 } from 'effect'
-import {Socket} from 'effect/socket'
-import {focusManager} from '@tanstack/query-core'
 import {
-  CONCIV_HARNESS_SESSION_HEADER,
-  CONCIV_CLIENT_HEADER,
-  CONCIV_ORIGIN_HEADER,
-  CONCIV_SESSION_HEADER,
-  type HarnessSessionId,
-} from '@conciv/types/chat-types'
-import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
-import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult} from '@conciv/protocol'
-import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import {EvlogError} from 'evlog'
-import {z} from 'zod'
-import {
-  createConnectionState,
-  defaultEngineConnectionTimings,
-  transitionPage,
   type ConnectionEffect,
   type ConnectionEvent,
   type ConnectionSignal,
   type ConnectionState,
+  createConnectionState,
+  defaultEngineConnectionTimings,
   type EngineConnectionTimings,
   type PageEvent,
+  transitionPage,
   type TrustStatus,
 } from './engine-connection-machine.js'
-import {clientErrors, engineErrors} from '@conciv/errors'
-import {Log} from '@internal/log'
 
 export type RpcClientContext = RetryLinkPluginContext & {
   concivSessionId?: string

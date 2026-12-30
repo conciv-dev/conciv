@@ -1,18 +1,19 @@
-import type {ContainerContext, Declaration} from '../model/declaration.js'
 import type {Box} from '../model/geometry.js'
 import type {Drawn} from '../hints/typeface.js'
+import type {PageClaim, PageStamp} from './stamps.js'
 import type {CssomNode, DomNode, Mark} from '../model/nodes.js'
-import type {Fingerprint, Unserved} from '../model/tree.js'
+import type {ContainerContext, Declaration} from '../model/declaration.js'
+import {type Fingerprint, PAGE_REPLY_LIMIT, type Unserved} from '../model/tree.js'
 import {
-  WholeCssomSchema,
-  UNSTATED_BEFORE_ANY_INTERVAL_SAYS_SO,
-  WholeDomSchema,
+  type Measurement,
   type StatedCssom,
   type StatedDom,
   type StatedInterval,
+  UNSTATED_BEFORE_ANY_INTERVAL_SAYS_SO,
+  WholeCssomSchema,
+  WholeDomSchema,
   type WholeReading,
 } from './measurement.js'
-import type {PageClaim, PageStamp} from './stamps.js'
 
 type FlatDom = {
   readonly key: string
@@ -38,24 +39,15 @@ type FlatCssom = {
   readonly face?: Drawn
 }
 
-export type StatedReply = {
-  readonly stated: readonly StatedInterval[]
-  readonly unserved: readonly Unserved[]
-}
-
 export type WholeRead =
   | {readonly read: 'whole'; readonly readings: readonly WholeReading[]}
   | {readonly read: 'unstated'; readonly detail: string}
 
 const KEY_ALONE = 1
 
-const ONE = 1
-
 const SEPARATOR = 1
 
 const NOTHING = 0
-
-const OVERFLOWING = 'the reading at this width did not fit in what one page reply may carry, so the page never sent it'
 
 const UNSAID = 'the page sent a width stating only part of a node it had never stated whole'
 
@@ -178,23 +170,30 @@ const stateEach = (readings: readonly WholeReading[]): readonly StatedInterval[]
 
 export const statedIntervals = (input: {
   readonly readings: readonly WholeReading[]
+  readonly refusals: readonly Unserved[]
+  readonly probes: number
   readonly budget: number
   readonly instead: number | null
-}): StatedReply => {
+}): Measurement => {
   const stated = stateEach(input.readings)
+  const sizes: number[] = []
   let spent = NOTHING
-  let fits = NOTHING
   for (const one of stated) {
-    const size = sized(one) + SEPARATOR
+    const size = sized(one) + (sizes.length === NOTHING ? NOTHING : SEPARATOR)
     if (spent + size > input.budget) break
     spent += size
-    fits += ONE
+    sizes.push(size)
   }
-  return {
-    stated: stated.slice(NOTHING, fits),
-    unserved: input.readings
-      .slice(fits)
-      .map((one) => ({width: one.width, instead: input.instead, reason: OVERFLOWING})),
+  const {instead, probes} = input
+  for (;;) {
+    const notices = new Map(input.refusals.map((one) => [one.width, one]))
+    for (const {width} of stated.slice(sizes.length)) notices.set(width, {width, instead, reason: PAGE_REPLY_LIMIT})
+    const unserved = [...notices.values()]
+    if (spent + sized({measured: [], unserved, probes}) <= input.budget)
+      return {measured: stated.slice(NOTHING, sizes.length), unserved, probes}
+    const removed = sizes.pop()
+    if (removed === undefined) throw new RangeError('the page reply cannot fit even the notices for the omitted widths')
+    spent -= removed
   }
 }
 

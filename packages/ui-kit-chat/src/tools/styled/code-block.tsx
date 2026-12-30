@@ -1,11 +1,11 @@
-import {createContext, lazy, onMount, Show, splitProps, Suspense, useContext, type JSX} from 'solid-js'
-import {PlainTextFallbackContext} from '../../styled/markdown-context.js'
 import {cva} from 'class-variance-authority'
-import {cn, ClipboardCopyButton, Collapsible, TruncatedText, type ClipboardCopyLabels} from '@conciv/ui-kit-system'
 import {chatKitErrors} from '@conciv/errors'
 import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
 import {followNewestLine} from '../../behaviors/follow-newest-line.js'
+import {PlainTextFallbackContext} from '../../styled/markdown-context.js'
+import {createContext, type JSX, lazy, onMount, Show, splitProps, Suspense, useContext} from 'solid-js'
+import {ClipboardCopyButton, type ClipboardCopyLabels, cn, Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 
 function loadCodeDiffView() {
   return import('./code-diff-view.js')

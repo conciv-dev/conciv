@@ -1,16 +1,16 @@
-import {createMemo, onCleanup, type Accessor} from 'solid-js'
-import {useQueryClient} from '@conciv/client'
 import {z} from 'zod'
-import type {Context} from '@conciv/frontend-plugin-api'
-import {Page} from '@conciv/frontend-plugin-api/page'
-import {Recorder, type RecorderConfig, type RecorderControl} from './rpc.js'
-import type {RecorderBootMachine} from './boot-machine.js'
 import {runBoot} from './boot.js'
-import {loadCaptureLibrary, startCapture, takeFreshSnapshot, type CaptureLibrary} from './capture.js'
-import {openCaptureSession} from './capture-session.js'
 import {makeFlusher} from './flusher.js'
-import {followQueryKey, followRecording, sinceQuery, type ReplaySource} from './player-follow.js'
+import {useQueryClient} from '@conciv/client'
+import {Page} from '@conciv/frontend-plugin-api/page'
+import type {Context} from '@conciv/frontend-plugin-api'
+import type {RecorderBootMachine} from './boot-machine.js'
 import {causeFrom, recorderErrors} from './errors/errors.js'
+import {type Accessor, createMemo, onCleanup} from 'solid-js'
+import {Recorder, type RecorderConfig, type RecorderControl} from './rpc.js'
+import {type CaptureSession, openCaptureSession} from './capture-session.js'
+import {followQueryKey, followRecording, type ReplaySource, sinceQuery} from './player-follow.js'
+import {type CaptureLibrary, loadCaptureLibrary, startCapture, takeFreshSnapshot} from './capture.js'
 
 type PageCapture = {
   readonly boot: Accessor<RecorderBootMachine.BootState>
@@ -67,7 +67,7 @@ export function bootCapture(ctx: Context): PageCapture {
     log: ctx.log,
   })
 
-  let snapshotPage: (() => void) | undefined
+  let session: CaptureSession | undefined
 
   const boot = runBoot({
     connected,
@@ -81,17 +81,17 @@ export function bootCapture(ctx: Context): PageCapture {
     selector,
     prepare: (exclude, signal) => prepareCapture(exclude, readConfig, signal),
     open: (prepared, onFailed) => {
-      snapshotPage = takeFreshSnapshot(prepared.library)
-      onCleanup(() => {
-        snapshotPage = undefined
-      })
-      openCaptureSession({
+      session = openCaptureSession({
         config: prepared.config,
         record: (config) => startCapture(prepared.library, config, prepared.exclude, (event) => flusher.push(event)),
+        snapshot: takeFreshSnapshot(prepared.library),
         reloadConfig: readConfig,
         flusher,
         onFailed,
         log: ctx.log,
+      })
+      onCleanup(() => {
+        session = undefined
       })
     },
     log: ctx.log,
@@ -100,7 +100,7 @@ export function bootCapture(ctx: Context): PageCapture {
   const route = (command: RecorderControl): void => {
     if (command.type === 'live') return boot.setLive(command.live)
     if (command.type === 'flush') return flusher.requestFlush()
-    if (snapshotPage) return snapshotPage()
+    if (session) return session.requestSnapshot()
     ctx.log.warn({
       message: 'the recorder was asked for a page snapshot while no capture was open, so none was taken',
       action: 'recorder',

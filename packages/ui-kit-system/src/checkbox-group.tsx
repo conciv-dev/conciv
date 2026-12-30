@@ -1,9 +1,9 @@
-import {createMemo, For, splitProps, type JSX} from 'solid-js'
-import {Checkbox as Ark} from '@ark-ui/solid/checkbox'
-import {useMachine} from './agent/use-machine.js'
-import {Checkbox} from './checkbox.js'
-import * as checkboxGroup from './machines/checkbox-group/checkbox-group.js'
 import {cn} from './utils/cn.js'
+import {Checkbox} from './checkbox.js'
+import {useMachine} from './agent/use-machine.js'
+import {Checkbox as Ark} from '@ark-ui/solid/checkbox'
+import {createMemo, For, type JSX, splitProps} from 'solid-js'
+import * as checkboxGroup from './machines/checkbox-group/checkbox-group.js'
 
 const ROOT = 'flex flex-wrap gap-x-6 gap-y-0.5 min-w-0'
 

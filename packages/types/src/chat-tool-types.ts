@@ -1,4 +1,4 @@
-import {toolDefinition, type AnyTool} from '@tanstack/ai'
+import {type AnyTool, toolDefinition} from '@tanstack/ai'
 export type {ToolDefinition} from '@tanstack/ai'
 
 export type ChatTool = AnyTool

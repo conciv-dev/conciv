@@ -1,9 +1,33 @@
-import {Effect, Result} from 'effect'
-import type {Maker} from '@conciv/protocol/schema/identifier'
-import {and, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, max, or, sql} from 'drizzle-orm'
-import {keyBy, mapValues, omit, uniqBy} from 'es-toolkit'
 import {z} from 'zod'
+import {Log} from '@internal/log'
+import {Effect, Result} from 'effect'
+import type {EvlogError} from 'evlog'
+import {MarkerId} from '../../marker-id.js'
+import {pageAfter} from '@conciv/harness/page'
+import {keyBy, mapValues, omit, uniqBy} from 'es-toolkit'
+import {realpathOrSelf, sameCwd} from '@conciv/harness/cwd'
+import {markers, sessionHarnesses} from '../../db/schema.js'
+import type {UsageSnapshot} from '@conciv/types/usage-types'
+import type {Maker} from '@conciv/protocol/schema/identifier'
 import type {SessionHit, SessionMeta} from '@conciv/protocol'
+import type {ConcivDb, RowStore} from '../../db/connection.js'
+import {sessions} from '@conciv/backend-app-api/core/session/sql'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import {SessionId as SessionIdMaker} from '@conciv/protocol/schema/session-id'
+import {anchorKey, chatMetadata, chatRuns, TRANSCRIPT_NAMESPACE} from '../../db/run-schema.js'
+import {and, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, max, or, sql} from 'drizzle-orm'
+import type {
+  HarnessListCursor,
+  HarnessListPage,
+  HarnessSessionMeta,
+  HarnessSessionPage,
+} from '@conciv/types/harness-types'
+import {
+  HarnessSessionId as HarnessSessionIdSchema,
+  isSessionId,
+  PermissionRuleSchema,
+  SessionRecordSchema,
+} from '@conciv/types/chat-types'
 import type {
   HarnessSessionId,
   NativeSessionRef,
@@ -13,30 +37,6 @@ import type {
   SessionRecord,
   SessionRecordInput,
 } from '@conciv/types/chat-types'
-import {
-  HarnessSessionId as HarnessSessionIdSchema,
-  isSessionId,
-  PermissionRuleSchema,
-  SessionRecordSchema,
-} from '@conciv/types/chat-types'
-import type {
-  HarnessListCursor,
-  HarnessListPage,
-  HarnessSessionMeta,
-  HarnessSessionPage,
-} from '@conciv/types/harness-types'
-import {SessionId as SessionIdMaker} from '@conciv/protocol/schema/session-id'
-import {anchorKey, chatMetadata, chatRuns, TRANSCRIPT_NAMESPACE} from '../../db/run-schema.js'
-import {markers, sessionHarnesses} from '../../db/schema.js'
-import {MarkerId} from '../../marker-id.js'
-import type {UsageSnapshot} from '@conciv/types/usage-types'
-import {sessions} from '@conciv/backend-app-api/core/session/sql'
-import type {ConcivDb, RowStore} from '../../db/connection.js'
-import {realpathOrSelf, sameCwd} from '@conciv/harness/cwd'
-import {pageAfter} from '@conciv/harness/page'
-import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
-import type {EvlogError} from 'evlog'
-import {Log} from '@internal/log'
 
 export type RowScope = RowStore & {
   harnessKind: string

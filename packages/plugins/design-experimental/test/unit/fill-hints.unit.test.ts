@@ -1,14 +1,14 @@
 import {describe, expect, it} from 'vitest'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {readHints} from '../../src/hints/hint-reader.js'
-import type {Dialect} from '../../src/model/dialect.js'
-import type {Box} from '../../src/model/geometry.js'
-import type {AutoLayout, CssomNode, DomNode, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
-import type {PageStamp} from '../../src/page/stamps.js'
 import type {Tree} from '../../src/model/tree.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import type {Region} from '../../src/tools/schemas.js'
+import type {Box} from '../../src/model/geometry.js'
 import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {Region} from '../../src/tools/schemas.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import type {AutoLayout, CssomNode, DomNode, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
 
 describe('a share the design states for a child of an auto layout, read against the share the page built', () => {
   const REGION: Region = {model: 'fom', key: 'row'}
@@ -105,7 +105,7 @@ describe('a share the design states for a child of an auto layout, read against 
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

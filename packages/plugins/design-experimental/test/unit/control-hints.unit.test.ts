@@ -1,14 +1,14 @@
 import {describe, expect, it} from 'vitest'
-import {readDeltas} from '../../src/check/read-deltas.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {Region} from '../../src/tools/schemas.js'
+import type {PageStamp} from '../../src/page/stamps.js'
 import {ControlSchema} from '../../src/hints/control.js'
 import {readHints} from '../../src/hints/hint-reader.js'
-import {HINT_KINDS, HintSchema} from '../../src/hints/hint.js'
-import type {CssomNode, DomNode, FomKind, FomNode, Measured} from '../../src/model/nodes.js'
-import type {PageStamp} from '../../src/page/stamps.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
+import {HINT_KINDS, HintSchema} from '../../src/hints/hint.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import type {Region} from '../../src/tools/schemas.js'
-import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {CssomNode, DomNode, FomKind, FomNode, Measured} from '../../src/model/nodes.js'
 
 describe('the control hint', () => {
   const REGION: Region = {model: 'fom', key: 'nav'}
@@ -82,7 +82,7 @@ describe('the control hint', () => {
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

@@ -1,8 +1,8 @@
 import {join, resolve} from 'node:path'
-import {Context, Effect, FileSystem, Layer, Option, Schema, Stream} from 'effect'
 import {ChildProcess} from 'effect/process'
-import {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
 import {CatalogMachine} from './catalog-machine.js'
+import {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
+import {Context, Effect, FileSystem, Layer, Option, Schema, Stream} from 'effect'
 
 export interface ProjectFactsShape {
   readonly key: Effect.Effect<string>

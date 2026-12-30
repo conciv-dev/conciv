@@ -1,7 +1,7 @@
-import {forwardRef, useImperativeHandle, useCallback} from 'react'
-import type {AnimatedIconHandle, AnimatedIconProps} from './types'
 import {scaledStrokeWidth} from './types'
 import {m, useAnimate} from 'motion/react'
+import {forwardRef, useCallback, useImperativeHandle} from 'react'
+import type {AnimatedIconHandle, AnimatedIconProps} from './types'
 
 const PenIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
   ({size = 24, color = 'currentColor', strokeWidth = 2, className = ''}, ref) => {

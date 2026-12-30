@@ -1,6 +1,6 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {Collapsible} from './collapsible.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta<typeof Collapsible.Root> = {title: 'ui-kit-system/Collapsible', component: Collapsible.Root}
 export default meta

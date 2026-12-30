@@ -1,7 +1,15 @@
+import {EvlogError} from 'evlog'
+import {partition} from 'es-toolkit'
 import type {ToolDomain} from '../../index.js'
 import type {ConcivDb} from '../../db/connection.js'
+import {Effect, Layer, Option, Schema} from 'effect'
+import {loadInstructionEntries} from './instruction-entries.js'
+import * as Identifier from '@conciv/protocol/schema/identifier'
+import {type BrowserTabId, SessionId} from '@conciv/types/chat-types'
+import {readableRules, storedSessionRules} from '../sessions/session-rows.js'
+import {causeFrom, engineErrors, engineRuntimeErrors, permissionErrors} from '@conciv/errors'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
-import {SessionId, type BrowserTabId} from '@conciv/types/chat-types'
+import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../index.js'
 import {
   Agent,
   Bus,
@@ -15,14 +23,6 @@ import {
   Tool,
   ToolRuntime,
 } from '@conciv/backend-app-api'
-import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../index.js'
-import {Effect, Layer, Option, Schema} from 'effect'
-import * as Identifier from '@conciv/protocol/schema/identifier'
-import {causeFrom, engineErrors, engineRuntimeErrors, permissionErrors} from '@conciv/errors'
-import {EvlogError} from 'evlog'
-import {partition} from 'es-toolkit'
-import {storedSessionRules, readableRules} from '../sessions/session-rows.js'
-import {loadInstructionEntries} from './instruction-entries.js'
 
 const OUTSIDE_AGENT = 'outside-agent'
 

@@ -1,8 +1,8 @@
 import {createRoot} from 'solid-js'
+import {chatKitErrors} from '@conciv/errors'
 import {makeMediaQueryListener} from '@solid-primitives/media'
 import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
 import {isDocument, prefersReducedMotion} from '@conciv/ui-kit-system'
-import {chatKitErrors} from '@conciv/errors'
 
 export type RegisteredIconName = `${string}:${string}`
 

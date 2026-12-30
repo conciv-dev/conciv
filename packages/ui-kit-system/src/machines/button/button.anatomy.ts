@@ -1,6 +1,9 @@
 import {createAnatomy} from '@zag-js/anatomy'
+import {describeAnatomy} from '../../agent/anatomy.js'
 
 const anatomy = createAnatomy('button').parts('root')
 const parts = anatomy.build()
 
-export {anatomy, parts}
+const described = describeAnatomy(parts)
+
+export {anatomy, parts, described}

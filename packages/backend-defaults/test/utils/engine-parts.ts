@@ -1,13 +1,13 @@
 import {once} from 'node:events'
 import {createServer} from 'node:http'
-import {test as base, vi, type TestAPI} from 'vitest'
-import {createTtySessions, type TtySessions} from '../../src/engine/pty/pty-sessions.js'
+import {test as base, type TestAPI, vi} from 'vitest'
 import {Context, Effect, Exit, Layer, Scope} from 'effect'
-import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
 import * as NodePath from '@effect/platform-node/NodePath'
-import * as Settings from '../../src/engine/settings/settings-storage.js'
 import {makeMaker} from '@conciv/protocol/schema/identifier'
+import * as Settings from '../../src/engine/settings/settings-storage.js'
+import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
 import {linesContext, unitsRuntime, type UnitsRuntime} from './runtime.js'
+import {createTtySessions, type TtySessions} from '../../src/engine/pty/pty-sessions.js'
 
 type SettingsParts = {
   readonly settings: Settings.Interface

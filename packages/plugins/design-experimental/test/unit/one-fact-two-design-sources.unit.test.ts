@@ -1,19 +1,20 @@
-import {readFile} from 'node:fs/promises'
-import {Effect, Result} from 'effect'
-import {parseSync} from 'oxc-parser'
-import {describe, expect, it} from 'vitest'
 import {z} from 'zod'
-import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
-import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
-import {readMcpStyles} from '../../src/figma/mcp-context.js'
-import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
-import {namesInTheProse} from '../../src/figma/mcp-code.js'
-import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
-import {figmaMcpPayloadSource, readHandedInAnswers} from '../../src/figma/mcp-payload.js'
-import {FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
-import {INSET_SIDES} from '../../src/model/geometry.js'
-import type {FomNode} from '../../src/model/nodes.js'
+import {parseSync} from 'oxc-parser'
+import {Effect, Result} from 'effect'
+import {readFile} from 'node:fs/promises'
+import {describe, expect, it} from 'vitest'
 import type {Tree} from '../../src/model/tree.js'
+import type {FomNode} from '../../src/model/nodes.js'
+import {INSET_SIDES} from '../../src/model/geometry.js'
+import {namesInTheProse} from '../../src/figma/mcp-code.js'
+import {accountedNodes} from '../../src/model/inventory.js'
+import {readMcpStyles} from '../../src/figma/mcp-context.js'
+import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
+import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
+import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
+import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
+import {FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
+import {figmaMcpPayloadSource, readHandedInAnswers} from '../../src/figma/mcp-payload.js'
 
 describe('a fact means one thing whichever design source read it', () => {
   const AnswerSchema = z.array(z.string())
@@ -195,6 +196,8 @@ describe('a fact means one thing whichever design source read it', () => {
     ).toEqual([])
   })
 
+  const ANOTHER_FRAME = 900_000
+
   const HandedFixtureSchema = z.object({
     file: z.string(),
     node: z.string(),
@@ -205,7 +208,7 @@ describe('a fact means one thing whichever design source read it', () => {
     rested: z.unknown(),
   })
 
-  it('names the fill the REST key cannot, off the answers an agent hands back exactly as the Figma MCP wrote them, trailing prose and all, whether it hands back one answer or three, and turns a payload too thin to make a design into the call that would complete it', async () => {
+  it('names the fill the REST key cannot, off the answers an agent hands back exactly as the Figma MCP wrote them, trailing prose and all, whether it hands back one answer or three or a pair of responsive frames, and turns a payload too thin to make a design into the call that would complete it', async () => {
     const captured = HandedFixtureSchema.parse(await readFixture('figma-mcp/handed-in.json'))
     const design = {file: captured.file, node: captured.coded}
 
@@ -234,6 +237,17 @@ describe('a fact means one thing whichever design source read it', () => {
     ).toBe(null)
 
     const whole = readDesign([captured.metadata, captured.context, captured.variables])
+    const structure = readDesign(captured.metadata)
+    const units = (tree: Tree<FomNode>, region: string) => accountedNodes({tree, region})[0]?.units ?? 0
+    expect(Object.keys(structure.byKey)).toEqual(Object.keys(whole.byKey))
+    expect(
+      units(structure, captured.coded),
+      'get_metadata states the instance, its name and its box and nothing beneath it, which no code answer would have expanded either, so the page owes whatever that instance draws whether or not one was handed in',
+    ).toBe(1)
+    expect(
+      units(whole, captured.coded),
+      'the code answer is what gives the frame its paint and the text node its words, so the same three nodes owe those two units with it and neither without',
+    ).toBe(3)
 
     expect(
       fillToken(whole),
@@ -282,5 +296,78 @@ describe('a fact means one thing whichever design source read it', () => {
       namesInTheProse(captured.context),
       'the server writes the text style the design names into the prose it appends after the code, so the reader takes the name from there rather than truncating the answer at the first line that is not code',
     ).toHaveProperty(['extra/4xl'], 'Extra/4xl')
+
+    const asTheServerSpellsThem = `These styles are contained in the design: Extra/4xl: Font(family: "font/font Name/font name", style: font/weight/regular, size: font/size/sm, letterSpacing: font/letter spacing/small), Heading Large/bold: Font(family: "font/font Name/font name", style: font/weight/Bold, size: font/size/4xl, letterSpacing: font/letter spacing/regular), shadow/xs: Effect(type: DROP_SHADOW, offset: (0, 1), radius: 2, spread: 0), small/medium: Font(family: "font/font Name/font name", style: font/weight/Medium, size: font/size/sm, letterSpacing: font/letter spacing/small).`
+
+    expect(
+      namesInTheProse(asTheServerSpellsThem),
+      'a style the file names with a space reads as one name and so does one the file names with a slash, and the sentence states them in a list, so each name starts where the list says it does rather than carrying the tail of the style spelled before it, and the effect spelled between two fonts is no font and names nothing',
+    ).toEqual({
+      'extra/4xl': 'Extra/4xl',
+      'heading-large/bold': 'Heading Large/bold',
+      'small/medium': 'small/medium',
+    })
+
+    const renumbered = (text: string) =>
+      text.replaceAll(
+        /(?<page>\d+):(?<layer>\d+)/gu,
+        (_whole, page: string, layer: string) => `${String(Number(page) + ANOTHER_FRAME)}:${layer}`,
+      )
+
+    const sibling = {
+      metadata: renumbered(captured.metadata),
+      context: renumbered(captured.context),
+      node: renumbered(captured.coded),
+    }
+
+    const pair = [captured.metadata, sibling.metadata, captured.context, sibling.context, captured.variables]
+
+    const bothFrames = (ref: string): Tree<FomNode> => {
+      const handed = readHandedInAnswers(pair)
+      if (handed === null) throw new Error('these answers were not claimed by the handed-in design source')
+      const read = Effect.runSync(
+        Effect.result(figmaMcpPayloadSource(handed).read({pasted: pair, ref: {file: captured.file, node: ref}})),
+      )
+      if (Result.isFailure(read)) throw new Error(read.failure.message)
+      return read.success
+    }
+
+    expect(
+      [units(bothFrames(captured.coded), captured.coded), units(bothFrames(sibling.node), sibling.node)],
+      'every responsive frame of one document is read from its own design context answer, so neither frame loses its units to the prose the server appended to the other frame’s answer',
+    ).toEqual([3, 3])
+
+    const taggedPair = {
+      figma: 'mcp',
+      file: captured.file,
+      node: captured.coded,
+      metadata: [captured.metadata, sibling.metadata],
+      context: [captured.context, sibling.context],
+      variables: captured.variables,
+    }
+
+    const readTagged = (node: string) => {
+      const handed = readHandedInAnswers(taggedPair)
+      if (handed === null) throw new Error('these answers were not claimed by the handed-in design source')
+      const read = Effect.runSync(
+        Effect.result(figmaMcpPayloadSource(handed).read({pasted: taggedPair, ref: {file: captured.file, node}})),
+      )
+      if (Result.isFailure(read)) throw new Error(read.failure.message)
+      return read.success
+    }
+
+    expect(
+      [units(readTagged(captured.coded), captured.coded), units(readTagged(sibling.node), sibling.node)],
+      'a payload tagged with one file and node says which design its answers are about and never which design a caller asked for, so a call naming several frames reads each one from the answers that state it rather than reading the tagged frame over and over',
+    ).toEqual([3, 3])
+
+    const ANOTHER = '404:404'
+
+    const substituted = readTagged(ANOTHER)
+
+    expect(
+      (substituted.unreached ?? []).map((said) => said.reason),
+      'the tag still answers for a node these answers state nothing about, and the region that comes back is never silently another one: unreached names the node this design is evidence about',
+    ).toEqual([expect.stringContaining(captured.coded)])
   })
 })

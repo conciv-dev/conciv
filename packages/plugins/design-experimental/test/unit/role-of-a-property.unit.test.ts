@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
-import {readRoles, type Dialect, type Resolved} from '../../src/model/dialect.js'
-import {harvestCss, readDialect} from '../../src/vocabulary/css-harvest.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {harvestCss, readDialect} from '../../src/vocabulary/css-harvest.js'
+import {type Dialect, readRoles, type Resolved} from '../../src/model/dialect.js'
 
 describe('a property the project states carries a role, so rung three has something to look its value up by', () => {
   const readProjectDialect = (css: string): Dialect =>
@@ -53,6 +53,38 @@ describe('a property the project states carries a role, so rung three has someth
       resolvedBy({dialect: rounded, property: 'border-radius', px: 12}),
       'and so is one the project declares beside it and has written no class for yet, since its family is used for radius alone',
     ).toEqual({tier: 'token', token: '--radius-lg', authored: 'var(--radius-lg)'})
+
+    const inline = readProjectDialect(
+      [
+        '@theme inline { --radius-md: calc(var(--radius) - 2px) }',
+        ':root { --radius: 0.625rem }',
+        '.rounded-md { border-radius: calc(var(--radius) - 2px) }',
+      ].join('\n'),
+    )
+    expect(resolvedBy({dialect: inline, property: 'border-radius', px: 8})).toEqual({
+      tier: 'utility',
+      className: 'rounded-md',
+    })
+    expect(resolvedBy({dialect: inline, property: 'border-radius', px: 12}).tier).toBe('escape')
+
+    const derived = readProjectDialect(
+      [
+        ':root { --radius: 10px; --radius-md: calc(var(--radius) - 2px) }',
+        ':root { --spacing: 4px; --spacing-lg: calc(var(--spacing) * 3) }',
+        ':root { --text: 1rem; --text-lg: calc(var(--text) + 0.25rem) }',
+        ':root { --shadow: 2px; --shadow-blur: calc(var(--shadow) + 2px) }',
+        '.button { border-radius: var(--radius-md); padding: var(--spacing-lg); font-size: var(--text-lg) }',
+        '.shadow { box-shadow: 0 1px var(--shadow-blur) currentColor }',
+      ].join('\n'),
+    )
+    expect(resolvedBy({dialect: derived, property: 'border-radius', px: 8})).toEqual({
+      tier: 'token',
+      token: '--radius-md',
+      authored: 'var(--radius-md)',
+    })
+    expect(resolvedBy({dialect: derived, property: 'padding', px: 12})).toMatchObject({token: '--spacing-lg'})
+    expect(resolvedBy({dialect: derived, property: 'font-size', px: 20})).toMatchObject({token: '--text-lg'})
+    expect(resolvedBy({dialect: derived, property: 'box-shadow', px: 4})).toMatchObject({token: '--shadow-blur'})
 
     const edged = readProjectDialect(EDGED)
     expect(

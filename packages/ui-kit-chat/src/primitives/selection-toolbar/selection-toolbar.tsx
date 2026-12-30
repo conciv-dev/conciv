@@ -1,9 +1,9 @@
-import {createMemo, createSignal, onMount, Show, splitProps, type Accessor, type JSX} from 'solid-js'
-import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
-import {makeEventListener} from '@solid-primitives/event-listener'
-import {useComposer} from '../../store/chat-context.js'
 import {Primitive} from '../util/primitive.js'
+import {useComposer} from '../../store/chat-context.js'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {type Accessor, createMemo, createSignal, type JSX, onMount, Show, splitProps} from 'solid-js'
 
 export type SelectionInfo = {text: string; rect: DOMRect}
 

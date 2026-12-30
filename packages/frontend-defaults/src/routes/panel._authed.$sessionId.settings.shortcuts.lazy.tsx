@@ -1,7 +1,7 @@
+import {For, type JSX} from 'solid-js'
 import {createLazyFileRoute} from '@tanstack/solid-router'
 import {PreferencesForm} from '../settings/preferences-form.js'
 import {Group} from '@internal/frontend-app-api/plugin/settings-layout'
-import {For, type JSX} from 'solid-js'
 import {SHORTCUT_SECTIONS, ShortcutsList} from '../settings/shortcuts-list.js'
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/shortcuts')({component: ShortcutsSettings})

@@ -1,7 +1,7 @@
 import gsap from 'gsap'
 import type {EmitterPoint} from '../core/path.js'
-import {createParticleNozzleEmitter} from '../core/effects/effect-support.js'
 import type {EffectMount} from '../core/effects/effect.js'
+import {createParticleNozzleEmitter} from '../core/effects/effect-support.js'
 
 const STEAM_CORE_COLOR = 'rgba(148, 158, 178, 0.55)'
 

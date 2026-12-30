@@ -1,7 +1,7 @@
-import {Deferred, Effect, Cause, type Fiber, type Scope} from 'effect'
-import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import * as Tab from '@conciv/backend-app-api/core/tab'
 import {Log} from '@internal/log'
+import * as Tab from '@conciv/backend-app-api/core/tab'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import {Cause, Deferred, Effect, type Fiber, type Scope} from 'effect'
 
 export type Showing = {
   readonly settled: Effect.Effect<Tab.Holder | null>

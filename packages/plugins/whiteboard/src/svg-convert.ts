@@ -1,6 +1,6 @@
-import type {ExcalidrawElementSkeleton} from '@excalidraw/excalidraw/data/transform'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {svgErrors} from './errors/svg-errors.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
+import type {ExcalidrawElementSkeleton} from '@excalidraw/excalidraw/data/transform'
 
 type ConvertOptions = {x: number; y: number; width: number; roughness: number; log: BaseContext['log']}
 type Origin = {x: number; y: number}

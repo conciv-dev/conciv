@@ -1,11 +1,11 @@
-import {makeQueryUtils} from '@conciv/client'
-import {Panel, Plugin, Style, type PanelTab} from '@conciv/frontend-plugin-api'
-import {OpaqueUi} from '@internal/frontend-app-api'
-import type {Host} from './details-deps.js'
-import {InsightsPanel} from './insights-panel.js'
 import {Insights} from './rpc.js'
 import {createView} from './view-state.js'
+import type {Host} from './details-deps.js'
 import pluginCss from './.generated/css.js'
+import {makeQueryUtils} from '@conciv/client'
+import {InsightsPanel} from './insights-panel.js'
+import {OpaqueUi} from '@internal/frontend-app-api'
+import {Panel, type PanelTab, Plugin, Style} from '@conciv/frontend-plugin-api'
 
 const definition: Plugin.Definition = Plugin.define({
   setup(ctx) {

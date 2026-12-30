@@ -1,5 +1,5 @@
-import {Badge} from '@/components/ui/badge'
 import {cn} from 'cn'
+import {Badge} from '@/components/ui/badge'
 
 export function AppPreview({picking, onPick}: {picking: boolean; onPick: (id: string) => void}) {
   return (

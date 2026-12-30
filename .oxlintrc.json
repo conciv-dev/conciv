@@ -26,6 +26,7 @@
   },
   "rules": {
     "conciv/banned-vocabulary": "error",
+    "conciv/imports-by-length": "error",
     "conciv/lucide-per-icon": "error",
     "conciv/no-comments": "error",
     "conciv/no-forced-click": "error",
@@ -162,6 +163,13 @@
         ]
       }
     ],
+    "sort-imports": [
+      "error",
+      {
+        "ignoreCase": true,
+        "ignoreDeclarationSort": true
+      }
+    ],
     "unocss/order": "error",
     "unocss/blocklist": "error",
     "solid/jsx-no-duplicate-props": "error",
@@ -278,7 +286,10 @@
       "rules": {"no-unmodified-loop-condition": "off"}
     },
     {
-      "files": ["packages/plugins/page/test/e2e/page.e2e.test.tsx"],
+      "files": [
+        "packages/plugins/page/test/e2e/page.e2e.test.tsx",
+        "packages/plugins/page/test/e2e/solid-detect.e2e.test.tsx"
+      ],
       "rules": {"react/iframe-missing-sandbox": "off"}
     },
     {
@@ -307,6 +318,13 @@
     {
       "files": ["packages/plugins/page/src/**"],
       "rules": {"conciv/no-node-import": "error"}
+    },
+    {
+      "files": ["**/test/fixtures/config-shapes/**", "**/test/fixtures/*-shop/**"],
+      "rules": {
+        "conciv/imports-by-length": "off",
+        "sort-imports": "off"
+      }
     },
     {
       "files": ["apps/site/src/components/mermaid.tsx"],

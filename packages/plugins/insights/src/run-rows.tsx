@@ -1,8 +1,8 @@
-import type {InternalUi} from '@internal/frontend-app-api'
 import type {Tone} from './details.js'
-import {Cost, Count, Duration} from './numbers.js'
-import type {Run, RunStatus} from './rpc.js'
 import type {Column} from './table.js'
+import type {Run, RunStatus} from './rpc.js'
+import {Cost, Count, Duration} from './numbers.js'
+import type {InternalUi} from '@internal/frontend-app-api'
 
 export const STATUS_LABEL: Readonly<Record<RunStatus, string>> = {
   running: 'Running',

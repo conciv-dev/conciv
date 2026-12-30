@@ -1,8 +1,8 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {HintSchema, type Hint} from '../hints/hint.js'
+import {Effect} from 'effect'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Unexpressible} from './unexpressible.js'
+import {type Hint, HintSchema} from '../hints/hint.js'
 
 export type {Unexpressible}
 
@@ -59,7 +59,7 @@ export const sayUnexpressible = (said: readonly Unexpressible[]): Effect.Effect<
   const shown = said.slice(NONE, SAID_EXAMPLES)
   return said.length === NONE
     ? Effect.void
-    : Log.warn('design read hints whose amounts the project vocabulary cannot express, and states them unexpressed', {
+    : Log.warn('design reports why it could not express every hint', {
         unexpressible: said.length,
         kinds: shown.map((one) => one.kind),
         designs: shown.map((one) => one.design?.key ?? null),

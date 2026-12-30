@@ -1,5 +1,5 @@
-import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {dirname, join} from 'node:path'
 import {formatReport, runCheck} from './check-references.ts'
 
 const currentDir = dirname(fileURLToPath(import.meta.url))

@@ -672,6 +672,7 @@ export declare const PressParamsSchema: z.ZodObject<{
     super: z.ZodOptional<z.ZodBoolean>;
     hyper: z.ZodOptional<z.ZodBoolean>;
   }, z.core.$strip>>;
+  target: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strip>;
 export declare const PROTOCOL_VERSION: number;
 export declare const ProviderInvocationSchema: z.ZodObject<{
@@ -829,10 +830,12 @@ export declare const ToolUpdateParamsSchema: z.ZodObject<{
 }, z.core.$strip>;
 export declare const TypeParamsSchema: z.ZodObject<{
   text: z.ZodString;
+  target: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strip>;
 export declare const UI_CAPABILITIES: readonly ['ui.type', 'ui.press', 'ui.enter', 'ui.arrow', 'ui.focus', 'ui.click', 'ui.click.semantic', 'ui.mouse', 'ui.recording.pointer', 'ui.resize', 'ui.matches', 'ui.state', 'ui.snapshot', 'ui.capture', 'ui.recording.finish'];
 export declare const UiActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   text: z.ZodString;
+  target: z.ZodOptional<z.ZodNumber>;
   type: z.ZodLiteral<"ui.type">;
 }, z.core.$strip>, z.ZodObject<{
   key: z.ZodString;
@@ -843,6 +846,7 @@ export declare const UiActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     super: z.ZodOptional<z.ZodBoolean>;
     hyper: z.ZodOptional<z.ZodBoolean>;
   }, z.core.$strip>>;
+  target: z.ZodOptional<z.ZodNumber>;
   type: z.ZodLiteral<"ui.press">;
 }, z.core.$strip>, z.ZodObject<{
   type: z.ZodLiteral<"ui.enter">;
@@ -1042,6 +1046,7 @@ export declare const uiContract: {
     };
     type: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
       text: z.ZodString;
+      target: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>, z.ZodObject<{
       focused: z.ZodObject<{
         renderable: z.ZodOptional<z.ZodNumber>;
@@ -1075,6 +1080,7 @@ export declare const uiContract: {
         super: z.ZodOptional<z.ZodBoolean>;
         hyper: z.ZodOptional<z.ZodBoolean>;
       }, z.core.$strip>>;
+      target: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>, z.ZodObject<{
       focused: z.ZodObject<{
         renderable: z.ZodOptional<z.ZodNumber>;
@@ -1368,6 +1374,7 @@ export declare const WidgetDrive: {
           type: z.ZodLiteral<"ui.matches">;
         }, z.core.$strip>, z.ZodObject<{
           text: z.ZodString;
+          target: z.ZodOptional<z.ZodNumber>;
           type: z.ZodLiteral<"ui.type">;
         }, z.core.$strip>, z.ZodObject<{
           key: z.ZodString;
@@ -1378,6 +1385,7 @@ export declare const WidgetDrive: {
             super: z.ZodOptional<z.ZodBoolean>;
             hyper: z.ZodOptional<z.ZodBoolean>;
           }, z.core.$strip>>;
+          target: z.ZodOptional<z.ZodNumber>;
           type: z.ZodLiteral<"ui.press">;
         }, z.core.$strip>, z.ZodObject<{
           type: z.ZodLiteral<"ui.enter">;
@@ -1423,6 +1431,7 @@ export declare const WidgetRequestSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   type: z.ZodLiteral<"ui.matches">;
 }, z.core.$strip>, z.ZodObject<{
   text: z.ZodString;
+  target: z.ZodOptional<z.ZodNumber>;
   type: z.ZodLiteral<"ui.type">;
 }, z.core.$strip>, z.ZodObject<{
   key: z.ZodString;
@@ -1433,6 +1442,7 @@ export declare const WidgetRequestSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     super: z.ZodOptional<z.ZodBoolean>;
     hyper: z.ZodOptional<z.ZodBoolean>;
   }, z.core.$strip>>;
+  target: z.ZodOptional<z.ZodNumber>;
   type: z.ZodLiteral<"ui.press">;
 }, z.core.$strip>, z.ZodObject<{
   type: z.ZodLiteral<"ui.enter">;

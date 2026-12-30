@@ -1,20 +1,20 @@
 import {Effect} from 'effect'
-import {designErrors, type DesignError} from '../errors/errors.js'
-import type {ChosenStrategies} from '../model/run.js'
-import type {NamedMatcher, Pairing} from '../model/pairing.js'
-import {nearestCandidates} from './candidates.js'
-import {blendNearness, foldFraming} from './geometry.js'
-import {kindMatchers} from './pair.js'
 import {GUMTREE} from './registry.js'
+import {kindMatchers} from './pair.js'
 import {chosenScorer} from './scorer.js'
 import {bandStabiliser} from './stabiliser.js'
+import {nearestCandidates} from './candidates.js'
+import type {ChosenStrategies} from '../model/run.js'
+import {blendNearness, foldFraming} from './geometry.js'
+import type {NamedMatcher, Pairing} from '../model/pairing.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
 import {
   blendedParts,
+  type Compositions,
   nameComposition,
   readChosen,
   readCovers,
   readFramings,
-  type Compositions,
   type Strategies,
 } from './strategies.js'
 

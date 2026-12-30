@@ -3,10 +3,10 @@ import {describe, expect, it} from 'vitest'
 import {BrowserTabId} from '@conciv/types/chat-types'
 import {
   startTabClaim,
-  transitionTabClaim,
   type TabClaimEffect,
   type TabClaimEvent,
   type TabClaimTransition,
+  transitionTabClaim,
 } from '../../src/runtime/browser-tab/tab-claim-machine.js'
 
 describe('the browser tab claim settles on an id and whether its history may be kept', () => {

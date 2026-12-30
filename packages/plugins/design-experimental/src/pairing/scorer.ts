@@ -1,15 +1,15 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import type {Score} from '../model/edge.js'
-import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Scorer, ScorerFactory} from '../services/scorer.js'
-import type {Framing, Nearness} from './geometry.js'
 import {readLineage} from './settled.js'
-import {parentCredit, readExplained, readNesting} from './wrappers.js'
-import {readPlaced, type Sided} from './sides.js'
+import type {Score} from '../model/edge.js'
 import type {TextStrategy} from './text.js'
+import type {AnyNode} from '../model/nodes.js'
+import {readPlaced, type Sided} from './sides.js'
+import type {Framing, Nearness} from './geometry.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {fitTermsWith, readRaw, TERM_NAMES} from './weights.js'
+import type {Scorer, ScorerFactory} from '../services/scorer.js'
+import {parentCredit, readExplained, readNesting} from './wrappers.js'
 
 const STRUCTURE_WEIGHT = 1
 
@@ -38,6 +38,7 @@ export const chosenScorer =
         left,
         right,
         candidacy: input.candidacy,
+        styles: input.styles,
         rules: input.rules,
         strategy: chosen.text,
         nearness: chosen.nearness,
@@ -93,7 +94,12 @@ export const chosenScorer =
           structure: (STRUCTURE_WEIGHT * (below.shared + settledAbove)) / (reachable + ONE_PARENT),
           seed: seeded,
         }
-        for (const name of TERM_NAMES) terms[name] = fitted.weights[name] * raw[name]
+        for (const name of TERM_NAMES) {
+          const weight = fitted.weights[name]
+          const read = raw[name]
+          if (weight === null || read === null) continue
+          terms[name] = weight * read
+        }
         const total = Object.values(terms).reduce((sum, value) => sum + value, 0)
         return {total, terms}
       }

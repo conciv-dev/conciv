@@ -1,8 +1,8 @@
-import {createMemo, Show, type JSX} from 'solid-js'
-import {button, useMachine} from '@conciv/ui-kit-system/agent'
-import {TerminalPrimitive} from '../primitives/terminal.js'
-import type {TerminalModel} from '../model.js'
 import {cn} from '@conciv/ui-kit-system'
+import type {TerminalModel} from '../model.js'
+import {createMemo, type JSX, Show} from 'solid-js'
+import {TerminalPrimitive} from '../primitives/terminal.js'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 
 const ROOT = 'relative flex flex-col flex-1 min-h-0'
 const SCREEN_WRAP = 'flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden transition-opacity duration-200 ease-out'

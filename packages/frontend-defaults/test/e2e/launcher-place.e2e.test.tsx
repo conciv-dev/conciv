@@ -1,20 +1,17 @@
 import {describe, expect, test} from 'vitest'
-import {page, userEvent as browserUserEvent} from 'vitest/browser'
-import {cleanup, render, screen, within} from '@solidjs/testing-library'
-import userEvent, {type UserEvent} from '@testing-library/user-event'
-import {expectConnectionClosed} from '../utils/connection-card.js'
 import {mountShell} from '../utils/mount-shell.js'
-import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
+import {userEvent as browserUserEvent, page} from 'vitest/browser'
+import {expectConnectionClosed} from '../utils/connection-card.js'
+import userEvent, {type UserEvent} from '@testing-library/user-event'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
+import {returningUser, PLACED_SIZE as SIZE} from '../utils/returning-user.js'
 import {} from '../utils/resize-loops.js'
 import {
-  DOCKED_LEFT,
-  PANEL,
-  SETTINGS,
   button,
   centreOn,
   choosePlace,
-  openPositionMenu,
   closeByBorder,
+  DOCKED_LEFT,
   dragBelowAndBack,
   dragTo,
   expectEdge,
@@ -26,11 +23,14 @@ import {
   launcherGroup,
   letGo,
   mountCornered,
+  openPositionMenu,
+  PANEL,
   pointAway,
   pressAndMove,
-  reload,
   recordResize,
+  reload,
   rulerOn,
+  SETTINGS,
   widthAt,
 } from '../utils/launcher-place.js'
 

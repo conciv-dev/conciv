@@ -1,7 +1,7 @@
 import {type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within} from 'storybook/test'
 import {ErrorBlock} from './error-block.js'
+import {expect, within} from 'storybook/test'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/ErrorBlock'}
 export default meta

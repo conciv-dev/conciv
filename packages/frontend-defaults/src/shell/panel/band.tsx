@@ -1,10 +1,10 @@
-import {createMemo, untrack, type JSX} from 'solid-js'
-import {createSpring} from '@solid-primitives/spring'
-import {prefersReducedMotion} from '@conciv/ui-kit-system'
-import type {TriggerEdge} from '../launcher/geometry.js'
-import type {Box} from '../launcher/layout.js'
-import type {PullBend} from '../launcher/place/place.drag.js'
 import {bandMap, type Bend} from './bend.js'
+import type {Box} from '../launcher/layout.js'
+import {createSpring} from '@solid-primitives/spring'
+import {createMemo, type JSX, untrack} from 'solid-js'
+import type {TriggerEdge} from '../launcher/geometry.js'
+import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import type {PullBend} from '../launcher/place/place.drag.js'
 
 type BandPart = 'panel' | 'foot'
 export type Band = {follow: (pull: PullBend | null) => void; shown: (edge: TriggerEdge | null) => Bend | null}

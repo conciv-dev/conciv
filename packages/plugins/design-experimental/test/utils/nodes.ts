@@ -1,5 +1,5 @@
-import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Typography} from '../../src/model/typography.js'
+import type {DomNode, FomNode} from '../../src/model/nodes.js'
 
 export const framed = (input: {
   readonly key: string

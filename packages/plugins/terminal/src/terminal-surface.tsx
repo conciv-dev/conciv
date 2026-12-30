@@ -1,11 +1,11 @@
-import {createMemo, createSignal, onCleanup, onMount, untrack, type JSX} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
 import {useQuery} from '@conciv/client'
-import {createTerminalModel, Terminal, type TerminalTheme} from '@conciv/ui-kit-terminal'
-import {createKeyed, usePlugin, type MountedSession, type ServerRef} from '@conciv/frontend-plugin-api'
+import type {HeldPty} from './terminal-transport.js'
 import {causeFrom, terminalErrors} from './errors/errors.js'
 import {PANEL_KEY, type TerminalState} from './terminal-state.js'
-import type {HeldPty} from './terminal-transport.js'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {createMemo, createSignal, type JSX, onCleanup, onMount, untrack} from 'solid-js'
+import {createTerminalModel, Terminal, type TerminalTheme} from '@conciv/ui-kit-terminal'
+import {createKeyed, type MountedSession, type ServerRef, usePlugin} from '@conciv/frontend-plugin-api'
 
 const ESCAPE_KEY = String.fromCharCode(27)
 const FALLBACK_FONT = 'monospace'

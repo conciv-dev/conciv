@@ -1,6 +1,6 @@
-import type {Theme} from '@unocss/preset-wind4'
-import type {StaticShortcutMap} from 'unocss'
 import {controls} from './shortcuts.js'
+import type {StaticShortcutMap} from 'unocss'
+import type {Theme} from '@unocss/preset-wind4'
 
 const SCALE_IN = '{from{opacity:0;transform:scale(0.96)}to{opacity:1;transform:scale(1)}}'
 const FADE_IN = '{from{opacity:0}to{opacity:1}}'

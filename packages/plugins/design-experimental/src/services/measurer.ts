@@ -1,10 +1,10 @@
 import {Context, type Effect} from 'effect'
-import type {DesignError} from '../errors/errors.js'
-import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
-import type {Measurement} from '../page/measurement.js'
-import type {Answer, Deadline, Tree, Unserved} from '../model/tree.js'
-import type {PageRef, Region} from '../tools/schemas.js'
 import type {CallerSession} from './session.js'
+import type {DesignError} from '../errors/errors.js'
+import type {Measurement} from '../page/measurement.js'
+import type {PageRef, Region} from '../tools/schemas.js'
+import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
+import type {Answer, Deadline, Tree, Unserved} from '../model/tree.js'
 
 export type DomReader = (input: {readonly root: HTMLElement}) => Tree<DomNode>
 

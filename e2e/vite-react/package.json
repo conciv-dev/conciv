@@ -29,6 +29,6 @@
     "vite": "catalog:"
   },
   "conciv": {
-    "testBudget": 18
+    "testBudget": 20
   }
 }

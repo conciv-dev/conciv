@@ -1,5 +1,5 @@
-import {Plugin, Rpc} from '@conciv/backend-plugin-api'
 import {z} from 'zod'
+import {Plugin, Rpc} from '@conciv/backend-plugin-api'
 
 export const Pictures = Rpc.define({
   id: 'gallery',

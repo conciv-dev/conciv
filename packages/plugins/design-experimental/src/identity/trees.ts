@@ -1,10 +1,10 @@
 import type {Edge} from '../model/edge.js'
-import {mintFingerprint} from '../model/fingerprint.js'
-import {edgeStanding, seenAt, standsAt, type StandingEntry} from '../model/mapping.js'
-import type {Props, SrcNode} from '../model/nodes.js'
-import {readOpenedComponent, type KeyedFile, type KeyedOpening} from '../model/opening.js'
 import type {Tree} from '../model/tree.js'
 import type {PageStamp} from '../page/stamps.js'
+import type {Props, SrcNode} from '../model/nodes.js'
+import {mintFingerprint} from '../model/fingerprint.js'
+import {edgeStanding, seenAt, type StandingEntry, standsAt} from '../model/mapping.js'
+import {type KeyedFile, type KeyedOpening, readOpenedComponent} from '../model/opening.js'
 
 export type PlacedStamp = {readonly stamp: PageStamp; readonly instance: string}
 

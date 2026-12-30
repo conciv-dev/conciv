@@ -1,5 +1,5 @@
-import type {DesignNaming} from './rung.js'
 import type {FomNode} from './nodes.js'
+import type {DesignNaming} from './rung.js'
 
 export const FILL_SLOT = 'fill'
 

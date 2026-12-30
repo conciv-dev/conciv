@@ -1,13 +1,13 @@
-import {glob, readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {createGenerator} from 'unocss'
 import {describe, expect} from 'vitest'
-import {browserClient, test} from '@conciv/backend-test-utils'
-import {TestLLM} from '@conciv/backend-test-utils'
-import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import page from '@internal/plugin-page'
+import {glob, readFile} from 'node:fs/promises'
 import {listerPlugin} from '@internal/engine-kit'
 import pluginUnoConfig from '../../uno.config.js'
+import {TestLLM} from '@conciv/backend-test-utils'
+import {browserClient, test} from '@conciv/backend-test-utils'
+import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 
 describe('the agent reads the TanStack dev server', () => {
   test('the route manifest is unreadable until routeTree.gen exists, build errors need the dev server, and the server function trace starts empty, through the tools and the rpc', async ({

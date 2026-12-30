@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest'
 import {Scope} from '../../src/scope.js'
+import {describe, expect, it} from 'vitest'
 
 describe('reactive helpers and scope', () => {
   it('closing a scope aborts its signal, runs its finalizers last first past a failing one, and runs a late finalizer at once', async () => {

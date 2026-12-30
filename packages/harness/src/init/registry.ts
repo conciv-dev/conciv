@@ -1,7 +1,7 @@
 import {z} from 'zod'
-import type {HarnessInitContribution, InitHarnessId} from '@conciv/types/harness-types'
 import {claudeInit} from './claude.js'
 import {CONCIV_MCP_SERVER} from './claude/names.js'
+import type {HarnessInitContribution, InitHarnessId} from '@conciv/types/harness-types'
 
 const OpencodeMetaSchema = z.object({'ai.opencode/sessionID': z.string()})
 

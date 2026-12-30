@@ -1,11 +1,11 @@
-import type {Effect} from 'effect'
 import {z} from 'zod'
-import type {DesignError} from '../../../src/errors/errors.js'
-import type {EdgeKind} from '../../../src/model/edge.js'
-import type {AnyNode, CssomNode} from '../../../src/model/nodes.js'
+import type {Effect} from 'effect'
 import {RefSchema} from '../../../src/model/ref.js'
 import type {Tree} from '../../../src/model/tree.js'
+import type {EdgeKind} from '../../../src/model/edge.js'
 import type {Pairing} from '../../../src/model/pairing.js'
+import type {DesignError} from '../../../src/errors/errors.js'
+import type {AnyNode, CssomNode} from '../../../src/model/nodes.js'
 
 const CountSchema = z.number().int().nonnegative()
 

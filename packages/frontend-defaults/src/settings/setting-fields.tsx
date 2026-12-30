@@ -1,16 +1,16 @@
-import {For, splitProps, type JSX} from 'solid-js'
+import {useFieldContext} from './form-context.js'
+import {For, type JSX, splitProps} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
+import {FieldRow, MICRO, SettingRow, useFieldStatus} from './settings-ui.js'
 import {
+  createListCollection,
   RadioGroupPrimitive as RadioGroup,
   SegmentGroup,
   Select,
-  Switch,
-  createListCollection,
   skinDefinition,
   type SkinName,
+  Switch,
 } from '@conciv/ui-kit-system'
-import {useFieldContext} from './form-context.js'
-import {FieldRow, MICRO, SettingRow, useFieldStatus} from './settings-ui.js'
 
 type Option = {value: string; label: string}
 

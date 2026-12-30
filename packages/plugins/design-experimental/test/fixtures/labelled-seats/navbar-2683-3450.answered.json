@@ -1,0 +1,31 @@
+{
+  "note": "what the instrument answered, recorded so the score reproduces on a commit without a live page; the labels beside it were not read off this file",
+  "head": "dbb1d8f17ca30cc83ad2f6a2af81bf2a759d57bb",
+  "rightPage": {
+    "route": "/navbar",
+    "revision": "579",
+    "designSource": "the Figma REST API",
+    "verdict": "broken",
+    "edges": {"total": 9, "matched": 7, "orphan": 1, "unevaluable": 0},
+    "quality": {"score": 0.7672881061075048, "nodes": 8, "seated": 7, "missed": 1},
+    "seats": [
+      {"design": "2683:3450", "line": 22, "key": "/S0QHjA/xZE4zQ"},
+      {"design": "2683:3428", "line": 23, "key": "/S0QHjA/xZE4zQ/-ZGVZA"},
+      {"design": "2821:4511", "line": 24, "key": "/S0QHjA/xZE4zQ/-ZGVZA/et_xlA"},
+      {"design": "2683:4525", "line": 43, "key": "/S0QHjA/xZE4zQ/-ZGVZA/U9Vf8Q"},
+      {"design": "I2683:4525;2523:10789", "line": 44, "key": "/S0QHjA/xZE4zQ/-ZGVZA/U9Vf8Q/qSoKcg"}
+    ]
+  },
+  "wrongPage": {
+    "route": "/about-us",
+    "designSource": "the Figma REST API",
+    "edges": {"total": 8, "matched": 0, "orphan": 8, "unevaluable": 0},
+    "seats": [
+      {"design": "2683:3450", "line": null},
+      {"design": "2683:3428", "line": null},
+      {"design": "2821:4511", "line": null},
+      {"design": "2683:4525", "line": null},
+      {"design": "I2683:4525;2523:10789", "line": null}
+    ]
+  }
+}

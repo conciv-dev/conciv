@@ -1,7 +1,7 @@
-import {isUndefined, omit, omitBy} from 'es-toolkit'
 import {z} from 'zod'
-import {NoteCommentSchema, type NoteComment} from '@conciv/types/chat-message-types'
+import {isUndefined, omit, omitBy} from 'es-toolkit'
 import type {DraftItem} from '@conciv/types/chat-types'
+import {type NoteComment, NoteCommentSchema} from '@conciv/types/chat-message-types'
 
 export const NoteContextItem = NoteCommentSchema.extend({commentId: z.string()})
 

@@ -1,20 +1,22 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect, FileSystem, Layer} from 'effect'
-import {parseSync} from 'oxc-parser'
-import type {JSXOpeningElement, Program} from 'oxc-parser'
-import {isAbsolute, join, relative, sep} from 'node:path'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {parseSync} from 'oxc-parser'
+import {fomsBySite} from './fom-sites.js'
+import {carryKeys} from './key-machine.js'
+import {Effect, FileSystem, Layer} from 'effect'
+import {settledMappings} from './settled-plan.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {isAbsolute, join, relative, sep} from 'node:path'
+import {MappingStore} from '../services/mapping-store.js'
+import type {JSXOpeningElement, Program} from 'oxc-parser'
+import {ProjectComponents} from '../services/components.js'
+import {type SourceMap, Stamper} from '../services/stamper.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
 import type {KeyedFile, KeyedOpening, Opening} from '../model/opening.js'
 import {readModuleComponents, type ResolvedFiles} from '../components/read-module.js'
-import {ProjectComponents} from '../services/components.js'
-import {MappingStore} from '../services/mapping-store.js'
-import {Stamper, type SourceMap} from '../services/stamper.js'
-import {carryKeys} from './key-machine.js'
-import {fomsBySite} from './fom-sites.js'
 import {
   declinedKeys,
   declinedLists,
+  type Imports,
   insertAt,
   lineMappings,
   listReading,
@@ -23,13 +25,12 @@ import {
   parseOpenings,
   readImports,
   readOpenings,
+  type Stamp,
   stampable,
   stampedCode,
   stampFom,
   stampKey,
   writtenFoms,
-  type Imports,
-  type Stamp,
 } from './stamp-machine.js'
 
 const MAP_VERSION = 3
@@ -89,7 +90,7 @@ export type ModuleResolve = (input: {
 
 const ManifestSchema = z.object({version: z.string().min(1).optional()})
 
-const learnVersions = (input: {
+export const learnVersions = (input: {
   readonly root: string
   readonly imports: Imports
   readonly known: Map<string, string | null>
@@ -120,7 +121,7 @@ const projectFile = (input: {readonly root: string; readonly id: string}): strin
   return path.split(sep).includes(MODULES) ? null : path.split(sep).join('/')
 }
 
-const learnFiles = (input: {
+export const learnFiles = (input: {
   readonly resolve: ModuleResolve
   readonly imports: Imports
   readonly importer: string
@@ -180,17 +181,6 @@ const planStamps = (input: {
     ]
   })
 
-const settledFoms = (store: MappingStore): Effect.Effect<ReadonlyMap<string, string>, DesignError> =>
-  Effect.gen(function* () {
-    const routes = yield* store.observedRoutes()
-    const read = yield* Effect.forEach(routes, (observed) =>
-      Effect.flatMap(store.designsFor(observed.route), (designs) =>
-        Effect.forEach(designs, (design) => store.read({route: observed.route, design})),
-      ),
-    )
-    return fomsBySite(read.flat())
-  })
-
 const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
   Effect.gen(function* () {
     const store = yield* MappingStore
@@ -234,7 +224,7 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
               reminted: carried.reminted.length,
               examples: carried.reminted.slice(0, EXAMPLES),
             })
-          const foms = yield* settledFoms(store)
+          const foms = fomsBySite(yield* settledMappings(store))
           const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code, foms})
           if (stamps.length === NOTHING) return null
           const kept = declinedKeys(stamps)

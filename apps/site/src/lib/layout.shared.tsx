@@ -1,10 +1,10 @@
-import type {BaseLayoutProps, LinkItemType} from 'fumadocs-ui/layouts/shared'
+import {repoUrl} from '@/lib/shared'
 import {ConcivLockup} from '@internal/brand-react'
-import {BookOpenText, Ellipsis, FileStack, FileText, History, Puzzle, Scale} from 'lucide-react'
-import {GitHubStarLink} from '@/components/landing/github-star-link'
 import {SoundToggle} from '@/components/landing/sound-toggle'
 import {QuickstartDialog} from '@/components/quickstart-dialog'
-import {repoUrl} from '@/lib/shared'
+import {GitHubStarLink} from '@/components/landing/github-star-link'
+import type {BaseLayoutProps, LinkItemType} from 'fumadocs-ui/layouts/shared'
+import {BookOpenText, Ellipsis, FileStack, FileText, History, Puzzle, Scale} from 'lucide-react'
 
 const themeSwitchClass = [
   'not-dark:[&>svg:first-child]:bg-fd-accent',

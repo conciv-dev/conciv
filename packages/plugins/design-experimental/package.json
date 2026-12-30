@@ -24,6 +24,7 @@
   "scripts": {
     "build": "pnpm run build:css && tsdown && vite build",
     "build:css": "node scripts/build-css.ts",
+    "build-store-corpus": "node scripts/build-store-corpus.ts",
     "gen-migrations": "node scripts/gen-migrations.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
@@ -89,6 +90,6 @@
     "@conciv/frontend-plugin-api": "workspace:^"
   },
   "conciv": {
-    "testBudget": 10001
+    "testBudget": 10005
   }
 }

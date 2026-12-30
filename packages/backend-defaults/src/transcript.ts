@@ -1,15 +1,15 @@
 import {z} from 'zod'
-import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
-import {toModelMessages, type ChatMessage} from '@conciv/types/chat-message-types'
-import type {ChatStores} from './ai.js'
 import {Effect} from 'effect'
 import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
-import {historyOperations} from '@conciv/harness'
-import {anchorKey, TRANSCRIPT_NAMESPACE} from './db/run-schema.js'
+import type {ChatStores} from './ai.js'
 import {readRun, sameTurn} from './ai/reply.js'
-import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
+import {historyOperations} from '@conciv/harness'
 import type {HarnessAdapter} from '@conciv/harness'
+import {anchorKey, TRANSCRIPT_NAMESPACE} from './db/run-schema.js'
+import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
+import {type ChatEvent, ChatEventType} from '@conciv/types/chat-event-types'
+import {type ChatMessage, toModelMessages} from '@conciv/types/chat-message-types'
 
 const MCP_PREFIX = /^mcp__.+?__/
 

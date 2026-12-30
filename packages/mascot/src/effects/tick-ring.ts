@@ -1,12 +1,12 @@
 import gsap from 'gsap'
 import {antennaTipAnchor} from '../core/tip-anchor.js'
+import type {EffectContext, EffectHandle, EffectMount} from '../core/effects/effect.js'
 import {
   antennaScaleFactor,
   createTimelineEmitter,
   createTipShell,
   WILL_CHANGE_STYLE,
 } from '../core/effects/effect-support.js'
-import type {EffectContext, EffectHandle, EffectMount} from '../core/effects/effect.js'
 
 const TICK_RING_COUNT = 12
 

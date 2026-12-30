@@ -1,7 +1,7 @@
-import type {RpcCallOptions} from '@conciv/client'
-import type {PublicRef} from '@conciv/protocol/schema/location'
-import type * as Model from '@conciv/protocol/schema/model'
 import type {Transform} from './registration.js'
+import type {RpcCallOptions} from '@conciv/client'
+import type * as Model from '@conciv/protocol/schema/model'
+import type {PublicRef} from '@conciv/protocol/schema/location'
 
 export interface ModelEditor {
   list(providerId?: string): readonly Model.Info[]

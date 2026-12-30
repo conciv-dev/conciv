@@ -1,7 +1,7 @@
-import type * as Bundler from '@conciv/protocol/schema/bundler'
 import type {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {Transform} from './registration.js'
+import type * as Bundler from '@conciv/protocol/schema/bundler'
 
 export interface SourceMap {
   readonly version: number

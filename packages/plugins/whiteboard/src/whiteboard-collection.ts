@@ -1,3 +1,11 @@
+import {z} from 'zod'
+import {EvlogError} from 'evlog'
+import {delay, Mutex} from 'es-toolkit'
+import {causeFrom} from './errors/cause.js'
+import {elementRow, type ElementRow} from './rows.js'
+import {canvasErrors} from './errors/canvas-errors.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
+import type {ChangeFeed, ChangeMessage} from './change-feed.js'
 import {createPacedMutations, throttleStrategy} from '@tanstack/solid-db'
 import type {
   DeleteMutationFnParams,
@@ -5,14 +13,6 @@ import type {
   SyncConfig,
   UpdateMutationFnParams,
 } from '@tanstack/solid-db'
-import {delay, Mutex} from 'es-toolkit'
-import {EvlogError} from 'evlog'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {z} from 'zod'
-import {elementRow, type ElementRow} from './rows.js'
-import type {ChangeFeed, ChangeMessage} from './change-feed.js'
-import {canvasErrors} from './errors/canvas-errors.js'
-import {causeFrom} from './errors/cause.js'
 
 const ELEMENT_WRITE_THROTTLE_MS = 50
 const OPEN_TRIES = 3

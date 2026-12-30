@@ -1,11 +1,11 @@
 import {describe, expect, it} from 'vitest'
-import {scoreStated} from '../../src/check/spacing-scorer.js'
-import {agreementAt, readStated, scoreAgreements} from '../../src/check/stated-tree.js'
-import type {Declaration} from '../../src/model/declaration.js'
 import type {Edge} from '../../src/model/edge.js'
+import type {FomPaint} from '../../src/model/paint.js'
+import {scoreStated} from '../../src/check/spacing-scorer.js'
+import type {Declaration} from '../../src/model/declaration.js'
+import {agreementAt, readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {AutoLayout, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
-import type {FomPaint} from '../../src/model/paint.js'
 
 describe('the stated tree reads a spacing as the grouping it competes in', () => {
   const ROW: AutoLayout = {

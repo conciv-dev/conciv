@@ -1,64 +1,80 @@
+import {FOCUS} from './classes.js'
+import {Dynamic} from 'solid-js/web'
+import {cn} from '@conciv/ui-kit-system'
+import {isEqual, sumBy} from 'es-toolkit'
+import {createStore} from 'solid-js/store'
+import {Key} from '@solid-primitives/keyed'
+import {codeTheme} from '../theme/code-theme.js'
+import {TraceRunRow} from './trace/trace-row.js'
+import {useThread} from '../store/chat-context.js'
+import {AssistantActionBar} from './action-bar.js'
+import {useToolCtx} from '../store/tool-context.js'
+import ArrowDown from 'lucide-solid/icons/arrow-down'
+import {createTurnEstimator} from './text-metrics.js'
+import {ThreadScrollbar} from './thread-scrollbar.js'
+import {TraceBodyFrame} from './trace/output-block.js'
+import {activeCallInParts} from '../store/active-call.js'
+import {nowTitle} from '../tools/primitives/now-title.js'
+import {preloadCodeHighlighter} from '@conciv/solid-diffs'
+import {outsideTag} from '../tools/styled/tool-call-card.js'
+import {resolveRowMark} from '../tools/primitives/tool-row.js'
+import {GLIDE_AREA, GlideArea, RowGlide} from './row-glide.js'
+import {preloadCodeViews} from '../tools/styled/code-block.js'
+import type {ToolCardProps} from '@conciv/types/tool-view-types'
+import {useMessage} from '../primitives/message/message-context.js'
+import type {ToolCardEntry} from '../tools/primitives/define-toolkit.js'
+import {useThreadViewport} from '../primitives/thread/viewport-context.js'
+import {TurnEstimateProvider} from '../primitives/thread/turn-estimate.js'
+import {useViewportInternal} from '../primitives/thread/viewport-internal.js'
+import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
+import {Message, shownAttachmentParts} from '../primitives/message/message.js'
+import {RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace/rail.js'
+import {summaryLine, turnRollup, type TurnRollup} from '../store/turn-rollup.js'
+import {HighlightedText, Markdown, preloadMarkdownRenderer} from './markdown.js'
+import {Thread as ThreadPrimitive, TurnSlot} from '../primitives/thread/thread.js'
+import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.js'
+import {type ToolDisclosure, ToolPartRow, type ToolRender} from './tool-part-row.js'
+import {Trace, type TraceBranch, type TraceItem, type TraceJoin} from './trace/trace.js'
 import {
+  type ChatMessage,
+  type ChatPart,
+  PromptPresentationSchema,
+  type ToolCallPart,
+  UiAgentOriginMetadataSchema,
+} from '@conciv/types/chat-message-types'
+import {
+  type Accessor,
+  type Component,
   createContext,
   createMemo,
+  type JSX,
   mapArray,
   Match,
   onCleanup,
   onMount,
+  type ParentProps,
   Show,
   Switch,
   untrack,
   useContext,
-  type Accessor,
-  type Component,
-  type JSX,
-  type ParentProps,
 } from 'solid-js'
-import {Dynamic} from 'solid-js/web'
-import {createStore} from 'solid-js/store'
-import {Key} from '@solid-primitives/keyed'
-import {isEqual, sumBy} from 'es-toolkit'
-import ArrowDown from 'lucide-solid/icons/arrow-down'
-import {
-  PromptPresentationSchema,
-  type ChatMessage,
-  type ChatPart,
-  type ToolCallPart,
-  UiAgentOriginMetadataSchema,
-} from '@conciv/types/chat-message-types'
-import type {ToolCardProps} from '@conciv/types/tool-view-types'
-import type {ToolCardEntry} from '../tools/primitives/define-toolkit.js'
-import {useThread} from '../store/chat-context.js'
-import {useToolCtx} from '../store/tool-context.js'
-import {Thread as ThreadPrimitive, TurnSlot} from '../primitives/thread/thread.js'
-import {Message, shownAttachmentParts} from '../primitives/message/message.js'
-import {useMessage} from '../primitives/message/message-context.js'
 import {
   CHAIN_GROUP_KEY,
-  groupNodeIdentity,
   defaultGrouping,
-  groupParts,
-  isOutsideTurn,
-  shareGroupNodes,
-  lastGroupedIndex,
   type GroupEntry,
+  type Grouping,
   type GroupKey,
   type GroupNode,
   type GroupNodeGroup,
+  groupNodeIdentity,
   type GroupNodePart,
+  groupParts,
   type GroupRenderProps,
-  type Grouping,
+  isOutsideTurn,
+  lastGroupedIndex,
+  shareGroupNodes,
   type Turn,
 } from '../store/grouping.js'
-import {summaryLine, turnRollup, type TurnRollup} from '../store/turn-rollup.js'
-import {resolveRowMark} from '../tools/primitives/tool-row.js'
-import {activeCallInParts} from '../store/active-call.js'
-import {nowTitle} from '../tools/primitives/now-title.js'
-import {GLIDE_AREA, GlideArea, RowGlide} from './row-glide.js'
-import {useViewportInternal} from '../primitives/thread/viewport-internal.js'
-import {useThreadViewport} from '../primitives/thread/viewport-context.js'
-import {TurnEstimateProvider} from '../primitives/thread/turn-estimate.js'
-import {createTurnEstimator} from './text-metrics.js'
 import {
   ANSWER_ACTION_ROW_CLASS,
   ANSWER_CONTENT_CLASS,
@@ -67,33 +83,18 @@ import {
   ASSISTANT_ROOT_CLASS,
   GROUP_ROW_CLASS,
   GROUP_ROW_JOINED_CLASS,
-  PROMPT_GUTTER_CLASS,
   PROMPT_BODY_CLASS,
+  PROMPT_GUTTER_CLASS,
   PROMPT_NOTES_ROW_CLASS,
   PROMPT_ROOT_CLASS,
   PROMPT_TEXT_CLASS,
   PROMPT_TIME_CLASS,
+  THREAD_COLUMN_CLASS,
   TURN_FRAME_CLASS,
   TURN_JOINED_FRAME_CLASS,
   TURN_SPACED_FRAME_CLASS,
-  THREAD_COLUMN_CLASS,
   USER_ROOT_CLASS,
 } from './turn-classes.js'
-import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.js'
-import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
-import {preloadCodeHighlighter} from '@conciv/solid-diffs'
-import {HighlightedText, Markdown, preloadMarkdownRenderer} from './markdown.js'
-import {preloadCodeViews} from '../tools/styled/code-block.js'
-import {codeTheme} from '../theme/code-theme.js'
-import {ToolPartRow, type ToolDisclosure, type ToolRender} from './tool-part-row.js'
-import {outsideTag} from '../tools/styled/tool-call-card.js'
-import {Trace, type TraceBranch, type TraceItem, type TraceJoin} from './trace/trace.js'
-import {TraceRunRow} from './trace/trace-row.js'
-import {TraceBodyFrame} from './trace/output-block.js'
-import {RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace/rail.js'
-import {AssistantActionBar} from './action-bar.js'
-import {FOCUS} from './classes.js'
-import {cn} from '@conciv/ui-kit-system'
 
 export type ThreadComponents = {
   AssistantMessage?: Component
@@ -715,17 +716,26 @@ function LatestStrip(): JSX.Element {
 }
 
 function ThreadViewport(props: ParentProps<{ref?: (element: HTMLElement) => void}>): JSX.Element {
+  const [parts, setParts] = createStore<{viewport?: HTMLElement; content?: HTMLElement}>({})
   return (
     <div class="flex flex-1 flex-col min-h-0 relative">
       <ThreadPrimitive.Viewport
-        ref={props.ref}
-        class="py-3 flex flex-1 flex-col min-h-0 items-center relative overflow-x-clip overflow-y-auto"
+        ref={(element) => {
+          setParts('viewport', element)
+          props.ref?.(element)
+        }}
+        class="pbe-3 pbs-[calc(var(--thread-inset-block-start,0px)+var(--spacing)*3)] flex flex-1 flex-col min-h-0 scrollbar-hidden items-center relative overflow-x-clip overflow-y-auto"
         role="log"
         tabindex="-1"
         aria-live="off"
-        footer={<LatestStrip />}
+        footer={
+          <>
+            <ThreadScrollbar viewport={() => parts.viewport} content={() => parts.content} />
+            <LatestStrip />
+          </>
+        }
       >
-        <div class={THREAD_COLUMN_CONTENT}>
+        <div ref={(element) => setParts('content', element)} class={THREAD_COLUMN_CONTENT}>
           <RowGlide />
           <GlideArea>{props.children}</GlideArea>
         </div>

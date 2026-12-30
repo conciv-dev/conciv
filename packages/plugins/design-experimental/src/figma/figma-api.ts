@@ -1,3 +1,16 @@
+import {z} from 'zod'
+import {FigmaKey} from './figma-key.js'
+import {DOCUMENT_SOURCES} from '../model/tree.js'
+import {readRenderKey} from '../store/renders.js'
+import type {DesignRef} from '../tools/schemas.js'
+import {digest} from '../identity/stamp-machine.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {readPngSize, type Shot} from '../model/shot.js'
+import {keepShot, readShot} from '../store/shot-cache.js'
+import {type StoreDatabase, StoreDb} from '../store/database.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {Headers, HttpClient, type HttpClientResponse} from 'effect/http'
+import {chunkRenderIds, type RenderChunks, sentBytes} from './render-chunks-machine.js'
 import {
   Cache,
   Context,
@@ -11,29 +24,18 @@ import {
   RequestResolver,
   Result,
 } from 'effect'
-import {z} from 'zod'
-import {Headers, HttpClient, type HttpClientResponse} from 'effect/http'
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {designErrors, type DesignError} from '../errors/errors.js'
-import {digest} from '../identity/stamp-machine.js'
-import {readPngSize, type Shot} from '../model/shot.js'
-import {StoreDb, type StoreDatabase} from '../store/database.js'
-import {keepShot, readRenderKey, readShot} from '../store/shot-cache.js'
-import type {DesignRef} from '../tools/schemas.js'
-import {FigmaKey} from './figma-key.js'
-import {chunkRenderIds, sentBytes, type RenderChunks} from './render-chunks-machine.js'
 import {
   FigmaFailureSchema,
   FigmaImageFillsSchema,
   FigmaImagesSchema,
   FigmaMetaSchema,
+  type FigmaNodesDocument,
   FigmaNodesDocumentSchema,
   readVariableNames,
-  type FigmaNodesDocument,
   type VariableNames,
 } from './figma-schema.js'
 
-export const FIGMA_REST_DESIGN_SOURCE = 'the Figma REST API'
+export const FIGMA_REST_DESIGN_SOURCE = DOCUMENT_SOURCES.rest
 
 export const FIGMA_API = 'https://api.figma.com/v1'
 const TOKEN_HEADER = 'x-figma-token'

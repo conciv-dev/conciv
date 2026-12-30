@@ -15,25 +15,30 @@ export declare function isPreferenceKey(_: PropertyKey): value is PreferenceKey;
 // #region Variables
 export declare const PreferenceKeySchema: z.ZodCustom<"chatWidth" | "closeOnOutsideClick" | "colorScheme" | "commandShortcuts" | "inspectable" | "launcher" | "logLevel" | "logRedact" | "openOnLoad" | "skin", "chatWidth" | "closeOnOutsideClick" | "colorScheme" | "commandShortcuts" | "inspectable" | "launcher" | "logLevel" | "logRedact" | "openOnLoad" | "skin">;
 export declare const PREFERENCES: {
-  inspectable: {
-    schema: z.ZodType<boolean, unknown, z.core.$ZodTypeInternals<boolean, unknown>>;
-    fallback: boolean;
-    layer: z.ZodCatch<z.ZodOptional<z.ZodType<boolean, unknown, z.core.$ZodTypeInternals<boolean, unknown>>>>;
+  logLevel: {
+    schema: z.ZodType<"debug" | "error" | "info" | "off" | "trace" | "warn" | undefined, unknown, z.core.$ZodTypeInternals<"debug" | "error" | "info" | "off" | "trace" | "warn" | undefined, unknown>>;
+    fallback: "debug" | "error" | "info" | "off" | "trace" | "warn" | undefined;
+    layer: z.ZodCatch<z.ZodOptional<z.ZodType<"debug" | "error" | "info" | "off" | "trace" | "warn" | undefined, unknown, z.core.$ZodTypeInternals<"debug" | "error" | "info" | "off" | "trace" | "warn" | undefined, unknown>>>>;
   };
-  colorScheme: {
-    schema: z.ZodType<"dark" | "light" | "page", unknown, z.core.$ZodTypeInternals<"dark" | "light" | "page", unknown>>;
-    fallback: "dark" | "light" | "page";
-    layer: z.ZodCatch<z.ZodOptional<z.ZodType<"dark" | "light" | "page", unknown, z.core.$ZodTypeInternals<"dark" | "light" | "page", unknown>>>>;
-  };
-  skin: {
-    schema: z.ZodType<"conciv" | "terminal", unknown, z.core.$ZodTypeInternals<"conciv" | "terminal", unknown>>;
-    fallback: "conciv" | "terminal";
-    layer: z.ZodCatch<z.ZodOptional<z.ZodType<"conciv" | "terminal", unknown, z.core.$ZodTypeInternals<"conciv" | "terminal", unknown>>>>;
+  logRedact: {
+    schema: z.ZodType<boolean | undefined, unknown, z.core.$ZodTypeInternals<boolean | undefined, unknown>>;
+    fallback: boolean | undefined;
+    layer: z.ZodCatch<z.ZodOptional<z.ZodType<boolean | undefined, unknown, z.core.$ZodTypeInternals<boolean | undefined, unknown>>>>;
   };
   chatWidth: {
     schema: z.ZodType<"centered" | "focused" | "full" | "wide", unknown, z.core.$ZodTypeInternals<"centered" | "focused" | "full" | "wide", unknown>>;
     fallback: "centered" | "focused" | "full" | "wide";
     layer: z.ZodCatch<z.ZodOptional<z.ZodType<"centered" | "focused" | "full" | "wide", unknown, z.core.$ZodTypeInternals<"centered" | "focused" | "full" | "wide", unknown>>>>;
+  };
+  inspectable: {
+    schema: z.ZodType<boolean, unknown, z.core.$ZodTypeInternals<boolean, unknown>>;
+    fallback: boolean;
+    layer: z.ZodCatch<z.ZodOptional<z.ZodType<boolean, unknown, z.core.$ZodTypeInternals<boolean, unknown>>>>;
+  };
+  closeOnOutsideClick: {
+    schema: z.ZodType<boolean, unknown, z.core.$ZodTypeInternals<boolean, unknown>>;
+    fallback: boolean;
+    layer: z.ZodCatch<z.ZodOptional<z.ZodType<boolean, unknown, z.core.$ZodTypeInternals<boolean, unknown>>>>;
   };
   launcher: {
     schema: z.ZodType<"hidden" | "mascot" | "native", unknown, z.core.$ZodTypeInternals<"hidden" | "mascot" | "native", unknown>>;
@@ -45,25 +50,20 @@ export declare const PREFERENCES: {
     fallback: boolean;
     layer: z.ZodCatch<z.ZodOptional<z.ZodType<boolean, unknown, z.core.$ZodTypeInternals<boolean, unknown>>>>;
   };
-  logLevel: {
-    schema: z.ZodType<"debug" | "error" | "info" | "off" | "trace" | "warn" | undefined, unknown, z.core.$ZodTypeInternals<"debug" | "error" | "info" | "off" | "trace" | "warn" | undefined, unknown>>;
-    fallback: "debug" | "error" | "info" | "off" | "trace" | "warn" | undefined;
-    layer: z.ZodCatch<z.ZodOptional<z.ZodType<"debug" | "error" | "info" | "off" | "trace" | "warn" | undefined, unknown, z.core.$ZodTypeInternals<"debug" | "error" | "info" | "off" | "trace" | "warn" | undefined, unknown>>>>;
-  };
-  logRedact: {
-    schema: z.ZodType<boolean | undefined, unknown, z.core.$ZodTypeInternals<boolean | undefined, unknown>>;
-    fallback: boolean | undefined;
-    layer: z.ZodCatch<z.ZodOptional<z.ZodType<boolean | undefined, unknown, z.core.$ZodTypeInternals<boolean | undefined, unknown>>>>;
-  };
-  closeOnOutsideClick: {
-    schema: z.ZodType<boolean, unknown, z.core.$ZodTypeInternals<boolean, unknown>>;
-    fallback: boolean;
-    layer: z.ZodCatch<z.ZodOptional<z.ZodType<boolean, unknown, z.core.$ZodTypeInternals<boolean, unknown>>>>;
-  };
   commandShortcuts: {
     schema: z.ZodType<Partial<Record<"quickNewPane" | "quickTerminal" | "stopTurn" | "toggleMagnetic" | "togglePanel", string[]>>, unknown, z.core.$ZodTypeInternals<Partial<Record<"quickNewPane" | "quickTerminal" | "stopTurn" | "toggleMagnetic" | "togglePanel", string[]>>, unknown>>;
     fallback: Partial<Record<"quickNewPane" | "quickTerminal" | "stopTurn" | "toggleMagnetic" | "togglePanel", string[]>>;
     layer: z.ZodCatch<z.ZodOptional<z.ZodType<Partial<Record<"quickNewPane" | "quickTerminal" | "stopTurn" | "toggleMagnetic" | "togglePanel", string[]>>, unknown, z.core.$ZodTypeInternals<Partial<Record<"quickNewPane" | "quickTerminal" | "stopTurn" | "toggleMagnetic" | "togglePanel", string[]>>, unknown>>>>;
+  };
+  colorScheme: {
+    schema: z.ZodType<"dark" | "light" | "page", unknown, z.core.$ZodTypeInternals<"dark" | "light" | "page", unknown>>;
+    fallback: "dark" | "light" | "page";
+    layer: z.ZodCatch<z.ZodOptional<z.ZodType<"dark" | "light" | "page", unknown, z.core.$ZodTypeInternals<"dark" | "light" | "page", unknown>>>>;
+  };
+  skin: {
+    schema: z.ZodType<"conciv" | "terminal", unknown, z.core.$ZodTypeInternals<"conciv" | "terminal", unknown>>;
+    fallback: "conciv" | "terminal";
+    layer: z.ZodCatch<z.ZodOptional<z.ZodType<"conciv" | "terminal", unknown, z.core.$ZodTypeInternals<"conciv" | "terminal", unknown>>>>;
   };
 };
 // #endregion

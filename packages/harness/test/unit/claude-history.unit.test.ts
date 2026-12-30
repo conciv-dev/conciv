@@ -1,12 +1,12 @@
-import {copyFileSync, mkdirSync, realpathSync, symlinkSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {ConfigProvider} from 'effect'
-import {foldJsonlFile} from '../../src/_shared/fold-jsonl-file.js'
+import {claude} from '../../src/claude.js'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId} from '@conciv/types/chat-types'
+import {foldJsonlFile} from '../../src/_shared/fold-jsonl-file.js'
 import {listClaudeSessionsInChild} from '../utils/claude-sdk-env.js'
-import {claude} from '../../src/claude.js'
+import {copyFileSync, mkdirSync, realpathSync, symlinkSync, writeFileSync} from 'node:fs'
 
 describe('history', () => {
   it('a transcript in the CLAUDE_CONFIG_DIR lists for its project with its title, its tail reads back, and opening it reads back the whole conversation, tool calls and results included, with its context size, while a transcript linked in from outside the config dir reads back nothing', async () => {

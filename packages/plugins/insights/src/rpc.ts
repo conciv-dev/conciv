@@ -1,6 +1,6 @@
-import type {LogEvent, RunsListInput, RunsListOutput} from '@conciv/protocol'
-import * as Rpc from '@conciv/protocol/schema/rpc'
 import {z} from 'zod'
+import * as Rpc from '@conciv/protocol/schema/rpc'
+import type {LogEvent, RunsListInput, RunsListOutput} from '@conciv/protocol'
 
 export type Run = RunsListOutput['runs'][number]
 

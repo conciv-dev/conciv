@@ -1,6 +1,6 @@
-import {Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
-import {Progress as Ark} from '@ark-ui/solid/progress'
 import {cn} from './utils/cn.js'
+import {Progress as Ark} from '@ark-ui/solid/progress'
+import {type ComponentProps, type JSX, Show, splitProps} from 'solid-js'
 
 export type LoaderSize = 'sm' | 'md' | 'lg'
 

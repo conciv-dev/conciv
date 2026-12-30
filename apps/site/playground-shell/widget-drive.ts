@@ -1,11 +1,11 @@
+import {aborted} from './pace'
 import {
+  type SemanticNode,
   SemanticSnapshotSchema,
   WidgetDrive,
-  type SemanticNode,
   type WidgetOutcome,
   type WidgetRequest,
 } from '@conciv/protocol/simulation'
-import {aborted} from './pace'
 
 export const COMPOSER = 'Message the conciv agent'
 
@@ -120,9 +120,8 @@ export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>,
   }
   const send = async (text: string, signal: AbortSignal): Promise<void> => {
     const node = await find('textbox', COMPOSER, signal)
-    await ask({type: 'ui.focus', target: node.element}, signal)
-    await ask({type: 'ui.type', text}, signal)
-    await ask({type: 'ui.enter'}, signal)
+    await ask({type: 'ui.type', text, target: node.element}, signal)
+    await ask({type: 'ui.press', key: 'enter', target: node.element}, signal)
   }
   const hover = (role: string, label: string): void => {
     const element = pageElement(role, label)

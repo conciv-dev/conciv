@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {RefSchema, type Model} from './ref.js'
+import {type Model, RefSchema} from './ref.js'
 
 export const EdgeKindSchema = z.enum([
   'fom-com',
@@ -33,7 +33,7 @@ export const EdgeRelationSchema = z.enum(['equivalent', 'contains', 'part-of', '
 
 export type EdgeRelation = z.infer<typeof EdgeRelationSchema>
 
-const CoverSchema = z.strictObject({
+export const CoverSchema = z.strictObject({
   id: z.string().min(1),
   level: z.number().int().nonnegative(),
 })
@@ -61,6 +61,8 @@ export const EdgeReasonSchema = z.discriminatedUnion('by', [
   z.object({by: z.literal('carried'), from: RefSchema}),
   z.object({by: z.literal('declared')}),
 ])
+
+export const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
 
 export type EdgeReason = z.infer<typeof EdgeReasonSchema>
 
@@ -96,6 +98,7 @@ export const EdgeSchema = z
     reason: EdgeReasonSchema,
     confidence: z.number(),
     margin: z.number(),
+    eccentricity: z.number().optional(),
     moved: MovedSchema.nullable(),
     cover: CoverSchema.optional(),
   })

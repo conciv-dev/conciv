@@ -1,9 +1,9 @@
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
-import {identityKey, identityName, RankingSchema, type ComponentRank, type Ranking} from '../model/component.js'
+import {Effect} from 'effect'
 import type {RouteSeed} from '../model/route.js'
 import type {ModuleComponents} from './read-module.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {type ComponentRank, identityKey, identityName, type Ranking, RankingSchema} from '../model/component.js'
 
 const NONE = 0
 
@@ -11,7 +11,7 @@ const ONE = 1
 
 const ROUNDING = 1000000
 
-const RankingOptionsSchema = z.looseObject({ranking: RankingSchema.optional()})
+const RankingOptionsSchema = z.looseObject({ranking: RankingSchema.prefault({})})
 
 type Graph = {
   readonly nodes: readonly string[]
@@ -25,8 +25,7 @@ const readDetail = (cause: unknown): string => (cause instanceof Error ? cause.m
 
 const byName = (one: string, other: string): number => one.localeCompare(other)
 
-export const readRanking = (options: unknown): Ranking =>
-  RankingSchema.parse(RankingOptionsSchema.parse(options ?? {}).ranking ?? {})
+export const readRanking = (options: unknown): Ranking => RankingOptionsSchema.parse(options ?? {}).ranking
 
 export const rankingOptions = (options: unknown): Effect.Effect<Ranking, DesignError> =>
   Effect.try({

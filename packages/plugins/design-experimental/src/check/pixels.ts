@@ -1,22 +1,25 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect, Result} from 'effect'
+import type {Ref} from '../model/ref.js'
 import type {Edge} from '../model/edge.js'
 import type {Box} from '../model/geometry.js'
-import type {DomNode, FomNode, Tolerances} from '../model/nodes.js'
-import type {Ref} from '../model/ref.js'
-import {imageDigest} from '../identity/hashes.js'
-import type {AssetProducer, Shot} from '../model/shot.js'
-import type {Deadline, Tree} from '../model/tree.js'
-import {comparePixels} from '../raster/compare.js'
+import type {AssetRole} from '../model/row.js'
 import {decodeImage} from '../raster/decode.js'
-import {CHANNELS, createRaster, writePng, type Pixels} from '../raster/raster.js'
-import {DesignSource} from '../services/design-source.js'
+import type {Compare, Mask} from './renders.js'
 import {ImageStore} from '../services/images.js'
-import type {AssetName, ImageRef} from '../model/image.js'
-import {PageShots, type PageShot} from '../services/page-shots.js'
-import type {CallerSession} from '../services/session.js'
+import {imageDigest} from '../identity/hashes.js'
 import type {Revision} from '../model/mapping.js'
-import type {AssetRole as LookRole} from '../model/row.js'
+import {comparePixels} from '../raster/compare.js'
+import {type Grew, grownToHold} from './outside.js'
+import type {Deadline, Tree} from '../model/tree.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {PutAtTheWidth} from './picture-width.js'
+import type {AssetProducer, Shot} from '../model/shot.js'
+import {DesignSource} from '../services/design-source.js'
+import type {CallerSession} from '../services/session.js'
+import type {AssetName, ImageRef} from '../model/image.js'
+import {type PageShot, PageShots} from '../services/page-shots.js'
+import type {DomNode, FomNode, Tolerances} from '../model/nodes.js'
+import {CHANNELS, createRaster, type Pixels, writePng} from '../raster/raster.js'
 import type {
   DesignRef,
   Looked,
@@ -31,24 +34,21 @@ import type {
 } from '../tools/schemas.js'
 import {
   atOneScale,
-  readImageLevels,
-  readPairedFrames,
-  readRegistration,
-  readRegionExportBox,
-  readSideFrames,
-  readTextRegions,
-  sayWhatNoCropWasCutFor,
-  NO_CROP_TO_MEASURE,
+  type ExportBox,
   type Look,
   type Looking,
+  NO_CROP_TO_MEASURE,
   type PairReading,
-  type ExportBox,
+  readImageLevels,
+  readPairedFrames,
+  readRegionExportBox,
+  readRegistration,
+  readSideFrames,
+  readTextRegions,
   type Registered,
+  sayWhatNoCropWasCutFor,
   type SideFrames,
 } from './image-levels.js'
-import {grownToHold, type Grew} from './outside.js'
-import type {PutAtTheWidth} from './picture-width.js'
-import type {Compare, Mask} from './renders.js'
 
 const SHOT: LookLevel = 'shot'
 
@@ -114,6 +114,8 @@ const sayWhichBoxThePictureCovers = (input: {
     statedWidth: input.statedWidth,
     why: input.exportBox.reads === INK ? AN_EXPORT_COVERS_THE_INK : NO_INK_BOX_WAS_STATED,
   })
+
+type LookRole = Exclude<AssetRole, 'drawn'>
 
 const EMPTY_MASK: Mask = {width: NOTHING, height: NOTHING, differs: new Uint8Array(NOTHING)}
 

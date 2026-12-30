@@ -1,5 +1,5 @@
 export * as RecorderFlusherMachine from './flusher-machine.js'
-import {MAX_FLUSH_BYTES, jsonByteLength, type RrwebEvent} from './rpc.js'
+import {jsonByteLength, MAX_FLUSH_BYTES, type RrwebEvent} from './rpc.js'
 
 const MAX_QUEUE_BYTES = 8 * 1024 * 1024
 

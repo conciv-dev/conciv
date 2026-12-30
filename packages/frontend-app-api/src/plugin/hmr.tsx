@@ -1,7 +1,7 @@
 import type {Log} from 'evlog'
-import {makeEventListener} from '@solid-primitives/event-listener'
-import {useLog, type Entry} from '@conciv/frontend-plugin-api/host'
 import {usePluginHost} from './host'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {type Entry, useLog} from '@conciv/frontend-plugin-api/host'
 
 export const BUILTINS_UPDATED = 'conciv:experimental-plugins-updated'
 

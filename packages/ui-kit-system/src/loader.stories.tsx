@@ -1,6 +1,6 @@
 import {For} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {Loader, type LoaderSize} from './loader.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 
 const meta: Meta = {title: 'ui-kit-system/Loader'}
 export default meta

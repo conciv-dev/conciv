@@ -1,29 +1,29 @@
-import {useLog} from '@conciv/frontend-plugin-api/host'
-import {createMemo, createRoot, on, onCleanup, untrack, type Accessor} from 'solid-js'
-import {difference, partition, uniq} from 'es-toolkit'
-import {useChatSession, useQueryClient, type ChatSession} from '@conciv/client'
-import {createStore, unwrap} from 'solid-js/store'
+import {widgetErrors} from '@conciv/errors'
 import {useRouter} from '@tanstack/solid-router'
-import type {EngineConnection} from '@conciv/client'
-import {isRunPhaseTerminal, type RunLifecycle} from '@conciv/types/chat-event-types'
-import type {ApprovalAsk} from '@conciv/types/permission-rows'
-import type {QueuedMessage} from '@conciv/types/chat-message-types'
-import {useEngine, useRpc} from './engine-provider.js'
+import {createStore, unwrap} from 'solid-js/store'
 import {useSessions} from './sessions-provider.js'
-import {putBackInDraft, returnQueueToDraft, type DraftSink, type QueueOwner} from '../pane/pane-attachments.js'
+import {useWidgetAddress} from '../lib/navigate.js'
+import type {EngineConnection} from '@conciv/client'
+import {difference, partition, uniq} from 'es-toolkit'
+import {useEngine, useRpc} from './engine-provider.js'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {useRoutedSessions} from '../lib/routed-sessions.js'
+import type {ApprovalAsk} from '@conciv/types/permission-rows'
+import {useAnnounce, useNotices} from '../shell/notice-context.js'
+import type {QueuedMessage} from '@conciv/types/chat-message-types'
+import {type ChatSession, useChatSession, useQueryClient} from '@conciv/client'
+import {createSimpleContext, type SessionRun} from '@conciv/frontend-plugin-api'
+import {isRunPhaseTerminal, type RunLifecycle} from '@conciv/types/chat-event-types'
+import {type Accessor, createMemo, createRoot, on, onCleanup, untrack} from 'solid-js'
+import {type DraftSink, putBackInDraft, type QueueOwner, returnQueueToDraft} from '../pane/pane-attachments.js'
 import {
   appendDraft,
   draftCacheSink,
+  type DraftWriteChain,
   makeDraftWriteChain,
   prependDraft,
   usePaneDrafts,
-  type DraftWriteChain,
 } from '../pane/draft-storage.js'
-import {useAnnounce, useNotices} from '../shell/notice-context.js'
-import {useRoutedSessions} from '../lib/routed-sessions.js'
-import {widgetErrors} from '@conciv/errors'
-import {createSimpleContext, type SessionRun} from '@conciv/frontend-plugin-api'
-import {useWidgetAddress} from '../lib/navigate.js'
 
 type PaneActivity = 'unmounted' | 'idle' | 'running'
 

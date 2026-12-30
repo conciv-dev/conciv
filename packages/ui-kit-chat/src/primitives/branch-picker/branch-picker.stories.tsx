@@ -1,6 +1,6 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within} from 'storybook/test'
 import {BranchPicker} from './branch-picker.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/BranchPicker'}
 export default meta

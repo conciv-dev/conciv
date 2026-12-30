@@ -1,6 +1,6 @@
 import {onCleanup} from 'solid-js'
-import {createSimpleContext} from '@conciv/frontend-plugin-api'
 import {createWhiteboardDb} from './whiteboard-db.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 export const {use: useWhiteboardDb, provider: WhiteboardDbProvider} = createSimpleContext({
   name: 'WhiteboardDb',

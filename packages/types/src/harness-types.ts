@@ -1,5 +1,6 @@
-import type {ConfigProvider} from 'effect'
 import type {z} from 'zod'
+import type {ConfigProvider} from 'effect'
+import type {TtyCommand} from './terminal-types.js'
 import type {ChatMessage} from './chat-message-types.js'
 import type {
   HarnessListCursorSchema,
@@ -8,7 +9,6 @@ import type {
   ReasoningEffort,
   SessionId,
 } from './chat-types.js'
-import type {TtyCommand} from './terminal-types.js'
 
 export type HarnessCapabilities = {
   resume: boolean

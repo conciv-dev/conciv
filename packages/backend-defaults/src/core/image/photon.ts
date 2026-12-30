@@ -1,11 +1,11 @@
-import {Effect, Exit, Semaphore} from 'effect'
+import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import {Worker} from 'node:worker_threads'
-import type {Content as ImageContent, Limits} from '@conciv/backend-app-api/core/image'
+import {Effect, Exit, Semaphore} from 'effect'
 import {causeFrom, imageErrors} from '@conciv/errors'
-import * as PhotonNormalize from './photon-normalize.js'
 import type {Reply, Request} from './photon-worker.js'
-import {Log} from '@internal/log'
+import * as PhotonNormalize from './photon-normalize.js'
+import type {Content as ImageContent, Limits} from '@conciv/backend-app-api/core/image'
 
 const WORKER_IDLE_MILLIS = 10_000
 

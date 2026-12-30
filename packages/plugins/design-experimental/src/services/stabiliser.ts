@@ -1,8 +1,8 @@
 import {Context, type Effect} from 'effect'
+import type {Inverts, Refusal} from './solver.js'
 import type {DesignError} from '../errors/errors.js'
 import type {Edge, EdgeKind} from '../model/edge.js'
 import type {Band, Mapping, Revision} from '../model/mapping.js'
-import type {Inverts, Refusal} from './solver.js'
 
 export type Stabiliser = (input: {
   readonly kind: EdgeKind

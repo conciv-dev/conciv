@@ -1,17 +1,17 @@
-import {isEqual, keyBy, range} from 'es-toolkit'
 import type {JSX} from 'solid-js'
-import {
-  isCompactionMetadata,
-  isOutsideCallMetadata,
-  type ChatPart,
-  type ToolCallPart,
-  type ToolResultPart,
-  type ChatMessage,
-} from '@conciv/types/chat-message-types'
+import {isEqual, keyBy, range} from 'es-toolkit'
 import {foldCodeModeRows} from '@conciv/types/code-mode-rows'
 import {foldPermissionRows} from '@conciv/types/permission-rows'
 import type {ToolCardEntry} from '../tools/primitives/define-toolkit.js'
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
+import {
+  type ChatMessage,
+  type ChatPart,
+  isCompactionMetadata,
+  isOutsideCallMetadata,
+  type ToolCallPart,
+  type ToolResultPart,
+} from '@conciv/types/chat-message-types'
 
 export type ToolCallPartWithParent = ToolCallPart & {metadata?: {parentToolCallId?: unknown}}
 
@@ -103,12 +103,24 @@ function sourceUnchanged(
   )
 }
 
-function turnKey(prev: Turn | undefined, bound: TurnBounds, messages: ReadonlyArray<ChatMessage>): string {
-  const before = prev?.messages[0]
-  if (!prev || !before || prev.start !== bound.start || before.role !== bound.first.role) return bound.first.id
-  if (before.id === bound.first.id) return prev.key
-  const renamed = bound.first.role === 'assistant' && !messages.some(({id}) => id === before.id)
-  return renamed ? prev.key : bound.first.id
+function carriedKeys(prevTurns: ReadonlyArray<Turn>, live: ReadonlySet<string>): ReadonlyMap<string, string> {
+  const carried = new Map<string, string>()
+  for (const turn of prevTurns) {
+    const opener = turn.messages[0]
+    if (!opener) continue
+    carried.set(opener.id, turn.key)
+    if (live.has(opener.id) || turn.role !== 'assistant') continue
+    const heir = turn.messages.find((message) => message.id !== opener.id && live.has(message.id))
+    if (heir) carried.set(heir.id, turn.key)
+  }
+  return carried
+}
+
+function renamedKey(prev: Turn | undefined, bound: TurnBounds, live: ReadonlySet<string>): string | undefined {
+  const opener = prev?.messages[0]
+  if (!prev || !opener || prev.start !== bound.start) return undefined
+  if (opener.role !== 'assistant' || bound.first.role !== 'assistant') return undefined
+  return live.has(opener.id) ? undefined : prev.key
 }
 
 function buildTurn(messages: ReadonlyArray<ChatMessage>, bound: TurnBounds, key: string): Turn {
@@ -131,11 +143,13 @@ export function diffTurns(
 ): Turn[] {
   const prevMessages = turnMessages(prevAll)
   const messages = turnMessages(all)
+  const live = new Set(messages.map((message) => message.id))
+  const carried = carriedKeys(prevTurns, live)
   return turnBounds(messages).map((bound, index) => {
     const prev = prevTurns[index]
     if (prev && prev.start === bound.start && prev.end === bound.end && sourceUnchanged(bound, prevMessages, messages))
       return prev
-    return buildTurn(messages, bound, turnKey(prev, bound, messages))
+    return buildTurn(messages, bound, carried.get(bound.first.id) ?? renamedKey(prev, bound, live) ?? bound.first.id)
   })
 }
 

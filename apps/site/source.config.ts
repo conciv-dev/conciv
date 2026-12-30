@@ -1,10 +1,10 @@
-import {defineConfig, defineDocs} from 'fumadocs-mdx/config'
-import {pageSchema} from 'fumadocs-core/source/schema'
 import {z} from 'zod'
-import {rehypeCodeDefaultOptions, remarkMdxMermaid, remarkStructureDefaultOptions} from 'fumadocs-core/mdx-plugins'
 import {transformerTwoslash} from 'fumadocs-twoslash'
+import {pageSchema} from 'fumadocs-core/source/schema'
+import {defineConfig, defineDocs} from 'fumadocs-mdx/config'
 import {createFileSystemTypesCache} from 'fumadocs-twoslash/cache-fs'
 import {createFileSystemGeneratorCache, createGenerator, remarkAutoTypeTable} from 'fumadocs-typescript'
+import {rehypeCodeDefaultOptions, remarkMdxMermaid, remarkStructureDefaultOptions} from 'fumadocs-core/mdx-plugins'
 
 export const docs = defineDocs({
   dir: 'content/docs',

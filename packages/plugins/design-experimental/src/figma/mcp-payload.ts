@@ -1,24 +1,30 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {Effect} from 'effect'
 import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
-import {
-  freshlyRead,
-  keepServed,
-  keepUnread,
-  keepUnreached,
-  type Instead,
-  type Tree,
-  type Unread,
-  type Unreached,
-} from '../model/tree.js'
-import type {DesignSource} from '../services/design-source.js'
+import type {McpStyles} from './mcp-context.js'
+import {FIGMA_AGENT_MCP_NAME} from './agent-mcp.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {unreachedShot} from '../shots/design-shots.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
-import {FIGMA_AGENT_MCP_NAME} from './agent-mcp.js'
+import type {DesignSource} from '../services/design-source.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {namesTheOpenDocument, pickShape, readMcpDesign} from './mcp-fom.js'
+import {type McpShape, readMcpShapes, unexpandedUnder} from './mcp-metadata.js'
+import {type AnswerSchema, AnswersSchema, TaggedSchema} from './figma-schema.js'
 import {
+  DOCUMENT_SOURCES,
+  freshlyRead,
+  type Instead,
+  keepServed,
+  keepUnreached,
+  keepUnread,
+  type Tree,
+  type Unreached,
+  type Unread,
+} from '../model/tree.js'
+import {
+  type Coded,
   CONTEXT_CALL,
   DEFS_CALL,
   METADATA_CALL,
@@ -27,34 +33,21 @@ import {
   spelling,
   statesANodesDocument,
   statesATable,
-  type Coded,
+  THE_PARTS_ARE_A_CALL_AWAY,
+  unexpandedNodes,
 } from './mcp-code.js'
-import type {McpStyles} from './mcp-context.js'
-import {pickShape, readMcpDesign} from './mcp-fom.js'
-import {readMcpShapes} from './mcp-metadata.js'
 
-const FIGMA_AGENT_DESIGN_SOURCE = 'the Figma MCP the agent holds'
+const FIGMA_AGENT_DESIGN_SOURCE = DOCUMENT_SOURCES.agent
 
 export const PASTED_FIELD = 'document'
 
 export const THE_THREE_CALLS: readonly string[] = [METADATA_CALL, CONTEXT_CALL, DEFS_CALL]
 
-export const THE_TOOLS_THAT_TAKE_IT: readonly string[] = ['design_get', "design_query from: 'stated'"]
+export const THE_TOOLS_THAT_TAKE_IT: readonly string[] = ['design_get', 'design_check', "design_query from: 'stated'"]
 
 const NOTHING_HANDED_IN = 0
 
-const AnswerSchema = z.union([z.string().min(1), z.record(z.string(), z.string())])
-
-const AnswersSchema = z.union([AnswerSchema, z.array(AnswerSchema).min(1)])
-
-const TaggedSchema = z.object({
-  figma: z.literal('mcp'),
-  file: z.string().trim().min(1).optional(),
-  node: z.string().trim().min(1).optional(),
-  metadata: AnswersSchema.nullish(),
-  context: AnswersSchema.nullish(),
-  variables: AnswersSchema.nullish(),
-})
+const NOTHING_REFUSED: readonly Unread[] = []
 
 const spoken = (answer: z.infer<typeof AnswerSchema>): string =>
   typeof answer === 'string' ? answer : JSON.stringify(answer)
@@ -125,6 +118,8 @@ const unhanded = (input: {
   instead: theAgentCanCall({calls: [input.call], ref: input.ref}),
 })
 
+const UNEXPANDED_PARTS = `${THE_PARTS_ARE_A_CALL_AWAY}; the answers the caller handed in state no parts for the nodes named here, so ${METADATA_CALL} is the call to make with each of their own ids, and those answers go back in ${PASTED_FIELD} beside the ones already here, where this design source grafts each one under the node it states`
+
 const STATES_A_TREE = '<'
 
 type Sorted = {
@@ -147,6 +142,7 @@ const sortedByShape = (parts: readonly string[]): Sorted => {
 
 type Handed = {
   readonly ref: DesignRef
+  readonly tagged: DesignRef | null
   readonly sorted: Sorted
   readonly coded: Coded | null
   readonly named: Readonly<Record<string, string>>
@@ -160,22 +156,22 @@ const whatItCarries = (sorted: Sorted): readonly string[] => [
 
 const CARRIED_NOTHING = 'nothing this design source reads'
 
-const whatWasHandedIn = (parts: readonly string[], ref: DesignRef): Handed => {
+const whatWasHandedIn = (parts: readonly string[], ref: DesignRef, tagged: DesignRef | null): Handed => {
   const sorted = sortedByShape(parts)
   const code = sorted.code.join('\n')
   return {
     ref,
+    tagged,
     sorted,
-    coded: sorted.code.length === NOTHING_HANDED_IN ? null : readCodedStyles(code, FIGMA_AGENT_DESIGN_SOURCE),
+    coded: sorted.code.length === NOTHING_HANDED_IN ? null : readCodedStyles(sorted.code, FIGMA_AGENT_DESIGN_SOURCE),
     named: {...spelling(sorted.defs), ...namesInTheProse(code)},
   }
 }
 
 const whatItDoesNotCarry = (handed: Handed): readonly Unread[] => {
   const {ref, sorted} = handed
-  const refused = handed.coded?.unread ?? null
   return [
-    ...(refused === null ? [] : [refused]),
+    ...(handed.coded?.unread ?? NOTHING_REFUSED),
     ...(sorted.code.length === NOTHING_HANDED_IN
       ? [unhanded({facts: CODE_FACTS, call: CONTEXT_CALL, reason: UNHANDED_CONTEXT, ref})]
       : []),
@@ -190,11 +186,18 @@ const sayAnotherNode = (asked: string, read: string): Unreached => ({
   reason: `the design names ${asked} and the ${METADATA_CALL} answer the caller handed in states ${read}, which is the node those answers are about, so ${read} was read and this design is evidence about it and not about ${asked}`,
 })
 
+const askedShape = (shapes: readonly McpShape[], handed: Handed): McpShape | null => {
+  const own = pickShape(shapes, handed.ref.node)
+  if (handed.tagged === null) return own
+  const tagged = pickShape(shapes, handed.tagged.node)
+  return namesTheOpenDocument(handed.ref.node) ? (tagged ?? own) : (own ?? tagged)
+}
+
 const readPayloadDesign = (handed: Handed): Effect.Effect<Tree<FomNode>, DesignError> =>
   Effect.gen(function* readHandedIn() {
     const {named, ref, sorted} = handed
     const shapes = readMcpShapes(sorted.metadata.join('\n'))
-    const asked = pickShape(shapes, ref.node)
+    const asked = askedShape(shapes, handed)
     const shape = asked ?? shapes[0]
     if (shape === undefined)
       return yield* Effect.fail(
@@ -206,6 +209,7 @@ const readPayloadDesign = (handed: Handed): Effect.Effect<Tree<FomNode>, DesignE
       )
     const design = readMcpDesign(shape, handed.coded?.styles ?? NO_STYLES, named, FIGMA_AGENT_DESIGN_SOURCE)
     const rungs = countRungs(design.tree.root)
+    const unexpanded = unexpandedUnder(shape)
     yield* Log.info('a design was read from the Figma MCP answers the caller handed in', {
       file: ref.file,
       node: shape.id,
@@ -217,13 +221,24 @@ const readPayloadDesign = (handed: Handed): Effect.Effect<Tree<FomNode>, DesignE
       bare: rungs.bare,
       nodes: design.absence.nodes,
       withoutStyles: design.absence.withoutStyles,
+      metadataAnswers: sorted.metadata.length,
+      unexpanded: unexpanded.length,
     })
-    const sourced = keepUnreached(design.tree, asked === null ? [sayAnotherNode(ref.node, shape.id)] : [])
-    return keepServed(keepUnread(sourced, whatItDoesNotCarry(handed)), freshlyRead(FIGMA_AGENT_DESIGN_SOURCE))
+    const sourced = keepUnreached(
+      design.tree,
+      namesTheOpenDocument(ref.node) || shape.id === ref.node ? [] : [sayAnotherNode(ref.node, shape.id)],
+    )
+    const unread = [
+      ...whatItDoesNotCarry(handed),
+      ...(unexpanded.length === NOTHING_HANDED_IN
+        ? []
+        : [unexpandedNodes({designSource: FIGMA_AGENT_DESIGN_SOURCE, nodes: unexpanded, reason: UNEXPANDED_PARTS})]),
+    ]
+    return keepServed(keepUnread(sourced, unread), freshlyRead(FIGMA_AGENT_DESIGN_SOURCE))
   })
 
 export const figmaMcpPayloadSource = (handedIn: HandedIn): DesignSource => ({
-  read: (input) => readPayloadDesign(whatWasHandedIn(handedIn.parts, handedIn.ref ?? input.ref)),
+  read: (input) => readPayloadDesign(whatWasHandedIn(handedIn.parts, input.ref, handedIn.ref)),
   shoot: (input) =>
     unreachedShot({
       designSource: FIGMA_AGENT_DESIGN_SOURCE,

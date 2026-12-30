@@ -1,7 +1,7 @@
 export * as PageSkill from './skill.js'
 import {Skill} from '@conciv/backend-plugin-api'
-import {AbsolutePath} from '@conciv/protocol/schema'
 import {Operations} from '@conciv/protocol/page'
+import {AbsolutePath} from '@conciv/protocol/schema'
 
 export const info: Skill.Info = {
   id: Skill.Id.make('page'),

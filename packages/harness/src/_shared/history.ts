@@ -1,8 +1,8 @@
-import {Effect, FileSystem} from 'effect'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
+import {Effect, FileSystem} from 'effect'
 import type {HarnessHistory} from '@conciv/types/harness-types'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 
 type HistoryMethod = 'list' | 'meta' | 'messages' | 'tail' | 'withinProject' | 'transcriptRoot' | 'transcriptPath'
 type Method<K extends HistoryMethod> = NonNullable<HarnessHistory[K]>

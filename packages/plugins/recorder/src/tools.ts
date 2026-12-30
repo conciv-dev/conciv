@@ -1,15 +1,15 @@
-import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
-import * as Tool from '@conciv/protocol/schema/tool'
-import {TabIdInput} from '@conciv/protocol/schema/browser-tab'
+import {z} from 'zod'
 import {Clock, Effect} from 'effect'
 import type {EvlogError} from 'evlog'
-import {z} from 'zod'
-import {CaptureControl} from './capture-control.js'
-import type {ClientRingsInterface} from './rings.js'
-import type {RendererCacheInterface} from './renderer-cache.js'
 import {RecordingStore} from './recordings.js'
-import {MAX_SECONDS_BACK, pullWindow, renderRecording} from './runtime.js'
 import {recorderErrors} from './errors/errors.js'
+import {CaptureControl} from './capture-control.js'
+import * as Tool from '@conciv/protocol/schema/tool'
+import type {ClientRingsInterface} from './rings.js'
+import {TabIdInput} from '@conciv/protocol/schema/browser-tab'
+import type {RendererCacheInterface} from './renderer-cache.js'
+import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
+import {MAX_SECONDS_BACK, pullWindow, renderRecording} from './runtime.js'
 
 const options = {namespace: 'recording', codemode: true}
 
@@ -38,7 +38,7 @@ export const register = Effect.fn('RecorderTools.register')(function* (ctx: Pick
     editor.add({
       name: 'start',
       description:
-        "Start a marked recording of the user's app page. Waits for the page to attach and begin streaming, then returns a captureId, so acting right after it returns is safe. Use before performing page actions you want to review, then call recording_stop.",
+        "Start a marked recording of the user's app page. Waits for the page to attach and stream a fresh snapshot, then returns a captureId, so acting right after it returns is safe. Use before performing page actions you want to review, then call recording_stop.",
       input: z.object({tabId: TabIdInput}),
       output: z.object({captureId: z.string(), startedAt: z.number()}),
       options,
@@ -46,7 +46,7 @@ export const register = Effect.fn('RecorderTools.register')(function* (ctx: Pick
         Effect.gen(function* () {
           const tab = yield* tool.tab.get(tabId)
           const {captureId, startTs, streamed} = yield* control.startCapture(tab.id)
-          const covered = yield* control.awaitStreamAfter({tabId: tab.id, streamed}, START_WAIT_MS)
+          const covered = yield* control.awaitSnapshotAfter({tabId: tab.id, streamed}, START_WAIT_MS)
           if (covered) return {output: {captureId, startedAt: startTs}}
           yield* control.stopCapture(captureId).pipe(Effect.ignore)
           return yield* toolFailure(recorderErrors.NO_PAGE_CLIENT())

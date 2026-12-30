@@ -1,8 +1,8 @@
-import {Match, Show, Switch, splitProps, useContext, type JSX} from 'solid-js'
-import {Button, FieldPrimitive as Field, Loader, TruncatedText} from '@conciv/ui-kit-system'
 import Lock from 'lucide-solid/icons/lock'
-import {useFieldContext} from './form-context.js'
 import {SettingNote} from './setting-note.js'
+import {useFieldContext} from './form-context.js'
+import {type JSX, Match, Show, splitProps, Switch, useContext} from 'solid-js'
+import {Button, FieldPrimitive as Field, Loader, TruncatedText} from '@conciv/ui-kit-system'
 import {HEADLINE, HINT, LABEL, ROW, TEXT} from '@internal/frontend-app-api/plugin/settings-layout'
 
 export const MICRO =

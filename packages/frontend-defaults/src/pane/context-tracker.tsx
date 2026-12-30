@@ -1,4 +1,4 @@
-import {Show, type JSX} from 'solid-js'
+import {type JSX, Show} from 'solid-js'
 import {HoverCard} from '@conciv/ui-kit-chat'
 import {contextUsedTokens, type UsageSnapshot} from '@conciv/types/usage-types'
 

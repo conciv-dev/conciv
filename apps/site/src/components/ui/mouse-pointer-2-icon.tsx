@@ -1,6 +1,6 @@
+import {m, useAnimate} from 'motion/react'
 import {forwardRef, useImperativeHandle, useRef} from 'react'
 import type {AnimatedIconHandle, AnimatedIconProps} from './types'
-import {m, useAnimate} from 'motion/react'
 
 const MousePointer2Icon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
   ({size = 24, color = 'currentColor', strokeWidth = 2, className = ''}, ref) => {

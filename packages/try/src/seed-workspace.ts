@@ -1,5 +1,5 @@
-import {mkdir, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
+import {mkdir, writeFile} from 'node:fs/promises'
 
 const MAX_MANIFEST_BYTES = 8 * 1024 * 1024
 

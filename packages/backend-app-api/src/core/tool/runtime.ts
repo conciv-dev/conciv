@@ -1,10 +1,10 @@
-import {emptyInputJsonSchema, type ToolDefinition} from '../../ai/effect.js'
-import {isRecord} from '../../util/record.js'
 import {toolErrors} from '@conciv/errors'
+import {isRecord} from '../../util/record.js'
+import {$ZodType, toJSONSchema} from 'zod/v4/core'
 import * as Tool from '@conciv/protocol/schema/tool'
+import {emptyInputJsonSchema, type ToolDefinition} from '../../ai/effect.js'
 import type {StandardJSONSchemaV1, StandardSchemaV1} from '@standard-schema/spec'
 import {Effect, JsonPointer, JsonSchema, Result, Schema, SchemaIssue, SchemaRepresentation} from 'effect'
-import {$ZodType, toJSONSchema} from 'zod/v4/core'
 
 type StandardValueSchema = Extract<Tool.ValueSchema, {readonly '~standard': unknown}>
 

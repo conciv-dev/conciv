@@ -1,5 +1,5 @@
-import {type Accessor, sharedConfig} from 'solid-js'
 import {isServer} from 'solid-js/web'
+import {type Accessor, sharedConfig} from 'solid-js'
 import {createIsMounted} from '@solid-primitives/lifecycle'
 
 const serverLocale = 'en-US'

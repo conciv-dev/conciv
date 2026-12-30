@@ -1,10 +1,10 @@
-import {composeGrabText, sourceLabel, type Grab, type GrabActions} from '@conciv/grab'
-import type {ComposerNote, MountedSession, Screen} from '@conciv/frontend-plugin-api'
-import type {GrabPicker} from '@conciv/frontend-plugin-api/grab'
-import type {Page} from '@conciv/frontend-plugin-api/page'
 import {fitImagePreview} from './grab-preview.js'
-import {Definition, type GrabId, type StoredGrab} from '@conciv/protocol/page'
+import type {Page} from '@conciv/frontend-plugin-api/page'
 import {GRAB_NOTE_ORIGIN, grabHref} from './page-helpers.js'
+import type {GrabPicker} from '@conciv/frontend-plugin-api/grab'
+import {Definition, type GrabId, type StoredGrab} from '@conciv/protocol/page'
+import type {ComposerNote, MountedSession, Screen} from '@conciv/frontend-plugin-api'
+import {composeGrabText, type Grab, type GrabActions, sourceLabel} from '@conciv/grab'
 
 const PREVIEW_BYTES = 750_000
 

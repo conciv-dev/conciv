@@ -1,3 +1,13 @@
+import type {EffectMount} from './effects/effect.js'
+import {type MascotSkin, robotSkin} from './skin.js'
+import {createPoseController, type PoseController} from './parts/pose.js'
+import {createFollowController, type FollowController, wrapForLean} from './parts/follow.js'
+import {
+  type ActivityController,
+  type ActivityRecovery,
+  type ActivityRest,
+  createActivityController,
+} from './parts/activity.js'
 import {
   activityChannels,
   anyFollowChannel,
@@ -9,16 +19,6 @@ import {
   sameActivityChannels,
   sameFollowChannels,
 } from './config.js'
-import type {EffectMount} from './effects/effect.js'
-import {
-  type ActivityController,
-  type ActivityRecovery,
-  type ActivityRest,
-  createActivityController,
-} from './parts/activity.js'
-import {createFollowController, type FollowController, wrapForLean} from './parts/follow.js'
-import {createPoseController, type PoseController} from './parts/pose.js'
-import {type MascotSkin, robotSkin} from './skin.js'
 
 type LayerStyles = {head: Record<string, string>; eyes: Record<string, string>; antenna: Record<string, string>}
 

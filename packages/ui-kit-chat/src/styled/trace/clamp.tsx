@@ -1,8 +1,8 @@
-import {batch, createSignal, splitProps, type Accessor, type JSX} from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {makeResizeObserver} from '@solid-primitives/resize-observer'
-import {Button} from '@conciv/ui-kit-system'
 import {FOCUS} from '../classes.js'
+import {createStore} from 'solid-js/store'
+import {Button} from '@conciv/ui-kit-system'
+import {makeResizeObserver} from '@solid-primitives/resize-observer'
+import {type Accessor, batch, createSignal, type JSX, splitProps} from 'solid-js'
 
 export type TraceClampSize = 'default' | 'tall'
 

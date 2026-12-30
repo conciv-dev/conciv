@@ -1,5 +1,5 @@
-import {join} from 'node:path'
 import {Effect} from 'effect'
+import {join} from 'node:path'
 import {describe, expect, it} from 'vitest'
 import {devtoolsHooks} from '../../src/devtools.js'
 

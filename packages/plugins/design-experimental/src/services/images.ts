@@ -1,10 +1,11 @@
 import {Context, type Effect} from 'effect'
-import type {DesignError} from '../errors/errors.js'
-import type {AssetName, BytesRead, ImageRef} from '../model/image.js'
-import type {Revision} from '../model/mapping.js'
-import type {AssetRole} from '../model/row.js'
 import type {Swept} from '../model/sweep.js'
-import type {PicturesHeld} from '../tools/schemas.js'
+import type {AssetRole} from '../model/row.js'
+import type {Revision} from '../model/mapping.js'
+import type {AssetProducer} from '../model/shot.js'
+import type {DesignError} from '../errors/errors.js'
+import type {AssetOpens, DesignRef, PicturesHeld} from '../tools/schemas.js'
+import type {AssetName, BytesRead, ImageFormat, KeptImage} from '../model/image.js'
 
 export type ImageStore = {
   readonly keep: (input: {
@@ -12,7 +13,15 @@ export type ImageStore = {
     readonly width: number
     readonly height: number
     readonly name: AssetName
-  }) => Effect.Effect<ImageRef, DesignError>
+  }) => Effect.Effect<KeptImage, DesignError>
+  readonly keepDrawing: (input: {
+    readonly design: DesignRef
+    readonly bytes: Uint8Array
+    readonly format: ImageFormat
+    readonly width: number
+    readonly height: number
+    readonly producer: AssetProducer
+  }) => Effect.Effect<AssetOpens, DesignError>
   readonly keepOnly: (input: {
     readonly run: Revision
     readonly region: string

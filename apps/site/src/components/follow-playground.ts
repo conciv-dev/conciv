@@ -1,5 +1,5 @@
 import type {PlaygroundProgress} from '@/playground/script'
-import {PlaygroundReport, playgroundCommand} from '@/playground/shell-api'
+import {playgroundCommand, PlaygroundReport} from '@/playground/shell-api'
 
 type FollowOptions = {
   readonly onProgress: (progress: PlaygroundProgress) => void

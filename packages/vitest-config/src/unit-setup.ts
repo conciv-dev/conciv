@@ -1,5 +1,5 @@
-import {afterEach, beforeEach, inject} from 'vitest'
 import {vitestErrors} from '@conciv/errors'
+import {afterEach, beforeEach, inject} from 'vitest'
 
 declare module 'vitest' {
   export interface ProvidedContext {

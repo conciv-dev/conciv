@@ -1,43 +1,43 @@
+import {Dynamic} from 'solid-js/web'
+import {createStore} from 'solid-js/store'
+import {runClick} from '../util/run-click.js'
+import {Primitive} from '../util/primitive.js'
+import type {DraftItem} from '@conciv/types/chat-types'
+import {causeFrom, chatKitErrors} from '@conciv/errors'
+import {differenceWith, isEqual, uniqBy} from 'es-toolkit'
+import {useComposerHandlers} from './composer-handlers.js'
+import {useSendFromUser} from '../thread/viewport-context.js'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
+import {AttachmentProvider} from '../attachment/attachment.js'
+import type {SendContent} from '@conciv/types/chat-message-types'
+import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
+import {useChatContext, useComposer} from '../../store/chat-context.js'
+import {type QueuedMessage, QueueItemProvider} from '../queue-item/queue-item.js'
+import {type ActionButtonState, createActionButton} from '../util/create-action-button.js'
+import {type DraftStorage, readComposerDraft} from '../../behaviors/composer-draft-storage.js'
+import {type ComposerDraft, ComposerProvider, useComposerContext} from './composer-context.js'
+import {type ComposerDraftWriter, useComposerDraftPersistence} from '../../behaviors/use-composer-draft.js'
 import {
   createEffect,
   createMemo,
   createSignal,
   For,
+  type JSX,
   onCleanup,
   onMount,
+  type ParentProps,
   Show,
   splitProps,
-  type JSX,
-  type ParentProps,
   type ValidComponent,
 } from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {differenceWith, isEqual, uniqBy} from 'es-toolkit'
-import {Dynamic} from 'solid-js/web'
-import type {SendContent} from '@conciv/types/chat-message-types'
-import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
-import {button, useMachine} from '@conciv/ui-kit-system/agent'
-import {runClick} from '../util/run-click.js'
-import {useChatContext, useComposer} from '../../store/chat-context.js'
-import {readComposerDraft, type DraftStorage} from '../../behaviors/composer-draft-storage.js'
-import {useComposerDraftPersistence, type ComposerDraftWriter} from '../../behaviors/use-composer-draft.js'
-import {Primitive} from '../util/primitive.js'
-import type {DraftItem} from '@conciv/types/chat-types'
-import {ComposerProvider, useComposerContext, type ComposerDraft} from './composer-context.js'
-import {AttachmentProvider} from '../attachment/attachment.js'
 import {
-  fileMatchesAccept,
-  isCompleteAttachment,
   type Attachment,
   type AttachmentAdapter,
   type CompleteAttachment,
+  fileMatchesAccept,
+  isCompleteAttachment,
   type PendingAttachment,
 } from '../attachment/attachment-adapter.js'
-import {QueueItemProvider, type QueuedMessage} from '../queue-item/queue-item.js'
-import {createActionButton, type ActionButtonState} from '../util/create-action-button.js'
-import {useComposerHandlers} from './composer-handlers.js'
-import {useSendFromUser} from '../thread/viewport-context.js'
-import {causeFrom, chatKitErrors} from '@conciv/errors'
 
 type FormProps = JSX.HTMLAttributes<HTMLFormElement> & {
   attachmentAdapter?: AttachmentAdapter

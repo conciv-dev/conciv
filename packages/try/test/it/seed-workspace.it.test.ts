@@ -1,8 +1,8 @@
-import {readdirSync, readFileSync} from 'node:fs'
+import {join} from 'node:path'
 import {once} from 'node:events'
 import {createServer} from 'node:http'
-import {join} from 'node:path'
 import {describe, expect, test} from 'vitest'
+import {readdirSync, readFileSync} from 'node:fs'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {seedWorkspace} from '../../src/seed-workspace.js'
 

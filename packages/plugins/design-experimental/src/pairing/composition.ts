@@ -1,10 +1,10 @@
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {Effect} from 'effect'
+import {type DesignError, designErrors} from '../errors/errors.js'
 import {
-  defaultCompositions,
   type Composed,
   type Compositions,
+  defaultCompositions,
   type Only,
   type Slot,
   type Step,
@@ -36,8 +36,7 @@ export type ConfiguredPairing = z.infer<typeof PairingSchema>
 
 const readDetail = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
 
-const readConfigured = (options: unknown): ConfiguredPairing =>
-  PairingSchema.parse(PairingOptionsSchema.parse(options ?? {}).pairing ?? {})
+const readConfigured = (options: unknown): ConfiguredPairing => PairingOptionsSchema.parse(options ?? {}).pairing ?? {}
 
 const ONE_STRATEGY = 1
 

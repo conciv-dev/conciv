@@ -1,8 +1,8 @@
 import {eq} from 'drizzle-orm'
 import {Effect, Layer} from 'effect'
-import * as Database from '@conciv/backend-app-api/core/database/database'
 import * as Bus from '@conciv/backend-app-api/core/bus'
 import {TabTable} from '@conciv/backend-app-api/core/tab/sql'
+import * as Database from '@conciv/backend-app-api/core/database/database'
 import * as BrowserTabEvent from '@conciv/protocol/schema/browser-tab-event'
 
 type State = {readonly url: string; readonly title: string; readonly focused: boolean; readonly visible: boolean}

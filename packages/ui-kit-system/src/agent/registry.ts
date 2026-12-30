@@ -1,16 +1,14 @@
 import {agentErrors} from '@conciv/errors'
-import {labelElements} from './accessible-name.js'
-import {checkMarks, isOffLimits, isSecret, nameOf, textOf, unread} from './marks.js'
 import type {ChangeSource} from './modality.js'
+import {labelElements} from './accessible-name.js'
+import {composedClosest, inDocumentOrder} from './support.js'
+import {checkMarks, isOffLimits, isSecret, nameOf, textOf, unread} from './marks.js'
 import {
-  createRegistryState,
-  selectEntryByToken,
-  selectRegistryEntry,
-  stateKeys,
-  transitionRegistry,
+  advanceRegistry,
   type AgentDefinition,
   type AgentInstance,
   type Bound,
+  createRegistryState,
   type Details,
   type Entry,
   type Listener,
@@ -18,8 +16,10 @@ import {
   type OffPageComponent,
   type RegistryEffect,
   type RegistryEvent,
+  selectEntryByToken,
+  selectRegistryEntry,
+  stateKeys,
 } from './registry-machine.js'
-import {composedClosest, inDocumentOrder} from './support.js'
 
 const secret = /\b(password|current-password|new-password|one-time-code|cc-[a-z-]+)\b/i
 
@@ -232,7 +232,7 @@ function createRegistry(): Registry {
   const marked = new WeakSet<Element>()
 
   function dispatch(event: RegistryEvent) {
-    const {state, effects} = transitionRegistry(owner.state, event)
+    const {state, effects} = advanceRegistry(owner.state, event)
     owner.state = state
     effects.forEach(run)
   }
@@ -378,7 +378,7 @@ function createRegistry(): Registry {
   function commitStep(step?: Step) {
     const entry = step && current(step.entry)
     const instance = step?.entry.instance.deref()
-    const {effects, state} = transitionRegistry(owner.state, {
+    const {effects, state} = advanceRegistry(owner.state, {
       type: 'stepCommitted',
       entry: step?.entry,
       state: instance?.get(),

@@ -1,6 +1,6 @@
-import {createElement, type ComponentProps} from 'react'
-import {TanStackDevtools as Devtools} from '@tanstack/react-devtools'
 import {wrapDevtools} from './wrap.js'
+import {type ComponentProps, createElement} from 'react'
+import {TanStackDevtools as Devtools} from '@tanstack/react-devtools'
 
 export * from '@tanstack/react-devtools'
 

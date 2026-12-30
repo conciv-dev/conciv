@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest'
 import {aiErrors} from '@conciv/errors'
+import {describe, expect, it} from 'vitest'
 import {gatherTabs, readTabsAnswer, serverRow, type TabsListing} from '../../src/engine-read.js'
 
 describe('the servers a listing names', () => {

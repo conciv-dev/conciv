@@ -1,89 +1,72 @@
+import {z} from 'zod'
+import {compact, uniq} from 'es-toolkit'
+import {PaneAlert} from './pane-alert.js'
+import {QueueStrip} from './queue-strip.js'
+import {usePlatform} from '../app/platform.js'
+import {PaneComposer} from './pane-composer.js'
+import {CHAT_INSET_END} from './inset-classes.js'
+import {nowTitle} from '@conciv/ui-kit-chat-tools'
+import {StandingNotice} from '../shell/notices.js'
+import {Button, Empty} from '@conciv/ui-kit-system'
+import {PermissionStrip} from './permission-strip.js'
+import {ComposerActions} from '../composer/actions.js'
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import {coreToolCards} from '@conciv/ui-kit-chat-tools'
+import {usePaneMessaging} from './use-pane-messaging.js'
+import {concivToolCards} from '@conciv/ui-kit-chat-tools'
+import {builtinToolCards} from '@conciv/ui-kit-chat-tools'
+import {ComposerActionsPending} from '../shell/pending.js'
+import {createToolRender} from './tool-registry-render.js'
+import {usePanelComposerFocus} from '../app/panel-focus.js'
+import {promptWithNotes} from '../composer/comment-note.js'
+import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
+import {threadScroll, usePane} from '../app/pane-context.js'
+import {useComposerTriggerSources} from './trigger-sources.js'
+import {RunErrorRow, sessionDeleted} from './run-error-row.js'
+import {DeletedSessionPanel} from './deleted-session-panel.js'
+import {ComposerNotes, SentNotes} from '../composer/note-card.js'
+import type {ComposerInputHandle} from './composer-input-adapter.js'
+import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
+import {Contribution} from '@internal/frontend-app-api/plugin/render'
+import {SessionModelPrompt} from '../composer/session-model-prompt.js'
+import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
+import type {DraftItem, PermissionReply} from '@conciv/types/chat-types'
+import {useAnnounce, useEngineNotices} from '../shell/notice-context.js'
+import {type PaneDraftSinks, useLiveSessions} from '../app/live-sessions.js'
+import type {ToolCatalogView, ToolViewCtx} from '@conciv/types/tool-view-types'
+import {DraftRowSchema, type MarkerRow, type SessionMeta} from '@conciv/protocol'
+import {SENDS_AS_YOU, useAgentSending, useOwnComposer} from '../agent/ui-agent.js'
+import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
+import {type AgentActivity, ConnectedAgents} from '../composer/connected-agents.js'
+import {CompactSpinner, ConversationSkeleton, Divider, Notice} from './indicators.js'
+import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
+import {useConnected, useEngine, useEngineReachability, useRpc} from '../app/engine-provider.js'
+import {type ChatSession, type CreateMutationResult, useMutation, useMutationState, useQuery} from '@conciv/client'
+import {
+  type DraftContent,
+  makeDraftStorage,
+  type PaneDraftStorage,
+  sameContent,
+  usePaneDrafts,
+} from './draft-storage.js'
 import {
   createEffect,
   createMemo,
   createSignal,
   For,
+  type JSX,
   onCleanup,
   onMount,
   Show,
   Suspense,
   untrack,
-  type JSX,
 } from 'solid-js'
-import {useMutation, useQuery, type ChatSession, type CreateMutationResult, useMutationState} from '@conciv/client'
-import {z} from 'zod'
-import {compact, uniq} from 'es-toolkit'
 import {
-  activeToolCall,
-  ChatProvider,
-  ComposerHandlersProvider,
-  NowLine,
-  readComposerDraft,
-  readOutsideRun,
-  Thread,
-  ToolProvider,
-  useComposerContext,
-  useModelMenu,
-  useMessage,
-  useThread,
-  useThreadViewport,
-  type ComposerDraft,
-  defaultGrouper,
-  type GroupEntry,
-  type Grouper,
-  type Grouping,
-  type TurnItem,
-  type ThreadTurnProps,
-  type TurnPrefixSource,
-} from '@conciv/ui-kit-chat'
-import type {DraftItem, PermissionReply} from '@conciv/types/chat-types'
-import {nowTitle} from '@conciv/ui-kit-chat-tools'
-import {builtinToolCards} from '@conciv/ui-kit-chat-tools'
-import {concivToolCards} from '@conciv/ui-kit-chat-tools'
-import {coreToolCards} from '@conciv/ui-kit-chat-tools'
-import type {ToolCatalogView, ToolViewCtx} from '@conciv/types/tool-view-types'
-import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
-import {type MarkerRow, type SessionMeta, DraftRowSchema} from '@conciv/protocol'
-import {
-  SyntheticMetadataSchema,
   type ChatMessage,
   type SendContent,
+  SyntheticMetadataSchema,
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
-import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useConnected, useEngine, useEngineReachability, useRpc} from '../app/engine-provider.js'
-import {usePlatform} from '../app/platform.js'
-import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
-import {usePanelComposerFocus} from '../app/panel-focus.js'
-import {useLiveSessions, type PaneDraftSinks} from '../app/live-sessions.js'
-import {threadScroll, usePane} from '../app/pane-context.js'
-import {useComposerTriggerSources} from './trigger-sources.js'
-import {CompactSpinner, ConversationSkeleton, Divider, Notice} from './indicators.js'
-import {ComposerActionsPending} from '../shell/pending.js'
-import {ComposerActions} from '../composer/actions.js'
-import {promptWithNotes} from '../composer/comment-note.js'
-import {ComposerNotes, SentNotes} from '../composer/note-card.js'
-import {ConnectedAgents, type AgentActivity} from '../composer/connected-agents.js'
-import {SessionModelPrompt} from '../composer/session-model-prompt.js'
-import {useEngineNotices, useAnnounce} from '../shell/notice-context.js'
-import {
-  makeDraftStorage,
-  usePaneDrafts,
-  type PaneDraftStorage,
-  sameContent,
-  type DraftContent,
-} from './draft-storage.js'
-import type {ComposerInputHandle} from './composer-input-adapter.js'
-import {PaneComposer} from './pane-composer.js'
-import {usePaneMessaging} from './use-pane-messaging.js'
-import {SENDS_AS_YOU, useAgentSending, useOwnComposer} from '../agent/ui-agent.js'
-import {RunErrorRow, sessionDeleted} from './run-error-row.js'
-import {DeletedSessionPanel} from './deleted-session-panel.js'
-import {PaneAlert} from './pane-alert.js'
-import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
-import {QueueStrip} from './queue-strip.js'
-import {PermissionStrip} from './permission-strip.js'
 import {
   createPaneSession,
   SessionComposerBinding,
@@ -92,12 +75,29 @@ import {
   SessionLinks,
   SessionStatusSlot,
 } from './plugin-session-parts.js'
-import {createToolRender} from './tool-registry-render.js'
-import {Contribution} from '@internal/frontend-app-api/plugin/render'
-import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
-import {StandingNotice} from '../shell/notices.js'
-import {Button, Empty} from '@conciv/ui-kit-system'
-import {CHAT_INSET_END} from './inset-classes.js'
+import {
+  activeToolCall,
+  ChatProvider,
+  type ComposerDraft,
+  ComposerHandlersProvider,
+  defaultGrouper,
+  type GroupEntry,
+  type Grouper,
+  type Grouping,
+  NowLine,
+  readComposerDraft,
+  readOutsideRun,
+  Thread,
+  type ThreadTurnProps,
+  ToolProvider,
+  type TurnItem,
+  type TurnPrefixSource,
+  useComposerContext,
+  useMessage,
+  useModelMenu,
+  useThread,
+  useThreadViewport,
+} from '@conciv/ui-kit-chat'
 
 const CHAT_DENSITY_NARROW =
   '[@container_(max-width:theme(container.narrow))]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container_(max-width:theme(container.narrow))]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'

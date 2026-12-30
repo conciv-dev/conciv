@@ -1,7 +1,7 @@
-import {EventEmitter, once} from 'node:events'
 import {z} from 'zod'
-import {Plugin} from '@conciv/backend-plugin-api'
+import {EventEmitter, once} from 'node:events'
 import type {LogEvent} from '@conciv/protocol'
+import {Plugin} from '@conciv/backend-plugin-api'
 
 async function collect(events: AsyncIterator<LogEvent>, seen: LogEvent[], arrived: EventEmitter): Promise<void> {
   for (let next = await events.next(); next.done !== true; next = await events.next()) {

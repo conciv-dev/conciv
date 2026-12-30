@@ -1,12 +1,12 @@
-import {batch, createSignal, onCleanup, untrack} from 'solid-js'
-import {delay, isEqual, noop} from 'es-toolkit'
-import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
-import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
 import {z} from 'zod'
-import {canvasErrors} from './errors/canvas-errors.js'
 import {Whiteboard} from './rpc.js'
-import {WhiteboardChangeFeedMachine} from './change-feed-machine.js'
 import {causeFrom} from './errors/cause.js'
+import {delay, isEqual, noop} from 'es-toolkit'
+import {canvasErrors} from './errors/canvas-errors.js'
+import {batch, createSignal, onCleanup, untrack} from 'solid-js'
+import {WhiteboardChangeFeedMachine} from './change-feed-machine.js'
+import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
+import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
 
 export type ChangeMessage = {type: 'upsert' | 'delete'; key: string} | {type: 'reload'}
 export type FeedEvent =

@@ -1,8 +1,8 @@
 export * as ReflowTagsMachine from './reflow-tags-machine.js'
 import {uniq} from 'es-toolkit'
-import type {Box, DesignNode, ReflowTag} from '../model/design.js'
-import {BoxMachine} from '../geometry/box-machine.js'
 import type {Tolerances} from '../tolerances.js'
+import {BoxMachine} from '../geometry/box-machine.js'
+import type {Box, DesignNode, ReflowTag} from '../model/design.js'
 
 type Rules = Tolerances['reflow']
 

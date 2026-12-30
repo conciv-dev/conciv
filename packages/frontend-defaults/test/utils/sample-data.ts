@@ -1,7 +1,7 @@
-import type {FakeHarness, FakeSession} from '@internal/test-utils'
 import type {SessionHit} from '@conciv/protocol'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
-import {SessionId, type ChatCommand, type HarnessModelInfo} from '@conciv/types/chat-types'
+import type {FakeHarness, FakeSession} from '@internal/test-utils'
+import {type ChatCommand, type HarnessModelInfo, SessionId} from '@conciv/types/chat-types'
 
 const EFFORTS: NonNullable<HarnessModelInfo['efforts']> = ['low', 'medium', 'high', 'xhigh', 'max']
 

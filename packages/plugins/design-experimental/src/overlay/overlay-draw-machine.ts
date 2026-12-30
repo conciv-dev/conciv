@@ -1,12 +1,12 @@
-import {placeBox, readPlacing, votedPlacing, type Paired, type Placed} from './overlay-placing.js'
 import type {LiveRects} from './browser/live-page.js'
+import {type Paired, placeBox, type Placed, readPlacing, votedPlacing} from './overlay-placing.js'
 import {
-  readDesignNode,
   type Anchor,
   type Box,
   type FomNodeView,
   type OverlayLayer,
   type OverlayNode,
+  readDesignNode,
   type Stated,
 } from './overlay-rpc.js'
 

@@ -1,13 +1,13 @@
+import {builtins} from './builtins.js'
+import type {ConcivInit} from './mount.js'
 import {createComponent, createRoot} from 'solid-js'
-import {createMemoryHistory} from '@tanstack/solid-router'
 import {trackFocusVisible} from '@zag-js/focus-visible'
 import type {PanelProxy} from '@conciv/protocol/widget'
-import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
-import {ConcivApp, type EngineSource, type Platform} from '@internal/frontend-defaults'
 import {OpaqueEngine} from '@internal/frontend-app-api'
+import {createMemoryHistory} from '@tanstack/solid-router'
+import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
-import type {ConcivInit} from './mount.js'
-import {builtins} from './builtins.js'
+import {ConcivApp, type EngineSource, type Platform} from '@internal/frontend-defaults'
 
 declare global {
   interface Window {

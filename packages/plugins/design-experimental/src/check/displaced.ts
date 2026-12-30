@@ -1,9 +1,9 @@
-import type {Edge} from '../model/edge.js'
-import type {DomNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
+import type {Edge} from '../model/edge.js'
 import type {Tree} from '../model/tree.js'
-import type {Looked, LookedPair, UnreadShift} from '../tools/schemas.js'
+import type {DomNode} from '../model/nodes.js'
 import {beyondTheDisplacementFloor, type By} from './image-levels.js'
+import type {Looked, LookedPair, UnreadShift} from '../tools/schemas.js'
 
 const NOTHING = 0
 
@@ -27,7 +27,7 @@ export type Displaced =
       readonly why: string
     }
 
-const NO_PAIR_READ =
+export const NO_PAIR_READ =
   'the comparison read no pair at this node, so nothing it says tells whether this node shifted or sits where the design puts it'
 
 const sayWhatMovedIt = (input: {readonly by: By; readonly mover: Ref}): string =>

@@ -1,12 +1,21 @@
-import {Log} from '@internal/log'
-import {Effect} from 'effect'
-import {defineHistory} from '../_shared/history.js'
-import {FileSystem} from 'effect'
-import {join} from 'node:path'
-import type {SQLInputValue} from 'node:sqlite'
 import {z} from 'zod'
+import {Effect} from 'effect'
+import {join} from 'node:path'
+import {Log} from '@internal/log'
+import {FileSystem} from 'effect'
+import {sameCwd} from '../cwd.js'
+import {pageAfter} from '../page.js'
+import type {SQLInputValue} from 'node:sqlite'
+import {parseJsonOrNull} from '../init/json.js'
+import {readHead} from '../_shared/read-head.js'
+import {tailLines} from '../_shared/tail-lines.js'
+import {defineHistory} from '../_shared/history.js'
+import {whenMissing} from '../_shared/when-missing.js'
+import {withDatabase} from '../_shared/read-database.js'
 import {HarnessSessionId} from '@conciv/types/chat-types'
-import type {ChatPart, ChatMessage} from '@conciv/types/chat-message-types'
+import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
+import type {ChatMessage, ChatPart} from '@conciv/types/chat-message-types'
+import {containedPath, containedRealPath, resolveRealPath} from '../_shared/contained-path.js'
 import type {
   HarnessHistory,
   HarnessListPage,
@@ -14,15 +23,6 @@ import type {
   TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
-import {sameCwd} from '../cwd.js'
-import {containedPath, containedRealPath, resolveRealPath} from '../_shared/contained-path.js'
-import {pageAfter} from '../page.js'
-import {withDatabase} from '../_shared/read-database.js'
-import {whenMissing} from '../_shared/when-missing.js'
-import {parseJsonOrNull} from '../init/json.js'
-import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
-import {tailLines} from '../_shared/tail-lines.js'
-import {readHead} from '../_shared/read-head.js'
 
 const MAX_TITLE = 80
 const MAX_PREVIEW = 200

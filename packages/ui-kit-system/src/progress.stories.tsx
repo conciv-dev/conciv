@@ -1,5 +1,5 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {Progress} from './progress.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 
 const meta: Meta<typeof Progress.Root> = {title: 'ui-kit-system/Progress', component: Progress.Root}
 export default meta

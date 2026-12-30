@@ -1,29 +1,31 @@
+import type {Model, Ref} from '../model/ref.js'
+import type {BallotRow, EdgeRow} from '../model/row.js'
+import {objectId, type ObjectTarget} from './objects.js'
 import {
-  edgeModels,
-  EdgeSchema,
-  SOLVED_KIND,
   type Ballot,
   type Edge,
   type EdgeKind,
+  edgeModels,
   type EdgeReason,
+  EdgeSchema,
+  SOLVED_KIND,
 } from '../model/edge.js'
 import {
+  ContestedBySchema,
   countPrints,
-  seenAt,
-  standsAt,
-  StoredMappingSchema,
-  type Mapping,
-  type Revision,
-  type Standing,
   type Fingerprints,
+  type Mapping,
+  RefusalPricesSchema,
+  type Revision,
+  RevisionSchema,
+  seenAt,
+  type Standing,
   type StandingAt,
   type StandingEntry,
+  standsAt,
   type StoredMapping,
   type Unseparated,
 } from '../model/mapping.js'
-import type {BallotRow, EdgeRow} from '../model/row.js'
-import type {Model, Ref} from '../model/ref.js'
-import {objectId, type ObjectTarget} from './objects.js'
 
 const standsOn = (standing: Standing): Edge | null => {
   if (standing.state === 'matched' || standing.state === 'tentative') return standing.edge
@@ -87,6 +89,26 @@ const readDetail = (reason: EdgeReason): Readonly<Record<string, unknown>> | nul
   return rest
 }
 
+const orphanDetail = (standing: Extract<Standing, {state: 'orphan'}>) => {
+  if (standing.contestedBy !== undefined) return {contestedBy: standing.contestedBy}
+  return standing.prices === undefined ? null : {prices: standing.prices}
+}
+
+const readReasonDetail = (standing: Standing, edge: Edge | null) => {
+  const eccentricity = standing.state === 'orphan' ? standing.eccentricity : edge?.eccentricity
+  const detail = edge === null ? null : readDetail(edge.reason)
+  const facts = standing.state === 'orphan' ? orphanDetail(standing) : detail
+  const measured = eccentricity === undefined ? facts : {...facts, eccentricity}
+  return standing.state === 'lost' && standing.lastPairedRevision !== undefined
+    ? {...measured, lastPairedRevision: standing.lastPairedRevision}
+    : measured
+}
+
+export const reasonColumns = (reason: EdgeReason['by'] | null, reasonDetail: EdgeRow['reasonDetail']) => {
+  if (reason !== null) return {reason, reasonDetail}
+  return reasonDetail === null ? {} : {reasonDetail}
+}
+
 const NO_REFUSAL = {refusedTests: null, refusedConfidence: null, refusedMargin: null}
 
 const refusalColumns = (standing: Standing) => {
@@ -110,8 +132,6 @@ const NO_EDGE = {
   relation: null,
   confidence: null,
   margin: null,
-  reason: null,
-  reasonDetail: null,
   movedFrom: null,
   movedWhy: null,
   coverId: null,
@@ -127,8 +147,6 @@ const edgeColumns = (edge: Edge | null, target: ObjectTarget) =>
         relation: edge.relation,
         confidence: edge.confidence,
         margin: edge.margin,
-        reason: edge.reason.by,
-        reasonDetail: readDetail(edge.reason),
         movedFrom: edge.moved === null ? null : edge.moved.from,
         movedWhy: edge.moved === null ? null : edge.moved.why,
         coverId: edge.cover?.id ?? null,
@@ -155,6 +173,8 @@ export const rowsOfMapping = (mapping: Mapping, target: ObjectTarget): readonly 
       runs: entry.standing.state === 'matched' || entry.standing.state === 'tentative' ? entry.standing.runs : 0,
       missing: entry.standing.state === 'lost' ? entry.standing.missing : 0,
       ...edgeColumns(edge, target),
+      ...reasonColumns(edge?.reason.by ?? null, readReasonDetail(entry.standing, edge)),
+      refusedWhy: entry.standing.state === 'orphan' ? entry.standing.why : null,
       ...refusalColumns(entry.standing),
       ballots: readBallots({at: entry.at, standing: entry.standing, edge, voted}),
     }
@@ -191,7 +211,7 @@ export const carriedFingerprints = (input: {
 }
 
 const readReason = (row: EdgeRow, ballots: readonly Ballot[]) => {
-  if (row.reason === null) return null
+  if (row.reason === undefined) return null
   if (row.reason === 'vote' || row.reason === 'residue') return {by: row.reason, ballots: [...ballots]}
   return {by: row.reason, ...row.reasonDetail}
 }
@@ -210,6 +230,7 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
     reason: readReason(row, ballots),
     confidence: row.confidence,
     margin: row.margin,
+    eccentricity: row.reasonDetail?.eccentricity,
     moved: row.movedFrom === null || row.movedWhy === null ? null : {from: row.movedFrom, why: row.movedWhy},
     ...coverOfRow(row),
   })
@@ -218,11 +239,28 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
   return found.data
 }
 
+const lostOfRow = (row: EdgeRow, was: Edge): Standing | null => {
+  if (row.state !== 'lost') return null
+  const lastPairedRevision = RevisionSchema.optional().parse(row.reasonDetail?.lastPairedRevision)
+  return {state: 'lost', was, missing: row.missing, lastPairedRevision}
+}
+
 const standingOfRow = (row: EdgeRow, edge: Edge | null, ballots: readonly Ballot[]): Standing | null => {
-  if (row.state === 'orphan') return {state: 'orphan', tried: [...ballots], unseparated: refusalOfRow(row)}
+  if (row.state === 'orphan') {
+    const eccentricity = row.reasonDetail?.eccentricity
+    return {
+      state: 'orphan',
+      tried: [...ballots],
+      eccentricity: typeof eccentricity === 'number' ? eccentricity : undefined,
+      unseparated: refusalOfRow(row),
+      why: row.refusedWhy,
+      contestedBy: ContestedBySchema.optional().parse(row.reasonDetail?.contestedBy),
+      prices: RefusalPricesSchema.optional().parse(row.reasonDetail?.prices),
+    }
+  }
   if (edge === null) return null
   if (row.state === 'matched' || row.state === 'tentative') return {state: row.state, edge, runs: row.runs}
-  return row.state === 'lost' ? {state: 'lost', was: edge, missing: row.missing} : null
+  return lostOfRow(row, edge)
 }
 
 const ballotOfRow = (row: BallotRow, kind: EdgeKind): Ballot => ({
@@ -270,10 +308,5 @@ export const mappingOfRows = (input: {
   const standings = read.flatMap(({row, standing}): readonly StandingEntry[] =>
     standing === null ? [] : [{at: standingAtOfRow(row), standing}],
   )
-  return StoredMappingSchema.parse({
-    edges,
-    standings,
-    revision: input.revision,
-    fingerprints: input.fingerprints,
-  })
+  return {edges, standings, revision: input.revision, fingerprints: input.fingerprints}
 }

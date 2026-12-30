@@ -1,11 +1,11 @@
-import {createCollection} from '@tanstack/solid-db'
 import {log} from 'evlog'
+import type {PendingRow} from '../../src/rows.js'
+import {createCollection} from '@tanstack/solid-db'
 import {assert, describe, expect, it, vi} from 'vitest'
 import type {ChangeMessage} from '../../src/change-feed.js'
-import {WhiteboardChangeFeedMachine} from '../../src/change-feed-machine.js'
 import {WhiteboardDrainMachine} from '../../src/drain-machine.js'
+import {WhiteboardChangeFeedMachine} from '../../src/change-feed-machine.js'
 import {whiteboardCollectionOptions} from '../../src/whiteboard-collection.js'
-import type {PendingRow} from '../../src/rows.js'
 
 describe('a stopped subscription reopens the feed without restarting the head read', () => {
   function playFeed(

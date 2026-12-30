@@ -1,7 +1,7 @@
-import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
-import {readPromptPresentation} from '../composer/comment-note.js'
 import type {EngineLock} from '../app/reachability.js'
 import {lockedMessage} from '../shell/engine-lock-messages.js'
+import {readPromptPresentation} from '../composer/comment-note.js'
+import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
 
 const MAX_CONTENT_PARTS = 16
 

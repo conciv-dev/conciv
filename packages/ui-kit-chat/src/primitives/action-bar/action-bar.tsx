@@ -1,24 +1,24 @@
+import {runClick} from '../util/run-click.js'
+import type {Turn} from '../../store/grouping.js'
+import {useActionHandlers} from './action-handlers.js'
+import {useMessage} from '../message/message-context.js'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
+import {Primitive, type Slottable} from '../util/primitive.js'
+import {useChatContext, useThread} from '../../store/chat-context.js'
+import {type ActionButtonState, createActionButton} from '../util/create-action-button.js'
+import {ActionBarInteractionProvider, useActionBarInteraction} from './interaction-context.js'
+import {type ClipboardCopyStatus, createClipboardCopy, writeClipboardText} from '@conciv/ui-kit-system'
 import {
-  createMemo,
+  type Accessor,
   createContext,
+  createMemo,
   createSignal,
+  type JSX,
   onCleanup,
   Show,
   splitProps,
   useContext,
-  type Accessor,
-  type JSX,
 } from 'solid-js'
-import {createClipboardCopy, writeClipboardText, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
-import {button, useMachine} from '@conciv/ui-kit-system/agent'
-import {runClick} from '../util/run-click.js'
-import {Primitive, type Slottable} from '../util/primitive.js'
-import {useChatContext, useThread} from '../../store/chat-context.js'
-import {useMessage} from '../message/message-context.js'
-import {createActionButton, type ActionButtonState} from '../util/create-action-button.js'
-import type {Turn} from '../../store/grouping.js'
-import {useActionHandlers} from './action-handlers.js'
-import {ActionBarInteractionProvider, useActionBarInteraction} from './interaction-context.js'
 
 const CopyStatusContext = createContext<Accessor<ClipboardCopyStatus>>()
 

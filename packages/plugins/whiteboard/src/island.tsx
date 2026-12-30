@@ -1,9 +1,19 @@
-import {observable, onCleanup, onMount, untrack, type JSX} from 'solid-js'
 import {Portal} from 'solid-js/web'
-import {createElement, useSyncExternalStore, type ReactNode} from 'react'
-import {ErrorBoundary} from 'react-error-boundary'
+import {useCanvas} from './canvas.js'
+import {useWhiteboardDb} from './db.js'
+import {useComments} from './comments.js'
+import type {CursorEvent} from './rows.js'
 import {createRoot} from 'react-dom/client'
-import {Excalidraw, THEME, convertToExcalidrawElements, exportToBlob} from '@excalidraw/excalidraw'
+import {useLiveCursors} from './live-cursors.js'
+import {ErrorBoundary} from 'react-error-boundary'
+import {canvasErrors} from './errors/canvas-errors.js'
+import {createKeyed, usePlugin} from '@conciv/frontend-plugin-api'
+import {createElement, type ReactNode, useSyncExternalStore} from 'react'
+import type {CaptureUpdateActionType} from '@excalidraw/excalidraw/store'
+import {type JSX, observable, onCleanup, onMount, untrack} from 'solid-js'
+import type {OrderedExcalidrawElement} from '@excalidraw/excalidraw/element/types'
+import {type CanvasBackground, readCanvasBackground, whiteboardStores} from './stores.js'
+import {convertToExcalidrawElements, Excalidraw, exportToBlob, THEME} from '@excalidraw/excalidraw'
 import type {
   AppState,
   Collaborator,
@@ -11,24 +21,14 @@ import type {
   ExcalidrawProps,
   SocketId,
 } from '@excalidraw/excalidraw/types'
-import type {OrderedExcalidrawElement} from '@excalidraw/excalidraw/element/types'
-import type {CaptureUpdateActionType} from '@excalidraw/excalidraw/store'
-import {useWhiteboardDb} from './db.js'
-import {useLiveCursors} from './live-cursors.js'
-import type {CursorEvent} from './rows.js'
 import {
+  type CanvasPort,
   createCanvasPending,
   createSceneVersions,
   elementsToRows,
   rowsToScene,
-  type CanvasPort,
   type SceneElement,
 } from './island-model.js'
-import {readCanvasBackground, whiteboardStores, type CanvasBackground} from './stores.js'
-import {canvasErrors} from './errors/canvas-errors.js'
-import {createKeyed, usePlugin} from '@conciv/frontend-plugin-api'
-import {useCanvas} from './canvas.js'
-import {useComments} from './comments.js'
 
 const CAPTURE_NEVER: CaptureUpdateActionType = 'NEVER'
 const EXPORT_BACKGROUND = '#ffffff'

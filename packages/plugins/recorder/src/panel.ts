@@ -1,13 +1,13 @@
-import {createSignal, onCleanup, type Accessor} from 'solid-js'
-import {createTimer} from '@solid-primitives/timer'
-import {EvlogError} from 'evlog'
 import {z} from 'zod'
-import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
+import {EvlogError} from 'evlog'
+import {Recorder} from './rpc.js'
+import type {PlayerControls} from './player.js'
+import {createTimer} from '@solid-primitives/timer'
 import {makeMachineDriver} from './browser-driver.js'
 import {RecorderPanelMachine} from './panel-machine.js'
-import type {PlayerControls} from './player.js'
-import {Recorder} from './rpc.js'
 import {causeFrom, recorderErrors} from './errors/errors.js'
+import {type Accessor, createSignal, onCleanup} from 'solid-js'
+import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
 
 const SaveRefusal = z.object({reason: z.enum(['empty', 'too-large', 'io-error'])})
 

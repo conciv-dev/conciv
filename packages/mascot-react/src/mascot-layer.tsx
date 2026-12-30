@@ -1,7 +1,7 @@
 import {type ReactElement, useMemo, useRef} from 'react'
+import {useIsomorphicLayoutEffect} from './use-layout-effect.js'
 import {type MascotPartName, useMascotContext} from './mascot-context.js'
 import {composeRefs, type MascotLayerProps, mergeStyle} from './mascot-props.js'
-import {useIsomorphicLayoutEffect} from './use-layout-effect.js'
 
 export type MascotLayerHostProps = MascotLayerProps & {layer: MascotPartName; fallback?: boolean}
 

@@ -1,7 +1,7 @@
 import type {JSX} from 'solid-js'
-import RefreshCw from 'lucide-solid/icons/refresh-cw'
-import {Button, Tooltip, type ButtonSize} from '@conciv/ui-kit-system'
 import {usePane} from '../app/pane-context.js'
+import RefreshCw from 'lucide-solid/icons/refresh-cw'
+import {Button, type ButtonSize, Tooltip} from '@conciv/ui-kit-system'
 
 export function RefreshButton(props: {size: Extract<ButtonSize, 'icon-xs' | 'icon'>}): JSX.Element {
   const pane = usePane()

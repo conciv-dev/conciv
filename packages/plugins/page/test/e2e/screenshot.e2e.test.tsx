@@ -1,11 +1,11 @@
-import {describe, expect, onTestFinished} from 'vitest'
-import {page} from 'vitest/browser'
-import {render, screen, within} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
 import {z} from 'zod'
-import {test, TestLLM} from '@conciv/backend-test-utils'
-import {openTab} from '../utils/page-attachment.js'
+import {page} from 'vitest/browser'
 import {openPage} from '../utils/widget-page.js'
+import userEvent from '@testing-library/user-event'
+import {openTab} from '../utils/page-attachment.js'
+import {describe, expect, onTestFinished} from 'vitest'
+import {test, TestLLM} from '@conciv/backend-test-utils'
+import {render, screen, within} from '@solidjs/testing-library'
 
 describe('the page plugin captures the page', () => {
   function pageCall(id: string, tool: string, input: object) {

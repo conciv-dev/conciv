@@ -1,13 +1,20 @@
+import {Log} from '@internal/log'
+import * as Location from '../../location.js'
+import {FSUtil} from '../../../util/fs-util.js'
+import {pluginHostErrors} from '@conciv/errors'
+import {fileURLToPath, pathToFileURL} from 'url'
+import * as Watcher from '../../filesystem/watcher.js'
+import {LogSettings, unit} from '@internal/log/server'
+import * as Host from '@conciv/backend-plugin-api/host'
 import type {PluginOptions} from '@conciv/backend-plugin-api'
 import * as ConfigPlugin from '../../../schema/config/plugin.js'
-import {FSUtil} from '../../../util/fs-util.js'
-import * as Host from '@conciv/backend-plugin-api/host'
+import * as PluginSourceDirectory from '../../plugin/source-directory.js'
 import {
   Cause,
   Context,
   Effect,
-  FileSystem,
   FiberMap,
+  FileSystem,
   Layer,
   Option,
   Path,
@@ -17,13 +24,6 @@ import {
   Semaphore,
   Stream,
 } from 'effect'
-import {fileURLToPath, pathToFileURL} from 'url'
-import * as Watcher from '../../filesystem/watcher.js'
-import * as Location from '../../location.js'
-import * as PluginSourceDirectory from '../../plugin/source-directory.js'
-import {pluginHostErrors} from '@conciv/errors'
-import {Log} from '@internal/log'
-import {LogSettings, unit} from '@internal/log/server'
 
 export type Operation =
   | {

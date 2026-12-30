@@ -1,14 +1,14 @@
 import {describe, expect, it} from 'vitest'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {readHints} from '../../src/hints/hint-reader.js'
-import type {Dialect} from '../../src/model/dialect.js'
-import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
-import type {TextCase} from '../../src/model/typography.js'
-import type {PageStamp} from '../../src/page/stamps.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import type {Region} from '../../src/tools/schemas.js'
 import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {Region} from '../../src/tools/schemas.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import type {TextCase} from '../../src/model/typography.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 
 describe('the words a design states are read against the words the page renders', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -307,7 +307,7 @@ describe('the words a design states are read against the words the page renders'
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page: input.page,
       cssom,

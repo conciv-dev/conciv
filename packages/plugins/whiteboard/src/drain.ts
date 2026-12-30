@@ -1,9 +1,9 @@
 export * as WhiteboardDrain from './drain.js'
-import {batch, createSignal, onCleanup, untrack} from 'solid-js'
 import {delay, noop} from 'es-toolkit'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {PendingRow} from './rows.js'
 import {WhiteboardDrainMachine} from './drain-machine.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {batch, createSignal, onCleanup, untrack} from 'solid-js'
 
 const REMOVE_AGAIN_MS = 1_000
 

@@ -1,14 +1,14 @@
-import {onMount, untrack, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, waitFor, userEvent} from 'storybook/test'
-import {createChat} from '@conciv/client/chat'
-import type {ChatMessage} from '@conciv/types/chat-message-types'
-import {ChatProvider} from '../../store/chat-context.js'
-import {storyConnection} from '@internal/test-utils'
+import {ActionBar} from './action-bar.js'
 import {Thread} from '../thread/thread.js'
 import {Message} from '../message/message.js'
-import {ActionBar} from './action-bar.js'
+import {createChat} from '@conciv/client/chat'
+import {type JSX, onMount, untrack} from 'solid-js'
+import {storyConnection} from '@internal/test-utils'
+import {ChatProvider} from '../../store/chat-context.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {ActionHandlersProvider} from './action-handlers.js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import type {ChatMessage} from '@conciv/types/chat-message-types'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/ActionBar'}
 export default meta

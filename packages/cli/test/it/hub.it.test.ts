@@ -1,25 +1,25 @@
-import {spawn, type ChildProcess} from 'node:child_process'
+import {z} from 'zod'
+import {join} from 'node:path'
 import {once} from 'node:events'
 import {realpathSync} from 'node:fs'
 import {createServer} from 'node:http'
-import {createRequire} from 'node:module'
-import {join} from 'node:path'
-import {createInterface} from 'node:readline'
 import {describe, expect} from 'vitest'
-import {z} from 'zod'
+import {createRequire} from 'node:module'
 import {makeRpcClient} from '@conciv/client'
+import {createInterface} from 'node:readline'
+import {type ChildProcess, spawn} from 'node:child_process'
 
-import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
-import {browserClient, type Engine} from '@conciv/backend-test-utils'
-import type {ConcivConfig} from '@conciv/types/config-types'
-import {test} from '../utils/hub-test.js'
-import cliManifest from '../../package.json' with {type: 'json'}
 import {cli} from '../utils/cli.js'
-import {tempDir} from '@internal/vitest-config/temp-dir'
+import {test} from '../utils/hub-test.js'
 import {aiErrors, cliErrors} from '@conciv/errors'
+import {tempDir} from '@internal/vitest-config/temp-dir'
+import type {ConcivConfig} from '@conciv/types/config-types'
 import {ChatEventType} from '@conciv/types/chat-event-types'
-import {pendingAsks, permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
+import cliManifest from '../../package.json' with {type: 'json'}
+import {browserClient, type Engine} from '@conciv/backend-test-utils'
 import {BrowserTabId, CONCIV_SESSION_HEADER, createBrowserTabId} from '@conciv/types/chat-types'
+import {pendingAsks, permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
+import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
 
 describe('the hub', () => {
   const BROWSER_TAB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')

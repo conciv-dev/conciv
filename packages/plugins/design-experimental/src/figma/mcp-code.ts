@@ -1,9 +1,9 @@
-import {parseSync} from 'oxc-parser'
 import {z} from 'zod'
-import type {Unread, UnreadFact} from '../model/tree.js'
-import {readMcpStyles, type McpStyles} from './mcp-context.js'
+import {parseSync} from 'oxc-parser'
 import {variableKey} from './mcp-facts.js'
 import type {McpTool} from './mcp-server.js'
+import type {Unread, UnreadFact} from '../model/tree.js'
+import {type McpStyles, readMcpStyles} from './mcp-context.js'
 
 const CODE_TOOL_FACTS: readonly UnreadFact[] = ['text', 'fills', 'autoLayout']
 
@@ -27,6 +27,23 @@ export const unreadBy = (designSource: string, call: McpTool) => ({
   facts: [...CODE_TOOL_FACTS],
   designSource,
   call,
+})
+
+const UNEXPANDED_FACTS: readonly UnreadFact[] = ['children']
+
+export const THE_PARTS_ARE_A_CALL_AWAY = `${METADATA_CALL} states a component instance as a self-closing node and names none of its parts, and the same call asked with that node's own id answers them, so a node named here states where it is laid out and nothing about what is drawn inside it`
+
+export const unexpandedNodes = (input: {
+  readonly designSource: string
+  readonly nodes: readonly string[]
+  readonly reason: string
+}): Unread => ({
+  facts: [...UNEXPANDED_FACTS],
+  how: 'unspoken',
+  designSource: input.designSource,
+  call: METADATA_CALL,
+  nodes: [...input.nodes],
+  reason: input.reason,
 })
 
 const DefsSchema = z.record(z.string(), z.string())
@@ -77,7 +94,7 @@ const NodesDocumentSchema = z.object({nodes: z.record(z.string(), z.unknown())})
 
 export const statesANodesDocument = (raw: string): boolean => NodesDocumentSchema.safeParse(parsedJson(raw)).success
 
-const SPELLED_AFTER_THE_CODE = /(?<name>[A-Za-z0-9][^\s:]*(?:[ /][^\s:]+)*):\s*Font\(/gu
+const SPELLED_AFTER_THE_CODE = /(?:^|[\s,:])(?<name>[A-Za-z0-9][^\s:,]*(?: [^\s:,]+)*):\s*Font\(/gu
 
 export const namesInTheProse = (code: string): Readonly<Record<string, string>> =>
   Object.fromEntries(
@@ -87,7 +104,7 @@ export const namesInTheProse = (code: string): Readonly<Record<string, string>> 
     }),
   )
 
-export type Styled =
+type Styled =
   | {readonly read: 'styles'; readonly styles: Readonly<Record<string, McpStyles>>}
   | {readonly read: 'nothing'}
   | {readonly read: 'shape'; readonly shape: string}
@@ -114,7 +131,7 @@ const styledBeforeTheProse = (code: string): Styled | null => {
   return Object.keys(module.styles).length === NOTHING_STYLED ? null : module
 }
 
-export const styledBy = (code: string): Styled => {
+const styledBy = (code: string): Styled => {
   if (code.trim() === '') return {read: 'nothing'}
   if (code.trimStart().startsWith(XML_ANSWER)) return {read: 'shape', shape: readShapeName(code)}
   const whole = styledByModule(code) ?? styledBeforeTheProse(code)
@@ -123,7 +140,7 @@ export const styledBy = (code: string): Styled => {
   return detail === undefined ? {read: 'nothing'} : {read: 'unparsed', detail}
 }
 
-export const nothingItCouldRead = (styled: Exclude<Styled, {read: 'styles'}>, designSource: string): Unread => {
+const nothingItCouldRead = (styled: Exclude<Styled, {read: 'styles'}>, designSource: string): Unread => {
   const said = unreadBy(designSource, CONTEXT_CALL)
   if (styled.read === 'nothing') return {...said, how: 'unreadable', reason: UNREADABLE}
   if (styled.read === 'shape') return {...said, how: 'unshaped', shape: styled.shape, reason: sayUnshaped(styled.shape)}
@@ -132,12 +149,19 @@ export const nothingItCouldRead = (styled: Exclude<Styled, {read: 'styles'}>, de
 
 export type Coded = {
   readonly styles: Readonly<Record<string, McpStyles>> | null
-  readonly unread: Unread | null
+  readonly unread: readonly Unread[]
 }
 
-export const readCodedStyles = (code: string, designSource: string): Coded => {
-  const styled = styledBy(code)
-  return styled.read === 'styles'
-    ? {styles: styled.styles, unread: null}
-    : {styles: null, unread: nothingItCouldRead(styled, designSource)}
+const NOTHING_ANSWERED = 0
+
+const mergedStyles = (styled: readonly Readonly<Record<string, McpStyles>>[]): Readonly<Record<string, McpStyles>> =>
+  styled.reduce<Record<string, McpStyles>>((held, one) => ({...held, ...one}), {})
+
+export const readCodedStyles = (answers: readonly string[], designSource: string): Coded => {
+  const read = answers.map((code) => styledBy(code))
+  const styled = read.flatMap((one) => (one.read === 'styles' ? [one.styles] : []))
+  return {
+    styles: styled.length === NOTHING_ANSWERED ? null : mergedStyles(styled),
+    unread: read.flatMap((one) => (one.read === 'styles' ? [] : [nothingItCouldRead(one, designSource)])),
+  }
 }

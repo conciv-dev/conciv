@@ -1,45 +1,45 @@
+import {render} from 'solid-js/web'
+import {PluginArea} from './plugin-area'
+import {createLinkCheck} from './link-check'
+import {PluginLoader} from './plugin-loader'
+import {type Item, usePluginHost} from './host'
+import {fenceSelector} from '../lib/plugin-fence'
+import {widgetPluginErrors} from '@conciv/errors'
+import {isShadowRoot} from '@conciv/ui-kit-system'
+import {createStyleSheet} from '../lib/style-sheet'
+import {PluginContext, useLog} from '@conciv/frontend-plugin-api/host'
 import {
+  type MarkdownCodeAction,
+  type MarkdownCodeBlock,
+  type MarkdownCodeBlocks,
+  MarkdownProvider,
+} from '@conciv/ui-kit-chat'
+import {
+  CodeBlock,
+  CodeBlockAction,
+  type CodeBlockProps,
+  LinkHandler,
+  type MountedSession,
+  Slot,
+  type SlotMap,
+  Style,
+} from '@conciv/frontend-plugin-api'
+import {
+  type Component,
   createMemo,
   createRoot,
   ErrorBoundary,
   For,
   getOwner,
+  type JSX,
   onCleanup,
   onMount,
+  type ParentProps,
   runWithOwner,
   Show,
   Suspense,
   untrack,
-  type Component,
-  type JSX,
-  type ParentProps,
 } from 'solid-js'
-import {render} from 'solid-js/web'
-import {isShadowRoot} from '@conciv/ui-kit-system'
-import {
-  MarkdownProvider,
-  type MarkdownCodeAction,
-  type MarkdownCodeBlock,
-  type MarkdownCodeBlocks,
-} from '@conciv/ui-kit-chat'
-import {
-  CodeBlock,
-  CodeBlockAction,
-  LinkHandler,
-  Slot,
-  Style,
-  type CodeBlockProps,
-  type MountedSession,
-  type SlotMap,
-} from '@conciv/frontend-plugin-api'
-import {PluginContext, useLog} from '@conciv/frontend-plugin-api/host'
-import {usePluginHost, type Item} from './host'
-import {createLinkCheck} from './link-check'
-import {createStyleSheet} from '../lib/style-sheet'
-import {fenceSelector} from '../lib/plugin-fence'
-import {PluginArea} from './plugin-area'
-import {PluginLoader} from './plugin-loader'
-import {widgetPluginErrors} from '@conciv/errors'
 
 export function Contribution(props: {
   plugin: string

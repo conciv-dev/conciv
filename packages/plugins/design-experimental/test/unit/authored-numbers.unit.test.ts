@@ -1,13 +1,14 @@
 import {describe, expect, it} from 'vitest'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {readHints} from '../../src/hints/hint-reader.js'
-import type {Dialect} from '../../src/model/dialect.js'
-import type {Box, Corners} from '../../src/model/geometry.js'
-import type {AutoLayout, CssomNode, DomNode, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
-import type {PageStamp} from '../../src/page/stamps.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import type {Region} from '../../src/tools/schemas.js'
 import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {Region} from '../../src/tools/schemas.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import {readSuspect} from '../../src/check/check-scorer.js'
+import type {Box, Corners} from '../../src/model/geometry.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import type {AutoLayout, CssomNode, DomNode, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
 
 describe('the floor a length is read at follows what the two sides of it are', () => {
   const REGION: Region = {model: 'fom', key: 'card'}
@@ -136,7 +137,7 @@ describe('the floor a length is read at follows what the two sides of it are', (
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,
@@ -165,8 +166,11 @@ describe('the floor a length is read at follows what the two sides of it are', (
         property: 'border-radius',
         states: {authored: 'nothing-nameable'},
         built: {authored: 'nothing-nameable'},
+        read: null,
+        departure: null,
       },
     ])
+    expect(rounded.hints.map(readSuspect)).toEqual(['undecided'])
     expect(
       rounded.deltas,
       'and the two pixels between them depart, where the floor a measured pair is read at would have called them the same corner',

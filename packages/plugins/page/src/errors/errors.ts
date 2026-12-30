@@ -31,6 +31,11 @@ export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
     message: PAGE_QUEUE_STOPPED_MESSAGE,
     why: 'The user stopped the queue before this action ran.',
   },
+  DEVTOOLS_FRAME_UNAVAILABLE: {
+    message: 'The React DevTools frame has no document to run in',
+    why: 'The panel asked the frame for its document before the browser gave it one.',
+    fix: 'Close the React tab and open it again.',
+  },
   EFFECT_UNKNOWN: {
     message: 'No effect is registered under that name',
     fix: 'Call the effect tool with action list to see the registered effects.',
@@ -79,6 +84,21 @@ export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
   REACT_HOOK_UNAVAILABLE: {
     message: 'The react devtools hook is unavailable',
     why: 'Another devtools hook took the slot first, or the page runs no React.',
+  },
+  SOLID_FOREIGN_MODULE: {
+    message: ({url}: {url: string}) => `${url} is not served by this page's own origin, so it is never imported`,
+    why: "A host's Solid module is same-origin by construction; anything else is a resource the page merely fetched.",
+    fix: 'Serve the host app and its Solid module from one origin.',
+  },
+  SOLID_DEV_UNAVAILABLE: {
+    message: "The host page's Solid exposes no dev surface",
+    why: 'Solid defines DEV only in a development build, and only a development build can be introspected.',
+    fix: 'Run the host app through its dev server and try again.',
+  },
+  SOLID_READ_UNAVAILABLE: {
+    message: 'conciv cannot read this host Solid yet',
+    why: 'Version 1 is read through DEV.writeSignal, which this module does not expose, so it is a later major whose adapter is not wired yet.',
+    fix: 'Report the Solid version the host app runs.',
   },
   SESSION_NOT_ROUTED: {
     message: 'Page.symbolicate needs a routed session',

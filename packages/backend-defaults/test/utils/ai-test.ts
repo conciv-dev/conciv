@@ -1,7 +1,7 @@
 import {test as base} from 'vitest'
+import {linesRuntime} from './runtime.js'
 import {loadIsolateDriver} from '../../src/ai/code-mode.js'
 import type {CodeDriver} from '../../src/ai/quickjs-thread.js'
-import {linesRuntime} from './runtime.js'
 
 export const test = base.extend<{
   driver: CodeDriver

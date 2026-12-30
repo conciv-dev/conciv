@@ -1,7 +1,7 @@
-import {Link} from '@tanstack/react-router'
-import {ConcivLockup} from '@internal/brand-react'
-import {GitHubStarLink} from './github-star-link'
 import {repoUrl} from '@/lib/shared'
+import {Link} from '@tanstack/react-router'
+import {GitHubStarLink} from './github-star-link'
+import {ConcivLockup} from '@internal/brand-react'
 
 const PRODUCT = [
   {label: 'Docs', splat: ''},

@@ -1,5 +1,5 @@
-import {createContext, useContext, type ParentProps} from 'solid-js'
 import type {Registry} from './registry.js'
+import {createContext, type ParentProps, useContext} from 'solid-js'
 
 type AgentContextValue = {
   registry: Registry

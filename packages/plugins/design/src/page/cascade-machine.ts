@@ -1,8 +1,8 @@
 export * as CascadeMachine from './cascade-machine.js'
-import {uniq} from 'es-toolkit'
 import {Result} from 'effect'
-import selectorParser from 'postcss-selector-parser'
+import {uniq} from 'es-toolkit'
 import {MEDIA_PROPERTIES} from '../tolerances.js'
+import selectorParser from 'postcss-selector-parser'
 import type {Declarations, RawElement, RawRule, RawSheet, SheetInfo} from './raw.js'
 
 export type Specificity = readonly [number, number, number]

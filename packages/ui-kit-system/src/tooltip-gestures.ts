@@ -1,9 +1,9 @@
-import type {UseEnvironmentContext} from '@ark-ui/solid/environment'
-import {createEventListenerMap} from '@solid-primitives/event-listener'
-import {createDebouncer, type SolidDebouncer} from '@tanstack/solid-pacer'
 import type {Accessor} from 'solid-js'
 import {isDocumentOrShadowRoot} from './realm.js'
+import type {UseEnvironmentContext} from '@ark-ui/solid/environment'
+import {createEventListenerMap} from '@solid-primitives/event-listener'
 import type {TooltipMachine, ZagTriggerProps} from './tooltip-machine.js'
+import {createDebouncer, type SolidDebouncer} from '@tanstack/solid-pacer'
 
 export type TriggerGestures = {handlersFor: (key: string) => TriggerHandlers}
 

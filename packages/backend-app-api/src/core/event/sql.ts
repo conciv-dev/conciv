@@ -1,5 +1,5 @@
-import {index, integer, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {Brand} from 'effect'
+import {index, integer, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 
 export const EventSequenceTable = sqliteTable('event_sequence', {
   aggregate_id: text().notNull().primaryKey(),

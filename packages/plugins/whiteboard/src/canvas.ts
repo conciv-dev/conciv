@@ -1,4 +1,4 @@
-import {untrack, type Accessor} from 'solid-js'
+import {type Accessor, untrack} from 'solid-js'
 import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 type CanvasView = {

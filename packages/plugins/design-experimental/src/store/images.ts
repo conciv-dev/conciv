@@ -1,20 +1,22 @@
 import {join} from 'node:path'
-import {and, eq, inArray, isNull, notInArray, sql} from 'drizzle-orm'
-import {Clock, Effect, FileSystem, Layer, Option, Semaphore} from 'effect'
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {imageDigest} from '../identity/hashes.js'
-import type {DesignError} from '../errors/errors.js'
-import type {AssetName, BytesRead, ImageRef} from '../model/image.js'
-import type {Revision} from '../model/mapping.js'
+import {readRenderKey} from './renders.js'
 import type {AssetRole} from '../model/row.js'
-import type {Swept, SweptAsset} from '../model/sweep.js'
-import {ASSET_RETENTION, type Retention} from '../pairing/retention.js'
-import {ImageStore} from '../services/images.js'
-import {readPng, type Pixels} from '../raster/raster.js'
-import type {PicturesHeld} from '../tools/schemas.js'
-import {StoreDb, storeFailed, type StoreDatabase} from './database.js'
 import {sweepMachine} from './sweep-machine.js'
+import {ImageStore} from '../services/images.js'
 import {assets, images} from './store-schema.js'
+import {imageDigest} from '../identity/hashes.js'
+import type {Revision} from '../model/mapping.js'
+import type {AssetProducer} from '../model/shot.js'
+import type {DesignError} from '../errors/errors.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {Swept, SweptAsset} from '../model/sweep.js'
+import {type Pixels, readPng} from '../raster/raster.js'
+import {and, eq, inArray, isNull, notInArray, sql} from 'drizzle-orm'
+import {type StoreDatabase, StoreDb, storeFailed} from './database.js'
+import {ASSET_RETENTION, type Retention} from '../pairing/retention.js'
+import {Clock, Effect, FileSystem, Layer, Option, Semaphore} from 'effect'
+import type {AssetOpens, DesignRef, PicturesHeld} from '../tools/schemas.js'
+import type {AssetName, BytesRead, ImageFormat, ImageRef, KeptImage} from '../model/image.js'
 
 export type ImageRead =
   | {readonly state: 'read'; readonly ref: ImageRef; readonly pixels: Pixels; readonly bytes: Uint8Array}
@@ -38,11 +40,22 @@ const NOTHING = 0
 
 const ALREADY_SWEEPING = 'a sweep was already running'
 
-const PNG = '.png'
+const PNG: ImageFormat = 'png'
+
+const A_DRAWING_RENDERS_AT_ANY_SCALE = 1
+
+const DRAWN_ROLE: AssetRole = 'drawn'
 
 const NO_FOLDER = 'this store holds no pictures at all, so there is no folder under it a digest names a file in'
 
-const imageFile = (directory: string, digest: string): string => join(directory, IMAGES_FOLDER, `${digest}${PNG}`)
+const NO_RENDER =
+  'no read of this design node, or of one containing it, is held, so nothing names the render these bytes were drawn from and keeping them would leave bytes the sweep takes for unreachable'
+
+const imageFile = (input: {
+  readonly directory: string
+  readonly digest: string
+  readonly format: ImageFormat
+}): string => join(input.directory, IMAGES_FOLDER, `${input.digest}.${input.format}`)
 
 const picturesHeld = (input: {
   readonly directory: string
@@ -51,7 +64,7 @@ const picturesHeld = (input: {
     const fs = yield* FileSystem.FileSystem
     const folder = join(input.directory, IMAGES_FOLDER)
     const there = yield* fs.exists(folder).pipe(Effect.mapError(storeFailed))
-    return there ? {held: 'folder', folder, suffix: PNG} : {held: 'unread', reason: NO_FOLDER}
+    return there ? {held: 'folder', folder, suffix: `.${PNG}`} : {held: 'unread', reason: NO_FOLDER}
   })
 
 const namedRun = (revision: Revision): number => Number.parseInt(revision, 10)
@@ -72,7 +85,7 @@ const PICTURES_A_NODE = sql`${assets.picturedNode} is not null`
 
 const conflictOn = (name: AssetName) => {
   if (name.of === 'export')
-    return {target: [assets.file, assets.node, assets.render, assets.scale], targetWhere: undefined}
+    return {target: [assets.file, assets.node, assets.render, assets.scale, assets.role], targetWhere: undefined}
   return name.picturedNode === null
     ? {target: [assets.run, assets.region, assets.role], targetWhere: PICTURES_THE_REGION}
     : {target: [assets.run, assets.region, assets.role, assets.picturedNode], targetWhere: PICTURES_A_NODE}
@@ -105,12 +118,14 @@ export const keepImage = (input: {
   readonly bytes: Uint8Array
   readonly width: number
   readonly height: number
+  readonly format?: ImageFormat
   readonly name: AssetName
-}): Effect.Effect<ImageRef, DesignError, FileSystem.FileSystem> =>
+}): Effect.Effect<KeptImage, DesignError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const digest = imageDigest(input.bytes)
-    const file = imageFile(input.directory, digest)
+    const format = input.format ?? PNG
+    const file = imageFile({directory: input.directory, digest, format})
     yield* fs.makeDirectory(join(input.directory, IMAGES_FOLDER), {recursive: true}).pipe(Effect.mapError(storeFailed))
     const already = yield* fs.exists(file).pipe(Effect.mapError(storeFailed))
     if (!already) yield* fs.writeFile(file, input.bytes).pipe(Effect.mapError(storeFailed))
@@ -118,7 +133,7 @@ export const keepImage = (input: {
     const at = yield* Clock.currentTimeMillis
     yield* input.db
       .insert(images)
-      .values({...ref, at, reclaimed: null})
+      .values({...ref, format, at, reclaimed: null})
       .onConflictDoUpdate({target: images.digest, set: {reclaimed: null}})
       .pipe(Effect.mapError(storeFailed))
     const naming = conflictOn(input.name)
@@ -128,7 +143,40 @@ export const keepImage = (input: {
       .values({...named(input.name), ...produced})
       .onConflictDoUpdate({...naming, set: produced})
       .pipe(Effect.mapError(storeFailed))
-    return ref
+    return {...ref, path: file}
+  })
+
+const keepDrawing = (input: {
+  readonly db: StoreDatabase
+  readonly directory: string
+  readonly design: DesignRef
+  readonly bytes: Uint8Array
+  readonly format: ImageFormat
+  readonly width: number
+  readonly height: number
+  readonly producer: AssetProducer
+}): Effect.Effect<AssetOpens, DesignError, FileSystem.FileSystem> =>
+  Effect.gen(function* keepWhatTheDesignDraws() {
+    const render = yield* readRenderKey({db: input.db, ref: input.design})
+    if (render === null) return {opens: 'unread', reason: NO_RENDER}
+    const kept = yield* keepImage({
+      db: input.db,
+      directory: input.directory,
+      bytes: input.bytes,
+      width: input.width,
+      height: input.height,
+      format: input.format,
+      name: {
+        of: 'export',
+        producer: input.producer,
+        role: DRAWN_ROLE,
+        file: input.design.file,
+        node: input.design.node,
+        render,
+        scale: A_DRAWING_RENDERS_AT_ANY_SCALE,
+      },
+    })
+    return {opens: 'file', path: kept.path}
   })
 
 const readImageBytes = (input: {
@@ -145,6 +193,7 @@ const readImageBytes = (input: {
         bytes: images.bytes,
         width: images.width,
         height: images.height,
+        format: images.format,
         reclaimed: images.reclaimed,
       })
       .from(images)
@@ -156,7 +205,7 @@ const readImageBytes = (input: {
     if (row.reclaimed !== null)
       return {state: 'unread', digest, why: `${RECLAIMED} ${String(row.reclaimed)}`, reclaimed: row.reclaimed}
     const ref: ImageRef = {digest: row.digest, bytes: row.bytes, width: row.width, height: row.height}
-    const file = imageFile(input.directory, digest)
+    const file = imageFile({directory: input.directory, digest, format: row.format})
     const there = yield* fs.exists(file).pipe(Effect.mapError(storeFailed))
     if (!there) return {state: 'unread', digest, why: NO_FILE, reclaimed: null}
     const bytes = yield* fs.readFile(file).pipe(Effect.mapError(storeFailed))
@@ -183,9 +232,17 @@ const REACHABLE = sql<number>`exists (
       or (a.file is not null and exists (select 1 from designs where designs.file = a.file and designs.render = a.render)))
 )`
 
-const heldAssets = (db: StoreDatabase): Effect.Effect<readonly SweptAsset[], DesignError> =>
+type HeldAsset = SweptAsset & {readonly format: ImageFormat}
+
+const heldAssets = (db: StoreDatabase): Effect.Effect<readonly HeldAsset[], DesignError> =>
   db
-    .select({digest: images.digest, bytes: images.bytes, at: images.at, reachable: REACHABLE.mapWith(Number)})
+    .select({
+      digest: images.digest,
+      bytes: images.bytes,
+      at: images.at,
+      format: images.format,
+      reachable: REACHABLE.mapWith(Number),
+    })
     .from(images)
     .where(isNull(images.reclaimed))
     .pipe(
@@ -196,24 +253,27 @@ const heldAssets = (db: StoreDatabase): Effect.Effect<readonly SweptAsset[], Des
 const reclaim = (input: {
   readonly db: StoreDatabase
   readonly directory: string
-  readonly take: readonly string[]
+  readonly take: readonly HeldAsset[]
   readonly at: number
 }): Effect.Effect<void, DesignError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const {db, take, at} = input
     if (take.length === NOTHING) return
-    for (const digest of take)
-      yield* fs.remove(imageFile(input.directory, digest), {force: true}).pipe(Effect.mapError(storeFailed))
+    const digests = take.map((asset) => asset.digest)
+    for (const asset of take)
+      yield* fs
+        .remove(imageFile({directory: input.directory, digest: asset.digest, format: asset.format}), {force: true})
+        .pipe(Effect.mapError(storeFailed))
     yield* db
       .update(images)
       .set({reclaimed: at})
-      .where(inArray(images.digest, [...take]))
+      .where(inArray(images.digest, digests))
       .pipe(Effect.mapError(storeFailed))
     yield* db
       .update(assets)
       .set({reclaimed: at})
-      .where(inArray(assets.digest, [...take]))
+      .where(inArray(assets.digest, digests))
       .pipe(Effect.mapError(storeFailed))
   }).pipe(Effect.uninterruptible)
 
@@ -226,7 +286,14 @@ const sweepImages = Effect.fn('design.sweep')(function* (input: {
   const held = yield* heldAssets(input.db)
   const now = yield* Clock.currentTimeMillis
   const decided = sweepMachine({assets: held, now, retention: input.retention})
-  if (!input.plan) yield* reclaim({db: input.db, directory: input.directory, take: decided.take, at: now})
+  const taken = new Set(decided.take)
+  if (!input.plan)
+    yield* reclaim({
+      db: input.db,
+      directory: input.directory,
+      take: held.filter((asset) => taken.has(asset.digest)),
+      at: now,
+    })
   const swept: Swept = {
     took: decided.take,
     bytes: decided.bytes,
@@ -254,6 +321,7 @@ export const imageStoreLayer = (directory: string) =>
         Effect.provideService(work, FileSystem.FileSystem, fs)
       return {
         keep: (input) => onDisk(keepImage({db, directory, ...input})),
+        keepDrawing: (input) => onDisk(keepDrawing({db, directory, ...input})),
         keepOnly: (input) => keepOnlyRoles({db, ...input}),
         sweep: (input) =>
           Effect.map(

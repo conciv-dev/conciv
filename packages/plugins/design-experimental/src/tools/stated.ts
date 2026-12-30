@@ -1,16 +1,16 @@
 import {z} from 'zod'
-import {readStatedTypeface} from '../hints/typeface.js'
-import type {Corner, Corners, Insets, Padding} from '../model/geometry.js'
-import type {Dialect, Resolved} from '../model/dialect.js'
-import type {AutoLayout, FomEffect, FomNode, FomStroke} from '../model/nodes.js'
-import {readComponents, writtenColor, type Color, type Components, type FomPaint} from '../model/paint.js'
-import type {TextRun} from '../model/typography.js'
 import type {Tree} from '../model/tree.js'
-import {namedByTheDesign} from '../model/naming.js'
 import type {DesignRung} from '../model/rung.js'
-import {nearestColourToken} from '../resolve/ladder-resolver.js'
-import {fitUnit, readStatedSpacings, type Unit} from '../resolve/unit-fit.js'
+import type {TextRun} from '../model/typography.js'
+import {namedByTheDesign} from '../model/naming.js'
 import type {Resolver} from '../services/resolver.js'
+import {readStatedTypeface} from '../hints/typeface.js'
+import type {Dialect, Resolved} from '../model/dialect.js'
+import {nearestColourToken} from '../resolve/ladder-resolver.js'
+import type {Corner, Corners, Insets, Padding} from '../model/geometry.js'
+import {fitUnit, readStatedSpacings, type Unit} from '../resolve/unit-fit.js'
+import type {AutoLayout, FomEffect, FomNode, FomStroke} from '../model/nodes.js'
+import {type Color, type Components, type FomPaint, readComponents, writtenColor} from '../model/paint.js'
 
 const NamedSchema = z.discriminatedUnion('names', [
   z.strictObject({
@@ -46,13 +46,24 @@ const PaintedSchema = z.strictObject({
   nearest: NearestSchema.nullable(),
 })
 
+const GradientPointSchema = z.strictObject({x: z.number(), y: z.number()}).nullable()
+
+const GradientSchema = z.strictObject({
+  layer: z.literal('gradient'),
+  stops: z.array(PaintedSchema.extend({at: z.number()})),
+})
+
 const StatedPaintSchema = z.discriminatedUnion('layer', [
   PaintedSchema.extend({layer: z.literal('solid')}),
-  z.strictObject({
-    layer: z.literal('gradient'),
-    angle: z.number(),
-    stops: z.array(PaintedSchema.extend({at: z.number()})),
-  }),
+  z.discriminatedUnion('kind', [
+    GradientSchema.extend({kind: z.literal('linear'), angle: z.number().nullable()}),
+    GradientSchema.extend({
+      kind: z.enum(['radial', 'angular', 'diamond']),
+      center: GradientPointSchema,
+      radiusX: GradientPointSchema,
+      radiusY: GradientPointSchema,
+    }),
+  ]),
   z.strictObject({
     layer: z.literal('image'),
     source: z.string().min(1),
@@ -90,7 +101,7 @@ const StatedEffectSchema = z.discriminatedUnion('layer', [
   z.strictObject({layer: z.enum(['layer-blur', 'background-blur']), radius: z.number()}),
 ])
 
-const StatedTextSchema = z.strictObject({
+const StatedRunSchema = z.strictObject({
   content: z.string().nullable(),
   case: z.enum(['original', 'upper', 'lower', 'title', 'small-caps']),
   family: z.string().min(1).nullable(),
@@ -108,6 +119,8 @@ const StatedTextSchema = z.strictObject({
     })
     .nullable(),
 })
+
+const StatedTextSchema = StatedRunSchema.extend({runs: z.array(StatedRunSchema).optional()})
 
 const StatedLayoutSchema = z.strictObject({
   axis: z.enum(['row', 'column']),
@@ -312,8 +325,7 @@ const statedPaint = (input: {
   if (paint.layer === 'solid') return {layer: 'solid', ...painted({naming, node, property, color: paint.color})}
   if (paint.layer === 'image') return paint
   return {
-    layer: 'gradient',
-    angle: paint.angle,
+    ...paint,
     stops: paint.stops.map((stop) => ({...painted({naming, node, property, color: stop.color}), at: stop.at})),
   }
 }
@@ -376,13 +388,11 @@ const statedEffect = (effect: FomEffect): z.infer<typeof StatedEffectSchema> =>
       }
     : effect
 
-const statedText = (input: {
-  readonly naming: Naming
-  readonly node: FomNode
-  readonly text: TextRun | null
-}): z.infer<typeof StatedTextSchema> | null => {
-  const {naming, node, text} = input
-  if (text === null) return null
+const statedRun = (
+  text: TextRun,
+  input: {readonly naming: Naming; readonly node: FomNode},
+): z.infer<typeof StatedRunSchema> => {
+  const {naming, node} = input
   const {typography} = text
   const face = readStatedTypeface(typography.family, typography.style)
   return {
@@ -398,6 +408,13 @@ const statedText = (input: {
     italic: typography.italic,
     align: text.align,
   }
+}
+
+const statedText = (node: FomNode, naming: Naming): StatedRow['text'] => {
+  const {text} = node
+  if (text === null) return null
+  const base = statedRun(text, {naming, node})
+  return text.runs === undefined ? base : {...base, runs: text.runs.map((run) => statedRun(run, {naming, node}))}
 }
 
 const statedLayout = (input: {
@@ -453,7 +470,7 @@ export const readStatedRows = (input: {
         effects: node.effects.map(statedEffect),
         opacity: node.opacity,
         clips: node.clips,
-        text: statedText({naming, node, text: node.text}),
+        text: statedText(node, naming),
         layout: statedLayout({naming, node, layout: node.autoLayout}),
         reflow: node.reflow,
         sizing: node.sizing,

@@ -1,8 +1,8 @@
 import type {record} from 'rrweb'
-import type {getRecordConsolePlugin} from '@rrweb/rrweb-plugin-console-record'
 import type {eventWithTime} from '@rrweb/types'
 import type {RecorderConfig, RrwebEvent} from './rpc.js'
 import {causeFrom, recorderErrors} from './errors/errors.js'
+import type {getRecordConsolePlugin} from '@rrweb/rrweb-plugin-console-record'
 
 const CHECKOUT_MS = 60_000
 

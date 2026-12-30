@@ -1,10 +1,10 @@
-import {permissionErrors} from '@conciv/errors'
-import {Bus, EventJournal, KV, PermissionSaved, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
-import {ProjectId} from '@conciv/protocol/schema/project-id'
 import {it} from '@effect/vitest'
-import {Deferred, Effect, Exit, Fiber, Layer} from 'effect'
 import {describe, expect} from 'vitest'
+import {permissionErrors} from '@conciv/errors'
+import {Deferred, Effect, Exit, Fiber, Layer} from 'effect'
+import {ProjectId} from '@conciv/protocol/schema/project-id'
 import {defect, readLog, storageLayers} from '../utils/storage-layers.js'
+import {Bus, EventJournal, KV, PermissionSaved, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 
 describe.for(storageLayers)('a durable aggregate on the $name journal', ({storage}) => {
   it.live(

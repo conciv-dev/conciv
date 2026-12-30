@@ -1,9 +1,9 @@
-import {extendTailwindMerge} from 'tailwind-merge'
 import {createGenerator} from 'unocss'
 import {describe, expect, it} from 'vitest'
-import {mergeConfig} from '../../src/merge.js'
-import {ruleDefinitions} from '../../src/rules.js'
 import {layers} from '../../src/shortcuts.js'
+import {mergeConfig} from '../../src/merge.js'
+import {extendTailwindMerge} from 'tailwind-merge'
+import {ruleDefinitions} from '../../src/rules.js'
 import {presetConciv, rules} from '../../src/uno-preset.js'
 
 describe('presetConciv layers, merge and blocklist', () => {

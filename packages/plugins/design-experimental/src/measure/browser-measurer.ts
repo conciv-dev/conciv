@@ -1,16 +1,16 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
-import {Definition as PageDefinition} from '@conciv/protocol/page'
-import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import {Effect, Layer, Option} from 'effect'
-import type {EvlogError} from 'evlog'
 import {z} from 'zod'
+import type {EvlogError} from 'evlog'
+import {Effect, Layer, Option} from 'effect'
 import {designErrors} from '../errors/errors.js'
-import {MEASURE_OPERATION, MeasurementSchema} from '../page/measurement.js'
-import {Measurer, type Reading} from '../services/measurer.js'
-import type {CallerSession} from '../services/session.js'
 import type {PageRef} from '../tools/schemas.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {CallerSession} from '../services/session.js'
+import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import {Measurer, type Reading} from '../services/measurer.js'
+import {Definition as PageDefinition} from '@conciv/protocol/page'
+import {MEASURE_OPERATION, MeasurementSchema} from '../page/measurement.js'
 import {nothingRead, readingOfSaid, sayUnserved, unreadable} from './reading.js'
+import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 
 export type Pages = Pick<PluginContext, 'rpc' | 'browserTabs'>
 
@@ -64,6 +64,9 @@ const browserMeasurer = (designSource: MeasureHost): Measurer => ({
       const reading: Reading = {...grown, said: said.data}
       yield* Log.debug('design measured the page across the widths its intervals were established at', {
         route: input.page.route,
+        tab: input.page.tab,
+        asked: input.widths,
+        boundaries: input.boundaries,
         widths: reading.value.map((one) => one.width),
         intervals: reading.value.length,
         probes: reading.probes,

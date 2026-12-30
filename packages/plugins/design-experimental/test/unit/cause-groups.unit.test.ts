@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
-import type {Delta} from '../../src/model/check.js'
 import type {Edge} from '../../src/model/edge.js'
+import type {Delta} from '../../src/model/check.js'
+import type {Looked} from '../../src/tools/schemas.js'
 import type {WidthRun} from '../../src/page/intervals.js'
 import {groupedByCause, readEveryReading} from '../../src/tools/departures.js'
-import type {Looked} from '../../src/tools/schemas.js'
 
 describe('the answer counts causes, and a cause carries every place it was seen', () => {
   const INTERVAL: WidthRun = {from: 360, to: 1920, fromEdge: 'range', toEdge: 'range'}

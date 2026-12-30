@@ -1,14 +1,14 @@
-import {describe, expect, it} from 'vitest'
 import {element} from '../utils/nodes.js'
+import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
-import type {Delta} from '../../src/model/check.js'
-import type {DomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import type {Edge} from '../../src/model/edge.js'
+import type {Delta} from '../../src/model/check.js'
+import type {DomNode} from '../../src/model/nodes.js'
 import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
-import {behindTheReadings, readEveryReading} from '../../src/tools/departures.js'
 import type {Looked, SourcedTarget} from '../../src/tools/schemas.js'
+import {behindTheReadings, readEveryReading} from '../../src/tools/departures.js'
 
 describe('a departure that says nothing says it in its own shape', () => {
   const ROUTE = '/chal1-figma'
@@ -211,7 +211,8 @@ describe('a departure that says nothing says it in its own shape', () => {
     const scored = delta(hint, DESIGN, PAGE)
     const pairs = [pair(DESIGN, PAGE)]
 
-    const [never] = read({hints: [hint], deltas: [scored], pairs, places: [], pixels: TOOK_NO_SHOT})
+    const atPair = {hints: [hint], deltas: [scored], pairs, places: []}
+    const [never] = read({...atPair, pixels: TOOK_NO_SHOT})
     expect(
       never?.pixels,
       'a departure the pass never looked at says unread, carrying the reason the pass stated',
@@ -221,59 +222,56 @@ describe('a departure that says nothing says it in its own shape', () => {
       pictures: {pictured: 'unread', reason: expect.stringContaining('crop')},
     })
 
-    const CROPS = {
-      pictured: 'crops',
-      page: 'page-crop',
-      design: 'design-crop',
-      difference: 'difference-crop',
-      alike: false,
-    } as const
+    expect(never).toMatchObject({says: {verdict: 'violated'}})
+    const crops = LOOKED_AND_SAW_ONE.pairs[0]?.pictures
 
     const [clean] = read({
-      hints: [hint],
-      deltas: [scored],
-      pairs,
-      places: [],
+      ...atPair,
       pixels: {
         ...LOOKED_AND_SAW_ONE,
         differences: [],
         pairs: LOOKED_AND_SAW_ONE.pairs.map((one) => ({...one, differing: 0})),
       },
     })
-    expect(
-      clean?.pixels,
-      'a departure the pass weighed pixels at and found not one differing pixel in says nothing, and never unread',
-    ).toEqual({saw: 'nothing', pictures: CROPS})
+    expect(clean?.pixels, 'a pair with zero differing pixels says nothing').toEqual({saw: 'nothing', pictures: crops})
+
+    expect(clean).toMatchObject({hint, says: {verdict: 'violated'}})
 
     const [undistinguished] = read({
-      hints: [hint],
-      deltas: [scored],
-      pairs,
-      places: [],
+      ...atPair,
       pixels: {...LOOKED_AND_SAW_ONE, differences: []},
     })
     expect(
       undistinguished?.pixels,
-      'a departure whose pair the pass weighed, whose pixels differ, and which no difference it reports names says so with both counts, rather than saying the pass looked and found nothing',
+      'a pair with differences below the reporting threshold still carries both counts',
     ).toEqual({
       saw: 'undistinguished',
       pixels: 800,
       differing: 16,
       reason: expect.stringContaining('neither reports a difference here nor rules one out'),
-      pictures: CROPS,
+      pictures: crops,
     })
 
-    const [seen] = read({hints: [hint], deltas: [scored], pairs, places: [], pixels: LOOKED_AND_SAW_ONE})
-    expect(seen?.pixels.saw).toBe('differences')
-    expect(seen?.pixels.saw === 'differences' && seen.pixels.differences).toHaveLength(1)
+    expect(undistinguished).toMatchObject({
+      hint,
+      says: {verdict: 'violated', observed: 'column'},
+    })
 
+    const [seen] = read({...atPair, pixels: LOOKED_AND_SAW_ONE})
+    expect(seen).toMatchObject({
+      says: {verdict: 'violated'},
+      pixels: {saw: 'differences', differences: LOOKED_AND_SAW_ONE.differences},
+    })
+
+    const other = flow('408:9999', '99')
     const elsewhere = read({
-      hints: [flow('408:9999', '99')],
-      deltas: [delta(flow('408:9999', '99'), '408:9999', '99')],
+      hints: [other],
+      deltas: [delta(other, '408:9999', '99')],
       pairs: [pair('408:9999', '99')],
       places: [],
       pixels: LOOKED_AND_SAW_ONE,
     })
+    expect(elsewhere[0]).toMatchObject({says: {verdict: 'violated'}})
     expect(
       elsewhere[0]?.pixels,
       'a difference at another node is no evidence at this one, and a node the comparison never read a pair for says it was unweighed rather than that the pass found nothing, because neither reports a difference nor rules one out, carrying no picture of a node nothing was cropped at rather than the picture of some other node',

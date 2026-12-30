@@ -1,7 +1,26 @@
-import type {EvlogError} from 'evlog'
-import {isEqual, uniqBy} from 'es-toolkit'
-import {observable, untrack, useContext, type Accessor} from 'solid-js'
 import {z} from 'zod'
+import {Log} from '@internal/log'
+import type {EvlogError} from 'evlog'
+import {minDelay} from '@conciv/client'
+import {createManager} from './manager'
+import {isEqual, uniqBy} from 'es-toolkit'
+import type {ConcivClient} from '@conciv/client'
+import {widgetPluginErrors} from '@conciv/errors'
+import type {EngineConnection} from '@conciv/client'
+import type {PluginExperimentalSource} from './plugins'
+import type {PluginOptions} from '@conciv/frontend-plugin-api'
+import {type Accessor, observable, untrack, useContext} from 'solid-js'
+import {type Entry, useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
+import type {BridgePluginExperimental, BridgePluginExperimentals, InstalledSource} from './startup'
+import {type EnableState, type Installed, pluginEnabled, pluginIdAvailable, shipsPluginExperimental} from './installed'
+import {
+  createHostState,
+  type HostCommand,
+  type HostEndpoint,
+  type HostEvent,
+  isCurrentHostWatch,
+  transitionHost,
+} from './host-machine'
 import {
   Cause,
   Context,
@@ -9,8 +28,8 @@ import {
   Duration,
   Effect,
   Fiber,
-  FiberSet,
   FiberHandle,
+  FiberSet,
   Layer,
   ManagedRuntime,
   Match,
@@ -22,25 +41,6 @@ import {
   Semaphore,
   Stream,
 } from 'effect'
-import {Log} from '@internal/log'
-import type {EngineConnection} from '@conciv/client'
-import type {ConcivClient} from '@conciv/client'
-import {minDelay} from '@conciv/client'
-import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import {useLog, WidgetLogContext, type Entry} from '@conciv/frontend-plugin-api/host'
-import {pluginEnabled, pluginIdAvailable, shipsPluginExperimental, type EnableState, type Installed} from './installed'
-import {
-  createHostState,
-  isCurrentHostWatch,
-  transitionHost,
-  type HostCommand,
-  type HostEndpoint,
-  type HostEvent,
-} from './host-machine'
-import {createManager} from './manager'
-import type {PluginExperimentalSource} from './plugins'
-import type {BridgePluginExperimental, BridgePluginExperimentals, InstalledSource} from './startup'
-import {widgetPluginErrors} from '@conciv/errors'
 
 const text = (maximum: number) => z.string().min(1).max(maximum)
 

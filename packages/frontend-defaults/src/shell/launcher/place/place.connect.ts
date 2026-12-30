@@ -1,29 +1,29 @@
-import {isLeftClick} from '@zag-js/dom-query'
-import type {normalizeProps} from '@zag-js/solid'
 import {clamp} from 'es-toolkit'
+import {remToPx} from '../layout.js'
+import * as dom from './place.dom.js'
+import {parts} from './place.anatomy.js'
+import {NUDGE} from './place.machine.js'
+import {isLeftClick} from '@zag-js/dom-query'
+import {panelMinSize} from '../../panel/size.js'
+import type {normalizeProps} from '@zag-js/solid'
+import type {PlaceApi, PlaceService} from './place.types.js'
+import {type Place, PlaceSchema, readHome, type Spot} from '../place.js'
+import {type Drag, hotCorner, hotEdge, isDrawerPull} from './place.drag.js'
 import {
   directionCorner,
   mascotBox,
+  type Point,
   pointSpot,
   quadrantCorner,
   readSide,
   roomyTop,
   spotBox,
   tabPercent,
-  TriggerCornerSchema,
-  TriggerEdgeSchema,
-  type Point,
   type TriggerCorner,
+  TriggerCornerSchema,
   type TriggerEdge,
+  TriggerEdgeSchema,
 } from '../geometry.js'
-import {PlaceSchema, readHome, type Place, type Spot} from '../place.js'
-import {remToPx} from '../layout.js'
-import {panelMinSize} from '../../panel/size.js'
-import {parts} from './place.anatomy.js'
-import * as dom from './place.dom.js'
-import {hotCorner, hotEdge, isDrawerPull, type Drag} from './place.drag.js'
-import {NUDGE} from './place.machine.js'
-import type {PlaceApi, PlaceService} from './place.types.js'
 
 const NO_DRAG = 'button, a, input, textarea, [role=button], [data-no-drag], [data-part=positioner]'
 const FULL_PERCENT = 100
@@ -168,7 +168,6 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
     },
     getDragHandleProps({from}) {
       return normalize.element({
-        ...parts.panel.attrs,
         onPointerDown(event) {
           const target = event.target
           if (target instanceof scope.getWin().Element && !target.closest(NO_DRAG)) press(event, from)

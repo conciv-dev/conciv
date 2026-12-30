@@ -1,9 +1,9 @@
-import {Clock, Effect, FiberMap, Stream} from 'effect'
 import {z} from 'zod'
-import {json, type CommentRow} from './rows.js'
+import {type CommentRow, json} from './rows.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {Clock, Effect, FiberMap, Stream} from 'effect'
 import type {Store, WhiteboardEvent} from './store.js'
 import {enrichAnchor, type LoadResolver} from './anchor-enrich.js'
-import {Log} from '@conciv/backend-plugin-api/effect'
 
 const SourceAnchor = z.object({source: z.object({file: z.string()})})
 

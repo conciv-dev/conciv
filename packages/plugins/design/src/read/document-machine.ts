@@ -1,7 +1,7 @@
 export * as DocumentMachine from './document-machine.js'
+import {walkTree} from '../model/tree-machine.js'
 import type {Design, Facts, Font} from '../model/design.js'
 import type * as DocumentSchema from '../model/document.js'
-import {walkTree} from '../model/tree-machine.js'
 
 export type DocumentNode = DocumentSchema.DocumentNode
 

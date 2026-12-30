@@ -1,12 +1,12 @@
-import {createSignal, onCleanup, type Accessor} from 'solid-js'
-import {delay, noop} from 'es-toolkit'
-import {EvlogError} from 'evlog'
 import {z} from 'zod'
-import {clientErrors} from '@conciv/errors'
-import {createSimpleContext, usePlugin, type BaseContext, type Context} from '@conciv/frontend-plugin-api'
+import {EvlogError} from 'evlog'
 import {Whiteboard} from './rpc.js'
-import {cursorEvent, type CursorEvent} from './rows.js'
+import {delay, noop} from 'es-toolkit'
+import {clientErrors} from '@conciv/errors'
 import {useWhiteboardRoom} from './room.js'
+import {cursorEvent, type CursorEvent} from './rows.js'
+import {type Accessor, createSignal, onCleanup} from 'solid-js'
+import {type BaseContext, type Context, createSimpleContext, usePlugin} from '@conciv/frontend-plugin-api'
 
 const CURSOR_EVENT = 'rpc.whiteboard.cursor'
 const CURSOR_STALE_MS = 15_000

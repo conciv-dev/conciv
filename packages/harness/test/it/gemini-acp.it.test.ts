@@ -1,11 +1,11 @@
 import {describe, expect, it} from 'vitest'
-import {chat, type StreamChunk} from '@tanstack/ai'
-import {defineSandbox, withSandbox} from '@tanstack/ai-sandbox'
-import {tempDir} from '@internal/vitest-config/temp-dir'
 import {SessionId} from '@conciv/types/chat-types'
-import type {HarnessPermissionAsk} from '@conciv/types/harness-types'
-import {geminiCli} from '../../src/gemini-cli/gemini-cli.js'
+import {chat, type StreamChunk} from '@tanstack/ai'
+import {tempDir} from '@internal/vitest-config/temp-dir'
 import {fakeGeminiSandbox} from '../utils/fake-gemini.js'
+import {geminiCli} from '../../src/gemini-cli/gemini-cli.js'
+import {defineSandbox, withSandbox} from '@tanstack/ai-sandbox'
+import type {HarnessPermissionAsk} from '@conciv/types/harness-types'
 
 describe("an ACP agent's permission ask", () => {
   it('reaches conciv with the tool call it asks for, waits for the answer, and the tool runs once allowed', async () => {

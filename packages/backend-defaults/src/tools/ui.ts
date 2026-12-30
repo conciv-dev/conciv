@@ -1,5 +1,5 @@
-import type {ToolDefinition} from '@conciv/types/chat-tool-types'
 import {defineTool} from '@conciv/types/chat-tool-types'
+import type {ToolDefinition} from '@conciv/types/chat-tool-types'
 import {UiAnswerSchema, UiInputSchema} from '@conciv/types/ui-types'
 
 export const concivUiToolDef: ToolDefinition<typeof UiInputSchema, typeof UiAnswerSchema, 'conciv_ui'> = defineTool({

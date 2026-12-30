@@ -1,6 +1,6 @@
+import {readStorage, writeStorage} from './storage.js'
 import {createMemo, createSignal, onCleanup} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {readStorage, writeStorage} from './storage.js'
 
 export type Grow = 'up' | 'down' | 'left' | 'right'
 

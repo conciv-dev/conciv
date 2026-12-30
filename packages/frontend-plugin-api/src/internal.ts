@@ -1,10 +1,10 @@
-import {createContext, useContext, type Accessor, type JSX} from 'solid-js'
 import type {Log} from 'evlog'
-import {evlogLog, evlogLoggerLayer} from '@internal/log'
-import type {WidgetLog} from '@internal/log/client'
-import type {Context} from './context.js'
 import type {Live} from './core.js'
+import type {Context} from './context.js'
 import type {PanelFrame} from './solid.js'
+import type {WidgetLog} from '@internal/log/client'
+import {evlogLog, evlogLoggerLayer} from '@internal/log'
+import {type Accessor, createContext, type JSX, useContext} from 'solid-js'
 
 export const PluginContext = createContext<Context>()
 

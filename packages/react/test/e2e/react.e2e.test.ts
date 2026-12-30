@@ -1,12 +1,12 @@
 import {describe, expect} from 'vitest'
-import {page, userEvent} from 'vitest/browser'
-import {createContext, createElement, useContext} from 'react'
-import {createRoot} from 'react-dom/client'
 import {createStore} from 'solid-js/store'
-import {Panel, ToolRegistry, type PanelProps, type Plugin, type ToolProps} from '@conciv/frontend-plugin-api'
-import type {Entry} from '@conciv/frontend-plugin-api/host'
+import {createRoot} from 'react-dom/client'
+import {page, userEvent} from 'vitest/browser'
 import {test, TestLLM} from '@conciv/backend-test-utils'
+import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {ConcivWidget, reactRender} from '../../src/index.js'
+import {createContext, createElement, useContext} from 'react'
+import {Panel, type PanelProps, type Plugin, type ToolProps, ToolRegistry} from '@conciv/frontend-plugin-api'
 
 describe('a React app draws plugin UI in React', () => {
   const Team = createContext('nobody')

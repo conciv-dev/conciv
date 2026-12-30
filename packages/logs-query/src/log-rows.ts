@@ -1,6 +1,6 @@
 import {Context, type Effect} from 'effect'
-import type {LogsQuery, RowField} from '@conciv/protocol'
 import type {PushedCondition} from './where.js'
+import type {LogsQuery, RowField} from '@conciv/protocol'
 import type {GroupCount, GroupRequest, StoredLogEvent, ValueCount} from './rows.js'
 
 export type Narrow = {

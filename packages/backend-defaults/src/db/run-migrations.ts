@@ -1,7 +1,7 @@
-import {and, inArray, isNull} from 'drizzle-orm'
 import {Effect} from 'effect'
-import type {ConcivDb} from './connection.js'
 import {chatRuns} from './run-schema.js'
+import type {ConcivDb} from './connection.js'
+import {and, inArray, isNull} from 'drizzle-orm'
 
 export const markRunningRunsDetached = Effect.fn('db.runs.markDetached')(function* (db: ConcivDb, now: number) {
   yield* db

@@ -1,32 +1,32 @@
 import {z} from 'zod'
-import {createMemo, Index, Match, Show, Switch, useContext, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
+import {CodeRunTranscript} from '@conciv/ui-kit-chat-tools'
+import {CaptureContext, SessionCaptures} from './captures.js'
+import {StatusDot, TruncatedText} from '@conciv/ui-kit-system'
+import {type ToolCaptureView} from './element-capture-types.js'
+import {pageSessionCallParts, pageSessionThinkingParts} from './page-session.js'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {readRunTranscript, type RunTranscript} from '@conciv/types/code-mode-rows'
-import {CodeFence, MorphLabel, ReasoningText, type GroupRenderProps} from '@conciv/ui-kit-chat'
-import {pageSessionCallParts, pageSessionThinkingParts} from './page-session.js'
-import {StatusDot, TruncatedText} from '@conciv/ui-kit-system'
+import {createMemo, Index, type JSX, Match, Show, Switch, useContext} from 'solid-js'
+import {CodeFence, type GroupRenderProps, MorphLabel, ReasoningText} from '@conciv/ui-kit-chat'
+import {PAGE_ACT_TOOL_NAMES, PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './page-helpers.js'
+import {cardErrorMessage, countLabel, mutatingBadge, pageStepView, pageVerbGerund, toolInput} from './shared.js'
 import {
   CARD_HEADLINE_TEXT,
   CardHeadline,
   Chip,
+  clip,
   CollapsibleSection,
   ErrorBlock,
+  GENERIC_TOOL_ICON,
   parseInput,
   parseResultPayload,
   SHIMMER,
   StatusVisual,
   ToolCard,
-  TraceMark,
   type ToolStatus,
-  clip,
-  GENERIC_TOOL_ICON,
+  TraceMark,
 } from '@conciv/ui-kit-chat/tools'
-import {CodeRunTranscript} from '@conciv/ui-kit-chat-tools'
-import {PAGE_ACT_TOOL_NAMES, PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './page-helpers.js'
-import {type ToolCaptureView} from './element-capture-types.js'
-import {cardErrorMessage, countLabel, mutatingBadge, pageStepView, pageVerbGerund, toolInput} from './shared.js'
-import {CaptureContext, SessionCaptures} from './captures.js'
 
 const SESSION_LABEL = {
   edit: {running: 'Editing the page', done: 'Edited the page', ended: 'Page edit'},

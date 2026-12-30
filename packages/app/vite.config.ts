@@ -1,6 +1,6 @@
-import {defineConfig, type Plugin} from 'vite'
-import solid from 'vite-plugin-solid'
 import UnoCSS from 'unocss/vite'
+import solid from 'vite-plugin-solid'
+import {defineConfig, type Plugin} from 'vite'
 import {concivTest} from '@internal/vitest-config/conciv-test'
 
 function classicScriptLoaders(): Plugin {
@@ -56,6 +56,21 @@ export default defineConfig({
             /^@conciv\/(?!.*\?inline)/,
             /^@zag-js\/focus-visible(\/|$)(?!.*\?inline)/,
           ],
+        },
+      },
+    },
+    standalone: {
+      consumer: 'client',
+      define: {'process.env.NODE_ENV': '"production"'},
+      build: {
+        lib: {entry: {mount: 'src/mount.ts'}, formats: ['es']},
+        emptyOutDir: false,
+        rolldownOptions: {
+          output: {
+            entryFileNames: 'standalone/[name].js',
+            chunkFileNames: 'standalone/[name]-[hash].js',
+            assetFileNames: 'standalone/[name]-[hash][extname]',
+          },
         },
       },
     },

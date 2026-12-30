@@ -1,10 +1,10 @@
+import * as Otlp from './otlp.js'
 import {Effect, Layer} from 'effect'
 import type {DrainContext} from 'evlog'
 import {loggerLayer} from 'evlog/effect'
-import type {EffectiveLogs} from '@conciv/types/config-types'
-import {evlogLoggerLayer} from '../effect-log.js'
 import * as LogSettings from './log-settings.js'
-import * as Otlp from './otlp.js'
+import {evlogLoggerLayer} from '../effect-log.js'
+import type {EffectiveLogs} from '@conciv/types/config-types'
 
 const OTLP_FLUSH_WAIT = '3 seconds'
 

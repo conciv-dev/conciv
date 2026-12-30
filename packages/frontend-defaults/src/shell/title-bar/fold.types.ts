@@ -1,12 +1,12 @@
 import type {Accessor} from 'solid-js'
 import type {Service} from '@zag-js/core'
+import type {FoldEase} from './fold.dom.js'
 import type {PropTypes} from '@zag-js/solid'
-import type {ReaderScroll} from '@conciv/ui-kit-chat'
 import type {Point} from '@conciv/ui-kit-system'
+import type {ReaderScroll} from '@conciv/ui-kit-chat'
 
 interface TitleBarScroll {
   reader: Accessor<ReaderScroll>
-  atEnd: Accessor<boolean>
 }
 
 interface FoldProps {
@@ -24,7 +24,7 @@ interface FoldSchema {
   context: {
     fold: number
     rest: number
-    smooth: boolean
+    motion: number
     holds: string[]
     pointerInside: boolean
     focusInside: boolean
@@ -32,7 +32,7 @@ interface FoldSchema {
     statusShown: boolean
   }
   state: FoldState
-  refs: {scroll: TitleBarScroll | undefined; travel: number; reach: number; pressedAt: Point | null}
+  refs: {scroll: TitleBarScroll | undefined; travel: number; reach: number; ease: FoldEase; pressedAt: Point | null}
   guard: 'canFold' | 'isBackward' | 'isClick' | 'foldsForward' | 'letsGo' | 'restsFolded' | 'restsOpen'
   effect: 'trackRoomy' | 'waitForGrace' | 'waitForIntent' | 'waitForPause'
   action:
@@ -58,7 +58,6 @@ interface FoldSchema {
     | {
         type:
           | 'SCROLL_END'
-          | 'AT_END'
           | 'RESET'
           | 'GRACE_DONE'
           | 'INTENT_DONE'

@@ -1,8 +1,8 @@
-import {createContext, onCleanup, onMount, Show, untrack, useContext, type JSX} from 'solid-js'
-import type {TerminalModel} from '../model.js'
-import xtermCss from '@xterm/xterm/css/xterm.css?inline'
-import {terminalKitErrors} from '@conciv/errors'
 import {cn} from '@conciv/ui-kit-system'
+import type {TerminalModel} from '../model.js'
+import {terminalKitErrors} from '@conciv/errors'
+import xtermCss from '@xterm/xterm/css/xterm.css?inline'
+import {createContext, type JSX, onCleanup, onMount, Show, untrack, useContext} from 'solid-js'
 
 function injectXtermCss(root: Node): void {
   const target = root instanceof ShadowRoot ? root : document.head

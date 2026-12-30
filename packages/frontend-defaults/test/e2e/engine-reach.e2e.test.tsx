@@ -1,12 +1,12 @@
-import {describe, expect, test} from 'vitest'
 import {page} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
-import {createMemoryHistory} from '@tanstack/solid-router'
 import {FakeLLM} from '@internal/test-utils'
-import {PANE_SESSION, SESSION_ADDRESS} from '../utils/sample-data.js'
-import {paneEngine} from '../utils/sample-engines.js'
+import {describe, expect, test} from 'vitest'
 import {mountShell} from '../utils/mount-shell.js'
+import userEvent from '@testing-library/user-event'
+import {paneEngine} from '../utils/sample-engines.js'
+import {screen, within} from '@solidjs/testing-library'
+import {createMemoryHistory} from '@tanstack/solid-router'
+import {PANE_SESSION, SESSION_ADDRESS} from '../utils/sample-data.js'
 
 describe('the engine goes away for a moment', () => {
   test('a trusted page whose engine comes back before the page has drawn shows its session, a page it sends to another session while the engine is away says it cannot reach it and loads by itself once it is back, while the engine restarts Refresh waits and the lost-connection notice’s Retry can be clicked under the title bar and a failed reply hides its error, and once it is back the error and its Retry return and Retry gets the new reply', async () => {

@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
-import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema'
+import type {Maker} from '@conciv/protocol/schema/identifier'
 
 export const MarkerId = Schema.String.check(Schema.isStartingWith('mrk_')).pipe(
   Schema.brand('Marker.ID'),

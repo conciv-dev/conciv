@@ -1,35 +1,34 @@
+import {useQuery} from '@conciv/client'
+import {usePluginAttachment} from './attachment'
+import type {ComposerBinding} from './host-apis'
+import {widgetPluginErrors} from '@conciv/errors'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {DraftItem} from '@conciv/types/chat-types'
+import {useConnected, useRpc} from '../../app/engine-provider.js'
+import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
+import {editDraft, type SavedDraft, usePaneDrafts} from '../../pane/draft-storage'
+import type {Composer, MountedSession, SessionScreen} from '@conciv/frontend-plugin-api'
+import {decodeNotes, NoteContextItem, noteItem, noteValue} from '../../composer/note-schema'
 import {
+  type ComposerWriteEffect,
+  type ComposerWriteEvent,
+  createComposerWriteState,
+  transitionComposerWrite,
+} from './composer-write-machine'
+import {
+  type Accessor,
   batch,
   createEffect,
   createMemo,
   createRenderEffect,
-  createResource,
   createRoot,
   createSignal,
   getOwner,
   on,
   onCleanup,
   untrack,
-  type Accessor,
 } from 'solid-js'
-import type {Composer, MountedSession, SessionScreen} from '@conciv/frontend-plugin-api'
-import type {DraftItem} from '@conciv/types/chat-types'
-import {AbsolutePath} from '@conciv/protocol/schema'
-import {useQuery} from '@conciv/client'
-import {useConnected, useRpc} from '../../app/engine-provider.js'
-import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
-import {usePluginAttachment} from './attachment'
-import {decodeNotes, NoteContextItem, noteItem, noteValue} from '../../composer/note-schema'
-import type {ComposerBinding} from './host-apis'
-import {editDraft, usePaneDrafts, type SavedDraft} from '../../pane/draft-storage'
-import {
-  createComposerWriteState,
-  transitionComposerWrite,
-  type ComposerWriteEffect,
-  type ComposerWriteEvent,
-} from './composer-write-machine'
-import {widgetPluginErrors} from '@conciv/errors'
 
 type ObjectRoot = {dispose?: () => void}
 
@@ -113,7 +112,14 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
 
   const createSlot = (sessionId: string): ComposerSlot => {
     const draft = Promise.withResolvers<unknown>()
-    const [loaded] = createResource(() => draft.promise)
+    const settled = {draft: false}
+
+    void draft.promise.then(
+      () => {
+        settled.draft = true
+      },
+      () => undefined,
+    )
 
     return {
       target: {
@@ -132,13 +138,9 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
         removeItem: (key) => shownFor(sessionId).composer.removeItem(key),
       },
       draft,
-      ready: () => loaded.state === 'ready',
+      ready: () => settled.draft,
     }
   }
-
-  const slotRoot: ObjectRoot = {}
-
-  onCleanup(() => slotRoot.dispose?.())
 
   const composer = createMemo(
     on([session.id, bound], ([sessionId, isBound], _, previous?: ComposerSlot) => {
@@ -146,12 +148,7 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
 
       previous?.draft.resolve(undefined)
 
-      return createRoot((dispose) => {
-        slotRoot.dispose?.()
-        slotRoot.dispose = dispose
-
-        return createSlot(sessionId)
-      }, owner)
+      return createSlot(sessionId)
     }),
   )
 

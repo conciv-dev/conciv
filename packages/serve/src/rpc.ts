@@ -1,26 +1,26 @@
-import {ServerResponse} from 'node:http'
-import {AsyncIteratorClass, ORPCError, type AnyRouter} from '@orpc/server'
-import {RPCHandler} from '@orpc/server/fetch'
-import {RPCHandler as WebsocketRPCHandler, type WebSocketLike} from '@orpc/server/websocket'
-import type {Context, MiddlewareHandler} from 'hono'
-import type {WSContext, WSEvents, WSMessageReceive} from 'hono/ws'
-import type {RPCHandlerCodecOptions, StandardHandlerOptions} from '@orpc/server/standard'
-import type {RequestLogger} from 'evlog'
-import {requestLogger, rpcEventsPlugin, type EvlogLoggerContext, type LogSettings} from '@internal/log/server'
-import {valid} from 'semver'
 import {z} from 'zod'
-import {catalogError, causeFrom, serveErrors} from '@conciv/errors'
-import {Cause, Deferred, Effect, Exit, Scope} from 'effect'
+import {valid} from 'semver'
 import {Log} from '@internal/log'
+import {ServerResponse} from 'node:http'
+import type {RequestLogger} from 'evlog'
+import {RPCHandler} from '@orpc/server/fetch'
+import type {Context, MiddlewareHandler} from 'hono'
 import type {UnitRuntime} from '@internal/log/server'
+import {Cause, Deferred, Effect, Exit, Scope} from 'effect'
+import type {WSContext, WSEvents, WSMessageReceive} from 'hono/ws'
+import {catalogError, causeFrom, serveErrors} from '@conciv/errors'
+import {type AnyRouter, AsyncIteratorClass, ORPCError} from '@orpc/server'
+import type {RPCHandlerCodecOptions, StandardHandlerOptions} from '@orpc/server/standard'
+import {type WebSocketLike, RPCHandler as WebsocketRPCHandler} from '@orpc/server/websocket'
+import {type EvlogLoggerContext, type LogSettings, requestLogger, rpcEventsPlugin} from '@internal/log/server'
+import {CONCIV_VERSION_HEADER, type RpcContext, type RpcHeaders, type RpcSocketTrust} from '@conciv/types/rpc-types'
 import {
   ENGINE_ERROR_STATUS,
   failureText,
   SOCKET_TRUST_FRAME,
-  SocketTrustFrameSchema,
   type SocketTrustFrame,
+  SocketTrustFrameSchema,
 } from '@conciv/protocol'
-import {CONCIV_VERSION_HEADER, type RpcContext, type RpcHeaders, type RpcSocketTrust} from '@conciv/types/rpc-types'
 
 const ADAPTER_REFUSED_STATUS = 500
 

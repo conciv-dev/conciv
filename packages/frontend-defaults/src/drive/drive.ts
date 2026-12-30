@@ -1,9 +1,9 @@
 import {z} from 'zod'
 import type {Plugin} from '@conciv/frontend-plugin-api'
-import {WidgetDrive, WidgetRequestSchema, type WidgetOutcome, type WidgetRequest} from '@conciv/protocol/simulation'
-import {isShadowRoot, useEnvironmentContext} from '@conciv/ui-kit-system'
-import {createWidgetDom, type WidgetDom} from './widget-dom.js'
 import {usePluginClient} from '../app/engine-provider.js'
+import {createWidgetDom, type WidgetDom} from './widget-dom.js'
+import {isShadowRoot, useEnvironmentContext} from '@conciv/ui-kit-system'
+import {WidgetDrive, type WidgetOutcome, type WidgetRequest, WidgetRequestSchema} from '@conciv/protocol/simulation'
 
 const CALL: `rpc.${typeof WidgetDrive.id}.call` = `rpc.${WidgetDrive.id}.call`
 
@@ -25,10 +25,10 @@ function perform(dom: WidgetDom, request: WidgetRequest): Promise<unknown> {
   if (request.type === 'ui.state') return Promise.resolve(dom.state())
   if (request.type === 'ui.snapshot') return Promise.resolve(dom.snapshot())
   if (request.type === 'ui.matches') return Promise.resolve(dom.matches(request.text))
-  if (request.type === 'ui.type') return acted(dom, () => dom.type(request.text))
-  if (request.type === 'ui.press') return acted(dom, () => dom.press(request.key, request.modifiers))
-  if (request.type === 'ui.enter') return acted(dom, () => dom.press('enter'))
-  if (request.type === 'ui.arrow') return acted(dom, () => dom.press(ARROW_KEYS[request.direction]))
+  if (request.type === 'ui.type') return acted(dom, () => dom.type(request))
+  if (request.type === 'ui.press') return acted(dom, () => dom.press(request))
+  if (request.type === 'ui.enter') return acted(dom, () => dom.press({key: 'enter'}))
+  if (request.type === 'ui.arrow') return acted(dom, () => dom.press({key: ARROW_KEYS[request.direction]}))
   if (request.type === 'ui.focus') return acted(dom, () => dom.focus(request.target))
   return acted(dom, () => dom.click(request))
 }

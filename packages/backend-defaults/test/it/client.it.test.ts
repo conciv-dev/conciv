@@ -1,6 +1,6 @@
-import {Conciv, makeBrowserEngineConnection, makeEngineRpcClient, type ClientConnectionStatus} from '@conciv/client'
 import {describe, expect} from 'vitest'
 import {test as it} from '../utils/engine-test.js'
+import {type ClientConnectionStatus, Conciv, makeBrowserEngineConnection, makeEngineRpcClient} from '@conciv/client'
 
 describe('the SDK client keeps its event stream open over the engine socket', () => {
   it('the stream connects, comes back on Retry after the engine restarts, reopens when it goes silent, and is connecting again once the last reader leaves', async ({

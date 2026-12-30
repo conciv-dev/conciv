@@ -38,6 +38,16 @@ export interface ReactTree {
   locate(_: Element): Promise<LocateResult | null>;
   frames(_: Element): Promise<readonly RawFrame[]>;
 }
+export interface SolidComponentInfo {
+  readonly component: string;
+  readonly file: string | null;
+  readonly exact: boolean;
+}
+export interface SolidTree {
+  major(): 1 | 2;
+  describe(_: Element): SolidComponentInfo;
+  locate(_: Element): Promise<SolidLocateResult | null>;
+}
 // #endregion
 
 // #region Types
@@ -60,6 +70,9 @@ export type Owner = {
   ref: string;
 };
 export type PageToastTone = 'info' | 'success' | 'error';
+export type SolidLocateResult = LocateResult & {
+  exact: boolean;
+};
 // #endregion
 
 // #region Variables
@@ -67,6 +80,7 @@ export declare const BrowserTabUrl: Registry<BrowserTabUrl>;
 export declare const Page: Contract<Page, "conciv.page">;
 export declare const PageOperation: Registry<PageOperation>;
 export declare const ReactTree: Contract<ReactTree, "conciv.page.react">;
+export declare const SolidTree: Contract<SolidTree, "conciv.page.solid">;
 // #endregion
 
 // #region Other

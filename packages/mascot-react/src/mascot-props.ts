@@ -1,6 +1,6 @@
 import type {ComponentPropsWithRef, CSSProperties, Ref, RefCallback, RefObject} from 'react'
-import type {CurveStyle, EmitterRect, MascotActivity, MascotFollow, MascotSkin, MascotState} from '@conciv/mascot'
 import {camelCaseProperty, isGeometryProperty, kebabCaseProperty} from '@conciv/mascot/adapter'
+import type {CurveStyle, EmitterRect, MascotActivity, MascotFollow, MascotSkin, MascotState} from '@conciv/mascot'
 
 export type MascotLayerProps = ComponentPropsWithRef<'span'>
 

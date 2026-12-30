@@ -1,8 +1,8 @@
-import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {writeFileSync} from 'node:fs'
 import {describe, expect} from 'vitest'
-import {makeOpenInEditor} from '../../src/core/open-editor.js'
 import {test} from '../utils/unplugin-test.js'
+import {makeOpenInEditor} from '../../src/core/open-editor.js'
 
 describe('opening a file in the editor', () => {
   test('a project file opens in the editor, a path that climbs out of the project root does not, and an absolute path that exists does', async ({

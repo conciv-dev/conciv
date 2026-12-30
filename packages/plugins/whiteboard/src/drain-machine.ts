@@ -1,6 +1,6 @@
 export * as WhiteboardDrainMachine from './drain-machine.js'
-import {keyBy, mapValues, omit} from 'es-toolkit'
 import type {PendingRow} from './rows.js'
+import {keyBy, mapValues, omit} from 'es-toolkit'
 
 export const REMOVE_TRIES = 3
 

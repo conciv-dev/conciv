@@ -1,11 +1,11 @@
-import type {Effect as EffectType} from 'effect'
 import {Effect} from 'effect'
-import type {SessionId} from '@conciv/protocol/schema/session-id'
-import * as SessionMessage from '@conciv/protocol/schema/session-message'
-import type {Maker} from '@conciv/protocol/schema/identifier'
-import {sessionErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import * as SessionInbox from './inbox.js'
+import {sessionErrors} from '@conciv/errors'
+import type {Effect as EffectType} from 'effect'
+import type {Maker} from '@conciv/protocol/schema/identifier'
+import type {SessionId} from '@conciv/protocol/schema/session-id'
+import * as SessionMessage from '@conciv/protocol/schema/session-message'
 
 export type Store = {readonly get: (sessionID: SessionId) => EffectType.Effect<unknown, EvlogError>}
 

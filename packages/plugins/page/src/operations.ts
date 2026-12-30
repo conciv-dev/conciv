@@ -1,55 +1,56 @@
-import {Effect, Exit, Schedule, Scope, ScopedRef, Option} from 'effect'
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
-import {ok, PAGE_QUEUE_STOPPED, PAGE_QUEUE_STOPPED_MESSAGE, type PageResult} from './page-types.js'
-import {
-  PageRaisedErrorSchema,
-  type CssBundle,
-  type ElementCapture,
-  type ElementCaptureKind,
-  type PageCaptureBundle,
-  type ToolCaptureMode,
-  Operations,
-  SHORT_MAX,
-  type Action,
-  type File,
-  type Outcome,
-  type Operation,
-} from '@conciv/protocol/page'
+import type {Tracker} from './react.js'
+import {screenshot} from './screenshot.js'
 import {type PageCommand} from './page-helpers.js'
+import type {Beat, Simulator} from './simulator.js'
+import {dehydrate, navigatePath} from './dehydrate.js'
 import {causeFrom, pageErrors} from './errors/errors.js'
+import {isElement, isField, isHtml} from './elements.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {redactedResourceUrl, redactedUrl} from './redacted-url.js'
+import {createEventListener} from '@solid-primitives/event-listener'
+import {Effect, Exit, Option, Schedule, Scope, ScopedRef} from 'effect'
+import {insidePage, type Page, resolvePage, rootFrameLoad} from './page-root.js'
+import {oneReading, type PageFramework, type PageIntrospector, REACT_PAGE} from './framework.js'
+import {ok, PAGE_QUEUE_STOPPED, PAGE_QUEUE_STOPPED_MESSAGE, type PageResult} from './page-types.js'
+import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
+import {
+  cacheImport,
+  makeSnapshotLoader,
+  type PendingCssText,
+  type SnapshotLibrary,
+  takeElementCapture,
+  toCssBundle,
+} from './capture.js'
 import {
   addRef,
   buildSnapshot,
   describeElement,
   DOM_CAP,
+  type Hidden,
   insideConciv,
   isSensitiveField,
   MASKED_VALUE,
   nothingHidden,
   readHidden,
-  selectDeep,
-  type Hidden,
   type Refs,
+  selectDeep,
 } from './snapshot.js'
-import {dehydrate, navigatePath} from './dehydrate.js'
 import {
-  cacheImport,
-  makeSnapshotLoader,
-  takeElementCapture,
-  toCssBundle,
-  type PendingCssText,
-  type SnapshotLibrary,
-} from './capture.js'
-import {reactBridge, type Tracker} from './react.js'
-import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
-import {screenshot} from './screenshot.js'
-import {redactedResourceUrl, redactedUrl} from './redacted-url.js'
-import type {Beat, Simulator} from './simulator.js'
-import {isElement, isField, isHtml} from './elements.js'
-import {insidePage, resolvePage, rootFrameLoad, type Page} from './page-root.js'
-import {createEventListener} from '@solid-primitives/event-listener'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
+  type Action,
+  type CssBundle,
+  type ElementCapture,
+  type ElementCaptureKind,
+  type File,
+  type Operation,
+  Operations,
+  type Outcome,
+  type PageCaptureBundle,
+  PageRaisedErrorSchema,
+  SHORT_MAX,
+  type ToolCaptureMode,
+} from '@conciv/protocol/page'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type'>
 
@@ -63,6 +64,7 @@ type Call = {
   queued?: Queued
   signal?: AbortSignal
   page: Page
+  framework: PageFramework
   inspectable: boolean
   hidden: Hidden
   read: (locator: Locator) => Element
@@ -85,6 +87,20 @@ export type PageEffect = {
 }
 
 const OverrideRefusal = z.object({error: z.string()})
+
+const NO_OWNER: Record<PageFramework['kind'], string> = {
+  react: 'no React fiber: element may be outside a React tree or not hydrated yet',
+  solid: 'no Solid owner: the element may be outside a Solid tree, or nothing has updated since conciv attached',
+}
+
+const NO_COMPONENT: Record<PageFramework['kind'], string> = {
+  react: 'no React fiber for element',
+  solid: 'no Solid owner for element',
+}
+
+const NAMED_BY: Record<PageFramework['kind'], string> = {react: 'React', solid: 'Solid'}
+
+const readingPage = async (introspect: PageIntrospector): Promise<PageFramework> => (await introspect()) ?? REACT_PAGE
 
 export type PageOperations = {
   execute: (command: PageCommand, signal?: AbortSignal) => Promise<Outcome>
@@ -377,13 +393,15 @@ function perform(
       return touchingAsync(call, () => waitForHotUpdate(action.timeout))
     case 'locate':
       return touchingAsync(call, async () => {
-        const located = await reactBridge.locate(call.read(action), call.addRef)
-        return located ?? fail('no React fiber: element may be outside a React tree or not hydrated yet')
+        const {kind, introspector} = call.framework
+        const located = await introspector.locate(call.read(action), call.addRef)
+        return located ?? fail(NO_OWNER[kind])
       })
     case 'inspect':
       return touchingAsync(call, async () => {
-        const inspected = await reactBridge.inspect(call.read(action))
-        if (!inspected) fail('no React fiber for element')
+        const {kind, introspector} = call.framework
+        const inspected = await introspector.inspect(call.read(action))
+        if (!inspected) fail(NO_COMPONENT[kind])
         const root = {props: inspected.props, state: inspected.state, hooks: inspected.hooks}
         if (action.path) {
           const hit = navigatePath(root, action.path)
@@ -408,7 +426,8 @@ function perform(
           badArgs(`--json is not valid JSON: ${action.json}`)
         }
         const path = action.path ? action.path.split('.') : []
-        const overridden = await reactBridge.override(el, action.target, path, value, action.hookId)
+        const {introspector} = call.framework
+        const overridden = await introspector.override(el, action.target, path, value, action.hookId)
         const refusal = OverrideRefusal.safeParse(overridden)
         if (refusal.success) fail(refusal.data.error)
         return ok({target: action.target, path: action.path ?? '', ...(value === undefined ? {} : {value})})
@@ -416,12 +435,15 @@ function perform(
     case 'tree':
       return touchingAsync(call, async () => {
         const root = resolveRoot(call, action.selector)
-        return root ? await reactBridge.tree(root, call.addRef) : badArgs('no root element')
+        if (!root) return badArgs('no root element')
+        const {introspector} = call.framework
+        return await introspector.tree(root, call.addRef)
       })
     case 'find':
-      return touchingAsync(call, async () =>
-        reactBridge.find(action.name, call.addRef, (el) => pageOwned(call.page, el, call.hidden) !== null),
-      )
+      return touchingAsync(call, async () => {
+        const {introspector} = call.framework
+        return introspector.find(action.name, call.addRef, (el) => pageOwned(call.page, el, call.hidden) !== null)
+      })
     case 'track':
       return touching(call, () => {
         const tracked = action.action ?? 'report'
@@ -600,7 +622,13 @@ function pageOwned(page: Page, el: Element | null | undefined, hidden: Hidden): 
   return el && !hidden(el) && insidePage(page, el) ? el : null
 }
 
-function locatorTarget(locator: Locator, refs: Refs, page: Page, hidden: Hidden): Element | null {
+function locatorTarget(
+  locator: Locator,
+  refs: Refs,
+  page: Page,
+  hidden: Hidden,
+  framework: PageFramework,
+): Element | null {
   if (locator.ref !== undefined) {
     const el = refs.map.get(locator.ref)?.deref()
     return el?.isConnected ? pageOwned(page, el, hidden) : null
@@ -609,14 +637,14 @@ function locatorTarget(locator: Locator, refs: Refs, page: Page, hidden: Hidden)
     return selectDeep(page.scope, locator.selector, hidden)[0] ?? null
   }
   if (locator.name !== undefined) {
-    return reactBridge.elementByName(locator.name, (el) => pageOwned(page, el, hidden) !== null)
+    return framework.introspector.elementByName(locator.name, (el) => pageOwned(page, el, hidden) !== null)
   }
   return null
 }
 
-function missingTarget(locator: Locator): never {
+function missingTarget(locator: Locator, framework: PageFramework): never {
   if (locator.ref !== undefined) badArgs(`stale ref ${locator.ref}; re-run page snapshot`)
-  if (locator.name !== undefined) badArgs(`no React component named "${locator.name}" found`)
+  if (locator.name !== undefined) badArgs(`no ${NAMED_BY[framework.kind]} component named "${locator.name}" found`)
   if (locator.selector !== undefined) badArgs(`no element for selector ${locator.selector}`)
   badArgs('no target: pass ref, selector, or name')
 }
@@ -644,13 +672,14 @@ function callCtx(
   queued: Queued | undefined,
   signal: AbortSignal | undefined,
   snapdom: Call['snapdom'],
+  framework: PageFramework,
 ): Call {
   const remember = (el: Element | null): Element | null => {
     if (el !== null) slot.el = el
     return el
   }
   const hidden = readHidden(inspectable)
-  const resolve = (locator: Locator): Element | null => remember(locatorTarget(locator, refs, page, hidden))
+  const resolve = (locator: Locator): Element | null => remember(locatorTarget(locator, refs, page, hidden, framework))
   return {
     simulator,
     tracker,
@@ -659,19 +688,20 @@ function callCtx(
     ...(queued === undefined ? {} : {queued}),
     ...(signal === undefined ? {} : {signal}),
     page,
+    framework,
     inspectable,
     hidden,
     resolve,
     read: (locator) => {
       const el = resolve(locator)
-      if (!el) missingTarget(locator)
+      if (!el) missingTarget(locator, framework)
       return el
     },
     target: (locator) => {
-      const el = remember(locatorTarget(locator, refs, page, insideConciv))
+      const el = remember(locatorTarget(locator, refs, page, insideConciv, framework))
       if (el) return el
-      if (locatorTarget(locator, refs, page, nothingHidden)) throw pageErrors.CONCIV_UI_READ_ONLY()
-      return missingTarget(locator)
+      if (locatorTarget(locator, refs, page, nothingHidden, framework)) throw pageErrors.CONCIV_UI_READ_ONLY()
+      return missingTarget(locator, framework)
     },
     addRef: (el) => addRef(el, refs),
     resetRefs: () => refs.map.clear(),
@@ -798,6 +828,7 @@ export function makePageOperations(
   root: () => string | undefined,
   engines: () => readonly string[],
   inspectable: () => boolean,
+  introspect: PageIntrospector,
 ): PageOperations {
   const refs: Refs = {map: new Map(), n: 0}
   const scope = Scope.makeUnsafe()
@@ -846,6 +877,7 @@ export function makePageOperations(
     const slot: TargetSlot = {el: null}
     const shown = inspectable()
     const captures = makeCaptureCollector(action.type, page, shown, snapshots.loaded, log)
+    const framework = oneReading(yield* Effect.promise(() => readingPage(introspect)))
     const call = callCtx(
       simulator,
       tracker,
@@ -858,6 +890,7 @@ export function makePageOperations(
       command.queued,
       signal,
       () => Effect.runPromise(snapdom),
+      framework,
     )
     const answer = yield* Effect.tryPromise({
       try: async () => perform(action, capturingCall(call, mode, captures), effects, signal),

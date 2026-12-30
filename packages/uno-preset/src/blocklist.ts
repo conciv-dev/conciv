@@ -1,5 +1,5 @@
-import {colors as paletteColors} from '@unocss/preset-wind4/theme'
 import type {BlocklistRule} from 'unocss'
+import {colors as paletteColors} from '@unocss/preset-wind4/theme'
 
 const MARGIN = /^-?m[trblxyse]?-(?!auto$)/
 const PLAIN_Z_INDEX = /^-?z-(?:\d+|\[[^\]]+\])$/

@@ -1,8 +1,8 @@
 import {join} from 'node:path'
 import type {HarnessConnectFile} from '@conciv/types/harness-types'
-import {CONCIV_COMMAND_GUIDE, CONCIV_RANKING_SENTENCE} from '../agent-guide.js'
-import {CLAUDE_CONNECT_MARKETPLACE, CLAUDE_CONNECT_PLUGIN} from './names.js'
 import harnessInitManifest from '../../../package.json' with {type: 'json'}
+import {CLAUDE_CONNECT_MARKETPLACE, CLAUDE_CONNECT_PLUGIN} from './names.js'
+import {CONCIV_COMMAND_GUIDE, CONCIV_RANKING_SENTENCE} from '../agent-guide.js'
 
 export const CLAUDE_CONNECT_ROOT = 'claude-connect'
 

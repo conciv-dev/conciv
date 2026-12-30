@@ -1,15 +1,15 @@
-import {Context, Effect, Layer} from 'effect'
-import {catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {z} from 'zod'
 import {Log} from '@internal/log'
+import {Context, Effect, Layer} from 'effect'
+import {createORPCClient} from '@orpc/client'
+import type {RouterClient} from '@orpc/server'
+import {RPCLink} from '@orpc/client/message-port'
+import type {ToolRouter} from './quickjs-thread.js'
 import type {MessagePort} from 'node:worker_threads'
 import {setTimeout as delay} from 'node:timers/promises'
-import {z} from 'zod'
-import {createORPCClient} from '@orpc/client'
-import {RPCLink} from '@orpc/client/message-port'
-import type {RouterClient} from '@orpc/server'
 import {createQuickJSIsolateDriver} from '@tanstack/ai-isolate-quickjs'
 import type {ExecutionResult, ToolBinding} from '@tanstack/ai-code-mode'
-import type {ToolRouter} from './quickjs-thread.js'
+import {catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
 
 type Host = RouterClient<ToolRouter>
 

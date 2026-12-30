@@ -1,9 +1,9 @@
-import {spawnSync} from 'node:child_process'
-import {cpSync, mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {e2eDevEndpointDir} from '@internal/e2e-utils/dev-endpoint'
-import {WORKSPACE_ROOT, buildAndPack, installPacked, readManifest} from '@internal/e2e-utils/pack'
+import {spawnSync} from 'node:child_process'
 import {PACKED_APP_DIR, PACKED_ROOT} from './packed-app-dir.ts'
+import {cpSync, mkdirSync, rmSync, writeFileSync} from 'node:fs'
+import {e2eDevEndpointDir} from '@internal/e2e-utils/dev-endpoint'
+import {buildAndPack, installPacked, readManifest, WORKSPACE_ROOT} from '@internal/e2e-utils/pack'
 
 const SOURCE_APP = join(WORKSPACE_ROOT, 'e2e/vite-react')
 const SCAFFOLD_ENTRIES = ['index.html', 'src', 'public']

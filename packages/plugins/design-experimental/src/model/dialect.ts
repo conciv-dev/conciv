@@ -1,7 +1,7 @@
+import type {Components} from './paint.js'
+import type {Binding} from '../hints/amount.js'
 import type {Ch, Percent, Ratio, Relation} from '../hints/amount.js'
 import type {Authored, EscapeDeparture, TokenRead} from '../hints/escape.js'
-import type {Binding} from '../hints/amount.js'
-import type {Components} from './paint.js'
 
 export type AuthoredForm = string
 
@@ -125,7 +125,7 @@ export type Resolved =
   | {readonly tier: 'utility'; readonly className: string; readonly color: string; readonly deltaE: number}
   | {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
   | {readonly tier: 'unit'; readonly multiple: number; readonly declaration: UnitDeclaration}
-  | {readonly tier: 'fitted'; readonly px: number; readonly fittedBase: number; readonly counts: number}
+  | {readonly tier: 'fitted'; readonly fittedBase: number; readonly counts: number; readonly scale: ScaleEntry | null}
   | {
       readonly tier: 'escape'
       readonly states: Authored

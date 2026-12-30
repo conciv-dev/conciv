@@ -1,15 +1,15 @@
-import {Show, type Component, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import {TruncatedText} from '@conciv/ui-kit-system'
-import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
-import {toolStatus, type ToolStatus} from '../primitives/tool-status.js'
+import {type Component, type JSX, Show} from 'solid-js'
 import {formatDuration} from '../primitives/tool-util.js'
 import {StatusVisual} from '../primitives/status-visual.js'
-import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
-import {CardHeadline, CARD_HEADLINE_TEXT} from './card-headline.js'
-import {CollapsibleCard, type CardVariant} from './collapsible-card.js'
-import {publishCardHeader, useEmbeddedCard, useEmbeddedRowLine, useToolCallDuration} from './card-chrome.js'
 import type {EmbeddedCardHeader} from '../primitives/tool-row.js'
+import {CARD_HEADLINE_TEXT, CardHeadline} from './card-headline.js'
+import {type CardVariant, CollapsibleCard} from './collapsible-card.js'
+import {toolStatus, type ToolStatus} from '../primitives/tool-status.js'
+import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
+import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {publishCardHeader, useEmbeddedCard, useEmbeddedRowLine, useToolCallDuration} from './card-chrome.js'
 
 const TITLE = `color-base flex-1 min-w-0 truncate ${CARD_HEADLINE_TEXT}`
 const SUBTITLE = `color-faint flex-none min-w-0 max-w-45% truncate ${CARD_HEADLINE_TEXT}`

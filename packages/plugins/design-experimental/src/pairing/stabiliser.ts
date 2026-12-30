@@ -1,10 +1,10 @@
 import {Effect} from 'effect'
-import type {Edge} from '../model/edge.js'
-import type {Band, Mapping, Standing, StandingEntry} from '../model/mapping.js'
-import {edgeStanding, reviveMapping, standsAt} from '../model/mapping.js'
 import type {Ref} from '../model/ref.js'
+import type {Edge} from '../model/edge.js'
 import type {Inverts} from '../services/solver.js'
 import type {Stabiliser} from '../services/stabiliser.js'
+import {edgeStanding, reviveMapping, standsAt} from '../model/mapping.js'
+import type {Band, Mapping, Standing, StandingEntry} from '../model/mapping.js'
 
 const FIRST_RUN = 1
 
@@ -14,9 +14,14 @@ const address = (ref: Ref) => `${ref.model}:${ref.key}`
 
 const sortKey = (edge: Edge) => `${address(edge.left)}|${address(edge.right)}`
 
-const standsOn = (standing: Standing): Edge | null => {
-  if (standing.state === 'matched' || standing.state === 'tentative') return standing.edge
-  return standing.state === 'lost' ? standing.was : null
+const outsideItsCover = (edge: Edge): Edge => {
+  const {cover: _minted, ...carried} = edge
+  return carried
+}
+
+const carriedOut = (standing: Standing): Edge | null => {
+  if (standing.state === 'matched' || standing.state === 'tentative') return outsideItsCover(standing.edge)
+  return standing.state === 'lost' ? outsideItsCover(standing.was) : null
 }
 
 const readRuns = (standing: Standing | null): number =>
@@ -25,7 +30,7 @@ const readRuns = (standing: Standing | null): number =>
 const incumbents = (previous: Mapping | null): ReadonlyMap<string, Edge> => {
   const held = new Map<string, Edge>()
   for (const entry of previous?.standings ?? []) {
-    const edge = standsOn(entry.standing)
+    const edge = carriedOut(entry.standing)
     if (edge === null || held.has(address(entry.at.left))) continue
     held.set(address(entry.at.left), edge)
   }
@@ -71,10 +76,12 @@ export const bandStabiliser: Stabiliser = (input) =>
     const stood = new Set(standings.map((entry) => standsAt(entry.at)))
     const lost: StandingEntry[] = (input.previous?.standings ?? []).flatMap((entry) => {
       if (stood.has(standsAt(entry.at))) return []
-      const was = standsOn(entry.standing)
+      const was = carriedOut(entry.standing)
       const missing = (entry.standing.state === 'lost' ? entry.standing.missing : NO_RUNS) + FIRST_RUN
       if (was === null || missing > input.band.retire) return []
-      return [{at: entry.at, standing: {state: 'lost', was, missing}}]
+      const lastPairedRevision =
+        entry.standing.state === 'lost' ? entry.standing.lastPairedRevision : input.previous?.revision
+      return [{at: entry.at, standing: {state: 'lost', was, missing, lastPairedRevision}}]
     })
     const paired = new Set([...edges.map((edge) => address(edge.left)), ...lost.map((entry) => address(entry.at.left))])
     const orphans: StandingEntry[] = input.refused.flatMap((refusal) =>
@@ -83,7 +90,15 @@ export const bandStabiliser: Stabiliser = (input) =>
         : [
             {
               at: {kind: input.kind, left: refusal.node, right: null},
-              standing: {state: 'orphan', tried: [...refusal.tried], unseparated: refusal.unseparated},
+              standing: {
+                state: 'orphan',
+                tried: [...refusal.tried],
+                eccentricity: refusal.eccentricity,
+                unseparated: refusal.unseparated,
+                why: refusal.why,
+                contestedBy: refusal.why === 'contested' ? refusal.contestedBy : undefined,
+                prices: refusal.why === 'priced-out' ? refusal.prices : undefined,
+              },
             },
           ],
     )

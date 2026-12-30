@@ -1,10 +1,10 @@
 import {join} from 'node:path'
+import {layer} from './layer.js'
 import {Effect, Layer} from 'effect'
 import type {EvlogError} from 'evlog'
-import {causeFrom, engineErrors} from '@conciv/errors'
-import {acquireHomeDb, prepareRegistry, type HomeDb, type PreparedHome} from '@conciv/home'
 import {Credential} from '@conciv/backend-app-api'
-import {layer} from './layer.js'
+import {causeFrom, engineErrors} from '@conciv/errors'
+import {acquireHomeDb, type HomeDb, type PreparedHome, prepareRegistry} from '@conciv/home'
 
 export type HomeDatabase =
   | {readonly ok: true; readonly prepared: PreparedHome; readonly db: HomeDb}

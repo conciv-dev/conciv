@@ -1,11 +1,13 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {designErrors} from '../../src/errors/errors.js'
-import type {FigmaApi} from '../../src/figma/figma-api.js'
-import type {Component, RankedCatalog} from '../../src/model/component.js'
-import type {FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
+import type {FomNode} from '../../src/model/nodes.js'
 import {readDrawnRows} from '../../src/tools/drawn.js'
+import {designErrors} from '../../src/errors/errors.js'
+import type {ImageFormat} from '../../src/model/image.js'
+import type {FigmaApi} from '../../src/figma/figma-api.js'
+import type {ImageStore} from '../../src/services/images.js'
+import type {Component, RankedCatalog} from '../../src/model/component.js'
 
 describe('the assets a design draws', () => {
   const DESIGN = {file: 'OeGlUQ32uOTCQS1uxqMzTL', node: '2652:2628'}
@@ -101,6 +103,22 @@ describe('the assets a design draws', () => {
     version: () => unasked('the version call'),
   }
 
+  const STORE_FOLDER = '/store/images'
+
+  type Drawing = {readonly node: string; readonly format: ImageFormat; readonly bytes: number}
+
+  const picturesKeeping = (drawings: Drawing[]): ImageStore => ({
+    keepDrawing: (input) => {
+      drawings.push({node: input.design.node, format: input.format, bytes: input.bytes.length})
+      return Effect.succeed({opens: 'file', path: `${STORE_FOLDER}/${input.design.node}.${input.format}`})
+    },
+    keep: () => unasked('a picture of a run'),
+    keepOnly: () => unasked('the roles to keep'),
+    sweep: () => unasked('the sweep'),
+    bytes: () => unasked('the bytes of a digest'),
+    where: unasked('the folder the pictures are in'),
+  })
+
   const kit = (name: string): Component => ({
     standing: 'in-use',
     name,
@@ -113,6 +131,7 @@ describe('the assets a design draws', () => {
     exported: name,
     unresolved: null,
     importLine: `import {${name}} from 'lucide-react'`,
+    why: null,
     props: [],
     imports: 1,
     renders: 0,
@@ -138,8 +157,16 @@ describe('the assets a design draws', () => {
   }
 
   it('answers one row per asset, names the project component whose name is the same name, and says why an asset it could not get is missing', async () => {
+    const drawings: Drawing[] = []
     const rows = await Effect.runPromise(
-      readDrawnRows({tree, design: DESIGN, api, catalog, available: () => Effect.succeed([])}),
+      readDrawnRows({
+        tree,
+        design: DESIGN,
+        api,
+        pictures: picturesKeeping(drawings),
+        catalog,
+        available: () => Effect.succeed([]),
+      }),
     )
 
     expect(rows.map((row) => row.name)).toStrictEqual(['wand-sparkles', 'Line 15', 'Hero shot', 'Missing art'])
@@ -163,5 +190,35 @@ describe('the assets a design draws', () => {
       reason: expect.stringContaining('no such reference'),
       call: '/v1/files/:key/images',
     })
+    expect(drawings, 'an export that fits in a row is inlined and nothing is written').toStrictEqual([])
+  })
+
+  it('keeps an export too long to inline as bytes under the picture store and names the file it wrote, so a caller can read the whole asset', async () => {
+    const photograph = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><image href="data:image/png;base64,${'A'.repeat(5000)}"/></svg>`
+    const drawings: Drawing[] = []
+
+    const rows = await Effect.runPromise(
+      readDrawnRows({
+        tree,
+        design: DESIGN,
+        api: {...api, svg: () => Effect.succeed(photograph)},
+        pictures: picturesKeeping(drawings),
+        catalog,
+        available: () => Effect.succeed([]),
+      }),
+    )
+
+    expect(rows[0]?.obtains).toStrictEqual({
+      obtains: 'file',
+      opens: {opens: 'file', path: `${STORE_FOLDER}/${wand.key}.svg`},
+      bytes: photograph.length,
+      reason: expect.stringContaining('4096 bytes'),
+      designSource: 'the Figma REST API',
+      call: '/v1/images/:key',
+    })
+    expect(drawings, 'one file per export the design draws, each the bytes Figma answered').toStrictEqual([
+      {node: wand.key, format: 'svg', bytes: photograph.length},
+      {node: separator.key, format: 'svg', bytes: photograph.length},
+    ])
   })
 })

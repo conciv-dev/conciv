@@ -1,11 +1,11 @@
-import {describe, expect} from 'vitest'
 import {z} from 'zod'
-import {page, userEvent} from 'vitest/browser'
-import {cleanup, screen, within} from '@solidjs/testing-library'
+import {describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
-import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
-import {test, TestLLM} from '@conciv/backend-test-utils'
+import {page, userEvent} from 'vitest/browser'
 import {mountShell} from '../utils/mount-shell.js'
+import {test, TestLLM} from '@conciv/backend-test-utils'
+import {cleanup, screen, within} from '@solidjs/testing-library'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {openTab, releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
 
 describe('an agent reaches the page it names', () => {
@@ -104,9 +104,7 @@ describe('an agent reaches the page it names', () => {
     await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5'}))
-    await userEvent.click(
-      await within(await screen.findByRole('dialog', {name: 'Model'})).findByRole('option', {name: 'Opus 5.5'}),
-    )
+    await page.getByRole('dialog', {name: 'Model'}).getByRole('option', {name: 'Opus 5.5'}).click()
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
 
     expect(await engine.session.tool('agent_query').call({closed: true, tabId: ownTabId})).toEqual(
@@ -204,9 +202,7 @@ describe('the chat agent hears what changed and what it ran', () => {
     expect(acted).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
     await userEvent.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5'}))
-    await userEvent.click(
-      await within(await screen.findByRole('dialog', {name: 'Model'})).findByRole('option', {name: 'Opus 5.5'}),
-    )
+    await page.getByRole('dialog', {name: 'Model'}).getByRole('option', {name: 'Opus 5.5'}).click()
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
 
     await engine.reply(
@@ -280,11 +276,12 @@ describe('the chat agent hears what changed and what it ran', () => {
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
     expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
     await userEvent.click(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'}))
-    await userEvent.click(
-      await within(await screen.findByRole('dialog', {name: 'Session options'})).findByRole('button', {
+    await page
+      .getByRole('dialog', {name: 'Session options'})
+      .getByRole('button', {
         name: 'Refresh the conversation',
-      }),
-    )
+      })
+      .click()
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
     expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
     expect(await engine.session.tool('agent_act').call({tabId, steps: [{ref: before?.ref, action: 'press'}]})).toEqual(

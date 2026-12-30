@@ -1,8 +1,8 @@
-import {Effect, Layer, Scope} from 'effect'
+import {makeRunId} from './shared.js'
 import type {DrainContext} from 'evlog'
 import {createOTLPDrain} from 'evlog/otlp'
+import {Effect, Layer, Scope} from 'effect'
 import {createDrainPipeline} from 'evlog/pipeline'
-import {makeRunId} from './shared.js'
 import {observabilityErrors} from '@conciv/errors'
 
 export interface Options {

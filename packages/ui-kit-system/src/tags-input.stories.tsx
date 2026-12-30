@@ -1,8 +1,8 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
+import {TagsInput} from './tags-input.js'
 import {createStore} from 'solid-js/store'
 import {FieldShell} from './field-shell.js'
-import {TagsInput} from './tags-input.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/TagsInput'}
 export default meta

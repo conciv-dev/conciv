@@ -1,19 +1,19 @@
-import {createEffect, createMemo, For, mergeProps, on, Show, type Accessor, type JSX} from 'solid-js'
+import {usePluginHost} from './host'
+import {Contribution} from './render'
+import {panelKey} from './panel-keys'
+import {same} from '../persistence/equality'
+import {PHONE_MEDIA_QUERY} from '../lib/media-query'
+import {createMediaQuery} from '@solid-primitives/media'
+import {PanelContext} from '@conciv/frontend-plugin-api/host'
+import {viewTabId, viewTabPanelId} from '../lib/view-tab-ids'
+import {type Accessor, createEffect, createMemo, For, type JSX, mergeProps, on, Show} from 'solid-js'
 import {
-  Panel,
   type MountedSession,
+  Panel,
   type PanelFrame,
   type PanelTab,
   type SessionScreen,
 } from '@conciv/frontend-plugin-api'
-import {PanelContext} from '@conciv/frontend-plugin-api/host'
-import {createMediaQuery} from '@solid-primitives/media'
-import {PHONE_MEDIA_QUERY} from '../lib/media-query'
-import {viewTabId, viewTabPanelId} from '../lib/view-tab-ids'
-import {same} from '../persistence/equality'
-import {usePluginHost} from './host'
-import {Contribution} from './render'
-import {panelKey} from './panel-keys'
 
 type Tabs = Accessor<{
   all(): string[]

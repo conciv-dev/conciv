@@ -1,8 +1,8 @@
-import {EvlogError} from 'evlog'
-import {causeFrom, engineErrors} from '@conciv/errors'
-import whichPackage from 'which'
 import path from 'path'
+import {EvlogError} from 'evlog'
+import whichPackage from 'which'
 import {Effect, FileSystem, Option} from 'effect'
+import {causeFrom, engineErrors} from '@conciv/errors'
 
 export const which = Effect.fn('which')(function* (command: string, env?: NodeJS.ProcessEnv, bin?: string) {
   const base = env?.PATH ?? env?.Path ?? process.env.PATH ?? process.env.Path ?? ''

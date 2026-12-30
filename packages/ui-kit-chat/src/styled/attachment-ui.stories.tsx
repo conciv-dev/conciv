@@ -1,11 +1,11 @@
+import {AttachmentUI} from './attachment-ui.js'
 import {createSignal, For, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {AttachmentProvider} from '../primitives/attachment/attachment.js'
 import {ComposerProvider} from '../primitives/composer/composer-context.js'
 import type {CompleteAttachment} from '../primitives/attachment/attachment-adapter.js'
-import {AttachmentProvider} from '../primitives/attachment/attachment.js'
 import {SAMPLE_IMAGE_BASE64, SAMPLE_IMAGE_MIME} from '../store/sample-image.fixtures.js'
-import {AttachmentUI} from './attachment-ui.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/AttachmentUI'}
 export default meta

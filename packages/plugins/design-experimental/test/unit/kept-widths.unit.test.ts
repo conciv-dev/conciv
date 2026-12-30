@@ -1,11 +1,12 @@
 import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
-import type {Delta} from '../../src/model/check.js'
 import type {Edge} from '../../src/model/edge.js'
+import type {Delta} from '../../src/model/check.js'
+import type {Looked} from '../../src/tools/schemas.js'
 import type {WidthRun} from '../../src/page/intervals.js'
 import {findingWrites} from '../../src/store/findings.js'
+import {readExpressible} from '../../src/tools/expressible.js'
 import {groupedByCause, readEveryReading} from '../../src/tools/departures.js'
-import type {Looked} from '../../src/tools/schemas.js'
 
 describe('a width a check read is a width the store keeps', () => {
   const REGION = '2547:18348'
@@ -65,13 +66,22 @@ describe('a width a check read is a width the store keeps', () => {
     expectedByChance: 0.25,
   }
 
-  const writtenAt = (widths: readonly number[]) =>
+  const rowsWritten = (input: {
+    readonly widths: readonly number[]
+    readonly hints: readonly Hint[]
+    readonly deltas: readonly Delta[]
+  }) =>
     findingWrites({
       filed: FILED,
       readings: groupedByCause({
         pixels: TOOK_NO_SHOT,
         readings: readEveryReading({
-          intervals: widths.map((width) => ({interval: INTERVAL, width, hints: [hint], deltas: [departs]})),
+          intervals: input.widths.map((width) => ({
+            interval: INTERVAL,
+            width,
+            hints: input.hints,
+            deltas: input.deltas,
+          })),
           pairs: [pair],
           named: [],
           places: [],
@@ -80,6 +90,8 @@ describe('a width a check read is a width the store keeps', () => {
         }),
       }),
     })
+
+  const writtenAt = (widths: readonly number[]) => rowsWritten({widths, hints: [hint], deltas: [departs]})
 
   it('keeps both widths of a statement read twice inside one structural interval, and reports nothing dropped', () => {
     const written = writtenAt([NARROW, WIDE])
@@ -92,5 +104,38 @@ describe('a width a check read is a width the store keeps', () => {
       written.repeated,
       'a reading joined into the row before it lost no measurement, so it is not counted as a reading the write kept the first of',
     ).toBe(0)
+  })
+
+  it('counts no delta for a hint its own vocabulary cannot express, so a tally of the deltas counts the readings the store keeps', () => {
+    const unexpressed: Hint = {
+      kind: 'media',
+      target: {model: 'dom', key: PAGE},
+      design: {model: 'fom', key: DESIGN},
+      as: 'photo',
+      ratio: null,
+      size: null,
+      fit: 'cover',
+      decorative: null,
+    }
+    const declined: Delta = {...departs, hint: unexpressed, honoured: 'advisory', observed: null, expectedByChance: 1}
+    const read = readExpressible([hint, unexpressed])
+
+    expect(
+      read.unexpressible.map((said) => said.kind),
+      'a photo whose ratio the design states nowhere is a media hint the vocabulary declines',
+    ).toEqual(['media'])
+    expect(read.hints).toEqual([hint])
+
+    const counted = rowsWritten({widths: [WIDE], hints: [hint, unexpressed], deltas: [departs, declined]})
+    const expressed = rowsWritten({widths: [WIDE], hints: read.hints, deltas: [departs]})
+
+    expect(
+      counted.rows.length,
+      'a declined hint is reported in unexpressible and never as a reading, so a delta read from it is a delta no row answers',
+    ).toBe(1)
+    expect(
+      expressed.rows.length,
+      'reading the deltas from the expressible hints alone leaves one delta per row, which is what a run tally counts',
+    ).toBe(1)
   })
 })

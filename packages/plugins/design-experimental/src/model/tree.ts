@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import type {Ref} from './ref.js'
+import {type DesignRef, DesignRefSchema, type Ref} from './ref.js'
 
 const UnreadFactSchema = z.enum([
   'text',
@@ -14,6 +14,7 @@ const UnreadFactSchema = z.enum([
   'constraints',
   'tokens',
   'ink',
+  'children',
 ])
 
 export type UnreadFact = z.infer<typeof UnreadFactSchema>
@@ -30,6 +31,7 @@ const InsteadSchema = z.object({
 export type Instead = z.infer<typeof InsteadSchema>
 
 const UNREAD_BY_A_DESIGN_SOURCE = {
+  frame: DesignRefSchema.optional(),
   facts: z.array(UnreadFactSchema).min(1),
   reason: z.string().min(1),
   designSource: z.string().min(1),
@@ -50,6 +52,9 @@ export const UnreadSchema = z.discriminatedUnion('how', [
 
 export type Unread = z.infer<typeof UnreadSchema>
 
+export const PAGE_REPLY_LIMIT =
+  'the reading at this width did not fit in what one page reply may carry, so the page never sent it'
+
 export const UnservedSchema = z.object({
   width: z.number().int().positive(),
   instead: z.number().int().positive().nullable(),
@@ -57,6 +62,9 @@ export const UnservedSchema = z.object({
 })
 
 export type Unserved = z.infer<typeof UnservedSchema>
+
+export const cutByTransport = (one: Unserved): one is Unserved & {reason: typeof PAGE_REPLY_LIMIT} =>
+  one.reason === PAGE_REPLY_LIMIT
 
 export const UnreachedSchema = z.object({designSource: z.string().min(1), reason: z.string().min(1)})
 
@@ -67,6 +75,16 @@ export const THE_DESIGN_SOURCE = 'the design source'
 export const NOTHING_UNREACHED: readonly Unreached[] = []
 
 export const NOTHING_UNREAD: readonly Unread[] = []
+
+export const DOCUMENT_SOURCES = Object.freeze({
+  rest: 'the Figma REST API',
+  browser: 'the Figma editor in a browser',
+  file: 'the design document on disk',
+  pasted: 'the pasted design',
+  desktop: 'the Figma desktop server',
+  agent: 'the Figma MCP the agent holds',
+  unknown: 'unknown',
+})
 
 const A_READ_OF_A_DOCUMENT = {
   readerFormat: z.union([z.number().int().nonnegative(), z.literal('unknown')]),
@@ -85,7 +103,7 @@ const DocumentReadSchema = z.discriminatedUnion('read', [
 
 const A_SUPPLEMENT = {supplement: DocumentReadSchema.optional()}
 
-export const ServedSchema = z.discriminatedUnion('read', [
+const ServedSchema = z.discriminatedUnion('read', [
   z.object({...A_READ_OF_A_DOCUMENT, ...A_SUPPLEMENT, read: z.literal('fresh')}),
   z.object({...A_READ_OF_A_DOCUMENT, ...A_SUPPLEMENT, read: z.literal('stored')}),
   z.object({
@@ -98,9 +116,26 @@ export const ServedSchema = z.discriminatedUnion('read', [
 
 export type Served = z.infer<typeof ServedSchema>
 
+const A_READ_OF_A_FRAME = {...A_READ_OF_A_DOCUMENT, ...A_SUPPLEMENT, frame: DesignRefSchema}
+
+export const ServedFrameSchema = z.discriminatedUnion('read', [
+  z.object({...A_READ_OF_A_FRAME, read: z.literal('fresh')}),
+  z.object({...A_READ_OF_A_FRAME, read: z.literal('stored')}),
+  z.object({...A_READ_OF_A_FRAME, ...WHY_IT_WAS_NEVER_CHECKED, read: z.literal('unchecked')}),
+])
+
+export type ServedFrame = z.infer<typeof ServedFrameSchema>
+
+const NOTHING_SERVED: readonly ServedFrame[] = []
+
+export const servedToFrame = (input: {
+  readonly frame: DesignRef
+  readonly served: Served | undefined
+}): readonly ServedFrame[] => (input.served === undefined ? NOTHING_SERVED : [{...input.served, frame: input.frame}])
+
 export const JUST_READ = 0
 
-export const READER_FORMAT = 1
+export const READER_FORMAT = 2
 
 export const freshlyRead = (designSource: string): Served => ({
   designSource,

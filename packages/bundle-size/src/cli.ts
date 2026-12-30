@@ -1,15 +1,15 @@
 #!/usr/bin/env node
+import {formatCliError} from './errors/format.ts'
 import {appendFileSync, existsSync, readFileSync, writeFileSync} from 'node:fs'
 import {
-  WORKER_LIMIT_KIB,
   formatWorkerOverBudget,
   measureSizes,
   measureWorker,
   parseSizes,
   renderSizes,
+  WORKER_LIMIT_KIB,
   workerIsOverBudget,
 } from './measure.ts'
-import {formatCliError} from './errors/format.ts'
 
 function argValue(flag: string): string | null {
   const index = process.argv.indexOf(flag)

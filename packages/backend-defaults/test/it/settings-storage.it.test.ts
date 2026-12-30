@@ -1,10 +1,10 @@
-import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {describe, expect} from 'vitest'
 import {Effect, Stream} from 'effect'
-import {tempDir} from '@internal/vitest-config/temp-dir'
-import {settingsOnDisk, type SettingsFile, type SettingsLocations} from '../../src/engine/settings/settings-storage.js'
+import {describe, expect} from 'vitest'
+import {writeFile} from 'node:fs/promises'
 import {test} from '../utils/engine-parts.js'
+import {tempDir} from '@internal/vitest-config/temp-dir'
+import {type SettingsFile, type SettingsLocations, settingsOnDisk} from '../../src/engine/settings/settings-storage.js'
 
 describe('settings', () => {
   const value = (file: SettingsFile): Promise<Record<string, unknown>> =>

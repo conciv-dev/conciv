@@ -1,14 +1,14 @@
-import {once} from 'node:events'
-import {readFile, stat} from 'node:fs/promises'
-import {createServer} from 'node:http'
+import {z} from 'zod'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {once} from 'node:events'
+import {cli} from '../utils/cli.js'
+import {createServer} from 'node:http'
 import {fileURLToPath} from 'node:url'
 import {describe, expect} from 'vitest'
-import {browserClient, test as it} from '@conciv/backend-test-utils'
-import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
-import {cli} from '../utils/cli.js'
+import {readFile, stat} from 'node:fs/promises'
+import {browserClient, test as it} from '@conciv/backend-test-utils'
 
 describe('auth', () => {
   it('link prints a one-time login link, CONCIV_PORT overrides the recorded port, revoke lists and revokes, and an unknown id is a user error', async ({

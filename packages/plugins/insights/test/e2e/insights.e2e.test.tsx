@@ -1,10 +1,10 @@
 import {describe, expect} from 'vitest'
-import {page, userEvent as realInput} from 'vitest/browser'
-import {screen, waitFor, within} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
 import {makeRpcClient} from '@conciv/client'
+import userEvent from '@testing-library/user-event'
 import {test, TestLLM} from '@conciv/backend-test-utils'
+import {page, userEvent as realInput} from 'vitest/browser'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
+import {screen, waitFor, within} from '@solidjs/testing-library'
 
 describe('the Insights tab', () => {
   const minutesAgo = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()

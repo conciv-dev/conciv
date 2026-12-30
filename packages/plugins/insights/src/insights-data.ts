@@ -1,30 +1,30 @@
-import {
-  BasicIndex,
-  createCollection,
-  extractSimpleComparisons,
-  parseOrderByExpression,
-  type Collection,
-  type LoadSubsetOptions,
-  type SyncConfig,
-  type SyncConfigRes,
-} from '@tanstack/solid-db'
-import {queryCollectionOptions} from '@tanstack/query-db-collection'
 import {onCleanup} from 'solid-js'
-import type {PluginClient, QueryClient, QueryUtils, RpcEventPayload} from '@conciv/client'
-import {minDelay} from '@conciv/frontend-plugin-api'
 import {rangeStart} from './format.js'
 import {logsWhere} from './logs-where.js'
+import {minDelay} from '@conciv/frontend-plugin-api'
+import {queryCollectionOptions} from '@tanstack/query-db-collection'
+import type {PluginClient, QueryClient, QueryUtils, RpcEventPayload} from '@conciv/client'
 import {
   hasActivity,
-  RUN_STATUSES,
   type Insights,
   type LiveView,
   type Range,
   type ResultRow,
   type Run,
+  RUN_STATUSES,
   type RunStatus,
   type SessionRow,
 } from './rpc.js'
+import {
+  BasicIndex,
+  type Collection,
+  createCollection,
+  extractSimpleComparisons,
+  type LoadSubsetOptions,
+  parseOrderByExpression,
+  type SyncConfig,
+  type SyncConfigRes,
+} from '@tanstack/solid-db'
 
 export type InsightsClient = PluginClient<typeof Insights>
 

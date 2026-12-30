@@ -1,6 +1,6 @@
-import {Effect, type FileSystem} from 'effect'
-import {join, posix} from 'node:path'
 import {z} from 'zod'
+import {join, posix} from 'node:path'
+import {Effect, type FileSystem} from 'effect'
 import type {Obtain} from '../model/component.js'
 import type {ModuleComponents} from './read-module.js'
 

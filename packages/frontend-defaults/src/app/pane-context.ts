@@ -1,10 +1,10 @@
-import {createContext, onCleanup, useContext, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
+import {widgetErrors} from '@conciv/errors'
 import type {ChatSession} from '@conciv/client'
 import type {SessionMeta} from '@conciv/protocol'
-import {widgetErrors} from '@conciv/errors'
-import type {SessionStatus, ViewportContextValue} from '@conciv/ui-kit-chat'
 import type {TitleBarScroll} from '../shell/title-bar/fold.types.js'
+import {type Accessor, createContext, onCleanup, useContext} from 'solid-js'
+import type {SessionStatus, ViewportContextValue} from '@conciv/ui-kit-chat'
 
 type PendingAttachmentQueue = {
   enqueue: (file: File) => void
@@ -36,7 +36,7 @@ export function makePendingAttachmentQueue(): PendingAttachmentQueue {
 }
 
 export function threadScroll(viewport: ViewportContextValue): TitleBarScroll {
-  return {reader: viewport.readerScroll, atEnd: viewport.isAtBottom}
+  return {reader: viewport.readerScroll}
 }
 
 export function createChatScrollSlot(): Pick<PaneContextValue, 'chatScroll' | 'showChatScroll'> {

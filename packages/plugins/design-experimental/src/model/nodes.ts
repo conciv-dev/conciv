@@ -1,16 +1,16 @@
 import {z} from 'zod'
-import {PercentSchema, RatioSchema} from '../hints/amount.js'
-import {mintFingerprint} from './fingerprint.js'
-import type {Flow} from '../hints/flow.js'
-import type {Drawn} from '../hints/typeface.js'
-import type {ContainerContext, Declaration} from './declaration.js'
-import type {Axis, Box, Corners, Insets, Padding, Size} from './geometry.js'
-import type {Color, FomPaint} from './paint.js'
 import type {Model} from './ref.js'
+import type {Flow} from '../hints/flow.js'
+import type {TextRun} from './typography.js'
+import type {Drawn} from '../hints/typeface.js'
+import type {Color, FomPaint} from './paint.js'
+import {mintFingerprint} from './fingerprint.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {PageClaim, PageStamp} from '../page/stamps.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
-import type {TextRun} from './typography.js'
+import {PercentSchema, RatioSchema} from '../hints/amount.js'
+import type {ContainerContext, Declaration} from './declaration.js'
+import type {Axis, Box, Corners, Insets, Padding, Size} from './geometry.js'
 
 export type ComNode = Identified & {
   readonly project: string
@@ -94,7 +94,7 @@ export type FomNode = Identified & {
   readonly ink: Box | null
   readonly clips: boolean | null
   readonly radius: Corners | null
-  readonly text: TextRun | null
+  readonly text: (TextRun & {readonly runs?: readonly TextRun[]}) | null
   readonly fills: readonly FomPaint[]
   readonly stroke: FomStroke | null
   readonly effects: readonly FomEffect[]

@@ -1,7 +1,7 @@
-import {splitProps, type JSX} from 'solid-js'
 import {cva} from 'class-variance-authority'
-import {cn, Button} from '@conciv/ui-kit-system'
+import {type JSX, splitProps} from 'solid-js'
 import {FOCUS} from '../../styled/classes.js'
+import {Button, cn} from '@conciv/ui-kit-system'
 
 const actionButton = cva(
   `flex-none inline-flex items-center rounded-sm pad-optical-1.25 font-semibold text-sm leading-none ${FOCUS}`,

@@ -1,10 +1,10 @@
-import {and, asc, eq, gt, isNull, lte, sql} from 'drizzle-orm'
 import {Effect, Layer} from 'effect'
+import * as EventJournal from './journal.js'
 import {isSqlError} from 'effect/sql/SqlError'
 import * as Database from '../database/database.js'
-import {sessions as SessionTable} from '../session/sql.js'
-import * as EventJournal from './journal.js'
 import {EventSequenceTable, EventTable} from './sql.js'
+import {sessions as SessionTable} from '../session/sql.js'
+import {and, asc, eq, gt, isNull, lte, sql} from 'drizzle-orm'
 
 const storedEvent = (row: typeof EventTable.$inferSelect): EventJournal.StoredEvent => ({
   id: row.id,

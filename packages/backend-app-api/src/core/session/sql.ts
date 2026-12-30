@@ -1,7 +1,7 @@
-import {integer, sqliteTable, text} from 'drizzle-orm/sqlite-core'
 import type {Brand, Schema} from 'effect'
-import type {PermissionRule, ReasoningEffort, SessionId, SessionMetadata} from '@conciv/types/chat-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
+import {integer, sqliteTable, text} from 'drizzle-orm/sqlite-core'
+import type {PermissionRule, ReasoningEffort, SessionId, SessionMetadata} from '@conciv/types/chat-types'
 
 export const sessions = sqliteTable('sessions', {
   id: text('id').primaryKey(),

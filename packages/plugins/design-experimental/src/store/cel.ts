@@ -1,6 +1,6 @@
-import {Environment, type ParseResult} from '@marcbachmann/cel-js'
 import {Context, Effect, Layer} from 'effect'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {Environment, type ParseResult} from '@marcbachmann/cel-js'
+import {type DesignError, designErrors} from '../errors/errors.js'
 import {NOTHING_UNEVALUABLE, type Unevaluable} from '../model/row.js'
 
 export type CelPart = 'where' | 'select'
@@ -9,8 +9,10 @@ export type CelProgram = {readonly part: CelPart; readonly run: ParseResult}
 
 export type Evaluated = {readonly read: 'value'; readonly value: unknown} | {readonly read: 'absent'}
 
+type CelSource = {readonly part: CelPart; readonly from: string; readonly schema: {readonly shape: object}}
+
 export type Cel = {
-  readonly compile: (part: CelPart, expression: string) => Effect.Effect<CelProgram, DesignError>
+  readonly compile: (source: CelSource, expression: string | undefined) => Effect.Effect<CelProgram | null, DesignError>
   readonly evaluate: (
     program: CelProgram,
     context: Readonly<Record<string, unknown>>,
@@ -21,7 +23,7 @@ export const Cel = Context.Service<Cel>('@conciv/plugin-design-experimental/stor
 
 const LIMITS = {maxAstNodes: 2000, maxDepth: 64, maxListElements: 500, maxMapEntries: 200, maxCallArguments: 16}
 
-const ABSENT_FROM_THE_ROW = 'unknown_variable'
+const UNKNOWN_VARIABLE = 'unknown_variable'
 
 const ONE_ROW = 1
 
@@ -34,31 +36,42 @@ const celCode = (cause: unknown): string | null =>
 
 const ABSENT: Evaluated = {read: 'absent'}
 
-export const celLayer = Layer.sync(Cel)(() => {
-  const environment = new Environment({
-    unlistedVariablesAreDyn: true,
-    homogeneousAggregateLiterals: false,
-    limits: LIMITS,
-  })
-  return {
-    compile: (part, expression) =>
-      Effect.try({
-        try: () => ({part, run: environment.parse(expression)}),
-        catch: (cause) => designErrors.CEL_PARSE({part, detail: detail(cause)}),
-      }),
-    evaluate: (program, context) =>
-      Effect.try({
-        try: (): unknown => program.run(context),
-        catch: (cause: unknown) => cause,
-      }).pipe(
-        Effect.map((value): Evaluated => ({read: 'value', value})),
-        Effect.catch((cause) =>
-          celCode(cause) === ABSENT_FROM_THE_ROW
-            ? Effect.succeed(ABSENT)
-            : Effect.fail(designErrors.CEL_EVAL({part: program.part, detail: detail(cause)})),
-        ),
+const compile: Cel['compile'] = ({part, from, schema}, expression) => {
+  if (expression === undefined || expression.trim() === '') return Effect.succeed(null)
+  const columns = Object.keys(schema.shape)
+  return Effect.try({
+    try: () => {
+      const environment = new Environment({homogeneousAggregateLiterals: false, limits: LIMITS})
+      for (const column of columns) {
+        if (!environment.hasVariable(column)) environment.registerVariable(column, 'dyn')
+      }
+      return environment.parse(expression)
+    },
+    catch: (cause) => designErrors.CEL_PARSE({part, detail: detail(cause)}),
+  }).pipe(
+    Effect.flatMap((run) => {
+      const {error} = run.check()
+      if (error?.code === UNKNOWN_VARIABLE && typeof error.node?.args === 'string')
+        return Effect.fail(designErrors.UNKNOWN_COLUMN({from, column: error.node.args, columns}))
+      return Effect.succeed({part, run})
+    }),
+  )
+}
+
+export const celLayer = Layer.succeed(Cel)({
+  compile,
+  evaluate: (program, context) =>
+    Effect.try({
+      try: (): unknown => program.run(context),
+      catch: (cause: unknown) => cause,
+    }).pipe(
+      Effect.map((value): Evaluated => ({read: 'value', value})),
+      Effect.catch((cause) =>
+        celCode(cause) === UNKNOWN_VARIABLE
+          ? Effect.succeed(ABSENT)
+          : Effect.fail(designErrors.CEL_EVAL({part: program.part, detail: detail(cause)})),
       ),
-  } satisfies Cel
+    ),
 })
 
 export const greps = (input: {

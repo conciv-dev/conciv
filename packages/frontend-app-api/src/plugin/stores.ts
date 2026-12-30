@@ -1,5 +1,16 @@
+import {widgetPluginErrors} from '@conciv/errors'
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import {type CopyFrom, Persist} from '../persistence/storage'
+import {produce, reconcile, type SetStoreFunction} from 'solid-js/store'
+import type {Mutable, Persisted, SessionRef, StoreFrom} from '@conciv/frontend-plugin-api'
 import {
+  createSessionStoreState,
+  selectSessionStoreEntry,
+  type SessionStoreEvent,
+  transitionSessionStore,
+} from './session-store-machine'
+import {
+  type Accessor,
   batch,
   createMemo,
   createRenderEffect,
@@ -8,30 +19,19 @@ import {
   getOwner,
   on,
   onCleanup,
-  untrack,
-  type Accessor,
   type Owner,
+  untrack,
 } from 'solid-js'
-import {produce, reconcile, type SetStoreFunction} from 'solid-js/store'
-import type {Mutable, Persisted, SessionRef, StoreFrom} from '@conciv/frontend-plugin-api'
-import {Persist, type CopyFrom} from '../persistence/storage'
-import {
-  createSessionStoreState,
-  selectSessionStoreEntry,
-  transitionSessionStore,
-  type SessionStoreEvent,
-} from './session-store-machine'
 import {
   createDeferredStoreState,
   createStoreLoadState,
-  selectStoreReady,
-  transitionDeferredStore,
-  transitionStoreLoad,
   type DeferredStoreEvent,
+  selectStoreReady,
   type StoreLoadEvent,
   type StoreWrite,
+  transitionDeferredStore,
+  transitionStoreLoad,
 } from './store-machine'
-import {widgetPluginErrors} from '@conciv/errors'
 
 export type StoreLoads = WeakMap<object, Promise<void>>
 

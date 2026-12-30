@@ -1,15 +1,15 @@
-import {existsSync, realpathSync} from 'node:fs'
-import {readFile, glob} from 'node:fs/promises'
+import {z} from 'zod'
 import {createRequire} from 'node:module'
+import solidPlugin from 'vite-plugin-solid'
+import type {Plugin, UserConfig} from 'vite'
+import {glob, readFile} from 'node:fs/promises'
+import type {BrowserCommand} from 'vitest/node'
+import {existsSync, realpathSync} from 'node:fs'
 import {join, matchesGlob, resolve} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
-import type {Plugin, UserConfig} from 'vite'
-import {configDefaults, type TestProjectInlineConfiguration} from 'vitest/config'
-import type {BrowserCommand} from 'vitest/node'
 import {playwright} from '@vitest/browser-playwright'
 import {createGenerator, type UserConfig as UnoConfig} from 'unocss'
-import solidPlugin from 'vite-plugin-solid'
-import {z} from 'zod'
+import {configDefaults, type TestProjectInlineConfiguration} from 'vitest/config'
 
 const POLL_TIMEOUT_MS = 5_000
 const VIEWPORT = {width: 1280, height: 800}

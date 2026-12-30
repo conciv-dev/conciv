@@ -1,7 +1,7 @@
+import UnoCSS from 'unocss/vite'
+import solidPlugin from 'vite-plugin-solid'
 import {defineConfig, searchForWorkspaceRoot} from 'vite'
 import {tanstackRouter} from '@tanstack/router-plugin/vite'
-import solidPlugin from 'vite-plugin-solid'
-import UnoCSS from 'unocss/vite'
 import {concivTest} from '@internal/vitest-config/conciv-test'
 
 export default defineConfig({

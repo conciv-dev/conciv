@@ -1,8 +1,8 @@
-import type {ConfigExtension, DefaultThemeGroupIds} from 'tailwind-merge'
-import {isValueRule, type RuleDefinition} from './define-rule.js'
 import {ruleDefinitions} from './rules.js'
 import {transitionShortcuts} from './motion.js'
 import {controls, layers, shadows} from './shortcuts.js'
+import {isValueRule, type RuleDefinition} from './define-rule.js'
+import type {ConfigExtension, DefaultThemeGroupIds} from 'tailwind-merge'
 
 const isAnyValue = (): boolean => true
 const isDecimal = (value: string): boolean => /^\d+(?:\.\d+)?$/.test(value)

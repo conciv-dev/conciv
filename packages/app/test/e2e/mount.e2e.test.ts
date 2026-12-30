@@ -1,13 +1,13 @@
-import {describe, expect, onTestFinished, test as baseTest, vi} from 'vitest'
-import {cdp, page, userEvent} from 'vitest/browser'
-import {OpaqueEngine} from '@internal/frontend-app-api'
-import {createFakeEngine, FakeLLM, type FakeEngine} from '@internal/test-utils'
 import {Layer} from 'effect'
 import {makeEngineRpcClient} from '@conciv/client'
-import {Command, createScopedRuntime, Log, Plugin} from '@conciv/frontend-plugin-api'
+import {cdp, page, userEvent} from 'vitest/browser'
+import {OpaqueEngine} from '@internal/frontend-app-api'
 import {compose} from '@conciv/frontend-plugin-api/host'
 import {PANEL_EVENT, type WidgetPanelCommand} from '@conciv/types/event-bus'
+import {test as baseTest, describe, expect, onTestFinished, vi} from 'vitest'
+import {createFakeEngine, type FakeEngine, FakeLLM} from '@internal/test-utils'
 import {mountConciv, type MountedConciv, type PluginEntry} from '../../src/mount.js'
+import {Command, createScopedRuntime, Log, Plugin} from '@conciv/frontend-plugin-api'
 
 describe('the host page drives the widget through its handle', () => {
   const HOST_SCROLL = 500

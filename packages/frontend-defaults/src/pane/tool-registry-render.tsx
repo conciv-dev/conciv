@@ -1,12 +1,12 @@
-import {createMemo, mapArray, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import {keyBy, mapValues} from 'es-toolkit'
-import {ToolRegistry, type ToolComponent, type ToolProps} from '@conciv/frontend-plugin-api'
-import {GenericTool, ToolErrorCard} from '@conciv/ui-kit-chat/tools'
-import {usePluginHost, type Item} from '@internal/frontend-app-api/plugin/host'
-import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {usePluginsKnown} from '../runtime/plugin/root'
+import {createMemo, type JSX, mapArray} from 'solid-js'
 import {useEngineReachability} from '../app/engine-provider.js'
+import {GenericTool, ToolErrorCard} from '@conciv/ui-kit-chat/tools'
+import {Contribution} from '@internal/frontend-app-api/plugin/render'
+import {type Item, usePluginHost} from '@internal/frontend-app-api/plugin/host'
+import {type ToolComponent, type ToolProps, ToolRegistry} from '@conciv/frontend-plugin-api'
 
 function contributed(item: Item<ToolRegistry>, render: ToolComponent, Fallback: ToolComponent): ToolComponent {
   return (props: ToolProps): JSX.Element => (

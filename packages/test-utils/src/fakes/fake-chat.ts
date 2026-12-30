@@ -1,39 +1,39 @@
-import {testKitErrors} from '@conciv/errors'
 import {ORPCError} from '@orpc/server'
-import type {ChatHydration, SessionMeta} from '@conciv/protocol'
-import {
-  ChatEventType,
-  runLifecycleEvent,
-  sessionRunEvent,
-  outsideCallEvent,
-  type OutsideCallPhase,
-  type ChatEvent,
-  type RunLifecycle,
-} from '@conciv/types/chat-event-types'
-import {outsideCallMessageId, type ChatMessage, type ChatPart} from '@conciv/types/chat-message-types'
-import type {PermissionReply} from '@conciv/types/chat-types'
-import {transitionPermission, type PermissionEvent, type PermissionRows} from '@conciv/types/permission-rows'
+import {testKitErrors} from '@conciv/errors'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
+import type {PermissionReply} from '@conciv/types/chat-types'
+import type {ChatHydration, SessionMeta} from '@conciv/protocol'
 import {aborted, channel, type Channel} from './fake-channel.js'
+import {type ChatMessage, type ChatPart, outsideCallMessageId} from '@conciv/types/chat-message-types'
+import {type PermissionEvent, type PermissionRows, transitionPermission} from '@conciv/types/permission-rows'
 import {
-  executeTool,
-  NOT_APPROVED,
   type AskedCall,
   type ExecuteDeps,
   type ExecuteOutcome,
   type ExecuteSink,
+  executeTool,
+  NOT_APPROVED,
 } from './fake-execute.js'
+import {
+  type ChatEvent,
+  ChatEventType,
+  outsideCallEvent,
+  type OutsideCallPhase,
+  type RunLifecycle,
+  runLifecycleEvent,
+  sessionRunEvent,
+} from '@conciv/types/chat-event-types'
 import type {
   Call,
   FakeAsk,
-  FakePlacedCall,
-  FakePlacement,
   FakeEngineOptions,
   FakeGate,
   FakeOutside,
   FakeOutsideAgent,
   FakeOutsideReply,
+  FakePlacedCall,
+  FakePlacement,
   FakeReply,
   FakeSend,
   FakeSynthetic,

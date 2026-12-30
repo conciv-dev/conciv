@@ -1,12 +1,12 @@
 import {z} from 'zod'
 import {uniqBy} from 'es-toolkit'
 import {DraftItemSchema} from '@conciv/types/chat-types'
+import type {ComposerDraft} from '../primitives/composer/composer-context.js'
 import {
-  fileToDataSource,
   type BaseAttachment,
+  fileToDataSource,
   type PendingAttachment,
 } from '../primitives/attachment/attachment-adapter.js'
-import type {ComposerDraft} from '../primitives/composer/composer-context.js'
 
 export type DraftStorage = Pick<Storage, 'getItem' | 'setItem'>
 

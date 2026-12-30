@@ -1,11 +1,11 @@
 export * as HintMachine from './hint-machine.js'
-import {intersection, maxBy, orderBy, uniq, words} from 'es-toolkit'
-import type {Design, DesignNode} from '../model/design.js'
-import {SEE_FILE, type Hint, type Ranked} from '../model/catalog.js'
-import {walkTree} from '../model/tree-machine.js'
-import type {DesignDocument} from '../model/document.js'
-import type {LogMachine} from '../store/log-machine.js'
 import type {Tolerances} from '../tolerances.js'
+import {walkTree} from '../model/tree-machine.js'
+import type {LogMachine} from '../store/log-machine.js'
+import type {DesignDocument} from '../model/document.js'
+import type {Design, DesignNode} from '../model/design.js'
+import {intersection, maxBy, orderBy, uniq, words} from 'es-toolkit'
+import {type Hint, type Ranked, SEE_FILE} from '../model/catalog.js'
 
 const VARIANT = 'VARIANT'
 const SHORT_TEXT = 6

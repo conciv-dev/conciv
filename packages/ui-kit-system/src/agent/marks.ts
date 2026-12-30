@@ -1,5 +1,5 @@
-import {isDocument, isElement, isShadowRoot} from '../realm.js'
 import {composedClosest, composedContains} from './support.js'
+import {isDocument, isElement, isShadowRoot} from '../realm.js'
 import {accessibleName, apart, labelElements, namedByContent, roleOf} from './accessible-name.js'
 
 const marks = ['data-agent-confirm', 'data-agent-hidden', 'data-agent-secret']

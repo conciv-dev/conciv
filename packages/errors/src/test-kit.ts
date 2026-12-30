@@ -1,4 +1,4 @@
-import {EvlogError, defineErrorCatalog} from 'evlog'
+import {defineErrorCatalog, EvlogError} from 'evlog'
 
 export const testKitErrors = /* @__PURE__ */ defineErrorCatalog('test-kit', {
   PROJECT_FILE_OUTSIDE: {

@@ -1,11 +1,11 @@
 import {describe, expect, it} from 'vitest'
-import {readHints} from '../../src/hints/hint-reader.js'
 import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {CssomNode, DomNode, FomNode} from '../../src/model/nodes.js'
+import type {Region} from '../../src/tools/schemas.js'
+import {readHints} from '../../src/hints/hint-reader.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import type {Region} from '../../src/tools/schemas.js'
+import type {CssomNode, DomNode, FomNode} from '../../src/model/nodes.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 
 describe('a region the check could not set up', () => {
   const frame: FomNode = {
@@ -84,7 +84,7 @@ describe('a region the check could not set up', () => {
       resolver: ladderResolver,
       unit: null,
       region: input.region,
-    })
+    }).hints
 
   it('says the key names no node of the design that was read, rather than reporting nothing about a region nobody looked at', () => {
     const hints = read({region: {model: 'fom', key: 'nowhere'}, edges: [pairedTo('panel', '0')]})

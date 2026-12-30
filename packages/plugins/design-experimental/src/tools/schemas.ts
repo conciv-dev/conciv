@@ -1,14 +1,25 @@
 import {z} from 'zod'
-import {UnevaluableSchema} from '../figma/fom-at-width.js'
-import {HintKindSchema, HintSchema, type Hint} from '../hints/hint.js'
 import {StandsSchema} from '../model/check.js'
-import {ComponentRankSchema} from '../model/component.js'
-import {EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
-import {RefSchema} from '../model/ref.js'
-import {ServedSchema, UnreachedSchema, UnreadSchema, UnservedSchema} from '../model/tree.js'
-import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
 import {UnexpressibleSchema} from './unexpressible.js'
+import {FomRefusalSchema} from '../identity/fom-sites.js'
+import {ComponentRankSchema} from '../model/component.js'
+import {UnevaluableSchema} from '../figma/fom-at-width.js'
+import {CoverSchema, EdgeRelationSchema} from '../model/edge.js'
+import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
+import {type Hint, HintKindSchema, HintSchema} from '../hints/hint.js'
+import {NOTHING_IN_THE_BAND, PAST_THE_DEADLINE} from '../pairing/governs.js'
+import {type DesignRef, DesignRefSchema, type Ref, RefSchema} from '../model/ref.js'
+import {AnswersSchema, FigmaNodesDocumentSchema, TaggedSchema} from '../figma/figma-schema.js'
+import {
+  cutByTransport,
+  PAGE_REPLY_LIMIT,
+  ServedFrameSchema,
+  UnreachedSchema,
+  UnreadSchema,
+  type Unserved,
+  UnservedSchema,
+} from '../model/tree.js'
 
 export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 
@@ -18,9 +29,9 @@ const VerdictSchema = z.enum(['broken', 'disputed', 'unsettled', 'not-yet', 'don
 
 export type Verdict = z.infer<typeof VerdictSchema>
 
-export const DesignRefSchema = z.object({file: z.string().trim().min(1), node: z.string().trim().min(1)})
+export {DesignRefSchema}
 
-export type DesignRef = z.infer<typeof DesignRefSchema>
+export type {DesignRef}
 
 export const PageRefSchema = z.object({tab: z.string().trim().min(1), route: z.string().min(1)})
 
@@ -40,9 +51,9 @@ export const PlacedComponentSchema = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.literal('named'),
     name: z.string().trim().min(1),
-    importLine: z.string().trim().min(1),
+    importLine: z.string().trim().min(1).nullable(),
     specifier: z.string().trim().min(1),
-    exported: z.string().trim().min(1),
+    exported: z.string().trim().min(1).nullable(),
     relation: EdgeRelationSchema,
     confidence: z.number(),
     rank: ComponentRankSchema,
@@ -67,7 +78,14 @@ export const SourcedTargetSchema = z.strictObject({
 
 export type SourcedTarget = z.infer<typeof SourcedTargetSchema>
 
-export const PastedSchema = z.unknown()
+const DocumentSchema = z.union([TaggedSchema, AnswersSchema, FigmaNodesDocumentSchema])
+
+export const PastedSchema = z
+  .unknown()
+  .refine(
+    (value) => DocumentSchema.safeParse(value).success,
+    'Pass the Figma MCP answers verbatim or a Figma nodes document.',
+  )
 
 export type Pasted = z.infer<typeof PastedSchema>
 
@@ -117,6 +135,7 @@ const COVERS_STANDS_ON_A_PICTURE =
 
 const AccountedSchema = z
   .strictObject({
+    frame: DesignRefSchema,
     key: z.string().min(1),
     parent: z.string().min(1).nullable(),
     name: z.string(),
@@ -132,64 +151,148 @@ const AccountedSchema = z
 
 export type Accounted = z.infer<typeof AccountedSchema>
 
-const DeclaredSchema = z.discriminatedUnion('says', [
-  z.strictObject({
-    says: z.literal('corroborated'),
-    design: z.string().min(1),
-    node: z.string().min(1),
-    confidence: z.number(),
-    margin: z.number(),
-  }),
-  z.strictObject({
-    says: z.literal('contradicted'),
-    design: z.string().min(1),
-    node: z.string().min(1),
-    paired: z.string().min(1).nullable(),
-    elsewhere: z.string().min(1).nullable(),
-    reason: z.string().min(1),
-  }),
-  z.strictObject({
-    says: z.literal('absent'),
-    design: z.string().min(1),
-    node: z.string().min(1),
-    reason: z.string().min(1),
-  }),
-  z.strictObject({
-    says: z.literal('unrendered'),
-    design: z.string().min(1),
-    site: z.string().min(1),
-    reason: z.string().min(1),
-  }),
-])
+const A_DECLARATION_OF_A_FRAME = {frame: DesignRefSchema.nullable()}
+
+const onlyWhatNoDesignStatesNamesNoFrame = (row: {says: string; frame: DesignRef | null}) =>
+  (row.frame === null) === (row.says === 'absent')
+
+const A_DECLARATION_NAMES_THE_FRAME_IT_WAS_READ_AGAINST =
+  'a declaration names the frame whose design it was read against, and only absent names none, because absent is what no design this call read holds a node for'
+
+const DeclaredSchema = z
+  .discriminatedUnion('says', [
+    z.strictObject({
+      ...A_DECLARATION_OF_A_FRAME,
+      says: z.literal('corroborated'),
+      design: z.string().min(1),
+      node: z.string().min(1),
+      confidence: z.number(),
+      margin: z.number(),
+    }),
+    z.strictObject({
+      ...A_DECLARATION_OF_A_FRAME,
+      says: z.literal('contradicted'),
+      design: z.string().min(1),
+      node: z.string().min(1),
+      paired: z.string().min(1).nullable(),
+      elsewhere: z.string().min(1).nullable(),
+      reason: z.string().min(1),
+    }),
+    z.strictObject({
+      ...A_DECLARATION_OF_A_FRAME,
+      says: z.literal('absent'),
+      design: z.string().min(1),
+      node: z.string().min(1),
+      reason: z.string().min(1),
+    }),
+    z.strictObject({
+      ...A_DECLARATION_OF_A_FRAME,
+      says: z.literal('unrendered'),
+      design: z.string().min(1),
+      site: z.string().min(1),
+      reason: z.string().min(1),
+    }),
+    z.strictObject({
+      ...A_DECLARATION_OF_A_FRAME,
+      says: z.literal('unclaimed'),
+      design: z.string().min(1),
+      node: z.string().min(1),
+      place: z.string().min(1).nullable(),
+      failed: FomRefusalSchema,
+      why: z.string().min(1),
+    }),
+  ])
+  .refine(onlyWhatNoDesignStatesNamesNoFrame, A_DECLARATION_NAMES_THE_FRAME_IT_WAS_READ_AGAINST)
 
 export type Declared = z.infer<typeof DeclaredSchema>
+
+const UnpairedSchema = RefSchema.extend({frame: DesignRefSchema})
+
+const ClaimantSchema = z.strictObject({
+  frame: DesignRefSchema,
+  design: z.string().min(1),
+  confidence: z.number(),
+})
+
+const ONE_FRAME = 1
+
+const anOverclaimedSeatNamesMoreThanOneFrame = (row: {by: readonly {frame: DesignRef}[]}) =>
+  new Set(row.by.map((one) => `${one.frame.file}|${one.frame.node}`)).size > ONE_FRAME
+
+const AN_OVERCLAIMED_SEAT_NAMES_THE_FRAMES_THAT_CLAIM_IT =
+  'an overclaimed seat names at least two frames, because one frame claiming an element twice is a node-shared refusal of that frame and not a contest between designs'
+
+const OverclaimedSchema = z
+  .strictObject({
+    at: RefSchema,
+    by: z.array(ClaimantSchema),
+    reason: z.string().min(1),
+  })
+  .refine(anOverclaimedSeatNamesMoreThanOneFrame, AN_OVERCLAIMED_SEAT_NAMES_THE_FRAMES_THAT_CLAIM_IT)
+
+export type Overclaimed = z.infer<typeof OverclaimedSchema>
 
 const UnansweredSchema = z.strictObject({
   design: DesignRefSchema,
   governs: WidthBandSchema,
-  reason: z.string().min(1),
+  reason: z.enum([NOTHING_IN_THE_BAND, PAST_THE_DEADLINE]),
 })
 
 export type Unanswered = z.infer<typeof UnansweredSchema>
 
 const NOTHING = 0
 
-const nothingOutstanding = (answer: {
-  measured: readonly number[]
-  unserved: readonly unknown[]
-  unanswered?: readonly unknown[]
-}) =>
-  answer.measured.length > NOTHING && answer.unserved.length === NOTHING && (answer.unanswered ?? []).length === NOTHING
+const SAMPLING =
+  'measured lists the sampled widths returned. With the same layout, viewport and design frame widths, get and check select the same widths. See unserved for gaps and transportCut for readings that did not fit.'
+
+const WidthsSchema = z.object({
+  measured: z.array(z.number().int().positive()),
+  sampling: z.literal(SAMPLING),
+  transportCut: z.array(UnservedSchema.extend({reason: z.literal(PAGE_REPLY_LIMIT)})),
+  unserved: z.array(UnservedSchema.refine((one) => !cutByTransport(one))),
+})
+
+export const readWidths = (
+  readings: readonly {readonly width: number}[],
+  unserved: readonly Unserved[],
+): z.infer<typeof WidthsSchema> => ({
+  measured: readings.map((reading) => Math.round(reading.width)),
+  sampling: SAMPLING,
+  transportCut: unserved.filter(cutByTransport),
+  unserved: unserved.filter((one) => !cutByTransport(one)),
+})
+
+const THE_PIXEL_PASS = 'pixels'
+
+export const pixelPassPending = (region: Region): Ref => ({model: 'fom', key: `${THE_PIXEL_PASS}:${region.key}`})
+
+const namesThePixelPass = (ref: {readonly key: string}): boolean => ref.key.startsWith(`${THE_PIXEL_PASS}:`)
 
 const nothingPendingWhenNothingIsOutstanding = (answer: {
   measured: readonly number[]
   unserved: readonly unknown[]
+  transportCut: readonly unknown[]
   unanswered?: readonly unknown[]
-  pending: readonly unknown[]
-}) => !nothingOutstanding(answer) || answer.pending.length === NOTHING
+  unreached: readonly unknown[]
+  pending: readonly {readonly key: string}[]
+}) =>
+  answer.pending.every(namesThePixelPass) ||
+  answer.measured.length === NOTHING ||
+  answer.unserved.length > NOTHING ||
+  answer.transportCut.length > NOTHING ||
+  (answer.unanswered !== undefined && (answer.unanswered.length > NOTHING || answer.unreached.length > NOTHING))
 
 const NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING =
-  'an answer that measured a width, left none of the widths it asked for unserved and left no pairing unanswered lists nothing pending'
+  'an answer with readings and no outstanding widths or pairings lists nothing pending but the pixel pass, which is work of its own and outstanding whatever the widths did'
+
+const theUncomparedPixelPassIsPending = (answer: {
+  region: Region
+  pixels: {compared: unknown}
+  pending: readonly {readonly key: string}[]
+}) => answer.pixels.compared !== null || answer.pending.some((ref) => ref.key === pixelPassPending(answer.region).key)
+
+const A_PASS_THAT_COMPARED_NOTHING_IS_PENDING =
+  'a check whose pixel pass compared nothing names that pass in pending, because pairs and unexplained are then empty for want of the measurement and a reader of two zeroes would take them for a region nothing differed in'
 
 export const GET_TOOL = 'design_get'
 
@@ -203,14 +306,11 @@ const namesNoCall = (tool: string, runs: readonly string[]): boolean => runs.eve
 const A_HINT_NAMES_WHAT_TO_DO_NEXT =
   'a hint names what a reader can do next, and never the call that carried it, which reads the same answer back'
 
-const getHintsNameNoCallOfTheirOwn = (answer: {
-  hints: readonly Hint[]
-  intervals: readonly {readonly hints: readonly Hint[]}[]
-}) =>
-  namesNoCall(GET_TOOL, [
-    ...readHintRuns(answer.hints),
-    ...answer.intervals.flatMap((interval) => readHintRuns(interval.hints)),
-  ])
+const getHintsNameNoCallOfTheirOwn = (answer: {intervals: readonly {readonly hints: readonly Hint[]}[]}) =>
+  namesNoCall(
+    GET_TOOL,
+    answer.intervals.flatMap((interval) => readHintRuns(interval.hints)),
+  )
 
 const checkHintsNameNoCallOfTheirOwn = (answer: {
   departures: readonly Hint[]
@@ -231,7 +331,6 @@ const ReachedBySchema = z.enum(['findings', 'unexplained', 'limit', 'unreachable
 export type ReachedBy = z.infer<typeof ReachedBySchema>
 
 const ReadUnsentFieldSchema = z.enum([
-  'hints',
   'unexpressible',
   'intervals',
   'intervals.hints',
@@ -241,6 +340,7 @@ const ReadUnsentFieldSchema = z.enum([
   'accounted',
   'declared',
   'unpaired',
+  'overclaimed',
 ])
 
 export type ReadUnsentField = z.infer<typeof ReadUnsentFieldSchema>
@@ -258,31 +358,44 @@ export const GetInputSchema = z.object({
   region: RegionSchema.nullable(),
   document: PastedSchema.nullable(),
   reread: z.boolean().nullable().default(null),
+  repair: z.boolean().nullable().default(null),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
 })
+
+const everyFactUnreadNamesItsFrame = (answer: {unread: readonly {frame?: DesignRef}[]}) =>
+  answer.unread.every((one) => one.frame !== undefined)
+
+const AN_UNREAD_FACT_NAMES_THE_FRAME_IT_WAS_ASKED_OF =
+  'an entry of unread names the frame whose design source could not read it, because one call reads several frames and a pooled list of reasons says nothing about which of them wants its own calls'
 
 export const GetOutputSchema = z
   .object({
     design: DesignRefSchema,
     regions: z.array(z.object({region: RegionSchema, verdict: VerdictSchema})),
     unsent: z.array(ReadUnsentSchema),
-    hints: z.array(HintSchema),
     unexpressible: z.array(UnexpressibleSchema),
     intervals: z.array(IntervalFindingsSchema),
     places: z.array(SourcedTargetSchema),
     accounted: z.array(AccountedSchema),
     declared: z.array(DeclaredSchema),
-    unpaired: z.array(RefSchema),
-    measured: z.array(z.number().int().positive()),
+    unpaired: z.array(UnpairedSchema),
+    overclaimed: z.array(OverclaimedSchema),
+    ...WidthsSchema.shape,
     unanswered: z.array(UnansweredSchema),
     pending: z.array(RefSchema),
-    unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
     unread: z.array(UnreadSchema),
-    served: ServedSchema.nullable(),
+    served: z.array(ServedFrameSchema).readonly(),
   })
   .refine(nothingPendingWhenNothingIsOutstanding, NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING)
+  .refine(
+    (answer) =>
+      !answer.unanswered.some((frame) => frame.reason === PAST_THE_DEADLINE) ||
+      answer.pending.some((ref) => ref.model === 'fom'),
+    'a page pairing that timed out leaves design nodes pending',
+  )
   .refine(getHintsNameNoCallOfTheirOwn, A_HINT_NAMES_WHAT_TO_DO_NEXT)
+  .refine(everyFactUnreadNamesItsFrame, AN_UNREAD_FACT_NAMES_THE_FRAME_IT_WAS_ASKED_OF)
 
 export type GetOutput = z.infer<typeof GetOutputSchema>
 
@@ -389,7 +502,7 @@ const LookedCutSchema = z.discriminatedUnion('sides', [
 
 export type LookedCut = z.infer<typeof LookedCutSchema>
 
-const RegisteredSchema = z.discriminatedUnion('put', [
+export const RegisteredSchema = z.discriminatedUnion('put', [
   z.strictObject({
     put: z.literal('measured'),
     dx: z.number().int(),
@@ -409,6 +522,8 @@ const RegisteredSchema = z.discriminatedUnion('put', [
   }),
   z.strictObject({put: z.literal('unread'), reason: z.string().min(1)}),
 ])
+
+export type Registered = z.infer<typeof RegisteredSchema>
 
 const LookedPairSchema = z.strictObject({
   level: LookLevelSchema,
@@ -541,9 +656,11 @@ const LookedSchema = z
 export type Looked = z.infer<typeof LookedSchema>
 
 export const CheckInputSchema = z.object({
+  document: PastedSchema.nullish(),
   region: RegionSchema,
   page: PageRefSchema.nullable(),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
+  pin: z.boolean().nullish(),
 })
 
 const AddressSchema = z.discriminatedUnion('names', [
@@ -600,16 +717,17 @@ export type Cause = z.infer<typeof CauseSchema>
 
 export const UnexplainedSaysSchema = z.enum(['unstated', 'unscored', 'honoured', 'unnamed', 'moved'])
 
-const onlyAnHonouredRegionNamesWhatItContradicts = (region: {
+const aRegionNamesTheHonouredStatementsItContradicts = (region: {
   says: z.infer<typeof UnexplainedSaysSchema>
   contradicts: readonly unknown[]
 }) => {
   const names = region.contradicts.length > 0
-  return region.says === 'honoured' ? names : !names
+  if (region.says === 'honoured') return names
+  return region.says === 'unscored' || !names
 }
 
-const A_CONTRADICTION_IS_THE_ONE_REGION_THAT_HAS_ONE =
-  'a region names the statements it contradicts exactly when every statement the vocabulary makes about its node was honoured and it differs anyway, and such a region names at least one of them, because a region nothing accounts for and a region a channel called right are two different facts and only the second contradicts anything'
+const A_CONTRADICTION_IS_A_STATEMENT_A_CHANNEL_CALLED_RIGHT =
+  'a region names the statements it contradicts exactly when a channel answered one of them honoured over its pixels and it differs anyway: a region every statement about which was honoured names at least one, a region where some were honoured and the rest reached no verdict names the ones that were and says so in says, and a region nothing accounts for names none, because a region nothing accounts for and a region a channel called right are two different facts and only the second contradicts anything'
 
 const UnexplainedSchema = z
   .strictObject({
@@ -618,6 +736,7 @@ const UnexplainedSchema = z
     box: LookedBoxSchema,
     pixels: z.number().int().nonnegative(),
     differing: z.number().int().nonnegative(),
+    registered: RegisteredSchema,
     expectedByChance: z.number(),
     says: UnexplainedSaysSchema,
     why: z.string().min(1),
@@ -625,7 +744,7 @@ const UnexplainedSchema = z
     place: PlacedAtSchema,
     pictures: PicturedSchema,
   })
-  .refine(onlyAnHonouredRegionNamesWhatItContradicts, A_CONTRADICTION_IS_THE_ONE_REGION_THAT_HAS_ONE)
+  .refine(aRegionNamesTheHonouredStatementsItContradicts, A_CONTRADICTION_IS_A_STATEMENT_A_CHANNEL_CALLED_RIGHT)
 
 export type Unexplained = z.infer<typeof UnexplainedSchema>
 
@@ -667,6 +786,7 @@ const SaidSchema = z.discriminatedUnion('answered', [
   z.strictObject({
     answered: z.literal('scored'),
     page: RefSchema,
+    cover: CoverSchema.extend({scope: z.literal('member')}).optional(),
     address: AddressSchema,
     stands: StandsSchema,
     verdict: HonouredSchema,
@@ -785,11 +905,20 @@ const ReadingGroupSchema = z.strictObject({
 
 export type ReadingGroup = z.infer<typeof ReadingGroupSchema>
 
+const MovedSchema = z.enum(['keys', 'page', 'design', 'content'])
+
 const PairingReadSchema = z.discriminatedUnion('read', [
   z.strictObject({
     read: z.literal('stored'),
     revision: z.string().min(1),
     age: z.number().int().nonnegative(),
+  }),
+  z.strictObject({
+    read: z.literal('repaired'),
+    revision: z.string().min(1),
+    from: z.string().min(1),
+    moved: MovedSchema,
+    why: z.string().min(1),
   }),
   z.strictObject({read: z.literal('unaged'), revision: z.string().min(1), reason: z.string().min(1)}),
   z.strictObject({
@@ -803,12 +932,30 @@ const PairingReadSchema = z.discriminatedUnion('read', [
 
 export type PairingRead = z.infer<typeof PairingReadSchema>
 
+const QualitySchema = z.strictObject({
+  comparison: z.string().min(1),
+  score: z.number().min(0).max(1),
+  distance: z.number().nonnegative(),
+  nodes: z.number().int().nonnegative(),
+  seated: z.number().int().nonnegative(),
+  kept: z.number().int().nonnegative(),
+  localisation: z.number().nonnegative(),
+  missed: z.number().int().nonnegative(),
+  invented: z.number().int().nonnegative(),
+  fit: z.number().min(0).max(1).nullable(),
+  decided: z.number().min(0).max(1).nullable(),
+})
+
 const UnsentFieldSchema = z.enum([
   'departures',
+  'tentative',
+  'lost',
   'addressed',
   'readings',
   'readings.seen',
   'unexplained',
+  'unexpressible',
+  'unpaired',
   'intervals',
   'intervals.hints',
   'intervals.unexpressible',
@@ -826,6 +973,7 @@ export type UnsentField = z.infer<typeof UnsentFieldSchema>
 
 const UnsentSchema = z.strictObject({
   field: UnsentFieldSchema,
+  total: z.number().int().positive(),
   held: z.number().int().nonnegative(),
   left: z.number().int().positive(),
   reach: ReachedBySchema,
@@ -833,14 +981,29 @@ const UnsentSchema = z.strictObject({
 
 export type Unsent = z.infer<typeof UnsentSchema>
 
+const attribution = {suspect: z.enum(['page', 'design', 'undecided'])}
+const [firstHint, ...otherHints] = HintSchema.options
+
+const DepartureSchema = z.discriminatedUnion('kind', [
+  firstHint.safeExtend(attribution),
+  ...otherHints.map((hint) => hint.safeExtend(attribution)),
+])
+
+export type Departure = z.infer<typeof DepartureSchema>
+
+const PairSchema = z.strictObject({design: RefSchema, page: RefSchema})
+
 export const CheckOutputSchema = z
   .object({
     region: RegionSchema,
     verdict: VerdictSchema,
     pairing: PairingReadSchema,
+    quality: QualitySchema.nullable(),
     behind: BehindSchema.nullable(),
     unsent: z.array(UnsentSchema),
-    departures: z.array(HintSchema),
+    departures: z.array(DepartureSchema),
+    tentative: z.array(PairSchema),
+    lost: z.array(PairSchema),
     addressed: z.array(AddressedSchema),
     readings: z.array(ReadingGroupSchema),
     unexplained: z.array(UnexplainedSchema),
@@ -851,14 +1014,14 @@ export const CheckOutputSchema = z
     pixels: LookedSchema,
     pictures: PicturesHeldSchema,
     unpaired: z.array(RefSchema),
-    measured: z.array(z.number().int().positive()),
+    ...WidthsSchema.shape,
     pending: z.array(RefSchema),
-    unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
     unread: z.array(UnreadSchema),
-    served: ServedSchema.nullable(),
+    served: z.array(ServedFrameSchema).readonly(),
   })
   .refine(nothingPendingWhenNothingIsOutstanding, NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING)
+  .refine(theUncomparedPixelPassIsPending, A_PASS_THAT_COMPARED_NOTHING_IS_PENDING)
   .refine(checkHintsNameNoCallOfTheirOwn, A_HINT_NAMES_WHAT_TO_DO_NEXT)
 
 export type CheckOutput = z.infer<typeof CheckOutputSchema>

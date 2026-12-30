@@ -1,33 +1,33 @@
-import {Log} from '@internal/log'
-import {resolveHarnessModelsEffect} from '@conciv/harness'
-import type {Context} from 'effect'
-import * as Identifier from '@conciv/protocol/schema/identifier'
-import {Effect, Layer} from 'effect'
 import {clamp} from 'es-toolkit'
+import {Log} from '@internal/log'
+import type {Context} from 'effect'
+import {Effect, Layer} from 'effect'
+import {listRuns} from '../../stores.js'
+import {RunsListInput} from '@conciv/protocol'
+import type {CoreRuntime} from './scope-types.js'
 import type {HarnessAdapter} from '@conciv/harness'
+import {parseInput} from '../../util/parse-input.js'
+import {AbsolutePath} from '@conciv/protocol/schema'
+import type {ChatContext} from '../api/rpc/mount.js'
+import * as Model from '@conciv/protocol/schema/model'
+import {causeFrom, sessionErrors} from '@conciv/errors'
+import {resolveHarnessModelsEffect} from '@conciv/harness'
+import type * as Job from '@conciv/backend-app-api/core/job'
+import {SessionId} from '@conciv/protocol/schema/session-id'
+import {SessionInbox, SessionSynthetic} from '../../index.js'
+import * as Identifier from '@conciv/protocol/schema/identifier'
+import type {SessionSearch} from '../sessions/session-search.js'
+import {Agent, type Bus, type KV, Session} from '@conciv/backend-app-api'
+import {rowById, setMetadata, setPermissions} from '../sessions/session-rows.js'
+import {createChatSession, deleteSession, renameSession} from '../sessions/session-actions.js'
+import {listedSessionPage, searchedSessionPage, switchSessionChoice} from '../api/rpc/sessions.js'
 import {
   HarnessListCursorSchema,
-  ReasoningEffortSchema,
-  SessionRecordSchema,
   type ReasoningEffort,
+  ReasoningEffortSchema,
   type SessionRecord,
+  SessionRecordSchema,
 } from '@conciv/types/chat-types'
-import {Agent, type Bus, type KV, Session} from '@conciv/backend-app-api'
-import type * as Job from '@conciv/backend-app-api/core/job'
-import {causeFrom, sessionErrors} from '@conciv/errors'
-import {RunsListInput} from '@conciv/protocol'
-import {parseInput} from '../../util/parse-input.js'
-import {listRuns} from '../../stores.js'
-import {SessionInbox, SessionSynthetic} from '../../index.js'
-import * as Model from '@conciv/protocol/schema/model'
-import {AbsolutePath} from '@conciv/protocol/schema'
-import {SessionId} from '@conciv/protocol/schema/session-id'
-import type {ChatContext} from '../api/rpc/mount.js'
-import {listedSessionPage, searchedSessionPage, switchSessionChoice} from '../api/rpc/sessions.js'
-import {createChatSession, deleteSession, renameSession} from '../sessions/session-actions.js'
-import type {SessionSearch} from '../sessions/session-search.js'
-import {rowById, setMetadata, setPermissions} from '../sessions/session-rows.js'
-import type {CoreRuntime} from './scope-types.js'
 
 type SessionKeyDeps = {
   chat: ChatContext

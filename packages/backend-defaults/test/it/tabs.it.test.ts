@@ -1,8 +1,8 @@
 import {describe} from 'vitest'
-import {BrowserTabId} from '@conciv/types/chat-types'
-import {browserClient, type BrowserClient} from '@internal/engine-kit'
 import {test} from '../utils/engine-test.js'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import {devServerBridge} from '../utils/bundler-bridge.js'
+import {browserClient, type BrowserClient} from '@internal/engine-kit'
 
 describe.concurrent('a tool asks for the page it acts in', () => {
   const TOOLBOX = './test/fixtures/plugins/toolbox'

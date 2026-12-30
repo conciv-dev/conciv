@@ -1,10 +1,10 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within} from 'storybook/test'
+import {Empty} from './empty.js'
+import {Button} from './button.js'
 import Inbox from 'lucide-solid/icons/inbox'
+import {expect, within} from 'storybook/test'
 import Search from 'lucide-solid/icons/search'
 import Sparkles from 'lucide-solid/icons/sparkles'
-import {Button} from './button.js'
-import {Empty} from './empty.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 
 const meta: Meta = {title: 'ui-kit-system/Empty'}
 export default meta

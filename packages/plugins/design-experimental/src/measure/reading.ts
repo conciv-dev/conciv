@@ -1,13 +1,13 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import {designErrors} from '../errors/errors.js'
-import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Tree, Unserved} from '../model/tree.js'
-import type {Measurement, WholeReading} from '../page/measurement.js'
 import {wholeIntervals} from '../page/reply.js'
-import type {Reading} from '../services/measurer.js'
+import {designErrors} from '../errors/errors.js'
 import type {PageRef} from '../tools/schemas.js'
+import type {Tree, Unserved} from '../model/tree.js'
+import type {Reading} from '../services/measurer.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
+import type {Measurement, WholeReading} from '../page/measurement.js'
 
 const NOTHING_UNSERVED = 0
 
@@ -21,7 +21,12 @@ const ONE_MORE = 1
 
 const ROOTLESS = 'the page sent styles with no root element'
 
-export const unreadable = (page: PageRef, detail: string) => designErrors.PAGE_GONE({page: `${page.route}: ${detail}`})
+const PAGE_TIMEOUT = /^\[page\.timeout\]/u
+
+export const unreadable = (page: PageRef, detail: string) =>
+  PAGE_TIMEOUT.test(detail)
+    ? designErrors.PAGE_UNANSWERED({page: `${page.route}: ${detail}`})
+    : designErrors.PAGE_GONE({page: `${page.route}: ${detail}`})
 
 const pendingWidths = (widths: readonly number[]): readonly Ref[] =>
   widths.map((width) => ({model: 'dom', key: `width:${width}`}))

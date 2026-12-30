@@ -1,10 +1,10 @@
+import {openScope} from './scope.js'
 import {Clock, Effect, Queue} from 'effect'
 import {isEqual, keyBy, uniq} from 'es-toolkit'
-import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
-import {currentScope, fillRows, readOverview, readSeries, readServiceTotals, seriesEntries} from './procedures.js'
-import type {LiveView, ResultRow, Results, SeriesRow} from './rpc.js'
-import {openScope} from './scope.js'
 import {Log} from '@conciv/backend-plugin-api/effect'
+import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
+import type {LiveView, ResultRow, Results, SeriesRow} from './rpc.js'
+import {currentScope, fillRows, readOverview, readSeries, readServiceTotals, seriesEntries} from './procedures.js'
 
 const LEASE_MS = 60_000
 

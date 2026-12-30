@@ -1,5 +1,5 @@
-import {createEffect, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
+import {type Accessor, createEffect, type JSX, onCleanup, onMount} from 'solid-js'
 
 const RAIL_LINE = 'before:w-px before:[background-color:var(--chat-border-strong)] before:pointer-events-none'
 const JOIN_ABOVE = `before:content-empty before:absolute before:bottom-full before:start-[var(--chat-mark)] ${RAIL_LINE}`

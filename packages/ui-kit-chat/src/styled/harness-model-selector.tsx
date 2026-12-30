@@ -1,6 +1,18 @@
-import {createMemo, For, Match, onCleanup, onMount, Show, splitProps, Switch, type JSX} from 'solid-js'
 import {partition} from 'es-toolkit'
+import Check from 'lucide-solid/icons/check'
 import {useFilter} from '@ark-ui/solid/locale'
+import Search from 'lucide-solid/icons/search'
+import RotateCw from 'lucide-solid/icons/rotate-cw'
+import ChevronRight from 'lucide-solid/icons/chevron-right'
+import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
+import type {ChatMessage} from '@conciv/types/chat-message-types'
+import {createMemo, For, type JSX, Match, onCleanup, onMount, Show, splitProps, Switch} from 'solid-js'
+import {
+  type ChatModels,
+  type HarnessMenuEntry,
+  type ReasoningEffort,
+  ReasoningEffortSchema,
+} from '@conciv/types/chat-types'
 import {
   Button,
   Collapsible,
@@ -11,36 +23,24 @@ import {
   Popover,
   SegmentGroup,
 } from '@conciv/ui-kit-system'
-import RotateCw from 'lucide-solid/icons/rotate-cw'
-import Check from 'lucide-solid/icons/check'
-import ChevronRight from 'lucide-solid/icons/chevron-right'
-import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
-import Search from 'lucide-solid/icons/search'
-import {
-  ReasoningEffortSchema,
-  type ChatModels,
-  type HarnessMenuEntry,
-  type ReasoningEffort,
-} from '@conciv/types/chat-types'
-import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {
   effortLevels,
   harnessSection,
+  type HarnessSection,
   historyTokensLabel,
   listedEffort,
   loginMessage,
   menuEntry,
   modelLabel,
+  type ModelMenu,
+  type ModelMenuRow,
+  type ModelSwitchTarget,
   moreModelsLabel,
+  type OlderModelGroup,
   promptName,
   rowValue,
   searchedSection,
   withOwnEntry,
-  type HarnessSection,
-  type ModelMenu,
-  type ModelMenuRow,
-  type ModelSwitchTarget,
-  type OlderModelGroup,
 } from '../primitives/model-selector/model-menu.js'
 
 const MODEL_SELECTOR_TRIGGER =

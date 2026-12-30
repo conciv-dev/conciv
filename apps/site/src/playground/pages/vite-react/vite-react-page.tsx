@@ -1,8 +1,8 @@
-import type {PageState} from '@/playground/script'
+import viteLogo from './vite.svg'
 import heroImage from './hero.png'
 import reactLogo from './react.svg'
-import viteLogo from './vite.svg'
 import icons from './icons.svg?url'
+import type {PageState} from '@/playground/script'
 
 const LINK =
   'flex gap-2 items-center whitespace-nowrap rounded-md bg-[#f4f3ec80] px-2.5 py-1 text-sm text-[#08060d] no-underline transition-shadow hover:shadow-lg dark:bg-[#2f303a80] dark:text-[#f3f4f6]'

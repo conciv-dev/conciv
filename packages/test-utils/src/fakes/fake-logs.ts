@@ -1,4 +1,11 @@
+import {channel} from './fake-channel.js'
+import type {Call} from './fake-types.js'
+import * as Logs from '@internal/logs-query/logs'
 import {Effect, Layer, ManagedRuntime} from 'effect'
+import * as LogRows from '@internal/logs-query/log-rows'
+import {memoryLayer} from '@internal/logs-query/memory-rows'
+import {keptAtLevel} from '@internal/logs-query/client-event'
+import {type StoredLogEvent, toLogEvent} from '@internal/logs-query/rows'
 import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import {
   contractError,
@@ -11,13 +18,6 @@ import {
   type LogsWriteInput,
   type SettingsSnapshot,
 } from '@conciv/protocol'
-import {keptAtLevel} from '@internal/logs-query/client-event'
-import {toLogEvent, type StoredLogEvent} from '@internal/logs-query/rows'
-import * as LogRows from '@internal/logs-query/log-rows'
-import * as Logs from '@internal/logs-query/logs'
-import {memoryLayer} from '@internal/logs-query/memory-rows'
-import {channel} from './fake-channel.js'
-import type {Call} from './fake-types.js'
 
 const LOGS_ERRORS = engineContractErrors('BAD_REQUEST', 'LOGS_WHERE', 'LOGS_TOO_BROAD')
 

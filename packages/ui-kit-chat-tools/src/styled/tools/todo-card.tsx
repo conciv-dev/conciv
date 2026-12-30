@@ -1,14 +1,14 @@
-import {For, Show, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
-import Circle from 'lucide-solid/icons/circle'
-import CircleCheckBig from 'lucide-solid/icons/circle-check-big'
-import CircleDashed from 'lucide-solid/icons/circle-dashed'
-import ListTodo from 'lucide-solid/icons/list-todo'
+import {For, type JSX, Show} from 'solid-js'
 import type {LucideIcon} from 'lucide-solid'
-import type {ToolCardProps} from '@conciv/types/tool-view-types'
+import Circle from 'lucide-solid/icons/circle'
+import ListTodo from 'lucide-solid/icons/list-todo'
+import CircleDashed from 'lucide-solid/icons/circle-dashed'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
-import {Todo, useTodo, type TodoItemStatus} from '../../primitives/tools/todo.js'
+import CircleCheckBig from 'lucide-solid/icons/circle-check-big'
+import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import {QUIET_TEXT_CLASS, ToolCard} from '@conciv/ui-kit-chat/tools'
+import {Todo, type TodoItemStatus, useTodo} from '../../primitives/tools/todo.js'
 const STATUS_ICON: Record<TodoItemStatus, LucideIcon> = {
   pending: CircleDashed,
   in_progress: Circle,

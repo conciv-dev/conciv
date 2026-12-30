@@ -1,5 +1,5 @@
-import {isIdentifier, readCalleeName, readMemberObjectName} from './ast-walk.js'
 import {isNewLayerTestFile} from '@internal/vitest-config/test-layout'
+import {isIdentifier, readCalleeName, readMemberObjectName} from './ast-walk.js'
 
 const TIMER_NAMES = ['setTimeout', 'setInterval', 'setImmediate']
 const BARE_SLEEPS = ['wait', 'sleep', 'delay']

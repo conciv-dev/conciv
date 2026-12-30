@@ -1,9 +1,9 @@
 import {createSignal, For, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {ComposerProvider} from '../composer/composer-context.js'
-import type {CompleteAttachment} from './attachment-adapter.js'
 import {Attachment, AttachmentProvider} from './attachment.js'
+import type {CompleteAttachment} from './attachment-adapter.js'
+import {ComposerProvider} from '../composer/composer-context.js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/Attachment'}
 export default meta

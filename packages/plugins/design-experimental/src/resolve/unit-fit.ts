@@ -1,6 +1,6 @@
-import {INSET_SIDES} from '../model/geometry.js'
-import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
+import type {FomNode} from '../model/nodes.js'
+import {INSET_SIDES} from '../model/geometry.js'
 
 export type Unit = {
   readonly base: number

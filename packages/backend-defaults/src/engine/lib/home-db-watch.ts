@@ -1,8 +1,8 @@
-import {Effect, Stream, Scope} from 'effect'
-import {isEqual} from 'es-toolkit'
 import {z} from 'zod'
-import {openExistingHome, type HomeDb} from '@conciv/home'
-import {engineErrors, causeFrom} from '@conciv/errors'
+import {isEqual} from 'es-toolkit'
+import {Effect, Scope, Stream} from 'effect'
+import {causeFrom, engineErrors} from '@conciv/errors'
+import {type HomeDb, openExistingHome} from '@conciv/home'
 
 const HOME_DB_POLL_MS = 1000
 const DataVersionSchema = z.object({data_version: z.number()})

@@ -1,7 +1,7 @@
-import * as Tool from '@conciv/protocol/schema/tool'
-import {Effect} from 'effect'
 import type {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {Effect} from 'effect'
+import * as Tool from '@conciv/protocol/schema/tool'
+import {type DesignError, designErrors} from '../errors/errors.js'
 
 const FIRST = 0
 

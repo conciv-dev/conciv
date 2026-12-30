@@ -1,5 +1,5 @@
 import {Visitor} from 'oxc-parser'
-import type {Expression, JSXAttribute, JSXAttributeValue, JSXElement, Program} from 'oxc-parser'
+import type {Expression, JSXAttribute, JSXAttributeValue, JSXElement, JSXExpressionContainer, Program} from 'oxc-parser'
 
 export type McpStyles = {readonly classes: readonly string[]; readonly text: string | null}
 
@@ -9,7 +9,7 @@ const CLASS_ATTRIBUTE = 'className'
 
 const NODE_PREFIX = 'node-'
 
-const NODE_ID = /^\d+[:_-]\d+$/u
+const NODE_ID = /^[IT]?\d+[:_-]\d+(?:;\d+[:_-]\d+)*$/u
 
 type Branch = string | null
 
@@ -78,9 +78,23 @@ const spokenAt = (element: JSXElement, name: string, code: string): readonly Spo
   return found
 }
 
-const writtenIn = (element: JSXElement): string | null => {
+const carriesANodeOfItsOwn = (element: JSXElement): boolean =>
+  ID_ATTRIBUTES.some((name) => attributeNamed(element, name) !== undefined)
+
+const heldInAnExpression = (held: JSXExpressionContainer, code: string): readonly string[] => {
+  const found: Spoken[] = []
+  spokenIn(held, null, code, found)
+  return found.map((one) => one.text)
+}
+
+const writtenIn = (element: JSXElement, code: string): string | null => {
   const written = element.children
-    .flatMap((child) => (child.type === 'JSXText' ? [child.value.trim()] : []))
+    .flatMap((child) => {
+      if (child.type === 'JSXText') return [child.value]
+      if (child.type === 'JSXExpressionContainer') return heldInAnExpression(child, code)
+      return child.type === 'JSXElement' && !carriesANodeOfItsOwn(child) ? [writtenIn(child, code) ?? ''] : []
+    })
+    .map((text) => text.trim())
     .filter((text) => text !== '')
     .join(' ')
   return written === '' ? null : written
@@ -96,7 +110,7 @@ const styledNodes = (element: JSXElement, code: string, into: Record<string, Mcp
   const ids = ID_ATTRIBUTES.flatMap((name) => spokenAt(element, name, code))
   if (ids.length === 0) return
   const classes = spokenAt(element, CLASS_ATTRIBUTE, code)
-  const text = writtenIn(element)
+  const text = writtenIn(element, code)
   for (const id of ids) {
     const key = nodeKey(id.text)
     if (key !== null) into[key] = {classes: classWords(classesFor(id, classes)), text}

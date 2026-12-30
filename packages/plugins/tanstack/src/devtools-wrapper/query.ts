@@ -1,7 +1,7 @@
-import {createElement, type ComponentProps} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ReactQueryDevtools as Devtools, ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'
 import {announcePanel, wrapDevtools} from './wrap.js'
+import {type ComponentProps, createElement} from 'react'
+import {ReactQueryDevtools as Devtools, ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'
 
 export * from '@tanstack/react-query-devtools'
 

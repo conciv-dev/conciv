@@ -1,38 +1,38 @@
+import {join} from 'node:path'
 import {homedir} from 'node:os'
+import {promisify} from 'node:util'
 import {difference} from 'es-toolkit'
 import {concivHome} from '@conciv/home'
+import {docsPackStep} from './steps/docs-pack.js'
+import {viteStep} from './steps/framework/vite.js'
+import {execFile, spawn} from 'node:child_process'
+import {nextjsStep} from './steps/framework/nextjs.js'
+import {type Detected, detectProject} from './detect.js'
+import {agentsMdStep} from './steps/harness/agents-md.js'
+import {fallbackStep} from './steps/framework/fallback.js'
+import {CONCIV_BIN} from '@conciv/harness/init/agent-guide'
 import {createHubConnections} from '@conciv/harness/init/hub'
 import {initContributions} from '@conciv/harness/init/registry'
-import {CONCIV_BIN} from '@conciv/harness/init/agent-guide'
-import {detectProject, type Detected} from './detect.js'
-import {detectHarnesses, type FoundHarness} from '@conciv/harness/init/detect'
-import {harnessFileInits, harnessIds, type HarnessId} from './harness-detect.js'
-import {guardBackups, interruptExitCode, onInterrupt, pathExists, type FileBackup} from './interrupt.js'
-import type {LedgerEntry, ManualCard, StepNote, StepOutcome, StepPlan, StepStatus} from './ledger.js'
-import {docsPackStep} from './steps/docs-pack.js'
-import {fallbackStep} from './steps/framework/fallback.js'
-import {nextjsStep} from './steps/framework/nextjs.js'
-import {viteStep} from './steps/framework/vite.js'
-import {webpackFamilyStep} from './steps/framework/webpack-family.js'
-import {agentsMdStep} from './steps/harness/agents-md.js'
 import {connectAgentStep} from './steps/harness/connect-agent.js'
 import {harnessInitStep} from './steps/harness/install-harness.js'
-import {addWithNypm, installItStep, type AddDep} from './steps/install-it.js'
+import {webpackFamilyStep} from './steps/framework/webpack-family.js'
+import {type AddDep, addWithNypm, installItStep} from './steps/install-it.js'
+import {detectHarnesses, type FoundHarness} from '@conciv/harness/init/detect'
+import {harnessFileInits, type HarnessId, harnessIds} from './harness-detect.js'
+import type {LedgerEntry, ManualCard, StepNote, StepOutcome, StepPlan, StepStatus} from './ledger.js'
+import {type FileBackup, guardBackups, interruptExitCode, onInterrupt, pathExists} from './interrupt.js'
 import {
   approvePlan,
   clackOutput,
   clackPrompts,
-  interactiveTerminal,
-  renderPlan,
   type ConfirmedSelections,
   type HarnessRow,
   type InitOutput,
+  interactiveTerminal,
   type PlanPrompts,
   type PlanRow,
+  renderPlan,
 } from './wizard.js'
-import {execFile, spawn} from 'node:child_process'
-import {join} from 'node:path'
-import {promisify} from 'node:util'
 
 type CommandOutcome = {code: number; output: string}
 

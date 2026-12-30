@@ -1,11 +1,11 @@
-import {writeFile} from 'node:fs/promises'
 import {join, posix} from 'node:path'
+import {writeFile} from 'node:fs/promises'
 import type {Detected} from '../../detect.js'
-import {captureFile, pathExists, readOptionalText} from '../../interrupt.js'
 import type {ManualCard} from '../../ledger.js'
 import type {InitContext, InitStep} from '../../pipeline.js'
 import {readConfig, writeConfigChange} from './config-edit.js'
 import {defaultExportWrapped, wrapDefaultExport} from './engine.js'
+import {captureFile, pathExists, readOptionalText} from '../../interrupt.js'
 
 const pluginModule = '@conciv/it/plugin/nextjs'
 const wrapperName = 'withConciv'

@@ -1,4 +1,4 @@
-import {defineBundlerBridge, type BundlerBridge} from '@conciv/protocol/schema/bundler'
+import {type BundlerBridge, defineBundlerBridge} from '@conciv/protocol/schema/bundler'
 
 export function devServerBridge(urls: {local: string[]; network: string[]}): BundlerBridge {
   return defineBundlerBridge({

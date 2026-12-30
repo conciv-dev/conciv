@@ -1,6 +1,6 @@
-import type * as Location from '@conciv/protocol/schema/location'
-import type * as Model from '@conciv/protocol/schema/model'
 import type {Effect} from 'effect'
+import type * as Model from '@conciv/protocol/schema/model'
+import type * as Location from '@conciv/protocol/schema/location'
 
 export interface ModelDomain {
   readonly list: (input?: {

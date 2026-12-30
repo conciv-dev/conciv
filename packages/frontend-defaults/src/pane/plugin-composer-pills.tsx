@@ -1,5 +1,12 @@
+import {TONE} from '../lib/tone'
+import {Badge} from '../lib/badge'
+import {Icon} from '@conciv/ui-kit-chat'
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {createMemo, For, Match, Show, Suspense, Switch, untrack, type JSX} from 'solid-js'
+import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
+import {Contribution} from '@internal/frontend-app-api/plugin/render'
+import {PluginLoader} from '@internal/frontend-app-api/plugin/plugin-loader'
+import {createMemo, For, type JSX, Match, Show, Suspense, Switch, untrack} from 'solid-js'
+import {Button, LIST_PANEL_GROUP_LABEL, Menu, Popover, usePopover} from '@conciv/ui-kit-system'
 import {
   ComposerPill,
   type ComposerPillMenuProps,
@@ -8,13 +15,6 @@ import {
   type ComposerPillView,
   type IconName,
 } from '@conciv/frontend-plugin-api'
-import {Button, LIST_PANEL_GROUP_LABEL, Menu, Popover, usePopover} from '@conciv/ui-kit-system'
-import {Icon} from '@conciv/ui-kit-chat'
-import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
-import {Contribution} from '@internal/frontend-app-api/plugin/render'
-import {PluginLoader} from '@internal/frontend-app-api/plugin/plugin-loader'
-import {Badge} from '../lib/badge'
-import {TONE} from '../lib/tone'
 
 const SLOT = 'inline-flex items-center min-w-0 max-w-full'
 

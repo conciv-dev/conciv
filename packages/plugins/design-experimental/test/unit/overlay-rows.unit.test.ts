@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import type {ObservationFacts} from '../../src/model/row.js'
 import {overlayNodes} from '../../src/overlay/overlay-nodes-machine.js'
-import {OverlayNodeSchema, type OverlayLayer} from '../../src/overlay/overlay-rpc.js'
+import {type OverlayLayer, OverlayNodeSchema} from '../../src/overlay/overlay-rpc.js'
 
 describe('the overlay rows the rpc carries', () => {
   const WIDTH = 1440

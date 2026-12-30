@@ -1,7 +1,7 @@
 export * as AssetsMachine from './assets-machine.js'
 import {groupBy} from 'es-toolkit'
-import type {Box, DesignNode, Layer} from '../model/design.js'
 import {walkTree} from '../model/tree-machine.js'
+import type {Box, DesignNode, Layer} from '../model/design.js'
 
 export type Ext = 'png' | 'svg'
 

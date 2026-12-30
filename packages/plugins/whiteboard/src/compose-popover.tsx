@@ -1,8 +1,8 @@
 import type {JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {usePlugin} from '@conciv/frontend-plugin-api'
-import type {ElementRect} from '@conciv/frontend-plugin-api/grab'
 import {useCommentCompose} from './comment-compose.js'
+import type {ElementRect} from '@conciv/frontend-plugin-api/grab'
 
 export function ComposePopover(props: {anchor: ElementRect}): JSX.Element {
   const ui = usePlugin().ui

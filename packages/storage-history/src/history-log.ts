@@ -1,5 +1,5 @@
 import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
-import {MAX_ENTRIES, freshState, renumbered, type Stack, type StackEntry} from './stack.js'
+import {freshState, MAX_ENTRIES, renumbered, type Stack, type StackEntry} from './stack.js'
 
 type EntryCommand = Extract<HistoryCommand, {type: 'entry'}>
 

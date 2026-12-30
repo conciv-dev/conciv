@@ -76,11 +76,24 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The tool validates the answer it assembled itself, so a breach here is a defect in this plugin and not anything the call carried: no argument of the call can avoid it, and a retry re-renders the region and rewrites the same rows.',
     fix: 'Report this with the message above, which names the invariant that broke and the revision already on disk. Do not retry the call; the rows it names are written and a reader can reach them while the answer says it failed.',
   },
+  ROUTE_UNRENDERED: {
+    status: 409,
+    message: ({tab, named, rendered}: {tab: string; named: string; rendered: string}) =>
+      `the call names the route ${named} and the tab ${tab} is rendering ${rendered}`,
+    why: 'A pairing is filed under the route it was measured on, and naming a route the tab is not on would file a measurement of the page that is open under a route this call never rendered. The tool reads the page the tab shows and never navigates it, so it refuses rather than recording a reading it did not take.',
+    fix: "Navigate the tab to the route you mean and call again, or pass the route the tab is already on; the route a tab is on is in the page tool's own answer.",
+  },
   PAGE_GONE: {
     status: 409,
     message: ({page}: {page: string}) => `the page ${page} is no longer open`,
     why: 'The tab closed, reloaded or navigated away while it was being measured.',
     fix: 'Ask the user to open the page again and wait for it to connect, then call design_check again.',
+  },
+  PAGE_UNANSWERED: {
+    status: 504,
+    message: ({page}: {page: string}) => `the page ${page} did not answer in time, so what it did is unknown`,
+    why: 'The page was asked to measure or paint and no reply arrived inside the window the host allows a page call. The page may have done the whole of that work, part of it, or none, and nothing here establishes which: a tab that is still open and answering every other call reaches this the moment one reply is too slow, so it is not a statement that the tab closed.',
+    fix: 'Inspect the page before repeating anything that changes it, and expect the tab to still be open. A large page is the ordinary cause: the reply window is the page plugin\u2019s pageReplyTimeoutMs option in the host config, and naming a region asks the page for less.',
   },
   CEL_PARSE: {
     status: 400,
@@ -88,6 +101,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
       `the ${part} expression could not be parsed: ${detail}`,
     why: 'The CEL expression is not valid, or it reaches past the limits the store sets on an expression.',
     fix: 'Fix the expression where the detail points, then call the tool again.',
+  },
+  UNKNOWN_COLUMN: {
+    status: 400,
+    message: ({from, column, columns}: {from: string; column: string; columns: string[]}) =>
+      `unknown column "${column}" in where for ${from}. Available columns are ${columns.join(', ')}.`,
+    why: 'The selected source has no such column.',
+    fix: 'Use one of the listed columns in where or change from.',
   },
   CEL_EVAL: {
     status: 400,

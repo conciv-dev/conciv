@@ -1,6 +1,6 @@
 import {Clock, Effect, Queue} from 'effect'
-import type {MappingStore} from '../services/mapping-store.js'
 import type {Revised} from './overlay-rpc.js'
+import type {MappingStore} from '../services/mapping-store.js'
 
 export type Announced = Queue.Queue<Revised>
 

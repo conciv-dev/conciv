@@ -1,10 +1,10 @@
-import {batch, createMemo, createSignal, onCleanup, untrack, type Accessor} from 'solid-js'
 import {EvlogError} from 'evlog'
-import {createSimpleContext, type BaseContext} from '@conciv/frontend-plugin-api'
-import type {ElementRect, Grab} from '@conciv/frontend-plugin-api/grab'
+import {canvasErrors} from './errors/canvas-errors.js'
 import type {ChatCover, ComposeTarget} from './comments-model.js'
 import {WhiteboardComposeMachine} from './comment-compose-machine.js'
-import {canvasErrors} from './errors/canvas-errors.js'
+import type {ElementRect, Grab} from '@conciv/frontend-plugin-api/grab'
+import {type BaseContext, createSimpleContext} from '@conciv/frontend-plugin-api'
+import {type Accessor, batch, createMemo, createSignal, onCleanup, untrack} from 'solid-js'
 
 type ComposeSteps = {
   readonly pick: () => Promise<Grab | null>

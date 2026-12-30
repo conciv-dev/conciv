@@ -1,11 +1,11 @@
 export * as CaptureControlModel from './capture-control.js'
-import {Clock, Context, Effect, Layer, Option, PubSub, Schedule, Stream, SubscriptionRef} from 'effect'
 import type {EvlogError} from 'evlog'
-import {makeMachineDriver} from './machine-driver.js'
-import {RecorderCaptureControlMachine} from './capture-control-machine.js'
 import {ClientRings} from './rings.js'
 import type {RecorderControl} from './rpc.js'
 import {recorderErrors} from './errors/errors.js'
+import {makeMachineDriver} from './machine-driver.js'
+import {RecorderCaptureControlMachine} from './capture-control-machine.js'
+import {Clock, Context, Effect, Layer, Option, PubSub, Schedule, Stream, SubscriptionRef} from 'effect'
 
 const CAPTURE_TICK = '5 seconds'
 
@@ -22,6 +22,10 @@ type CaptureControlInterface = {
   readonly renewViewer: (viewerId: string) => Effect.Effect<void>
   readonly dropViewer: (viewerId: string) => Effect.Effect<void>
   readonly awaitStreamAfter: (
+    page: {readonly tabId: string; readonly streamed: number},
+    timeoutMs: number,
+  ) => Effect.Effect<boolean>
+  readonly awaitSnapshotAfter: (
     page: {readonly tabId: string; readonly streamed: number},
     timeoutMs: number,
   ) => Effect.Effect<boolean>
@@ -75,6 +79,16 @@ export const captureControlLayer = Layer.effect(
         Effect.map(Option.isSome),
       )
 
+    const awaitSnapshotAfter = (page: {readonly tabId: string; readonly streamed: number}, timeoutMs: number) =>
+      rings.appendCursor.pipe(
+        SubscriptionRef.changes,
+        Stream.mapEffect(() => rings.since(page.streamed, page.tabId)),
+        Stream.filter((fresh) => fresh.some((event) => event.type === 2)),
+        Stream.runHead,
+        Effect.timeoutOption(timeoutMs),
+        Effect.map(Option.isSome),
+      )
+
     const awaitAnyStreamAfter = (cursor: number, timeoutMs: number) =>
       rings.appendCursor.pipe(
         SubscriptionRef.changes,
@@ -106,6 +120,7 @@ export const captureControlLayer = Layer.effect(
       renewViewer: (viewerId) => Effect.asVoid(dispatch((now) => ({type: 'viewer.renewed', viewerId, now}))),
       dropViewer: (viewerId) => Effect.asVoid(dispatch((now) => ({type: 'viewer.dropped', viewerId, now}))),
       awaitStreamAfter,
+      awaitSnapshotAfter,
       awaitAnyStreamAfter,
     })
   }),

@@ -1,5 +1,5 @@
-import type {Edit, SgNode} from '@ast-grep/napi'
 import {Lang, parse} from '@ast-grep/napi'
+import type {Edit, SgNode} from '@ast-grep/napi'
 
 export type Transform = {matched: boolean; output: string | null}
 

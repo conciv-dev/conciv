@@ -1,22 +1,22 @@
+import {chatKitErrors} from '@conciv/errors'
+import {keyArray} from '@solid-primitives/keyed'
+import {diffTurns, type Turn} from './grouping.js'
+import {createStore, type SetStoreFunction} from 'solid-js/store'
+import {chatBusy, type ChatBusySource} from '@conciv/types/chat-busy'
+import type {ComposerDraft} from '../primitives/composer/composer-context.js'
+import type {ChatMessage, QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import {
+  type Accessor,
   batch,
   createContext,
   createMemo,
+  type JSX,
   onCleanup,
+  type ParentProps,
   Show,
   untrack,
   useContext,
-  type Accessor,
-  type JSX,
-  type ParentProps,
 } from 'solid-js'
-import {createStore, type SetStoreFunction} from 'solid-js/store'
-import {keyArray} from '@solid-primitives/keyed'
-import type {ChatMessage, QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
-import {chatBusy, type ChatBusySource} from '@conciv/types/chat-busy'
-import {diffTurns, type Turn} from './grouping.js'
-import type {ComposerDraft} from '../primitives/composer/composer-context.js'
-import {chatKitErrors} from '@conciv/errors'
 
 export type ViewState = {
   hovering: string | null
