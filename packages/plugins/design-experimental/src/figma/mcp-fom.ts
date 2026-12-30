@@ -1,10 +1,10 @@
 import {readMcpFacts} from './mcp-facts.js'
 import type {McpStyles} from './mcp-context.js'
 import type {McpShape} from './mcp-metadata.js'
-import {CONTEXT_CALL, DEFS_CALL} from './mcp-code.js'
+import {CONTEXT_CALL, DEFS_CALL, METADATA_CALL} from './mcp-code.js'
 import {type Axis, type Box, drawnCorners} from '../model/geometry.js'
-import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 import {type FomNode, mintFomIdentity, readClipping, type StatedFacts} from '../model/nodes.js'
+import {keepUnreached, keepUnread, type Tree, type Unreached, type Unread, type UnreadFact} from '../model/tree.js'
 
 export type McpAbsence = {
   readonly nodes: number
@@ -145,6 +145,25 @@ const grown = (shape: McpShape, within: Within): FomNode => {
   return built
 }
 
+const ONE_NODE = 1
+
+const NO_AREA = 0
+
+const holdsSomethingWithAnArea = (node: FomNode): boolean =>
+  node.children.some((child) => (child.box.w > NO_AREA && child.box.h > NO_AREA) || holdsSomethingWithAnArea(child))
+
+const sayItStatesNothingInsideIt = (root: FomNode, nodes: number): string =>
+  `this design states ${String(nodes)} ${nodes === ONE_NODE ? 'node' : 'nodes'} and nothing inside ${root.key} with an area of its own, so there is nothing under it for a page to be paired against and a check of it answers no departure however that page is built, which is the same answer it gives a page that is right: ${METADATA_CALL} states a node self-closing when it is answered above that node, as it is at the page a frame sits on, and when Figma holds the parts of that node behind an instance, and an answer of either shape carries the id, the name and the box of ${root.key} and no part of what it holds, so what was read here is one node and not the ${String(root.box.w)} by ${String(root.box.h)} region it names; ${METADATA_CALL} answered at ${root.key} itself is what states the parts, and until it does this design is evidence about that one node alone`
+
+const statesNothingInsideIt = (input: {
+  readonly root: FomNode
+  readonly nodes: number
+  readonly designSource: string
+}): readonly Unreached[] =>
+  holdsSomethingWithAnArea(input.root)
+    ? []
+    : [{designSource: input.designSource, reason: sayItStatesNothingInsideIt(input.root, input.nodes)}]
+
 export const readMcpDesign = (
   shape: McpShape,
   styles: Readonly<Record<string, McpStyles>>,
@@ -174,7 +193,10 @@ export const readMcpDesign = (
       ? [unspokenGrowth({nodes: tally.withoutSizing, of: tally.nodes, designSource})]
       : []
   return {
-    tree: keepUnread({root, byKey}, [...uncarriedByACodeDesignSource(designSource), ...unspoken, ...unsized]),
+    tree: keepUnreached(
+      keepUnread({root, byKey}, [...uncarriedByACodeDesignSource(designSource), ...unspoken, ...unsized]),
+      statesNothingInsideIt({root, nodes: tally.nodes, designSource}),
+    ),
     absence: {
       ...tally,
       textWithoutContent: tally.textWithoutContent.length,

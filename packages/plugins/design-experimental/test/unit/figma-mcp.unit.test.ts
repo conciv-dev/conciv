@@ -11,6 +11,7 @@ import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
 import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
 import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
 import {readMcpShapes, unexpandedUnder} from '../../src/figma/mcp-metadata.js'
+import {figmaMcpPayloadSource, readHandedInAnswers} from '../../src/figma/mcp-payload.js'
 import {readWindowDocument, type WindowFigma, type WindowNode} from '../../src/figma/window-document.js'
 import {DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
 
@@ -251,6 +252,68 @@ describe('the payloads Figma itself answers with', () => {
         Object.keys(styledByTheCode(expanding.context)),
         'get_design_context writes the parts of an instance under that same instance path, and the code reader keys every one of them',
       ).toEqual(['2683:3326', 'I2683:3326;2523:7255', 'I2683:3326;2523:7256', 'I2683:3326;2570:1436'])
+    })
+  })
+
+  describe('a design read from an answer taken above the frame it names', () => {
+    const SelfClosingSchema = z.object({
+      page: z.array(z.string()),
+      frame: z.array(z.string()),
+      parts: z.array(z.string()),
+    })
+
+    const FILE = 'OeGlUQ32uOTCQS1uxqMzTL'
+
+    const FRAME = '2683:2896'
+
+    const readHandedBack = (parts: readonly string[]) => {
+      const pasted = [...parts]
+      const handed = readHandedInAnswers(pasted)
+      if (handed === null) throw new Error('these answers were not claimed by the handed-in design source')
+      const read = Effect.runSync(
+        Effect.result(figmaMcpPayloadSource(handed).read({pasted, ref: {file: FILE, node: FRAME}})),
+      )
+      if (Result.isFailure(read)) throw new Error(read.failure.message)
+      return read.success
+    }
+
+    it('says the design states nothing inside it, because a shallow answer and a page with nothing wrong both answer no departure, and says nothing of the kind once the frame own answer carries its parts', async () => {
+      const held = SelfClosingSchema.parse(await readFixture('figma-mcp/a-page-states-a-frame-self-closing.json'))
+      const shallow = readHandedBack(held.page)
+
+      expect(
+        Object.keys(shallow.byKey).length,
+        'get_metadata answered at the page states every frame on it self-closing, so the frame this design names reads as one node with nothing beneath it',
+      ).toBe(1)
+      expect(
+        (shallow.unreached ?? []).map((said) => said.designSource),
+        'a design of one node is named in unreached, which a reader is told to read before concluding a frame states nothing, and not in unread beside the facts this design source never carries',
+      ).toEqual(['the Figma MCP the agent holds'])
+      expect(
+        shallow.unreached?.[0]?.reason,
+        'the row says which node states nothing inside it, the region that node names, and the call that states its parts, so a reader knows what to do about it',
+      ).toContain(`nothing inside ${FRAME} with an area of its own`)
+      expect(shallow.unreached?.[0]?.reason).toContain('1440 by 604')
+      expect(shallow.unreached?.[0]?.reason).toContain(`get_metadata answered at ${FRAME} itself`)
+
+      const whole = readHandedBack(held.frame)
+
+      expect(
+        Object.keys(whole.byKey).length,
+        'the same call answered at the frame states the fifteen nodes Figma draws inside it',
+      ).toBe(15)
+      expect(
+        whole.unreached ?? [],
+        'a design that states what it holds is reached, and nothing about its depth is said at all',
+      ).toEqual([])
+
+      const expanded = readHandedBack([...held.frame, ...held.parts])
+
+      expect(
+        Object.keys(expanded.byKey).length,
+        'and the instance this frame holds carries its own two visible parts once its answer is handed in beside the frame',
+      ).toBe(17)
+      expect(expanded.unreached ?? []).toEqual([])
     })
   })
 
