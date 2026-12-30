@@ -1,9 +1,19 @@
 import type {Flow} from '../hints/flow.js'
 import type {McpStyles} from './mcp-context.js'
-import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
+import type {UnreadFact} from '../model/tree.js'
+import type {Color, FomPaint} from '../model/paint.js'
 import type {AutoLayout, FomEffect, FomGrowth, FomShadow, FomSizing, FomStroke} from '../model/nodes.js'
 import {namesASlant, readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
 import {type Axis, type Corners, type Insets, type InsetSide, readCornersBy, readInsetsBy} from '../model/geometry.js'
+import {
+  asTheFileNamesIt,
+  readBound,
+  readClassGradient,
+  readPaintValue,
+  readStyledGradient,
+  type SeenPaint,
+  type Spelling,
+} from './mcp-paint.js'
 
 export type McpFacts = {
   readonly clips: boolean
@@ -15,26 +25,14 @@ export type McpFacts = {
   readonly fills: readonly FomPaint[]
   readonly text: TextRun | null
   readonly variables: Readonly<Record<string, string>>
+  readonly unexpressed: readonly UnreadFact[]
 }
 
-const UNMEASURED = 0
 const UNREAD = null
-
-const HEX = 16
-
-const SHORT_HEX = 4
-
-const LONG_HEX = 7
-
-const ALPHA_HEX = 9
-
-const OPAQUE = 1
 
 const ROW: AutoLayout['axis'] = 'row'
 
 const STYLED = /^(?<prefix>[a-z]+|[a-z]+-[a-z-]+?)-\[(?:(?<kind>[a-z-]+):)?(?<value>.+)\]$/u
-
-const BOUND = /^var\(--(?<name>[^,)]+?)(?:,(?<fallback>.*))?\)$/u
 
 const ALIGNS: Readonly<Record<string, Flow['align']>> = {
   'items-start': 'start',
@@ -80,25 +78,12 @@ const KINDED: Readonly<Record<string, string>> = {
   'font:': 'fontWeight',
 }
 
-const KEYWORDS: Readonly<Record<string, Color>> = {
-  white: {r: CHANNEL_MAX, g: CHANNEL_MAX, b: CHANNEL_MAX, a: OPAQUE, token: null},
-  black: {r: UNMEASURED, g: UNMEASURED, b: UNMEASURED, a: OPAQUE, token: null},
-}
-
 type Styled = {readonly property: string; readonly value: string | null; readonly token: string | null}
-
-export const variableKey = (name: string): string => name.toLowerCase().replaceAll(' ', '-')
 
 const listProperties = (prefix: string, kind: string | undefined): readonly string[] => {
   const kinded = KINDED[`${prefix}:${kind ?? ''}`]
   if (kinded !== undefined) return [kinded]
   return kind === undefined ? (PROPERTIES[prefix] ?? []) : []
-}
-
-const readBound = (written: string): {readonly value: string | null; readonly token: string | null} => {
-  const found = BOUND.exec(written)?.groups
-  if (found === undefined) return {value: written, token: null}
-  return {value: found.fallback ?? UNREAD, token: found.name ?? UNREAD}
 }
 
 const FONT = 'font'
@@ -171,42 +156,45 @@ const readAutoLayout = (classes: readonly string[], styled: readonly Styled[]): 
   }
 }
 
-const channel = (text: string, at: number, width: number): number => {
-  const part = text.slice(at, at + width)
-  return Number.parseInt(width === 1 ? `${part}${part}` : part, HEX)
-}
-
-const hexColor = (text: string, token: string | null): Color | null => {
-  const width = text.length === SHORT_HEX ? 1 : 2
-  if (text.length !== SHORT_HEX && text.length !== LONG_HEX && text.length !== ALPHA_HEX) return null
-  const alpha = text.length === ALPHA_HEX ? channel(text, LONG_HEX, width) / CHANNEL_MAX : OPAQUE
-  const color = {
-    r: channel(text, 1, width),
-    g: channel(text, 1 + width, width),
-    b: channel(text, 1 + width + width, width),
-    a: alpha,
-    token,
-  }
-  return Number.isFinite(color.r + color.g + color.b) ? color : null
-}
-
-type Spelling = Readonly<Record<string, string>>
-
-const asTheFileNamesIt = (token: string | null, names: Spelling): string | null =>
-  token === null ? null : (names[variableKey(token)] ?? token)
-
 const readColor = (styled: readonly Styled[], property: string, names: Spelling): Color | null => {
   const painted = styled.find((one) => one.property === property)
   if (painted === undefined || painted.value === UNREAD) return null
-  const token = asTheFileNamesIt(painted.token, names)
-  if (painted.value.startsWith('#')) return hexColor(painted.value, token)
-  const keyword = KEYWORDS[painted.value]
-  return keyword === undefined ? null : {...keyword, token}
+  return readPaintValue(painted.value, asTheFileNamesIt(painted.token, names))
 }
 
 const readPaints = (styled: readonly Styled[], property: string, names: Spelling): readonly FomPaint[] => {
   const color = readColor(styled, property, names)
   return color === null ? [] : [{layer: 'solid', color}]
+}
+
+const PAINTS = 'fills'
+
+const NOTHING_UNEXPRESSED: readonly UnreadFact[] = []
+
+const PAINT_UNEXPRESSED: readonly UnreadFact[] = [PAINTS]
+
+type Painted = {readonly fills: readonly FomPaint[]; readonly unexpressed: readonly UnreadFact[]}
+
+const statesAPaintInAClass = (styled: readonly Styled[]): boolean =>
+  styled.some((one) => one.property === PAINTS && one.value !== UNREAD)
+
+const onlyPaint = (paint: FomPaint): Painted => ({fills: [paint], unexpressed: NOTHING_UNEXPRESSED})
+
+const readFills = (input: {
+  readonly styles: McpStyles
+  readonly styled: readonly Styled[]
+  readonly names: Spelling
+}): Painted => {
+  const {names, styled} = input
+  const solid = readColor(styled, PAINTS, names)
+  if (solid !== null) return onlyPaint({layer: 'solid', color: solid})
+  const drawnInAClass = readClassGradient(input.styles.classes, names)
+  if (drawnInAClass.paint !== null) return onlyPaint(drawnInAClass.paint)
+  const written = input.styles.backgroundImage
+  const drawnInTheStyle: SeenPaint = written === null ? {saw: false, paint: null} : readStyledGradient(written, names)
+  if (drawnInTheStyle.paint !== null) return onlyPaint(drawnInTheStyle.paint)
+  const saw = statesAPaintInAClass(styled) || drawnInAClass.saw || drawnInTheStyle.saw
+  return {fills: [], unexpressed: saw ? PAINT_UNEXPRESSED : NOTHING_UNEXPRESSED}
 }
 
 const CAST: FomShadow['layer'] = 'drop-shadow'
@@ -215,17 +203,12 @@ const SHADOW_PLACES = 3
 
 const NO_SPREAD = 0
 
-const readPaintWord = (word: string): Color | null => {
-  if (word.startsWith('#')) return hexColor(word, null)
-  return KEYWORDS[word] ?? null
-}
-
 type CastParts = {readonly lengths: readonly number[]; readonly color: Color}
 
 const readCastParts = (written: string): CastParts | null => {
   const parts = written.split('_').filter((part) => part !== '')
   const painted = parts.at(-1)
-  const color = painted === undefined ? null : readPaintWord(painted)
+  const color = painted === undefined ? null : readPaintValue(painted, UNREAD)
   if (color === null) return null
   const lengths = parts.slice(0, -1).map((part) => Number(part.replace('px', '')))
   if (lengths.length < SHADOW_PLACES || lengths.some((length) => !Number.isFinite(length))) return null
@@ -451,6 +434,7 @@ export const readMcpFacts = (input: {
   readonly within: Axis | null
 }): McpFacts => {
   const styled = styledWords(input.styles.classes)
+  const painted = readFills({styles: input.styles, styled, names: input.names})
   return {
     clips: readClips(input.styles.classes),
     stroke: readStroke(input.styles.classes, styled, input.names),
@@ -458,8 +442,9 @@ export const readMcpFacts = (input: {
     autoLayout: readAutoLayout(input.styles.classes, styled),
     sizing: readSizing(input.styles.classes, input.within),
     radius: readCorners(styled),
-    fills: readPaints(styled, 'fills', input.names),
+    fills: painted.fills,
     text: readText(input.styles, styled),
     variables: readVariables(styled, input.names),
+    unexpressed: painted.unexpressed,
   }
 }

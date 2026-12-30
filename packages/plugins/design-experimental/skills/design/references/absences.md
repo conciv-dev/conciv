@@ -130,7 +130,10 @@ One entry of `unread` names the facts it covers and how the design source came t
 - `refused` when the design source said no.
 - `unreadable` when it answered with no content at all.
 - `unshaped` when it answered in a shape this design source does not read that fact from, naming that shape
-  in `shape`.
+  in `shape`, and naming in `nodes` the nodes it answered that way where the shape is a property of some nodes
+  and not of the whole answer — which is how a node whose paint `get_design_context` states as an exported
+  asset, or in a form this reader does not read as a paint, is told apart from a node the design states no
+  fill for at all.
 - `unparsed` when it answered code the parser refused, naming the first thing it refused in `detail`.
 - `unasked` when this design source did not make the call because the design names a node that call cannot
   be asked about, which is the document root a Figma link that names no node resolves to.
