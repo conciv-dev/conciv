@@ -76,6 +76,20 @@ a parent or a child of the right element — which the corpus already recorded i
 exactly the class the margin discounts by construction. `decided` is not failing to notice them; it
 is built not to charge for them.
 
+One sentence carries the whole of it: `readSeparation` takes as runner-up only a candidate
+`readDiffers` calls different, which excludes every ancestor and descendant of the seated element, so
+14 of 31 seats have no rival outside the chain and read `margin = 1 − 0/best = 1`, and the 5 wrong
+seats are each a sibling, a parent or a child of the right element. That is why `decided` saturates,
+why `score` cannot help, why conformal over this scorer cannot discriminate, and why `outscored`
+works where all of them fail: it reads the ballots rather than the margin.
+
+**The margin itself is not fixed here, deliberately.** The exclusion is not an oversight —
+`readDiffers` calls a lineage rival not-different on purpose, and a cover join of a parent to its
+child is a pair the assignment is meant to make rather than a contest it is meant to lose. Whether a
+lineage rival should count towards the runner-up is a change to what a contest means, and it would
+move seating on every page, so it needs its own lane with the absence journeys as a gate, not a patch
+beside a wording change. That is the next step this record hands on.
+
 This also explains the one direction the figures do move in: `confidence` and `fit` read AUC 0.721,
 which looks useful until you see that the wrong seats sit in the _middle_ of the right seats' range
 rather than below it. With 5 wrong seats, that is one or two rows of ordering.
@@ -114,10 +128,12 @@ is **[0.444, 0.963]**, which contains chance. Shipping a correctness field on th
 repeat the mistake this lane was sent to fix. What `aps` does separate cleanly is _refused_ from
 seated (mean 5.50 against 2.54), which is a restatement of something the answer already says.
 
-Two honesty notes on the conformal measurement. Coverage is reported over the right seats only,
-where the truth candidate is known to be the chosen one; the corpus labels a source line, not a rival
-candidate key, so for a wrong seat there is no way to check whether the emitted set contained the
-truth. And the empirical coverage at α = 0.1 is 25–26 of 28 (0.89–0.93) against a 0.90 target, which
+**A finding about the ground truth, not about conformal: the corpus cannot test a prediction set at
+all.** Coverage is reported over the right seats only, where the truth candidate is known to be the
+chosen one; the corpus labels a source line, not a rival candidate key, so for a wrong seat there is
+no way to check whether the emitted set contained the truth. Any future conformal attempt needs
+labelled _rivals_ — the candidate key of the element the design states, for every labelled seat —
+and not labelled truth alone. Labelling that is a prerequisite of the method, not a step inside it. And the empirical coverage at α = 0.1 is 25–26 of 28 (0.89–0.93) against a 0.90 target, which
 is the guarantee holding, not evidence that the set says anything about correctness.
 
 ## What shipped
