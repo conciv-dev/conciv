@@ -105,33 +105,31 @@ function CancelApp(props: {onCancel: () => void}): JSX.Element {
   )
 }
 
-const buttonCancelSpy = fn()
+type CancelArgs = {onCancel: () => void}
 
-export const CancelButtonRoutesThroughHandler: Story = {
-  render: () => <CancelApp onCancel={buttonCancelSpy} />,
-  play: async ({canvasElement}) => {
-    buttonCancelSpy.mockClear()
+export const CancelButtonRoutesThroughHandler: StoryObj<CancelArgs> = {
+  args: {onCancel: fn()},
+  render: (args) => <CancelApp onCancel={args.onCancel} />,
+  play: async ({args, canvasElement}) => {
     const c = within(canvasElement)
     await userEvent.type(c.getByLabelText('Message'), 'run it{Enter}')
     const stop = await waitFor(() => c.getByRole('button', {name: 'Stop'}))
     await userEvent.click(stop)
-    await waitFor(() => expect(buttonCancelSpy).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(args.onCancel).toHaveBeenCalledTimes(1))
   },
 }
 
-const escapeCancelSpy = fn()
-
-export const EscapeRoutesThroughHandler: Story = {
-  render: () => <CancelApp onCancel={escapeCancelSpy} />,
-  play: async ({canvasElement}) => {
-    escapeCancelSpy.mockClear()
+export const EscapeRoutesThroughHandler: StoryObj<CancelArgs> = {
+  args: {onCancel: fn()},
+  render: (args) => <CancelApp onCancel={args.onCancel} />,
+  play: async ({args, canvasElement}) => {
     const c = within(canvasElement)
     const input = c.getByLabelText('Message')
     await userEvent.type(input, 'run it{Enter}')
     await waitFor(() => c.getByRole('button', {name: 'Stop'}))
     await userEvent.click(input)
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(escapeCancelSpy).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(args.onCancel).toHaveBeenCalledTimes(1))
   },
 }
 
@@ -204,16 +202,17 @@ function AttachmentComposerApp(props: {
   )
 }
 
-const removeAttachmentSpy = fn(async () => {})
-const attachmentSendSpy = fn()
-const simpleImageAdapter = createSimpleImageAttachmentAdapter()
-const trackedImageAdapter: AttachmentAdapter = {...simpleImageAdapter, remove: removeAttachmentSpy}
+type SendArgs = {onSend: (content: string | SendContent, draft: ComposerDraft) => void}
+type LifecycleArgs = SendArgs & {onRemove: () => Promise<void>}
 
-export const AttachmentAdapterLifecycle: Story = {
-  render: () => <AttachmentComposerApp adapter={trackedImageAdapter} onSend={attachmentSendSpy} />,
-  play: async ({canvasElement}) => {
-    removeAttachmentSpy.mockClear()
-    attachmentSendSpy.mockClear()
+function trackedImageAdapter(remove: LifecycleArgs['onRemove']): AttachmentAdapter {
+  return {...createSimpleImageAttachmentAdapter(), remove}
+}
+
+export const AttachmentAdapterLifecycle: StoryObj<LifecycleArgs> = {
+  args: {onRemove: fn(async () => {}), onSend: fn()},
+  render: (args) => <AttachmentComposerApp adapter={trackedImageAdapter(args.onRemove)} onSend={args.onSend} />,
+  play: async ({args, canvasElement}) => {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
@@ -228,13 +227,13 @@ export const AttachmentAdapterLifecycle: Story = {
     await waitFor(() => expect(c.getByText('photo.png')).toBeVisible())
     await userEvent.click(c.getByRole('button', {name: 'Remove photo.png'}))
     await waitFor(() => expect(c.queryByText('photo.png')).toBeNull())
-    await expect(removeAttachmentSpy).toHaveBeenCalledTimes(1)
+    await expect(args.onRemove).toHaveBeenCalledTimes(1)
 
     await userEvent.upload(fileInput, new File(['image bytes'], 'send.png', {type: 'image/png'}))
     await userEvent.type(c.getByLabelText('Attachment message'), 'describe this')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
-    await waitFor(() => expect(attachmentSendSpy).toHaveBeenCalledTimes(1))
-    await expect(attachmentSendSpy).toHaveBeenCalledWith(
+    await waitFor(() => expect(args.onSend).toHaveBeenCalledTimes(1))
+    await expect(args.onSend).toHaveBeenCalledWith(
       {
         content: [
           {type: 'text', content: 'describe this'},
@@ -261,18 +260,19 @@ export const AttachmentAdapterLifecycle: Story = {
   },
 }
 
-const failedAttachmentSendSpy = fn()
-const failingImageAdapter: AttachmentAdapter = {
-  ...createSimpleImageAttachmentAdapter(),
-  send: async () => {
-    throw storyErrors.SAMPLE_FAILURE({detail: 'upload unavailable'})
-  },
+function failingImageAdapter(): AttachmentAdapter {
+  return {
+    ...createSimpleImageAttachmentAdapter(),
+    send: async () => {
+      throw storyErrors.SAMPLE_FAILURE({detail: 'upload unavailable'})
+    },
+  }
 }
 
-export const AttachmentSendFailureRestoresDraft: Story = {
-  render: () => <AttachmentComposerApp adapter={failingImageAdapter} onSend={failedAttachmentSendSpy} />,
-  play: async ({canvasElement}) => {
-    failedAttachmentSendSpy.mockClear()
+export const AttachmentSendFailureRestoresDraft: StoryObj<SendArgs> = {
+  args: {onSend: fn()},
+  render: (args) => <AttachmentComposerApp adapter={failingImageAdapter()} onSend={args.onSend} />,
+  play: async ({args, canvasElement}) => {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
@@ -281,7 +281,7 @@ export const AttachmentSendFailureRestoresDraft: Story = {
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
     await waitFor(() => expect(c.getByLabelText('Attachment message')).toHaveValue('keep this draft'))
     await expect(c.getByText('retry.png').closest('[data-attachment]')).toHaveAttribute('data-status', 'incomplete')
-    await expect(failedAttachmentSendSpy).not.toHaveBeenCalled()
+    await expect(args.onSend).not.toHaveBeenCalled()
   },
 }
 
