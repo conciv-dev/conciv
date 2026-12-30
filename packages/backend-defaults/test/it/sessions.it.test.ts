@@ -176,7 +176,7 @@ describe('sessions', () => {
   }) => {
     const engine = await createEngine({historyRetention: '1m'})
     const client = connect(engine)
-    const images = join(engine.root, '.conciv', 'tmp', 'images')
+    const images = join(engine.root, '.conciv', 'images')
     const kept = await client.sessions.create()
     const deleted = await client.sessions.create()
     const plant = (sessionId: string, names: string[]): void => {

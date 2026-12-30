@@ -11,35 +11,34 @@ export function concivStateDir(root: string): string {
 }
 
 function projectImagesDir(root: string): string {
-  return join(concivStateDir(root), 'tmp', 'images')
+  return join(concivStateDir(root), 'images')
 }
 
 export function sessionImagesDir(root: string, sessionId: string): string {
   return join(projectImagesDir(root), sessionId)
 }
 
-export const removeSessionImages = Effect.fn('core.home.removeSessionImages')(
-  function* (root: string, sessionIds: readonly string[]) {
-    if (sessionIds.length === 0) return 0
-    const fs = yield* FileSystem.FileSystem
-    const images = projectImagesDir(root)
-    const removed = yield* Effect.forEach(
-      sessionIds,
-      (sessionId) => Effect.result(fs.remove(join(images, sessionId), {recursive: true, force: true})),
-      {concurrency: 'unbounded'},
-    )
-    const failures = removed.filter((outcome) => Result.isFailure(outcome))
-    if (failures.length > 0)
-      yield* Log.warn('The attached images of some sessions could not be removed', {
-        root,
-        count: failures.length,
-        cause: failures[0]?.failure,
-      })
-    return sessionIds.length - failures.length
-  },
-  Effect.uninterruptible,
-  Effect.provide(NodeFileSystem.layer),
-)
+export const removeSessionImages = Effect.fn('core.home.removeSessionImages')(function* (
+  root: string,
+  sessionIds: readonly string[],
+) {
+  if (sessionIds.length === 0) return 0
+  const fs = yield* FileSystem.FileSystem
+  const images = projectImagesDir(root)
+  const removed = yield* Effect.forEach(
+    sessionIds,
+    (sessionId) => Effect.result(fs.remove(join(images, sessionId), {recursive: true, force: true})),
+    {concurrency: 'unbounded'},
+  )
+  const failures = removed.filter((outcome) => Result.isFailure(outcome))
+  if (failures.length > 0)
+    yield* Log.warn('The attached images of some sessions could not be removed', {
+      root,
+      count: failures.length,
+      cause: failures[0]?.failure,
+    })
+  return sessionIds.length - failures.length
+}, Effect.uninterruptible)
 
 export const sweepSessionImages = Effect.fn('core.home.sweepSessionImages')(function* (
   root: string,
@@ -61,7 +60,7 @@ export const sweepSessionImages = Effect.fn('core.home.sweepSessionImages')(func
       root,
       count: removed,
     })
-}, Effect.provide(NodeFileSystem.layer))
+})
 
 const CONCIV_STATE_GITIGNORE = ['*', '!.gitignore', '!settings/', '!settings/**', ''].join('\n')
 

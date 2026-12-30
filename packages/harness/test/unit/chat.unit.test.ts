@@ -48,7 +48,7 @@ describe('preparing a turn', () => {
             .split(' ')
             .map((ref) => ref.slice(1))
         : []
-    const images = join(project, '.conciv', 'tmp', 'images', 'ses_session_1')
+    const images = join(project, '.conciv', 'images', 'ses_session_1')
 
     expect(compacted).toEqual([
       {role: 'user', content: 'Fix the login button'},

@@ -11,7 +11,7 @@ import type {HarnessChatDeps} from '@conciv/types/harness-types'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 
 describe('attaching an image to a harness that takes file references', () => {
-  it('codex and opencode each write the attached image into the images folder of its session, never beside the tmp the engine shares, and name its path in the last user message', async () => {
+  it('codex and opencode each write the attached image into the images folder of its session, never inside the tmp the engine shares, and name its path in the last user message', async () => {
     const pixel = Buffer.from('a png pixel')
     const attached = (): ModelMessage[] => [
       {
@@ -22,7 +22,7 @@ describe('attaching an image to a harness that takes file references', () => {
         ],
       },
     ]
-    const sessionImages = (project: string): string => join(project, '.conciv', 'tmp', 'images', 'ses_session_1')
+    const sessionImages = (project: string): string => join(project, '.conciv', 'images', 'ses_session_1')
     const refPath = (prepared: ModelMessage[] | undefined, project: string): string => {
       const content = prepared?.at(-1)?.content
       const part = Array.isArray(content) ? content.at(-1) : undefined
@@ -53,8 +53,8 @@ describe('attaching an image to a harness that takes file references', () => {
 
     expect(readFileSync(refPath(codexPrepared, codexProject))).toEqual(pixel)
     expect(readFileSync(refPath(opencodePrepared, opencodeProject))).toEqual(pixel)
-    expect(readdirSync(join(codexProject, '.conciv', 'tmp'))).toEqual(['images'])
-    expect(readdirSync(join(opencodeProject, '.conciv', 'tmp'))).toEqual(['images'])
+    expect(readdirSync(join(codexProject, '.conciv')).toSorted()).toEqual(['.gitignore', 'images'])
+    expect(readdirSync(join(opencodeProject, '.conciv')).toSorted()).toEqual(['.gitignore', 'images'])
     expect(textOnly).toEqual([{role: 'user', content: 'No image here'}])
     expect(codexHarness.capabilities.imageInput).toBe('fileRef')
     expect(opencodeHarness.capabilities.imageInput).toBe('fileRef')

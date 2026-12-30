@@ -1268,6 +1268,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
   }).pipe(
     Effect.catchCause((cause) => Log.warn('[sessions] the cleanup of the attached images failed', {cause})),
     Effect.withSpan('core.sessions.imagesCleanup'),
+    Effect.provide(NodeFileSystem.layer),
   )
 
   const fetch = makeEngineGate<ServeBindings>({
@@ -1285,6 +1286,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
       Effect.catch((cause) =>
         Log.warn('conciv: the attached images of sessions this project no longer records were not swept', {cause}),
       ),
+      Effect.provide(NodeFileSystem.layer),
     )
     yield* releaseExpiredImages
     yield* forkRetentionCleanup('sessions.images.cleanup', opts.cfg.historyRetention, releaseExpiredImages).pipe(
