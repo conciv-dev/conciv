@@ -588,6 +588,8 @@ describe('what an answer that measured every width it asked for does and does no
     quality: {
       comparison:
         'The design source is the Figma desktop server. Do not compare these counts or the score across design sources.',
+      measures:
+        'This is coverage and confidence, and it does not say whether a seat is on the element the design states.',
       score: 1,
       distance: 0,
       nodes: 1,

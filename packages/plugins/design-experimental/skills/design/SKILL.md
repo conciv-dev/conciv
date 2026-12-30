@@ -333,6 +333,15 @@ every node unpaired. Look in `pending` and `unreached` for partial work.
   here: not whether a seat is right, and not whether a page edit changed anything. The labelled sets, the
   probe behind each one and the score per frame are in
   `docs/design-the-remaining-families-are-labelled-2026-12-29.md`.
+- Reaching past `quality.score` for `quality.decided`, which reads as the figure that would catch what
+  the score cannot. It does not: over the same 39 labelled seats it stands at its maximum of 1.000 on
+  three of the five wrong seats, and over every pair of one right and one wrong seat it reads lower on
+  the wrong one 0.468 of the time, which is chance. The margin it is the mean of compares the winner
+  against the best rival outside the seated element's own ancestor and descendant chain, and a wrong
+  seat is most often the ancestor, the descendant or the sibling of the right element, so it has no such
+  rival and the comparison uses zero. What a low `decided` does say is that the assignment was close,
+  which is about how likely the pairing is to move between two runs. The measurement is in
+  `docs/design-the-score-says-what-it-measured-2026-12-30.md`.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
   `external_design_get` does.
 - Closing a `growth` or a `reach` departure by pinning the page. A length the design fixes at the node,

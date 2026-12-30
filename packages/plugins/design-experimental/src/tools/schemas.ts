@@ -945,6 +945,7 @@ export type PairingRead = z.infer<typeof PairingReadSchema>
 
 const QualitySchema = z.strictObject({
   comparison: z.string().min(1),
+  measures: z.string().min(1),
   score: z.number().min(0).max(1),
   distance: z.number().nonnegative(),
   nodes: z.number().int().nonnegative(),

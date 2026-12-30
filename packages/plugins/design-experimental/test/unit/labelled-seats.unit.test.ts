@@ -3,7 +3,9 @@ import {readFileSync} from 'node:fs'
 import {describe, expect, it} from 'vitest'
 import {readOutscored} from '../../src/check/outscored.js'
 import {type Edge, ScoreSchema} from '../../src/model/edge.js'
+import {readQuality} from '../../src/check/pairing-quality.js'
 import {LabelledSetSchema, scoreSeats, SeatSchema} from '../utils/seat-score.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 
 describe('a labelled frame is scored against the answer the instrument gave', () => {
   const TallySchema = z.strictObject({
@@ -108,6 +110,22 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
     return edge !== null && readOutscored(edge) !== null
   }
 
+  const decidedOn = (input: {readonly design: string; readonly seat: z.infer<typeof SeatedSchema>}): number | null => {
+    const edge = asEdge(input)
+    if (edge === null) return null
+    const standing: StandingEntry = {at: edgeStanding(edge), standing: {state: 'matched', edge, runs: 2}}
+    return readQuality(reviveMapping({edges: [edge], standings: [standing], revision: 'r', fingerprints: null}), null)
+      .decided
+  }
+
+  const atCertainty = (values: readonly number[]) => values.filter((value) => value > 1 - Number.EPSILON).length
+
+  const separates = (right: readonly number[], wrong: readonly number[]) =>
+    right
+      .flatMap((one) => wrong.map((other): number => (other < one ? 1 : other === one ? 0.5 : 0)))
+      .reduce((all, one) => all + one, 0) /
+    (right.length * wrong.length)
+
   const frames = [
     {name: 'features-2570-1747', expected: {labelled: 6, right: 4, wrong: 2, refused: 0, absent: 0, shared: 0}},
     {name: 'bento-3678-5042', expected: {labelled: 3, right: 3, wrong: 0, refused: 0, absent: 0, shared: 0}},
@@ -116,6 +134,23 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
     {name: 'navbar-2683-3451', expected: {labelled: 12, right: 10, wrong: 1, refused: 1, absent: 0, shared: 0}},
     {name: 'navbar-2683-3450', expected: {labelled: 5, right: 4, wrong: 1, refused: 0, absent: 0, shared: 0}},
   ]
+
+  const decidedBySeat = (held: z.infer<typeof BallotsSchema>['frames']) => {
+    const byAnswer = {right: [] as number[], wrong: [] as number[], refused: [] as number[]}
+    for (const frame of frames) {
+      const labelled = LabelledSetSchema.parse(read(`${frame.name}.json`))
+      const answered = AnsweredSchema.parse(read(`${frame.name}.answered.json`))
+      const seats = held[frame.name]?.seats
+      if (seats === undefined) throw new Error(`no ballots were recorded for ${frame.name}`)
+      for (const row of scoreSeats({labels: labelled.labels, seats: answered.rightPage.seats}).rows) {
+        const seat = seats[row.design]
+        if (seat === undefined || row.answer === 'absent') continue
+        const decided = decidedOn({design: row.design, seat})
+        if (decided !== null) byAnswer[row.answer].push(decided)
+      }
+    }
+    return byAnswer
+  }
 
   it('scores every frame on its own page and on the wrong one, answers right only where a probe followed, and tells siblings apart by their mark', () => {
     const totals = {labelled: 0, right: 0, wrong: 0, refused: 0, refusedElsewhere: 0}
@@ -197,6 +232,24 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
       [1036, 'I2662:2013;2400:28990', true],
       [1037, 'I2683:1154;2400:28990', true],
     ])
+
+    const decidedByAnswer = decidedBySeat(ballots.frames)
+
+    expect(
+      {
+        right: decidedByAnswer.right.length,
+        wrong: decidedByAnswer.wrong.length,
+        refused: decidedByAnswer.refused.length,
+        rightAtCertainty: atCertainty(decidedByAnswer.right),
+        wrongAtCertainty: atCertainty(decidedByAnswer.wrong),
+      },
+      'decided reads its highest value on three of the five wrong seats of this corpus, and on no refused seat at all because a refused design node carries no edge to read a margin off, so the figure a caller would reach for to tell a wrong seat from a right one is at its most reassuring exactly where the seat is wrong',
+    ).toEqual({right: 28, wrong: 5, refused: 0, rightAtCertainty: 13, wrongAtCertainty: 3})
+
+    expect(
+      separates(decidedByAnswer.right, decidedByAnswer.wrong),
+      'over the 140 pairs of one right seat and one wrong seat, decided reads lower on the wrong one half the time, which is chance: the margin it is read off compares the winner against the best rival outside its own ancestor and descendant chain, and a wrong seat is most often the ancestor, the descendant or the sibling of the right element, so it has no such rival and the comparison uses zero',
+    ).toBeCloseTo(0.468, 3)
 
     const siblings = LabelledSetSchema.parse(read('bento-3678-5042.json'))
     expect(new Set(siblings.labels.map((label) => label.line)).size).toBe(1)
