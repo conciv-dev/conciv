@@ -9,6 +9,8 @@ import type {BundlerHook, BundlerRegistration, BundlerRegistry, TransformedCode}
 
 export const INSTALL = 'conciv:install'
 
+const INSTALL_DEADLINE = 5000
+
 const BARE_SPECIFIER = /(?:^|\n)\s*(?:import|export)[^'"\n]*['"]([^'"./][^'"]*)['"]/u
 
 function bareSpecifier(source: string): string | null {
@@ -119,6 +121,15 @@ export const makeBundler = Effect.fnUntraced(function* (ready: Latch.Latch) {
             specifier: bare,
           }).pipe(Effect.as({plugin: registration.plugin, source: code.code}))
         }),
+        Effect.timeoutOption(INSTALL_DEADLINE),
+        Effect.flatMap((settled) =>
+          Option.isSome(settled)
+            ? Effect.succeed(settled.value)
+            : Log.warn('a plugin took too long to give the module it puts in the page', {
+                plugin: registration.plugin,
+                afterMs: INSTALL_DEADLINE,
+              }).pipe(Effect.as(null)),
+        ),
         Effect.catchCause((cause) =>
           Log.warn('a plugin could not give the module it puts in the page', {
             plugin: registration.plugin,

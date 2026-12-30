@@ -305,7 +305,10 @@ describe.concurrent('the vite dev server', () => {
       plugins: [conciv({homeDir: join(root, 'home'), widget: false, plugins: [stamper]})],
     })
 
-    const html = await server.transformIndexHtml('/', '<html><head></head><body></body></html>')
+    const app = '<script type="module" src="/src/main.tsx"></script>'
+    const html = await server.transformIndexHtml('/', `<html><head>${app}</head><body></body></html>`)
+    expect(html).toContain('main.tsx')
+    expect(html.indexOf('plugin-install/')).toBeLessThan(html.indexOf('main.tsx'))
     const tags = [...html.matchAll(/<script type="module" src="([^"]*plugin-install\/[^"]*)"><\/script>/gu)].map(
       ([, src]) => src ?? '',
     )

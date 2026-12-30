@@ -38,11 +38,11 @@ export function htmlTags(
   const base: HtmlTag[] = [
     ...((opts.installs ?? []).length === 0
       ? []
-      : [{tag: 'script', attrs: {type: 'module', src: REPORTER_ROUTE}, injectTo: 'head'} as HtmlTag]),
+      : [{tag: 'script', attrs: {type: 'module', src: REPORTER_ROUTE}, injectTo: 'head-prepend'} as HtmlTag]),
     ...(opts.installs ?? []).map(({plugin, source}): HtmlTag => ({
       tag: 'script',
       attrs: {type: 'module', src: installRoute(plugin, source)},
-      injectTo: 'head',
+      injectTo: 'head-prepend',
     })),
     {tag: 'meta', attrs: {name: 'conciv-api-base', content: `http://127.0.0.1:${corePort}`}, injectTo: 'head'},
   ]
@@ -54,7 +54,7 @@ export function htmlTags(
   ]
 }
 
-type WidgetTag = {present: (html: string) => boolean; html: string}
+type WidgetTag = {present: (html: string) => boolean; html: string; first?: boolean}
 
 function metaPresent(name: string): (html: string) => boolean {
   const marker = new RegExp(`\\bname\\s*=\\s*["']?${name}(?=["'\\s/>])`, 'i')
@@ -68,12 +68,14 @@ function widgetTags(apiBase: string, installs: Installs, widgetConfig?: ConcivSe
           {
             present: (html: string) => html.includes(REPORTER_ROUTE),
             html: `<script type="module" src="${escapeAttr(REPORTER_ROUTE)}"></script>`,
+            first: true,
           },
         ]
       : []),
     {
       present: (html: string) => html.includes(installRoute(plugin, source)),
       html: `<script type="module" src="${escapeAttr(installRoute(plugin, source))}"></script>`,
+      first: true,
     },
   ])
   const base = {
@@ -106,6 +108,14 @@ function injectInto(html: string, tags: string): string {
   if (html.includes('</head>')) return html.replace('</head>', `${tags}</head>`)
   if (html.includes('</body>')) return html.replace('</body>', `${tags}</body>`)
   return `${tags}${html}`
+}
+
+function openHeadWith(html: string, tags: string): string {
+  if (tags === '') return html
+  const opens = /<head[^>]*>/iu.exec(html)
+  if (opens === null) return `${tags}${html}`
+  const at = opens.index + opens[0].length
+  return `${html.slice(0, at)}${tags}${html.slice(at)}`
 }
 
 function toBuffer(chunk: unknown): Buffer | null {
@@ -233,8 +243,19 @@ export function makeWidgetInject(
       const body = Buffer.concat(chunks).toString('utf8')
 
       const isHtml = String(res.getHeader('content-type') ?? '').includes('text/html')
-      const missing = isHtml ? missingTags(body, tags) : ''
-      const out = missing === '' ? body : injectInto(body, missing)
+      const opening = isHtml
+        ? missingTags(
+            body,
+            tags.filter((tag) => tag.first === true),
+          )
+        : ''
+      const missing = isHtml
+        ? missingTags(
+            body,
+            tags.filter((tag) => tag.first !== true),
+          )
+        : ''
+      const out = injectInto(openHeadWith(body, opening), missing)
 
       res.write = realWrite
       res.end = realEnd

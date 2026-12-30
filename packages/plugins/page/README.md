@@ -145,9 +145,10 @@ the descriptor), so a click that renames its button still reads `Clicked  button
   `new-password` is read as `MASKED_VALUE` (`snapshot.ts:isSensitiveField`, `capture.ts` for captured attributes).
 - Selectors match in the document first, then in the page's open shadow roots, never in the widget's own
   (`snapshot.ts:selectDeep`).
-- On Vite the engine part registers `pre` hooks in `src/page.ts`. They insert an import after the host script's
-  directives and serve the same virtual module for every import. The module installs bippy once before the app runs.
-  `scripts/build-css.ts` bundles it alongside the stylesheet so the host needs no bippy dependency.
+- The engine part registers a `pre` hook in `src/page.ts` that answers the plugin API's `INSTALL` id with the module
+  in `src/bundler.ts`. The dev server serves it as one module script in the head, before the app's own code: it keeps
+  the renderers a devtools hook is given, which React Refresh's own hook never records, so `getRenderer` finds one
+  that can override. bippy stays in the browser part and attaches as it always did.
 - The react-grab adapter is created once and
   reused (`grab.ts:getReactGrabAdapter`).
 - The package never imports `@conciv/backend-defaults`: the engine reaches the plugin only through the plugin API.
