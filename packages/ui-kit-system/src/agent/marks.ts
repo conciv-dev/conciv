@@ -2,12 +2,22 @@ import {composedClosest, composedContains} from './support.js'
 import {isDocument, isElement, isShadowRoot} from '../realm.js'
 import {accessibleName, apart, labelElements, namedByContent, roleOf} from './accessible-name.js'
 
-const marks = ['data-agent-confirm', 'data-agent-hidden', 'data-agent-secret']
+const marks = ['data-agent-confirm', 'data-agent-confirm-on', 'data-agent-hidden', 'data-agent-secret']
 
-function confirmOf(elements: Element[]) {
+function covers(region: Element, actions: readonly string[] | undefined) {
+  const only = region.getAttribute('data-agent-confirm-on')
+  if (only == null || actions === undefined) {
+    return true
+  }
+  const named = only.split(/\s+/).filter(Boolean)
+  return !named.length || named.some((action) => actions.includes(action))
+}
+
+function confirmOf(elements: Element[], actions?: readonly string[]) {
   const texts = new Set<string>()
   for (const el of elements) {
-    const text = composedClosest(el, '[data-agent-confirm]')?.getAttribute('data-agent-confirm')
+    const region = composedClosest<Element>(el, '[data-agent-confirm]', (found) => covers(found, actions))
+    const text = region?.getAttribute('data-agent-confirm')
     if (text != null) {
       texts.add(text.trim().slice(0, 200) || 'This needs a person.')
     }
@@ -99,6 +109,19 @@ function distance(a: string, b: string) {
   return row[b.length] ?? 0
 }
 
+function reportIdleMarks(el: Element) {
+  if (el.hasAttribute('data-agent-confirm-on') && !el.hasAttribute('data-agent-confirm')) {
+    reportError(new Error('data-agent-confirm-on does nothing without data-agent-confirm on the same element.'))
+  }
+  for (const {name} of el.attributes) {
+    const near =
+      name.startsWith('data-agent-') && !marks.includes(name) && marks.find((mark) => distance(name, mark) <= 2)
+    if (near) {
+      reportError(new Error(`${name} isn't an agent mark, so it does nothing. Did you mean ${near}?`))
+    }
+  }
+}
+
 function checkMarks({elements, marked}: {elements: Element[]; marked: WeakSet<Element>}) {
   if (!import.meta.env?.DEV) {
     return
@@ -106,13 +129,7 @@ function checkMarks({elements, marked}: {elements: Element[]; marked: WeakSet<El
   for (const start of elements) {
     for (let el: Element | null = start; el && !marked.has(el); el = el.parentElement) {
       marked.add(el)
-      for (const {name} of el.attributes) {
-        const near =
-          name.startsWith('data-agent-') && !marks.includes(name) && marks.find((mark) => distance(name, mark) <= 2)
-        if (near) {
-          reportError(new Error(`${name} isn't an agent mark, so it does nothing. Did you mean ${near}?`))
-        }
-      }
+      reportIdleMarks(el)
     }
   }
 }

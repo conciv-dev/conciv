@@ -78,6 +78,7 @@ export const AgentAllowAnswerSchema = z.discriminatedUnion('answer', [
   z.object({answer: z.literal('yes')}),
   z.object({answer: z.literal('no'), by: z.enum(['person', 'app'])}),
   z.object({answer: z.literal('failed'), message: z.string()}),
+  z.object({answer: z.literal('ended'), ended: z.enum(['gone', 'stopped', 'interrupted'])}),
 ])
 export type AgentAllowAnswer = z.infer<typeof AgentAllowAnswerSchema>
 
