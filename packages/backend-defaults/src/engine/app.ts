@@ -45,7 +45,6 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Search, sessionSearchLayer} from './sessions/session-search.js'
 import type {CoreRuntime, SessionScope} from './runtime/scope-types.js'
 import {makeWidgetPageApp, WIDGET_PAGE_PATH} from './api/widget-page.js'
-import {concivStateDir, sweepSessionImages} from '@conciv/home/state-dir'
 import mcpApp, {mcpCalled, type McpVars, readMcpBody} from './api/mcp.js'
 import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
 import {type HomeDatabase, openHomeDatabase} from '../core/database/home.js'
@@ -56,6 +55,7 @@ import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.
 import {RPC_PREFIX, rpcFetchMiddleware, rpcWebsocketRoute} from '@conciv/serve/rpc'
 import {carryEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
 import {type EngineObservability, openObservability} from './runtime/observability.js'
+import {concivStateDir, removeSessionImages, sweepSessionImages} from '@conciv/home/state-dir'
 import {concivSandboxToolNames, concivSandboxTools, type ConcivToolContext} from '../tools.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
@@ -84,17 +84,19 @@ import {
   anonymousExternalRow,
   ensureAgentRow,
   ensureRow,
-  liveSessionIds,
   nativeIdFor,
   recordActivity,
+  recordedSessionIds,
   recordNativeId,
   recordSessionUsage,
   rowById,
   type RowScope,
+  sessionsDeletedBefore,
 } from './sessions/session-rows.js'
 import {
   Cache,
   Cause,
+  Clock,
   Config,
   ConfigProvider,
   Context,
@@ -121,6 +123,7 @@ import {EvlogError, type RequestLogger} from 'evlog'
 import {writePrivateFile} from './lib/dev-endpoint.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
 import type {SimulationParts} from './lib/simulation.js'
+import {forkRetentionCleanup} from '../util/retention.js'
 import * as LogStore from '../util/observability/log-store.js'
 import {contextUnitRuntime, LogSettings, requestUnits, unit, unitLog} from '@internal/log/server'
 import {catalogError, causeFrom, engineErrors, engineRuntimeErrors, harnessErrors} from '@conciv/errors'
@@ -1252,6 +1255,21 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
       ),
     )
 
+  const releaseExpiredImages = Effect.gen(function* () {
+    const cutoff = (yield* Clock.currentTimeMillis) - opts.cfg.historyRetention.totalMs
+    const expired = yield* sessionsDeletedBefore(rows, cutoff)
+    const released = yield* removeSessionImages(opts.cwd, expired)
+    if (expired.length === 0) return
+    yield* Log.debug('[sessions] the attached images of the sessions deleted past the retention were removed', {
+      retentionMinutes: opts.cfg.historyRetention.totalMinutes,
+      cutoff,
+      released,
+    })
+  }).pipe(
+    Effect.catchCause((cause) => Log.warn('[sessions] the cleanup of the attached images failed', {cause})),
+    Effect.withSpan('core.sessions.imagesCleanup'),
+  )
+
   const fetch = makeEngineGate<ServeBindings>({
     fetch: (request, env) => app.fetch(request, env),
     trusts: trust.trusts,
@@ -1262,11 +1280,15 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
 
   yield* Effect.gen(function* () {
     yield* ensureConfiguredRows(rows, opts.cfg)
-    yield* liveSessionIds(rows).pipe(
-      Effect.flatMap((live) => sweepSessionImages(opts.cwd, live)),
+    yield* recordedSessionIds(rows).pipe(
+      Effect.flatMap((recorded) => sweepSessionImages(opts.cwd, recorded)),
       Effect.catch((cause) =>
-        Log.warn('conciv: the attached images of sessions that are gone were not swept', {cause}),
+        Log.warn('conciv: the attached images of sessions this project no longer records were not swept', {cause}),
       ),
+    )
+    yield* releaseExpiredImages
+    yield* forkRetentionCleanup('sessions.images.cleanup', opts.cfg.historyRetention, releaseExpiredImages).pipe(
+      Scope.provide(dbScope),
     )
     yield* plugins.supervise
     yield* Log.info('conciv: the engine started', {engineId, harness: harness.id, cwd: opts.cwd})

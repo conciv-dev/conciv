@@ -168,12 +168,13 @@ describe('sessions', () => {
     expect(afterRestore.sessions.map((session) => session.id)).toContain(sessionId)
   })
 
-  test('the attached images of a session go when the session goes, and an engine start sweeps the images left by a session that is gone', async ({
+  test('the attached images of a deleted session wait out the retention, so a restore finds them, and an engine start removes the images of a session deleted past it and of one this project no longer records', async ({
     createEngine,
     connect,
+    fakeTimers,
     expect,
   }) => {
-    const engine = await createEngine()
+    const engine = await createEngine({historyRetention: '1m'})
     const client = connect(engine)
     const images = join(engine.root, '.conciv', 'tmp', 'images')
     const kept = await client.sessions.create()
@@ -189,12 +190,20 @@ describe('sessions', () => {
     const before = readdirSync(images).toSorted()
     await client.sessions.delete({sessionId: deleted.sessionId})
     const afterDelete = readdirSync(images).toSorted()
+    await client.sessions.restore({sessionId: deleted.sessionId})
+    const afterRestore = readdirSync(join(images, deleted.sessionId)).toSorted()
+    await client.sessions.delete({sessionId: deleted.sessionId})
     await engine.restart()
-    const afterStart = readdirSync(images).toSorted()
+    const withinRetention = readdirSync(images).toSorted()
+    fakeTimers({toFake: ['Date'], now: Date.now() + 2 * 60_000})
+    await engine.restart()
+    const pastRetention = readdirSync(images).toSorted()
 
     expect(before).toEqual([deleted.sessionId, kept.sessionId, 'ses_crashed_run'].toSorted())
-    expect(afterDelete).toEqual([kept.sessionId, 'ses_crashed_run'].toSorted())
-    expect(afterStart).toEqual([kept.sessionId])
+    expect(afterDelete).toEqual([deleted.sessionId, kept.sessionId, 'ses_crashed_run'].toSorted())
+    expect(afterRestore).toEqual(['img-2.png', 'img-3.jpg'])
+    expect(withinRetention).toEqual([deleted.sessionId, kept.sessionId].toSorted())
+    expect(pastRetention).toEqual([kept.sessionId])
     expect(readdirSync(join(images, kept.sessionId))).toEqual(['img-1.png'])
   })
 })

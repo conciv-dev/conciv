@@ -9,7 +9,7 @@ export function sessionImagesDir(_, _) {}
 
 // #region Variables
 export var ensureStateDirectory /* const */
-export var releaseSessionImages /* const */
+export var removeSessionImages /* const */
 export var savePrivateFile /* const */
 export var sweepSessionImages /* const */
 // #endregion

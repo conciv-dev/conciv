@@ -19,12 +19,12 @@ export declare const ensureStateDirectory: (stateDir: string) => Effect.Effect<s
   }) => string;
   readonly fix: "Check that the project folder is writable.";
 }>, FileSystem.FileSystem>;
-export declare const releaseSessionImages: (root: string, sessionId: string) => Effect.Effect<void, never, never>;
+export declare const removeSessionImages: (root: string, sessionIds: readonly string[]) => Effect.Effect<number, never, never>;
 export declare const savePrivateFile: (path: string, contents: string) => Effect.Effect<void, import("evlog").CatalogError<"engine.PRIVATE_FILE_FAILED", {
   readonly status: 500;
   readonly message: 'The engine could not replace a private file';
   readonly why: 'The endpoint, trust file or model snapshot could not be written with owner-only permissions';
   readonly fix: 'Check the state directory permissions and available disk space';
 }>, FileSystem.FileSystem>;
-export declare const sweepSessionImages: (root: string, live: ReadonlySet<string>) => Effect.Effect<void, never, never>;
+export declare const sweepSessionImages: (root: string, recorded: ReadonlySet<string>) => Effect.Effect<void, never, never>;
 // #endregion

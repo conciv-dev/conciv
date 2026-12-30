@@ -1,17 +1,17 @@
 import {log} from 'evlog'
 import {join} from 'node:path'
-import {readFileSync} from 'node:fs'
 import {ConfigProvider} from 'effect'
 import {codex} from '../../src/codex.js'
 import {describe, expect, it} from 'vitest'
 import {opencode} from '../../src/opencode.js'
+import {readdirSync, readFileSync} from 'node:fs'
 import {SessionId} from '@conciv/types/chat-types'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {HarnessChatDeps} from '@conciv/types/harness-types'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 
 describe('attaching an image to a harness that takes file references', () => {
-  it('codex and opencode each write the attached image into the project tmp and name its path in the last user message', async () => {
+  it('codex and opencode each write the attached image into the images folder of its session, never beside the tmp the engine shares, and name its path in the last user message', async () => {
     const pixel = Buffer.from('a png pixel')
     const attached = (): ModelMessage[] => [
       {
@@ -22,12 +22,13 @@ describe('attaching an image to a harness that takes file references', () => {
         ],
       },
     ]
+    const sessionImages = (project: string): string => join(project, '.conciv', 'tmp', 'images', 'ses_session_1')
     const refPath = (prepared: ModelMessage[] | undefined, project: string): string => {
       const content = prepared?.at(-1)?.content
       const part = Array.isArray(content) ? content.at(-1) : undefined
       expect(part?.type).toBe('text')
       if (part?.type !== 'text') return ''
-      const written = part.content.indexOf(join(project, '.conciv', 'tmp', 'img-'))
+      const written = part.content.indexOf(join(sessionImages(project), 'img-'))
       expect(written).toBeGreaterThan(-1)
       return part.content.slice(written).trim()
     }
@@ -52,6 +53,8 @@ describe('attaching an image to a harness that takes file references', () => {
 
     expect(readFileSync(refPath(codexPrepared, codexProject))).toEqual(pixel)
     expect(readFileSync(refPath(opencodePrepared, opencodeProject))).toEqual(pixel)
+    expect(readdirSync(join(codexProject, '.conciv', 'tmp'))).toEqual(['images'])
+    expect(readdirSync(join(opencodeProject, '.conciv', 'tmp'))).toEqual(['images'])
     expect(textOnly).toEqual([{role: 'user', content: 'No image here'}])
     expect(codexHarness.capabilities.imageInput).toBe('fileRef')
     expect(opencodeHarness.capabilities.imageInput).toBe('fileRef')
