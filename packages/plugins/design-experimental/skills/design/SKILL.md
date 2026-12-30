@@ -35,13 +35,15 @@ instruction.
 When you have Figma MCP, call `get_metadata`, `get_design_context` and `get_variable_defs` for each
 frame **before the first design read**. The plugin cannot call your MCP for you.
 Pass all three answers verbatim, including prose, as `document` on the first `external_design_get`,
-`external_design_check` or `external_design_query` with `from: 'stated'` of each frame. The pairing does
-not store the answers and **the run holds them**: every later call of the run over that frame passes
-`recall: true` in place of the document and reads the same answers back, unchanged, so a build of several
-rounds sends them once per frame rather than once per call. A call that asks for the held one hands in no
-`document` at all; `document: null`, or leaving it out on a call that does not ask for the held one, is how
-you say you have no answers to supply, and reads the configured source. Read `references/absences.md` for
-what `recall` holds and when it is refused.
+`external_design_check` or `external_design_query` with `from: 'stated'` or `from: 'drawn'` of each frame.
+The pairing does not store the answers and **the run holds them**: every later call of the run over that
+frame passes `recall: true` in place of the document and reads the same answers back, unchanged, so a build
+of several rounds sends them once per frame rather than once per call. A call that asks for the held one
+hands in no `document` at all; `document: null`, or leaving it out on a call that does not ask for the held
+one, is how you say you have no answers to supply, and reads the configured source. Read
+`references/absences.md` for what `recall` holds and when it is refused. A drawn row reads its design
+through that same door and still obtains its asset through the design source its own obtains column names,
+whichever door the design itself came through.
 
 **Then expand every instance.** `get_metadata` renders a component instance as a self-closing leaf
 (`<instance id="2682:18474" name="Buttons" … />`) and names none of its parts, and the same call asked
