@@ -271,3 +271,20 @@ export const readSurvival = (input: {
   }
   return kept / input.draws
 }
+
+export type SeatTriangle = {
+  readonly component: string | null
+  readonly stampedComponent: string | null
+  readonly named: readonly string[]
+  readonly stamped: readonly string[]
+}
+
+export const readCycleAgreement = (triangle: SeatTriangle): number | null => {
+  if (triangle.named.length === NOTHING || triangle.stamped.length === NOTHING) return null
+  return triangle.named.some((one) => triangle.stamped.includes(one)) ? CERTAINTY : NOTHING
+}
+
+export const readComponentJoin = (triangle: SeatTriangle): number | null => {
+  if (triangle.component === null || triangle.stampedComponent === null) return null
+  return triangle.component === triangle.stampedComponent ? CERTAINTY : NOTHING
+}

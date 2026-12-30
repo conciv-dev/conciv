@@ -1,5 +1,5 @@
 {
-  "note": "the ballots behind every seat of the labelled corpus, at the revision each frame was answered at, and behind the seats two acceptance runs recorded as wrong; recorded so a seat can be scored on a commit without a live page, and read off the store rather than off the labels beside them",
+  "note": "the ballots behind every seat of the labelled corpus, at the revision each frame was answered at, and behind the seats two acceptance runs recorded as wrong; recorded so a seat can be scored on a commit without a live page, and read off the store rather than off the labels beside them, together with the three routes that close a cycle from a design node back to the element it was seated on: the component it is named through, the component the element is stamped from, the source locations each side names, and the canonical membership of both trees",
   "frames": {
     "features-2570-1747": {
       "revision": 488,
@@ -569,6 +569,49 @@
             }
           ]
         }
+      },
+      "canonical": {
+        "design": 0,
+        "page": 13,
+        "pairs": []
+      },
+      "triangles": {
+        "2071:11919": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/-zU27w/496jZQ/_uii0Q/X1lxzg/bYDWTg",
+          "named": ["src/routes/features.tsx:62:13"],
+          "stamped": ["src/routes/features.tsx:62:13"]
+        },
+        "2071:11920": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/-zU27w/496jZQ/_uii0Q/X1lxzg/bYDWTg/h1M26g",
+          "named": ["src/routes/features.tsx:63:15"],
+          "stamped": ["src/routes/features.tsx:63:15"]
+        },
+        "2071:11929": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/-zU27w/496jZQ/_uii0Q/X1lxzg/UcQc4A/RPq3fg",
+          "named": ["src/routes/features.tsx:68:15"],
+          "stamped": ["src/routes/features.tsx:68:15"]
+        },
+        "2071:11930": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/-zU27w/496jZQ/_uii0Q/X1lxzg/UcQc4A/RPq3fg",
+          "named": ["src/routes/features.tsx:68:15"],
+          "stamped": ["src/routes/features.tsx:68:15"]
+        },
+        "2071:11939": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/-zU27w/496jZQ/_uii0Q/X1lxzg/DalaQw/VUNBfA",
+          "named": ["src/routes/features.tsx:73:15"],
+          "stamped": ["src/routes/features.tsx:73:15"]
+        },
+        "2071:11940": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/-zU27w/496jZQ/_uii0Q/X1lxzg/DalaQw/VUNBfA",
+          "named": ["src/routes/features.tsx:73:15"],
+          "stamped": ["src/routes/features.tsx:73:15"]
+        }
       }
     },
     "bento-3678-5042": {
@@ -985,6 +1028,44 @@
               "chosen": false
             }
           ]
+        }
+      },
+      "canonical": {
+        "design": 2,
+        "page": 68,
+        "pairs": [
+          {
+            "member": "3646:2157",
+            "unit": "3646:2156",
+            "memberSeat": "/S0QHjA/RYfeBw/6V4k1g/pG_-pw/7-Zd9g/KR5dug/ApequQ/NMYRnw",
+            "unitSeat": "/S0QHjA/RYfeBw/6V4k1g/pG_-pw/7-Zd9g/KR5dug/ApequQ/NMYRnw"
+          },
+          {
+            "member": "3646:2250",
+            "unit": "3646:2249",
+            "memberSeat": "/S0QHjA/RYfeBw/6V4k1g/pG_-pw/7-Zd9g/KR5dug/ApequQ#2/NMYRnw/ppBf5Q/WrRN2Q",
+            "unitSeat": "/S0QHjA/RYfeBw/6V4k1g/pG_-pw/7-Zd9g/KR5dug/ApequQ#2/NMYRnw/ppBf5Q/WrRN2Q"
+          }
+        ]
+      },
+      "triangles": {
+        "3646:2110": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/RYfeBw/6V4k1g/pG_-pw/7-Zd9g/gvpCag/ApequQ/NMYRnw/J-YVZg/mrIxFw@Breadcrumb component",
+          "named": ["src/routes/bento.tsx:160:21", "src/routes/bento.tsx:162:21"],
+          "stamped": ["src/routes/bento.tsx:160:21"]
+        },
+        "3646:2115": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/RYfeBw/6V4k1g/pG_-pw/7-Zd9g/gvpCag/ApequQ/NMYRnw/J-YVZg/mrIxFw@Animated component",
+          "named": ["src/routes/bento.tsx:160:21", "src/routes/bento.tsx:162:21"],
+          "stamped": ["src/routes/bento.tsx:160:21"]
+        },
+        "3646:2120": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/RYfeBw/6V4k1g/pG_-pw/7-Zd9g/gvpCag/ApequQ/NMYRnw/J-YVZg/mrIxFw@UI components",
+          "named": ["src/routes/bento.tsx:160:21", "src/routes/bento.tsx:162:21"],
+          "stamped": ["src/routes/bento.tsx:160:21"]
         }
       }
     },
@@ -1676,6 +1757,43 @@
               "chosen": false
             }
           ]
+        }
+      },
+      "canonical": {
+        "design": 0,
+        "page": 91,
+        "pairs": []
+      },
+      "triangles": {
+        "2262:8883": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/Nq9VAQ",
+          "named": ["src/routes/hero.tsx:449:5"],
+          "stamped": ["src/routes/hero.tsx:449:5"]
+        },
+        "2262:8884": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/Nq9VAQ/E4MqEw",
+          "named": ["src/routes/hero.tsx:450:7"],
+          "stamped": ["src/routes/hero.tsx:450:7"]
+        },
+        "2683:4940": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/Nq9VAQ/E4MqEw/RqQoaw",
+          "named": ["src/routes/hero.tsx:451:9"],
+          "stamped": ["src/routes/hero.tsx:451:9"]
+        },
+        "2262:8895": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/Nq9VAQ/E4MqEw/A8aVjw",
+          "named": ["src/routes/hero.tsx:488:9", "src/routes/hero.tsx:552:11"],
+          "stamped": ["src/routes/hero.tsx:488:9"]
+        },
+        "2262:8953": {
+          "component": null,
+          "stampedComponent": null,
+          "named": [],
+          "stamped": []
         }
       }
     },
@@ -2811,6 +2929,61 @@
             }
           ]
         }
+      },
+      "canonical": {
+        "design": 0,
+        "page": 5,
+        "pairs": []
+      },
+      "triangles": {
+        "3427:26759": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/LJDhgQ/z-VqpA",
+          "named": ["src/routes/login.tsx:66:7"],
+          "stamped": ["src/routes/login.tsx:66:7"]
+        },
+        "3448:8861": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/LJDhgQ/z-VqpA/zrHALg",
+          "named": ["src/routes/login.tsx:72:9"],
+          "stamped": ["src/routes/login.tsx:72:9"]
+        },
+        "3448:8862": {
+          "component": null,
+          "stampedComponent": null,
+          "named": [],
+          "stamped": []
+        },
+        "3448:8863": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/LJDhgQ/z-VqpA/zrHALg/H1T9yw",
+          "named": ["src/routes/login.tsx:73:11", "src/routes/login.tsx:74:13"],
+          "stamped": ["src/routes/login.tsx:73:11"]
+        },
+        "3448:8864": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/LJDhgQ/z-VqpA/zrHALg/H1T9yw/JtrPvQ/1Mp72g",
+          "named": ["src/routes/login.tsx:75:15"],
+          "stamped": ["src/routes/login.tsx:75:15"]
+        },
+        "3448:8871": {
+          "component": "src/components/ui/button.tsx#Button",
+          "stampedComponent": null,
+          "named": [],
+          "stamped": []
+        },
+        "3448:8872": {
+          "component": "src/components/ui/button.tsx#Button",
+          "stampedComponent": null,
+          "named": [],
+          "stamped": []
+        },
+        "3448:8884": {
+          "component": null,
+          "stampedComponent": null,
+          "named": [],
+          "stamped": []
+        }
       }
     },
     "navbar-2683-3450": {
@@ -3421,6 +3594,43 @@
               "chosen": false
             }
           ]
+        }
+      },
+      "canonical": {
+        "design": 0,
+        "page": 5,
+        "pairs": []
+      },
+      "triangles": {
+        "2683:3450": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ",
+          "named": ["src/routes/navbar.tsx:22:5"],
+          "stamped": ["src/routes/navbar.tsx:22:5"]
+        },
+        "2683:3428": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA",
+          "named": ["src/routes/navbar.tsx:23:7"],
+          "stamped": ["src/routes/navbar.tsx:23:7"]
+        },
+        "2821:4511": {
+          "component": "src/routes/footer.tsx#Logo",
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/et_xlA",
+          "named": ["src/routes/navbar.tsx:24:9"],
+          "stamped": ["src/routes/navbar.tsx:24:9"]
+        },
+        "2683:4525": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/U9Vf8Q",
+          "named": ["src/components/ui/button.tsx:51:5"],
+          "stamped": ["src/components/ui/button.tsx:51:5"]
+        },
+        "I2683:4525;2523:10789": {
+          "component": "lucide-react#Menu",
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/U9Vf8Q/qSoKcg",
+          "named": ["src/routes/navbar.tsx:44:11"],
+          "stamped": ["src/routes/navbar.tsx:44:11"]
         }
       }
     },
@@ -5103,6 +5313,85 @@
               "chosen": false
             }
           ]
+        }
+      },
+      "canonical": {
+        "design": 0,
+        "page": 5,
+        "pairs": []
+      },
+      "triangles": {
+        "2683:3451": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ",
+          "named": ["src/routes/navbar.tsx:22:5"],
+          "stamped": ["src/routes/navbar.tsx:22:5"]
+        },
+        "2683:3308": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA",
+          "named": ["src/routes/navbar.tsx:23:7"],
+          "stamped": ["src/routes/navbar.tsx:23:7"]
+        },
+        "2821:4537": {
+          "component": "src/routes/footer.tsx#Logo",
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/et_xlA",
+          "named": ["src/routes/navbar.tsx:24:9"],
+          "stamped": ["src/routes/navbar.tsx:24:9"]
+        },
+        "2683:3313": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g",
+          "named": ["src/routes/navbar.tsx:27:9"],
+          "stamped": ["src/routes/navbar.tsx:27:9"]
+        },
+        "2683:3314": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@About us",
+          "named": ["src/routes/navbar.tsx:29:13"],
+          "stamped": ["src/routes/navbar.tsx:29:13"]
+        },
+        "2683:3316": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@Services",
+          "named": ["src/routes/navbar.tsx:29:13"],
+          "stamped": ["src/routes/navbar.tsx:29:13"]
+        },
+        "2683:3318": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@Work",
+          "named": ["src/routes/navbar.tsx:29:13"],
+          "stamped": ["src/routes/navbar.tsx:29:13"]
+        },
+        "2683:3320": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@Team",
+          "named": ["src/routes/navbar.tsx:29:13"],
+          "stamped": ["src/routes/navbar.tsx:29:13"]
+        },
+        "2683:3322": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@Pricing",
+          "named": ["src/routes/navbar.tsx:29:13"],
+          "stamped": ["src/routes/navbar.tsx:29:13"]
+        },
+        "2683:3324": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/8WTT1g/dD5d7w@Awards",
+          "named": ["src/routes/navbar.tsx:29:13"],
+          "stamped": ["src/routes/navbar.tsx:29:13"]
+        },
+        "2683:3326": {
+          "component": null,
+          "stampedComponent": null,
+          "named": [],
+          "stamped": []
+        },
+        "I2683:3326;2523:7256": {
+          "component": null,
+          "stampedComponent": "/S0QHjA/xZE4zQ/-ZGVZA/aO9u6A/lcauKA",
+          "named": ["src/routes/navbar.tsx:39:11"],
+          "stamped": ["src/routes/navbar.tsx:39:11"]
         }
       }
     }

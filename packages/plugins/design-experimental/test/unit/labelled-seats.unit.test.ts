@@ -12,6 +12,8 @@ import {
   isLineage,
   isSibling,
   readAssignmentGap,
+  readComponentJoin,
+  readCycleAgreement,
   readEccentricity,
   readFalseAlarms,
   readNullQuantile,
@@ -72,6 +74,26 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
     ballots: z.array(BallotSchema),
   })
 
+  const TriangleSchema = z.strictObject({
+    component: z.string().min(1).nullable(),
+    stampedComponent: z.string().min(1).nullable(),
+    named: z.array(z.string().min(1)),
+    stamped: z.array(z.string().min(1)),
+  })
+
+  const CanonicalSchema = z.strictObject({
+    design: z.number().int(),
+    page: z.number().int(),
+    pairs: z.array(
+      z.strictObject({
+        member: z.string().min(1),
+        unit: z.string().min(1),
+        memberSeat: z.string().min(1).nullable(),
+        unitSeat: z.string().min(1).nullable(),
+      }),
+    ),
+  })
+
   const BallotsSchema = z.strictObject({
     note: z.string().min(1),
     frames: z.record(
@@ -80,6 +102,8 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
         revision: z.number().int(),
         head: z.string().min(1),
         seats: z.record(z.string().min(1), SeatedSchema),
+        canonical: CanonicalSchema,
+        triangles: z.record(z.string().min(1), TriangleSchema),
       }),
     ),
     recorded: z.array(
@@ -148,6 +172,7 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
     readonly seat: z.infer<typeof SeatedSchema>
     readonly design: string
     readonly frame: readonly FrameSeat[]
+    readonly triangle: z.infer<typeof TriangleSchema>
   }
 
   const FIGURES: Readonly<Record<string, (input: Figured) => number | null>> = {
@@ -169,24 +194,42 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
     'survival, noise 0.5': ({seat, design, frame}) =>
       readSurvival({frame, design, page: seat.page, noise: 0.5, draws: 200, seed: 20261230}),
     'assignment gap': ({seat, design, frame}) => readAssignmentGap({frame, design, page: seat.page}),
+    'cycle agreement': ({triangle}) => readCycleAgreement(triangle),
+    'component join': ({triangle}) => readComponentJoin(triangle),
   }
 
   const to3 = (value: number) => Math.round(value * 1000) / 1000
 
+  type Scored = {readonly answer: 'right' | 'wrong'; readonly frame: string; readonly figured: Figured}
+
+  const scoredSeatsOfFrame = (input: {
+    readonly name: string
+    readonly held: z.infer<typeof BallotsSchema>['frames']
+  }): readonly Scored[] => {
+    const labelled = LabelledSetSchema.parse(read(`${input.name}.json`))
+    const answered = AnsweredSchema.parse(read(`${input.name}.answered.json`))
+    const frame = input.held[input.name]
+    if (frame === undefined) throw new Error(`no ballots were recorded for ${input.name}`)
+    const frameSeats: readonly FrameSeat[] = Object.entries(frame.seats).map(([design, seat]) => ({design, seat}))
+    return scoreSeats({labels: labelled.labels, seats: answered.rightPage.seats}).rows.flatMap(
+      (row): readonly Scored[] => {
+        const seat = frame.seats[row.design]
+        const triangle = frame.triangles[row.design]
+        if (seat === undefined || triangle === undefined) return []
+        if (row.answer !== 'right' && row.answer !== 'wrong') return []
+        return [
+          {
+            answer: row.answer,
+            frame: input.name,
+            figured: {seat, design: row.design, frame: frameSeats, triangle},
+          },
+        ]
+      },
+    )
+  }
+
   const separationByFigure = (held: z.infer<typeof BallotsSchema>['frames']) => {
-    const scored: {readonly answer: 'right' | 'wrong'; readonly frame: string; readonly figured: Figured}[] = []
-    for (const frame of frames) {
-      const labelled = LabelledSetSchema.parse(read(`${frame.name}.json`))
-      const answered = AnsweredSchema.parse(read(`${frame.name}.answered.json`))
-      const seats = held[frame.name]?.seats
-      if (seats === undefined) throw new Error(`no ballots were recorded for ${frame.name}`)
-      const frameSeats: readonly FrameSeat[] = Object.entries(seats).map(([design, seat]) => ({design, seat}))
-      for (const row of scoreSeats({labels: labelled.labels, seats: answered.rightPage.seats}).rows) {
-        const seat = seats[row.design]
-        if (seat === undefined || (row.answer !== 'right' && row.answer !== 'wrong')) continue
-        scored.push({answer: row.answer, frame: frame.name, figured: {seat, design: row.design, frame: frameSeats}})
-      }
-    }
+    const scored = frames.flatMap((frame) => scoredSeatsOfFrame({name: frame.name, held}))
     const table: Record<string, readonly [number, number, number, number]> = {}
     for (const [name, figure] of Object.entries(FIGURES)) {
       const valued = scored.map((row) => ({...row, value: figure(row.figured)}))
@@ -323,7 +366,7 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
 
     expect(
       separationByFigure(ballots.frames),
-      'every truth-free figure the research corpus names for this question, measured on the same labelled seats as AUC for "lower on a wrong seat than on a right one", with a 90% interval from 2000 bootstrap draws over the six pages rather than over the seats, which are correlated within a page, and the count of seats the figure is defined on: none of the fifteen reaches 0.85 with an interval above chance, so there is still no figure a caller can read to tell a wrong seat from a right one, and a check must not grow one off these ballots. Two seats of the thirty-three carry no ballot at all, because the pairing carried them through another node rather than voting on them, which is why every ballot-derived figure is defined on thirty-one',
+      'every truth-free figure the research corpus names for this question, measured on the same labelled seats as AUC for "lower on a wrong seat than on a right one", with a 90% interval from 2000 bootstrap draws over the six pages rather than over the seats, which are correlated within a page, and the count of seats the figure is defined on: none of the seventeen reaches 0.85 with an interval above chance, so there is still no figure a caller can read to tell a wrong seat from a right one, and a check must not grow one off these ballots. Two seats of the thirty-three carry no ballot at all, because the pairing carried them through another node rather than voting on them, which is why every ballot-derived figure is defined on thirty-one. The last two rows are the cycle the corpus names as its one truth-free accuracy estimate, and they are the reason it cannot be read here: the source cycle closes on all thirty-three paired seats and agrees on every one of them, the five wrong seats included, because the edge it is read through is built by composing that very seat with the stamp on the element it took, and the component route never joins at all because the two edge kinds key the same model in two different spaces',
     ).toEqual({
       'margin, lineage excluded': [0.468, 0.291, 0.706, 33],
       confidence: [0.721, 0.448, 0.894, 33],
@@ -340,7 +383,33 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
       'survival, noise 0.1': [0.668, 0.415, 0.806, 33],
       'survival, noise 0.5': [0.654, 0.357, 0.806, 33],
       'assignment gap': [0.671, 0.419, 0.804, 33],
+      'cycle agreement': [0.5, 0.5, 0.5, 33],
+      'component join': [0.5, 0.5, 0.5, 3],
     })
+
+    expect(
+      frames.map((frame) => {
+        const canonical = ballots.frames[frame.name]?.canonical
+        if (canonical === undefined) throw new Error(`no canonical edges were recorded for ${frame.name}`)
+        const labels = new Set(LabelledSetSchema.parse(read(`${frame.name}.json`)).labels.map((label) => label.design))
+        const seated = canonical.pairs.filter((pair) => pair.memberSeat !== null && pair.unitSeat !== null)
+        return {
+          frame: frame.name,
+          design: canonical.design,
+          seated: seated.length,
+          labelled: seated.filter((pair) => labels.has(pair.member) || labels.has(pair.unit)).length,
+          holds: seated.filter((pair) => pair.memberSeat === pair.unitSeat).length,
+        }
+      }),
+      'the third route back from a design node to the element it was seated on is the only one whose two other legs are computed without the seat: the canonical membership of the design tree and of the page tree, which settle reads off each tree on its own. It is also the one this corpus cannot score. Two design nodes in six frames are a member of a canonical unit at all, both of them in the bento frame, both hold, and neither is a labelled seat — so the one figure in this grading that would be independent evidence about a seat has no labelled seat to be read at',
+    ).toEqual([
+      {frame: 'features-2570-1747', design: 0, seated: 0, labelled: 0, holds: 0},
+      {frame: 'bento-3678-5042', design: 2, seated: 2, labelled: 0, holds: 2},
+      {frame: 'hero-2262-8883', design: 0, seated: 0, labelled: 0, holds: 0},
+      {frame: 'login-3678-6002', design: 0, seated: 0, labelled: 0, holds: 0},
+      {frame: 'navbar-2683-3451', design: 0, seated: 0, labelled: 0, holds: 0},
+      {frame: 'navbar-2683-3450', design: 0, seated: 0, labelled: 0, holds: 0},
+    ])
 
     const siblings = LabelledSetSchema.parse(read('bento-3678-5042.json'))
     expect(new Set(siblings.labels.map((label) => label.line)).size).toBe(1)
