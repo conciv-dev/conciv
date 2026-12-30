@@ -1,13 +1,14 @@
 import {DatabaseSync} from 'node:sqlite'
 import {writeFileSync} from 'node:fs'
 
-const CUTOFF = 477
+const CUTOFF = 939
 
-const REVISIONS = [205, 372, 382, 396, 398, 432, 454, 456]
+const REVISIONS = [205, 372, 382, 396, 398, 432, 454, 456, 523]
 
 const USAGE =
   'node scripts/build-store-corpus.ts <mapping.db> <corpus.json>\n' +
   'Reads a design store read-only and writes the stored rows test/unit/stored-answers.unit.test.ts asserts over.\n' +
+  'Every query is bounded at CUTOFF, so a larger copy of the same store writes the same corpus.\n' +
   'The store lives under the plugin storage directory, which on macOS is\n' +
   '"~/Library/Application Support/conciv/state/plugin-storage/<utf16-hex of the plugin id>/store/mapping.db".\n' +
   'Copy it with sqlite3 ".backup" first: the store grows while a lane writes, and a corpus read straight from it\n' +
@@ -68,9 +69,9 @@ const corpus = {
       box_y as boxY, box_w as boxW, box_h as boxH, pixels, differing, expected_by_chance as expectedByChance
     from unexplained where revision in (${list}) order by seq`),
   readings: all(`select run_id as revision from readings
-    where run_id in (${list}) or run_id not in (select run_id from runs) order by run_id`),
+    where run_id <= ${CUTOFF} and (run_id in (${list}) or run_id not in (select run_id from runs)) order by run_id`),
   assets: all(`select distinct run as revision from assets
-    where run is not null and run not in (select run_id from runs) order by run`),
+    where run is not null and run <= ${CUTOFF} and run not in (select run_id from runs) order by run`),
 }
 
 writeFileSync(to, JSON.stringify(corpus))
