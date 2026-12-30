@@ -34,7 +34,6 @@ import type {EffectiveLogs} from '@conciv/types/config-types'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {makeSessionPrimitives} from './runtime/primitives.js'
 import {createPersistentPtys} from './pty/persistent-ptys.js'
-import mcpApp, {type McpVars, readMcpBody} from './api/mcp.js'
 import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
 import {type ServeFetch, upgradeWebSocket} from '@conciv/serve'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
@@ -47,6 +46,7 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Search, sessionSearchLayer} from './sessions/session-search.js'
 import type {CoreRuntime, SessionScope} from './runtime/scope-types.js'
 import {makeWidgetPageApp, WIDGET_PAGE_PATH} from './api/widget-page.js'
+import mcpApp, {mcpCalled, type McpVars, readMcpBody} from './api/mcp.js'
 import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
 import {type HomeDatabase, openHomeDatabase} from '../core/database/home.js'
 import {type HarnessAdapter, resolveHarnessModelsEffect} from '@conciv/harness'
@@ -511,16 +511,12 @@ function mcpSpan(tracer: Tracer, runtime: EngineRuntime): MiddlewareHandler {
   }
 }
 
-const McpMessageSchema = z
-  .object({
-    method: z.string().catch('unknown'),
-    params: z.object({name: z.string()}).optional().catch(undefined),
-  })
-  .catch({method: 'unknown'})
-
 function mcpAttributes(body: unknown): Record<string, string> {
-  const {method, params} = McpMessageSchema.parse(body)
-  return params === undefined ? {'rpc.method': method} : {'rpc.method': method, 'conciv.tool.name': params.name}
+  const [call, ...rest] = mcpCalled(body)
+  if (call === undefined) return {'rpc.method': 'unknown'}
+  if (rest.length > 0) return {'rpc.method': 'batch'}
+  if (call.tool === undefined) return {'rpc.method': call.method}
+  return {'rpc.method': call.method, 'conciv.tool.name': call.tool}
 }
 
 export type AppType = ReturnType<typeof composeRoutes>
