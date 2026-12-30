@@ -79,6 +79,23 @@ pages: a figure that separates perfectly returns [1.000, 1.000] from the same bo
 figure that ties everywhere returns [0.500, 0.500] — both measured in a throwaway harness over
 synthetic inputs, not in the repo.
 
+[read] **Two defaults to read the table with, since the figures disagree about an absent rival.**
+`readRivalMargin` returns 1 — perfect separation — for a seat with no rival of the kind it asks
+about, while `readTermLead` returns 0, which is neutral. That is why `margin against siblings only`
+has a right-seat median of exactly 1.000 and reads 1.000 on three of the four scorable wrong seats:
+most seats have no sibling rival among their recorded candidates at all, so the figure is mostly
+reporting absence. Both defaults depress the same figures here, so neither changes a conclusion, but
+a reader comparing two rows is comparing two conventions.
+
+[read] **The assignment gap is restricted in one further way, which this corpus does not exercise.**
+`readRows` drops a row whose every candidate was forbidden, and at such a seat the gap would be that
+row's own score rather than a true re-solve. Measured: no seat in this corpus has fewer than seven
+distinct recorded candidates except the two that have none, and those two are absent from both
+solves, so the case never arises — the gap is a true restricted re-solve at all 31 seats that carry
+ballots, and reads 0.000 at the two that do not because their row is in neither solve. The remaining
+restrictions are the ones named above: labelled rows only, top 7–9 candidates only, and refusal
+priced at zero because the fixture does not record the refusal price.
+
 [read] The two figures the brief already had reproduce exactly through this harness — `confidence`
 at 0.721 is the brief's `fit` per seat, and `margin` at 0.468 is the brief's `decided` per seat — so
 the harness agrees with the earlier measurement before any new figure is read off it.
@@ -135,20 +152,20 @@ element a candidate is.
 [read] **Every hit count in the brief is low, and the zeroes are not all zeroes.** Re-counted on
 disk, case-insensitively, over hyphenated, spaced and unhyphenated spellings:
 
-| Term                  | Brief                  | Measured on disk   |
-| --------------------- | ---------------------- | ------------------ |
-| `cycle[- ]?consisten` | 0                      | **2, in 1 file**   |
-| `conformal`           | 15                     | **22, in 2 files** |
-| `unsupervised`        | 9                      | **12, in 3 files** |
-| `\bNFA\b              | number of false alarm` | 3                  | **6, in 1 file** |
-| `mutual (nearest      | best)                  | reciprocal best`   | 1                | **3, in 2 files** |
-| `bootstrap`           | 5                      | 5, in 3 files      |
-| `a[- ]?contrario`     | 2                      | 2, in 1 file       |
-| `ratio test`          | 1                      | 1, in 1 file       |
-| `null[- ]model        | null hypothes`         | 2                  | 2, in 1 file     |
-| `self[- ]?supervis`   | 1                      | 2, in 1 file       |
-| `permutation test`    | 0                      | **0, confirmed**   |
-| `false discovery`     | 0                      | **0, confirmed**   |
+| Term                                          | Brief | Measured on disk   |
+| --------------------------------------------- | ----- | ------------------ |
+| `cycle[- ]?consisten`                         | 0     | **2, in 1 file**   |
+| `conformal`                                   | 15    | **22, in 2 files** |
+| `unsupervised`                                | 9     | **12, in 3 files** |
+| `\bNFA\b` \| `number of false alarm`          | 3     | **6, in 1 file**   |
+| `mutual (nearest\|best)` \| `reciprocal best` | 1     | **3, in 2 files**  |
+| `bootstrap`                                   | 5     | 5, in 3 files      |
+| `a[- ]?contrario`                             | 2     | 2, in 1 file       |
+| `ratio test`                                  | 1     | 1, in 1 file       |
+| `null[- ]model` \| `null hypothes`            | 2     | 2, in 1 file       |
+| `self[- ]?supervis`                           | 1     | 2, in 1 file       |
+| `permutation test`                            | 0     | **0, confirmed**   |
+| `false discovery`                             | 0     | **0, confirmed**   |
 
 [read] Two further terms the brief did not count and should have: `k-best|m-best|murty` **19 hits**
 and `stability radius` **3 hits** — the global k-best gap and its sensitivity theory are both

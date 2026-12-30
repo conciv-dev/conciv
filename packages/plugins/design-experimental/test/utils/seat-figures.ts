@@ -145,7 +145,7 @@ const padded = (input: {
   readonly rows: readonly Row[]
   readonly columns: readonly string[]
   readonly blocked: number
-}): readonly Float64Array[] => {
+}): Float64Array[] => {
   const width = input.columns.length
   const height = input.rows.length
   const matrix = Array.from({length: height + width}, () => new Float64Array(height + width).fill(input.blocked))
