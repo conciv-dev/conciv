@@ -1,4 +1,5 @@
 import {isIdentifier} from './ast-walk.js'
+import importsByLength from './imports-by-length.js'
 import lucidePerIcon from './lucide-per-icon.js'
 import opticalTextBox from './optical-text-box.js'
 import noAwaitEffectQuery from './no-await-effect-query.js'
@@ -256,6 +257,7 @@ export default {
   rules: {
     'banned-vocabulary': bannedVocabulary,
     'core-purity': corePurity,
+    'imports-by-length': importsByLength,
     'lucide-per-icon': lucidePerIcon,
     'max-test-timeout': maxTestTimeout,
     'optical-text-box': opticalTextBox,
