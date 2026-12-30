@@ -30,6 +30,7 @@ import type {Concluded, MappingTarget} from '../model/row.js'
 import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import {type DesignError, designErrors} from '../errors/errors.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
+import {type Outscored, readOutscored} from '../check/outscored.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {EVERY_WIDTH, framesToMeasure, governFrames} from '../pairing/governs.js'
 import {JUST_READ, NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
@@ -360,6 +361,13 @@ const scoreRun = (input: {
   )
 }
 
+const outscoredSeats = (pairs: readonly Edge[]): readonly Outscored[] =>
+  pairs.flatMap((edge) => {
+    if (edge.kind !== SOLVED_KIND) return []
+    const outscored = readOutscored(edge)
+    return outscored === null ? [] : [outscored]
+  })
+
 const addressedBy = (deltas: readonly Delta[]): readonly Addressed[] =>
   deltas.flatMap((delta): readonly Addressed[] => {
     const {address} = delta
@@ -672,8 +680,10 @@ export const designCheckTool = (input: {
       const elsewhere = nothingLooked({at: args.region, reason: sayItWasPicturedElsewhere(pictured.at)})
       const pictures = yield* (yield* ImageStore).where
       const violated = unionOfIntervals(intervals)
+      const outscored = outscoredSeats(held?.mapping.edges ?? NO_EDGES)
       const places = yield* readPlaces({
         hints: violated,
+        also: outscored.flatMap((seat) => [seat.page, seat.candidate]),
         stamps: read.stamps,
         route: page.route,
         correspondence,
@@ -731,6 +741,7 @@ export const designCheckTool = (input: {
         behind: behindTheReadings({held, route: page.route, region: args.region.key}),
         unsent: [],
         departures: violated.map((hint) => ({...hint, suspect: readSuspect(hint)})),
+        outscored: [...outscored],
         addressed: [...addressedBy(deltas)],
         readings: [...grouped],
         unexplained: [...regions],

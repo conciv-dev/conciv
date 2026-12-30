@@ -125,7 +125,14 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   naming what to do about that instead, and nothing else. Only
   `external_design_check` weighs a hint: its `departures` are the hints its deltas answered
   `violated`, and a hint whose pair is not confidently matched, or whose reading distinguishes
-  nothing, comes back `advisory` and is no departure. A `growth` says in
+  nothing, comes back `advisory` and is no departure. A seat the answer does not stand behind is one
+  of those pairs, and it is named: `outscored` lists every design node seated on an element that
+  another candidate agrees with the design's box better than twice as well, where the seated element
+  led on neither the words it draws nor the name it carries, so the seat was won against the box. Read
+  that list before any departure. A reading at such a seat says `stands: "outscored"`, is held to
+  `advisory`, and describes the element the pairing chose and not the one the design states — so never
+  change a node on the strength of it. Fix the seat first, which is usually a design instance you have
+  not expanded or a level the page does not have, and read the region again. A `growth` says in
   `discriminates` whether it tells the two sides apart at all: a design that fixes a length its
   parent's layout would leave a child that fills states the same pixels as the page's rule does at
   the width that design was drawn at, so it reads `discriminates: false`, is answered `advisory`,
@@ -253,8 +260,9 @@ Read `external_design_check`'s `verdict` over the whole region, even when `unsen
 - `disputed` means there is at least one departure and all have `suspect: "design"`.
   Take those disagreements to the design.
 - `unsettled` means there are no departures and the pairing still has open questions. Look in
-  `unpaired` for design nodes without a current match, `tentative` for provisional pairs and `lost`
-  for previous pairs the stabiliser still tracks, even if a replacement exists.
+  `outscored` for seats the answer does not stand behind, `unpaired` for design nodes without a
+  current match, `tentative` for provisional pairs and `lost` for previous pairs the stabiliser still
+  tracks, even if a replacement exists.
 - `done` means the check compared the region, found no departures and every standing was matched.
 
 A `bleed` departure has `suspect: "design"`. Its `why` names where the design extends past its

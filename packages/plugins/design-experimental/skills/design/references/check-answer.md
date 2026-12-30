@@ -86,8 +86,9 @@ The check scores the whole region before applying `limit`. Read the first condit
 2. `broken` means at least one departure names `page` or `undecided` in `suspect`, including a
    violated `escape` with no attribution.
 3. `disputed` means there are departures and every one names `design` in `suspect`.
-4. `unsettled` means `unpaired`, `tentative` or `lost` has entries.
-5. `done` means the check found no departures and every standing was matched.
+4. `unsettled` means `outscored`, `unpaired`, `tentative` or `lost` has entries.
+5. `done` means the check found no departures, seated no design node on an element another candidate
+   fits better, and every standing was matched.
 
 The verdict covers what the check could compare. Review `unexplained`, `unread` and `unserved` against
 the intended result before deciding whether the work is complete.
@@ -210,6 +211,29 @@ means the pass weighed differing pixels but could not tell the difference from c
 layout fault can give that result. `nothing` means all the pixels weighed at the pair agreed.
 When the pass weighed no pixels, `excluded` means text boxes covered them all and `unweighed`
 gives the reason in other cases. Read the observation alongside this evidence.
+
+## `outscored`
+
+Each entry names a seat the pairing made and the answer does not stand behind: `design` is the design
+node, `page` is the element it was seated on, and `candidate` is an element the pairing did not take
+that agrees with the box the design states better than the seated one does — `fits` against `seated`,
+the two scores of that one term, both read off the ballots of this seat. A seat is listed when the
+candidate scores more than twice the seated element there and the seated element leads on neither of
+the two terms that say which element it is, the words it draws and the name it carries: a seat won on
+`family` or on tree position alone, against the box, is the shape of a design node seated on a
+neighbour, a child or an ancestor of the element it states.
+
+`why` says it in one sentence, and it is the whole of what this answer claims. It does not say the
+page is wrong: the page is often the proximate cause, a subtree one level shallower than the design
+states it, and that is a fair thing for a matcher to struggle with. What it says is that nothing read
+through this seat describes the element the design states, so a reading taken at it is not a statement
+about the page. Every reading at such a seat answers `stands: "outscored"` and is held to `advisory`,
+so it is no departure, and the verdict is never `done` while one stands. Read `candidate` first: its
+own `places` entry names the file and line of the element the pairing passed over, and the seated
+element's does the same for the one it took, so which two elements these are is in this answer rather
+than in a query behind it. Fix the seat — by expanding the design's instances so the pairing reads
+every level the design states, or by giving the page the levels the design states — and read the
+region again; the readings at that seat say nothing until you do.
 
 ## `unexpressible`
 
@@ -361,15 +385,16 @@ Parentheses point to the fields of a nested object or one list entry.
 Each record lists the fields you can encounter across cases. Some are optional or mutually exclusive.
 For the inventory and declarations see the [get field index](absences.md#field-index-for-external_design_get).
 
-- **Check** — `region` (Ref), `verdict`, `pairing` (Revision), `quality` (Quality), `behind` (Queries), `unsent` (Cut), `departures` (Departure), `tentative` (Pair), `lost` (Pair), `addressed` (Addressed), `readings` (Reading), `unexplained` (Difference), `unexpressible` (Declined), `intervals` (Interval), `places` (Target), `honoured` (Ref), `pixels` (Pixels), `pictures` (Folder), `unpaired` (Ref), `measured`, `sampling`, `transportCut` (Gap), `unserved` (Gap), `pending` (Ref), `unreached` (Failure), `unread` (Missing), `served` (Document)
+- **Check** — `region` (Ref), `verdict`, `pairing` (Revision), `quality` (Quality), `behind` (Queries), `unsent` (Cut), `departures` (Departure), `outscored` (Outscored), `tentative` (Pair), `lost` (Pair), `addressed` (Addressed), `readings` (Reading), `unexplained` (Difference), `unexpressible` (Declined), `intervals` (Interval), `places` (Target), `honoured` (Ref), `pixels` (Pixels), `pictures` (Folder), `unpaired` (Ref), `measured`, `sampling`, `transportCut` (Gap), `unserved` (Gap), `pending` (Ref), `unreached` (Failure), `unread` (Missing), `served` (Document)
 - **Ref** — `model`, `key`
 - **Revision** — `read` [stored | repaired | unaged | unvouched | unpaired], `revision`, `age`, `from`, `moved` [keys | page | design | content], `why`, `reason`
 - **Quality** — `comparison`, `score`, `distance`, `nodes`, `seated`, `kept`, `localisation`, `missed`, `invented`, `fit`, `decided`
 - **Queries** — `ballots` (Query), `assets` (Query), `findings` (Query), `unexplained` (Query)
 - **Query** — `from`, `route`, `revision`, `where`
-- **Cut** — `field` [departures | tentative | lost | addressed | readings | readings.seen | unexplained | unexpressible | unpaired | intervals | intervals.hints | intervals.unexpressible | intervals.unevaluable | places | honoured | pixels.differences | pixels.unattributed | pixels.pairs | pixels.sides | pixels.unweighed], `total`, `held`, `left`, `reach` [findings | unexplained | limit | unreachable]
+- **Cut** — `field` [departures | outscored | tentative | lost | addressed | readings | readings.seen | unexplained | unexpressible | unpaired | intervals | intervals.hints | intervals.unexpressible | intervals.unevaluable | places | honoured | pixels.differences | pixels.unattributed | pixels.pairs | pixels.sides | pixels.unweighed], `total`, `held`, `left`, `reach` [findings | unexplained | limit | unreachable]
 - **Pair** — `design` (Ref), `page` (Ref)
 - **Addressed** — `design` (Ref), `address` (Address)
+- **Outscored** — `design` (Ref), `page` (Ref), `candidate` (Ref), `seated`, `fits`, `why`
 - **Address** — `names` [node | unit | unread], `node` (Ref), `unit` (Ref), `members` (Ref)
 
 ### Widths and design sources
@@ -397,7 +422,7 @@ For the inventory and declarations see the [get field index](absences.md#field-i
 - **Shift** — `moved` [by | unattributed], `shifted` (Ref), `mover` (Pair), `by` (Offset), `why`, `unread` (UnreadShift)
 - **Offset** — `dx`, `dy`
 - **UnreadShift** — `node` (Ref), `reason`
-- **Finding** — **Answer**, `page` (Ref), `cover` (Cover), `address` (Address), `stands` [confident | unconfident | tentative | covered]
+- **Finding** — **Answer**, `page` (Ref), `cover` (Cover), `address` (Address), `stands` [confident | unconfident | tentative | covered | outscored]
 - **Cover** — `id`, `level`, `scope` [member]
 - **Pairing** — `page` (Match), `source` (Match)
 - **Match** — `read` [scored | carried], `by` [stamp | cascade | vote | name | declared | residue], `confidence`, `margin`, `through` (Ref)

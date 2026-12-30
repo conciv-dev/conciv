@@ -673,6 +673,15 @@ const AddressSchema = z.discriminatedUnion('names', [
 
 const AddressedSchema = z.strictObject({design: RefSchema, address: AddressSchema})
 
+const OutscoredSchema = z.strictObject({
+  design: RefSchema,
+  page: RefSchema,
+  candidate: RefSchema,
+  seated: z.number(),
+  fits: z.number(),
+  why: z.string().min(1),
+})
+
 export type Addressed = z.infer<typeof AddressedSchema>
 
 const PlacedAtSchema = z.discriminatedUnion('placed', [
@@ -950,6 +959,7 @@ const QualitySchema = z.strictObject({
 
 const UnsentFieldSchema = z.enum([
   'departures',
+  'outscored',
   'tentative',
   'lost',
   'addressed',
@@ -1004,6 +1014,7 @@ export const CheckOutputSchema = z
     behind: BehindSchema.nullable(),
     unsent: z.array(UnsentSchema),
     departures: z.array(DepartureSchema),
+    outscored: z.array(OutscoredSchema),
     tentative: z.array(PairSchema),
     lost: z.array(PairSchema),
     addressed: z.array(AddressedSchema),

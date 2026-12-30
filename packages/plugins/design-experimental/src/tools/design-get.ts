@@ -169,6 +169,7 @@ export const designGetTool = (input: {
       const related = readStored(primary)
       const places = yield* readPlaces({
         hints,
+        also: [],
         stamps: settled.stamps,
         route: page.route,
         correspondence: related?.edges ?? NO_EDGES,

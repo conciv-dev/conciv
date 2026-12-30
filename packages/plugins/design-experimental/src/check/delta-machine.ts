@@ -13,6 +13,7 @@ import type {Machine} from '../model/machine.js'
 import {pageUnits} from '../pairing/canonical.js'
 import {TEXT_PROPERTY} from '../model/rendered-text.js'
 import {FIXED_AXES, type SizeAxis} from '../hints/reach.js'
+import {type Outscored, readOutscored} from './outscored.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import type {Address, Delta, Stands} from '../model/check.js'
 import type {Agreement, StatedTree} from '../model/stated.js'
@@ -180,8 +181,10 @@ const standsOn = (input: {
   readonly pair: Edge
   readonly hint: Hint
   readonly shared: number
+  readonly outscored: Outscored | null
   readonly doubt: {readonly settled: ReadonlySet<string>; readonly boxes: Boxes | null}
 }): Stands => {
+  if (input.outscored !== null) return 'outscored'
   if (input.pair.confidence < scoredFrom) return 'unconfident'
   if (input.shared > SHARES_IT_WITH_NOBODY) return 'covered'
   if (readsAnotherElement({pair: input.pair, boxes: input.doubt.boxes})) return 'covered'
@@ -1021,8 +1024,11 @@ export const deltaMachine: DeltaMachine = (input) => {
   const pairs = new Map<string, readonly Edge[]>()
   const paired = new Map<string, string>()
   const seating = new Map<string, Set<string>>()
+  const outscored = new Map<Edge, Outscored>()
   for (const edge of input.pairs) {
     if (edge.kind !== 'fom-dom') continue
+    const seat = readOutscored(edge)
+    if (seat !== null) outscored.set(edge, seat)
     const at = namedBy({target: edge.right.key, design: edge.left.key})
     pairs.set(at, [...(pairs.get(at) ?? []), edge])
     paired.set(edge.left.key, edge.right.key)
@@ -1053,6 +1059,7 @@ export const deltaMachine: DeltaMachine = (input) => {
         pair,
         hint,
         shared: sharesItsCover({pair, seating}),
+        outscored: outscored.get(pair) ?? null,
         doubt: {settled, boxes: readPairBoxes({pair, read: {design: input.design, observed: input.observed}})},
       })
       return {
