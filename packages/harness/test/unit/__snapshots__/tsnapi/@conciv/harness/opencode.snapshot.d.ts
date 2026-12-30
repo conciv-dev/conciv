@@ -31,7 +31,7 @@ export declare function opencode(_: ConfigProvider.ConfigProvider): {
     systemPrompt: "flag";
     mcp: "http";
     slashCommands: "none";
-    imageInput: false;
+    imageInput: "fileRef";
     init: "none";
     login: "none";
   };

@@ -21,7 +21,7 @@ type SessionRenaming = {
 }
 
 type SessionDeletion = {
-  store: RowStore
+  store: RowStore & Pick<RowScope, 'cwd'>
   plane: Pick<ChatPlane, 'clear' | 'endRuns'>
   runtime: Pick<CoreRuntime, 'forSession'>
 }

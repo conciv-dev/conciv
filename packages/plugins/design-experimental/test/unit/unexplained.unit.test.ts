@@ -89,7 +89,7 @@ describe('a region that differs and no statement explains is a finding of its ow
     design: 'd',
     compared: {
       region: {x: NONE, y: NONE, w: 100, h: 100},
-      outside: {page: NONE, design: NONE},
+      outside: {left: 'nothing'},
       scale: 1,
       differing: 400,
       text: {left: 'out', pixels: NONE, differing: NONE, reason: 'the design states no text here'},
@@ -274,7 +274,7 @@ describe('a finding at a node that merely shifted names what moved it, and says 
     design: 'd',
     compared: {
       region: {x: NONE, y: NONE, w: 100, h: 100},
-      outside: {page: NONE, design: NONE},
+      outside: {left: 'nothing'},
       scale: 1,
       differing: 400,
       text: {left: 'out', pixels: NONE, differing: NONE, reason: 'the design states no text here'},

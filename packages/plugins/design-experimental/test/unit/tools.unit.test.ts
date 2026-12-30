@@ -118,7 +118,7 @@ describe('the tool schemas', () => {
           ...output.pixels,
           compared: {
             region: {x: 0, y: 0, w: 8, h: 5},
-            outside: {page: 0, design: 0},
+            outside: {left: 'nothing'},
             scale: 1,
             differing: 3,
             text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
@@ -130,7 +130,7 @@ describe('the tool schemas', () => {
     ).toBe(true)
     const compared = {
       region: {x: 0, y: 0, w: 8, h: 5},
-      outside: {page: 0, design: 0},
+      outside: {left: 'nothing'},
       scale: 1,
       differing: 3,
       text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
@@ -169,6 +169,41 @@ describe('the tool schemas', () => {
         pixels: {...output.pixels, compared, unread: [], pairs: [pair]},
       }).success,
       'a pair that says nothing at all about its crops is refused, because a crop nobody took says so with its reason',
+    ).toBe(false)
+    const outside = {pixels: 320, rows: 40, columns: 0}
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {
+          ...output.pixels,
+          compared: {
+            ...compared,
+            outside: {
+              left: 'out',
+              page: {pixels: 0, rows: 0, columns: 0},
+              design: outside,
+              reason:
+                'the two pictures were overlapped at the corner they share, so 40 rows of the design picture were weighed by nothing here',
+            },
+          },
+          unread: [],
+        },
+      }).success,
+      'a comparison of two pictures of unequal size states what fell outside it, on which side and in which direction, and why no count here weighs it',
+    ).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {
+          ...output.pixels,
+          compared: {
+            ...compared,
+            outside: {left: 'out', page: {pixels: 0, rows: 0, columns: 0}, design: outside},
+          },
+          unread: [],
+        },
+      }).success,
+      'a comparison that counts pixels outside itself and gives no reason for them is refused, because a figure of the overlap alone is untrue of the two pictures unless it says so',
     ).toBe(false)
     const side = {
       target: {model: 'dom', key: '1'},
@@ -684,7 +719,7 @@ describe('a check whose pixel pass has not landed', () => {
     design: 'a design export of the region',
     compared: {
       region: {x: 0, y: 0, w: 1024, h: 940},
-      outside: {page: 0, design: 0},
+      outside: {left: 'nothing'},
       scale: 1,
       differing: 85114,
       text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},

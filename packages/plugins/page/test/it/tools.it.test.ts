@@ -1,5 +1,7 @@
 import {z} from 'zod'
+import {readFileSync} from 'node:fs'
 import page from '../../src/page.js'
+import {dirname, join} from 'node:path'
 import {describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
 import {TestLLM} from '@conciv/backend-test-utils'
@@ -184,6 +186,9 @@ describe('the agent reads the page in code mode', () => {
         }),
       ]),
     })
+    const shotPath = String(shot?.content).match(/"path":"([^"]+)"/u)?.[1] ?? ''
+    expect(dirname(shotPath)).toBe(join('.conciv', 'screenshots'))
+    expect(readFileSync(join(engine.root, shotPath))).toEqual(Buffer.from(SHOT.data, 'base64'))
     const changes = engine.session.tool('page_changes')
     expect(await changes.call({clear: true})).toMatchObject({
       changes: expect.arrayContaining([

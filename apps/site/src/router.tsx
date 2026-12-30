@@ -7,17 +7,11 @@ import {createRouter as createTanStackRouter} from '@tanstack/react-router'
 
 export function getRouter() {
   const queryClient = new QueryClient()
-  let firstRender = true
-  const restoreScroll = (): boolean => {
-    const keepReaderScroll = firstRender && scrollY > 0
-    firstRender = false
-    return !keepReaderScroll
-  }
 
   const router = createTanStackRouter({
     routeTree,
     defaultPreload: 'intent',
-    scrollRestoration: restoreScroll,
+    scrollRestoration: true,
     defaultNotFoundComponent: NotFound,
     Wrap: ({children}) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
   })

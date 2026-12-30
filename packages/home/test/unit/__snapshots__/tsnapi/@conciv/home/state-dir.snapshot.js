@@ -4,9 +4,12 @@
 // #region Functions
 export function concivStateDir(_) {}
 export function createConcivStateDir(_) {}
+export function sessionImagesDir(_, _) {}
 // #endregion
 
 // #region Variables
 export var ensureStateDirectory /* const */
+export var removeSessionImages /* const */
 export var savePrivateFile /* const */
+export var sweepSessionImages /* const */
 // #endregion

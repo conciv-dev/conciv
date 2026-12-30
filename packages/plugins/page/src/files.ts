@@ -17,7 +17,7 @@ function saving(files: readonly File[], {fileSystem, path, root}: Disk) {
     if (files.length === 0) return []
     if (files.reduce((size, file) => size + file.data.byteLength, 0) > MAX_FILE_BYTES)
       return yield* Effect.fail(pageErrors.FILES_TOO_LARGE())
-    const screenshots = path.join(CONCIV_STATE_DIR, 'tmp', 'screenshots')
+    const screenshots = path.join(CONCIV_STATE_DIR, 'screenshots')
     yield* fileSystem.makeDirectory(path.join(root, screenshots), {recursive: true}).pipe(Effect.mapError(notSaved))
     return yield* Effect.forEach(
       files,

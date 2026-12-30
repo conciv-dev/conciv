@@ -2814,6 +2814,14 @@ export declare const harnessErrors: import("evlog").ErrorCatalog<"harness", {
     readonly why: "The settings file or attached images could not be written";
     readonly fix: "Check temporary storage and project directory permissions";
   };
+  readonly IMAGE_FILES_FAILED: {
+    readonly status: 500;
+    readonly message: ({ harness }: {
+      harness: string;
+    }) => string;
+    readonly why: "The attached images could not be written to the project tmp directory";
+    readonly fix: "Check the project directory permissions and the free space on the disk";
+  };
   readonly CLAUDE_PATH_HAS_WHITESPACE: {
     readonly message: ({ flag, path }: {
       flag: string;

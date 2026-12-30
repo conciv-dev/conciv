@@ -15,7 +15,6 @@ import {makeHubInstaller} from './api/rpc/hub.js'
 import {makeRpcRouter} from './api/rpc/router.js'
 import {RPC_WS_PATH} from '@conciv/types/rpc-types'
 import {savedLogs} from '@conciv/home/log-settings'
-import {concivStateDir} from '@conciv/home/state-dir'
 import type {ResolvedConcivConfig} from './config.js'
 import {exposesPageData} from '../tools/log-level.js'
 import {requireHarness} from './lib/require-harness.js'
@@ -56,6 +55,7 @@ import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.
 import {RPC_PREFIX, rpcFetchMiddleware, rpcWebsocketRoute} from '@conciv/serve/rpc'
 import {carryEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
 import {type EngineObservability, openObservability} from './runtime/observability.js'
+import {concivStateDir, removeSessionImages, sweepSessionImages} from '@conciv/home/state-dir'
 import {concivSandboxToolNames, concivSandboxTools, type ConcivToolContext} from '../tools.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
@@ -86,14 +86,17 @@ import {
   ensureRow,
   nativeIdFor,
   recordActivity,
+  recordedSessionIds,
   recordNativeId,
   recordSessionUsage,
   rowById,
   type RowScope,
+  sessionsDeletedBefore,
 } from './sessions/session-rows.js'
 import {
   Cache,
   Cause,
+  Clock,
   Config,
   ConfigProvider,
   Context,
@@ -120,6 +123,7 @@ import {EvlogError, type RequestLogger} from 'evlog'
 import {writePrivateFile} from './lib/dev-endpoint.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
 import type {SimulationParts} from './lib/simulation.js'
+import {forkRetentionCleanup} from '../util/retention.js'
 import * as LogStore from '../util/observability/log-store.js'
 import {contextUnitRuntime, LogSettings, requestUnits, unit, unitLog} from '@internal/log/server'
 import {catalogError, causeFrom, engineErrors, engineRuntimeErrors, harnessErrors} from '@conciv/errors'
@@ -1264,6 +1268,22 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
       ),
     )
 
+  const releaseExpiredImages = Effect.gen(function* () {
+    const cutoff = (yield* Clock.currentTimeMillis) - opts.cfg.historyRetention.totalMs
+    const expired = yield* sessionsDeletedBefore(rows, cutoff)
+    const released = yield* removeSessionImages(opts.cwd, expired)
+    if (expired.length === 0) return
+    yield* Log.debug('[sessions] the attached images of the sessions deleted past the retention were removed', {
+      retentionMinutes: opts.cfg.historyRetention.totalMinutes,
+      cutoff,
+      released,
+    })
+  }).pipe(
+    Effect.catchCause((cause) => Log.warn('[sessions] the cleanup of the attached images failed', {cause})),
+    Effect.withSpan('core.sessions.imagesCleanup'),
+    Effect.provide(NodeFileSystem.layer),
+  )
+
   const fetch = makeEngineGate<ServeBindings>({
     fetch: (request, env) => app.fetch(request, env),
     trusts: trust.trusts,
@@ -1274,6 +1294,17 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
 
   yield* Effect.gen(function* () {
     yield* ensureConfiguredRows(rows, opts.cfg)
+    yield* recordedSessionIds(rows).pipe(
+      Effect.flatMap((recorded) => sweepSessionImages(opts.cwd, recorded)),
+      Effect.catch((cause) =>
+        Log.warn('conciv: the attached images of sessions this project no longer records were not swept', {cause}),
+      ),
+      Effect.provide(NodeFileSystem.layer),
+    )
+    yield* releaseExpiredImages
+    yield* forkRetentionCleanup('sessions.images.cleanup', opts.cfg.historyRetention, releaseExpiredImages).pipe(
+      Scope.provide(dbScope),
+    )
     yield* plugins.supervise
     yield* Log.info('conciv: the engine started', {engineId, harness: harness.id, cwd: opts.cwd})
   }).pipe(unit('engine.start'), Effect.provide(pluginContext))
