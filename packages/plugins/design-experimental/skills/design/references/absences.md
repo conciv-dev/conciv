@@ -385,7 +385,9 @@ it was given:
 
 - A call that passes `document` is answered from it, and the run then holds it for **every design frame that
   call named**, one document per frame, replacing what it held for those frames before.
-- A later call of the same run over one of those frames passes `recall: true` and **no** `document`, and
+- A later call of the same run over one of those frames passes `recall: true` and **no** `document` — the
+  field is optional on all three calls, and leaving it out says this caller hands in nothing, which is what
+  `document: null` says too — and
   reads what the run holds for that frame, verbatim — the same design, the same rows, the same
   `served[].designSource`, as if the answers had been typed into that program again. `external_design_get`,
   `external_design_check` and `external_design_query` with `from: 'stated'` all take it.
@@ -394,7 +396,10 @@ it was given:
   that has moved with nothing to say it had. A restarted engine holds nothing and the answers are passed
   again.
 - A call that passes neither reads the configured design source exactly as it did before any of this existed,
-  so `document: null` still means *that* source and never *the one I gave you before*.
+  so `document: null` still means *that* source and never *the one I gave you before*. `document` says what
+  this caller supplies and `recall` says which door answers when it supplies nothing: that is why asking for
+  the held document needs no value of `document` at all, and why `document: null` beside `recall: true` is
+  read as the held one rather than as a contradiction.
 - `recall: true` on a call no frame of which the run holds a document for is **refused**, naming the frames
   and the call to make, rather than answered from another source. Where a call reads several frames and the
   run holds a document for some of them, each frame is read from the document held for it and the rest from

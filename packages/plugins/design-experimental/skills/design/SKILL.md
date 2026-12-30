@@ -38,8 +38,10 @@ Pass all three answers verbatim, including prose, as `document` on the first `ex
 `external_design_check` or `external_design_query` with `from: 'stated'` of each frame. The pairing does
 not store the answers and **the run holds them**: every later call of the run over that frame passes
 `recall: true` in place of the document and reads the same answers back, unchanged, so a build of several
-rounds sends them once per frame rather than once per call. Use `document: null` when you have no answers
-to supply, and read `references/absences.md` for what `recall` holds and when it is refused.
+rounds sends them once per frame rather than once per call. A call that asks for the held one hands in no
+`document` at all; `document: null`, or leaving it out on a call that does not ask for the held one, is how
+you say you have no answers to supply, and reads the configured source. Read `references/absences.md` for
+what `recall` holds and when it is refused.
 
 **Then expand every instance.** `get_metadata` renders a component instance as a self-closing leaf
 (`<instance id="2682:18474" name="Buttons" … />`) and names none of its parts, and the same call asked
