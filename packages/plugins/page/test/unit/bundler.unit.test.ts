@@ -6,7 +6,10 @@ describe('the page plugin in a host script', () => {
   it('imports the bippy install once after the prologue and serves it as a virtual module', () =>
     Effect.runPromise(
       Effect.gen(function* () {
-        const pageHooks = makePageHooks(() => Effect.succeed('/src'))
+        const pageHooks = makePageHooks({
+          appRoot: () => Effect.succeed('/src'),
+          bippy: () => Effect.succeed('/node_modules/bippy/dist/index.js'),
+        })
         const id = '/src/main.tsx'
         const body = 'import "./app.js"'
         const directives = `'use client'; "use strict"`
@@ -26,7 +29,7 @@ describe('the page plugin in a host script', () => {
         const resolved = yield* pageHooks.resolveId(specifier)
         assert(resolved)
         const source = yield* pageHooks.load(resolved)
-        expect(source).toContain('bippy-')
+        expect(source).toContain('/node_modules/bippy/dist/index.js')
         expect(source).toContain('The React DevTools hook is unavailable.')
         for (const skipped of [
           resolved,

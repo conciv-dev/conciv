@@ -26,11 +26,18 @@ export default Plugin.define({
             ),
           ),
         )
-        yield* ctx.bundler.transform((editor) =>
-          editor.add(
-            makePageHooks(() => appRoot),
-            {enforce: 'pre'},
+        const bippy = yield* Effect.cached(
+          ctx.bundler.resolve('bippy', `${ctx.location.directory}/`).pipe(
+            Effect.map((found): string | null => found.id),
+            Effect.catchCause((cause) =>
+              Log.warn('The dev server could not resolve bippy, so the React bridge is not installed.', {cause}).pipe(
+                Effect.as(null),
+              ),
+            ),
           ),
+        )
+        yield* ctx.bundler.transform((editor) =>
+          editor.add(makePageHooks({appRoot: () => appRoot, bippy: () => bippy}), {enforce: 'pre'}),
         )
       }
       const symbolicator = yield* makeSymbolicator({root: ctx.location.directory})
