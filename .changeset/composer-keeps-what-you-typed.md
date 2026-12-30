@@ -15,6 +15,11 @@ message in flight beside the box's own text, so a reload after the tab dies mid-
 front of whatever was typed after it, with its attachment, exactly as a failed send leaves it. A delivery that
 succeeds takes the saved copy with it, so nothing comes back twice.
 
+A removal survives the reload too. The saved copy of a message in flight no longer carries an attachment you took
+off it, so a tab that dies between your removal and the end of the upload comes back with the message and without
+that attachment, the same message the send itself would have carried; and a send lost after the upload finished
+puts that message back in the box without it as well.
+
 The saved copy is let go the moment the message leaves the box, not when the answer is finished. Reloading in the
 middle of a long answer no longer puts the question back in the box as an unsent draft while the agent is already
 answering it; only a message the box is still holding is kept, and a send that fails after it left still comes back

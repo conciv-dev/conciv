@@ -231,6 +231,12 @@ function Root(props: FormProps): JSX.Element {
     if (!disposed) chat.updateDraft(change)
   }
   const sendingAttachments = () => state.inFlight !== undefined
+  const stillWanted = <TEntry extends {id: string}>(entries: readonly TEntry[]): TEntry[] =>
+    entries.filter((entry) => !removedIds.has(entry.id))
+  const wantedMessage = (message: ComposerDraft): ComposerDraft => ({
+    ...message,
+    attachments: stillWanted(message.attachments),
+  })
   const attachments = () => chat.draft().attachments
   const quote = () => chat.draft().quote
   const items = () => chat.draft().items
@@ -357,7 +363,10 @@ function Root(props: FormProps): JSX.Element {
     const restored = storage ? readComposerDraft(storage, draftKey()) : null
     if (restored) updateDraft(() => restored)
   })
-  const draftRecord = (): ComposerDraftRecord => ({draft: snapshotDraft(), inFlight: state.inFlight ?? null})
+  const draftRecord = (): ComposerDraftRecord => {
+    const sent = state.inFlight
+    return {draft: snapshotDraft(), inFlight: sent ? wantedMessage(sent) : null}
+  }
   const flushDraft = useComposerDraftPersistence({
     storage: () => local.draftStorage,
     writer: () => local.draftWriter,
@@ -392,9 +401,9 @@ function Root(props: FormProps): JSX.Element {
     setState('inFlight', sent)
     updateDraft((current) => ({...current, draft: '', quote: null}))
     try {
-      const uploaded = (await completeSentAttachments(sent)).filter((entry) => !removedIds.has(entry.id))
+      const uploaded = stillWanted(await completeSentAttachments(sent))
       removeSentStaged({...sent, items: deliversItems() ? sent.items : []})
-      const failure = await deliverContent(buildContent(sent.draft.trim(), uploaded), sent)
+      const failure = await deliverContent(buildContent(sent.draft.trim(), uploaded), wantedMessage(sent))
       if (failure !== undefined) handlers.onSendError?.(failure)
       return failure
     } catch (error) {

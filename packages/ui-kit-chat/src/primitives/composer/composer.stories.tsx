@@ -662,6 +662,30 @@ export const AnImageWithinTheBudgetComesBackWithTheDraft: Story = {
   },
 }
 
+export const ARemovedAttachmentIsNotRestoredWithTheUnsentMessage: Story = {
+  render: () => <KilledPageComposerApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.type(c.getByLabelText('Attachment message'), 'without the screenshot')
+    await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
+
+    await userEvent.click(c.getByRole('button', {name: 'Remove screen.png'}))
+    await waitFor(() => expect(c.queryByText('screen.png')).toBeNull())
+
+    await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
+    await waitFor(() =>
+      expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('without the screenshot'),
+    )
+
+    await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
+    await expect(c.getByLabelText('Attachment message')).toHaveValue('without the screenshot')
+    await expect(c.queryByText('screen.png')).toBeNull()
+  },
+}
+
 export const RemovingAnAttachmentWhileItUploadsKeepsItOutOfTheMessage: Story = {
   render: () => <HeldUploadComposerApp />,
   play: async ({canvasElement}) => {
@@ -787,5 +811,26 @@ export const ASendLostAfterTheHandoffComesBackOnce: Story = {
     await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
     await expect(c.getByLabelText('Attachment message')).toHaveValue('keep this one')
     await expect(c.getByText('screen.png')).toBeVisible()
+  },
+}
+
+export const ARemovedAttachmentStaysOutWhenTheSendIsLost: Story = {
+  render: () => <LostDeliveryComposerApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.type(c.getByLabelText('Attachment message'), 'keep the words')
+    await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
+
+    await userEvent.click(c.getByRole('button', {name: 'Remove screen.png'}))
+    await waitFor(() => expect(c.queryByText('screen.png')).toBeNull())
+    await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
+    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent(/^$/))
+
+    await userEvent.click(c.getByRole('button', {name: 'Fail the send'}))
+    await waitFor(() => expect(c.getByLabelText('Attachment message')).toHaveValue('keep the words'))
+    await expect(c.queryByText('screen.png')).toBeNull()
   },
 }
