@@ -5,22 +5,8 @@ import {buildPluginSheet} from '@internal/uno-preset/build-shadow-css'
 
 console.log(await buildPluginSheet(import.meta.url))
 
-const entry = new URL('../src/.generated/bippy-entry.ts', import.meta.url)
-await writeFile(
-  entry,
-  `import {instrument} from 'bippy'
-if (typeof window !== 'undefined') {
-  try {
-    instrument({})
-  } catch (cause) {
-    reportError(new Error('The React DevTools hook is unavailable.', {cause}))
-  }
-}
-`,
-)
-
 const {output} = await Rolldown.build({
-  input: fileURLToPath(entry),
+  input: fileURLToPath(new URL('bippy-entry.ts', import.meta.url)),
   platform: 'browser',
   output: {format: 'es', minify: true},
   write: false,
