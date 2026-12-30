@@ -121,7 +121,7 @@ describe('the answer counts causes, and a cause carries every place it was seen'
     design: 'design',
     compared: {
       region: {x: 0, y: 0, w: 100, h: 100},
-      outside: {page: 0, design: 0},
+      outside: {left: 'nothing'},
       scale: 1,
       differing: 10000,
       text: {left: 'out', pixels: 0, differing: 0, reason: 'the glyph boxes were left out of the comparison'},

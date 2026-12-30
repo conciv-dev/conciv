@@ -8,7 +8,6 @@ import type {Compare, Mask} from './renders.js'
 import {ImageStore} from '../services/images.js'
 import {imageDigest} from '../identity/hashes.js'
 import type {Revision} from '../model/mapping.js'
-import {comparePixels} from '../raster/compare.js'
 import {type Grew, grownToHold} from './outside.js'
 import type {Deadline, Tree} from '../model/tree.js'
 import {Log} from '@conciv/backend-plugin-api/effect'
@@ -19,10 +18,12 @@ import type {CallerSession} from '../services/session.js'
 import type {AssetName, ImageRef} from '../model/image.js'
 import {type PageShot, PageShots} from '../services/page-shots.js'
 import type {DomNode, FomNode, Tolerances} from '../model/nodes.js'
+import {comparePixels, type Outside, type Uncompared} from '../raster/compare.js'
 import {CHANNELS, createRaster, type Pixels, writePng} from '../raster/raster.js'
 import type {
   DesignRef,
   Looked,
+  LookedCompared,
   LookedCut,
   LookedDifference,
   LookedSide,
@@ -252,6 +253,39 @@ const whyTheTwoPicturesAreOfTwoThings = (input: {
 
 const sayUnframed = (input: {readonly picture: number; readonly box: number; readonly scale: number}): string =>
   `the picture of the page region is ${String(input.picture)} pixels wide while the reading the boxes come from makes it ${String(Math.round(input.box))} at the ${roughly(input.scale)}x the design was exported at, so those boxes name no part of this picture and nothing was cropped at them`
+
+const UNCOMPARED_SIDE: Readonly<Record<'page' | 'design', string>> = {
+  page: 'the page picture',
+  design: 'the design picture',
+}
+
+const sayWhatOneSideLeftOut = (side: 'page' | 'design', one: Uncompared): readonly string[] => [
+  ...(one.rows > NOTHING ? [`${String(one.rows)} rows below it in ${UNCOMPARED_SIDE[side]}`] : []),
+  ...(one.columns > NOTHING ? [`${String(one.columns)} columns beside it in ${UNCOMPARED_SIDE[side]}`] : []),
+]
+
+const sayWhatFellOutsideTheComparison = (input: {
+  readonly compared: number
+  readonly page: Uncompared
+  readonly design: Uncompared
+}): string =>
+  `the two pictures were overlapped at the corner they share, so the comparison weighed the ${String(input.compared)} pixels of the region they both cover and left ${String(input.page.pixels + input.design.pixels)} outside it, being ${[...sayWhatOneSideLeftOut('page', input.page), ...sayWhatOneSideLeftOut('design', input.design)].join(' and ')}, which no count of this answer weighs: every figure here is a floor on the difference between the two pictures and not the whole of it`
+
+const sayWhatWasNotCompared = (input: {
+  readonly compared: number
+  readonly outside: Outside
+}): LookedCompared['outside'] => {
+  const {outside} = input
+  if (outside.left === 'nothing') return outside
+  return {
+    ...outside,
+    reason: sayWhatFellOutsideTheComparison({
+      compared: input.compared,
+      page: outside.page,
+      design: outside.design,
+    }),
+  }
+}
 
 type Producers = Readonly<Record<LookRole, AssetProducer>>
 
@@ -579,7 +613,7 @@ const comparedLooked = (input: {
           ? null
           : {
               region: difference.region,
-              outside: difference.outside,
+              outside: sayWhatWasNotCompared({compared: difference.compared, outside: difference.outside}),
               scale: designScale,
               differing: difference.differing,
               text: leftOutOfTheComparison(looking),

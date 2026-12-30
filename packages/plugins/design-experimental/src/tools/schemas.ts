@@ -576,13 +576,26 @@ const textLeftOutIsNoMoreThanWhatWasCompared = (compared: {
   )
 }
 
+const LookedUncomparedSchema = z.strictObject({
+  pixels: z.number().int().nonnegative(),
+  rows: z.number().int().nonnegative(),
+  columns: z.number().int().nonnegative(),
+})
+
+const LookedOutsideSchema = z.discriminatedUnion('left', [
+  z.strictObject({left: z.literal('nothing')}),
+  z.strictObject({
+    left: z.literal('out'),
+    page: LookedUncomparedSchema,
+    design: LookedUncomparedSchema,
+    reason: z.string().min(1),
+  }),
+])
+
 const LookedComparedSchema = z
   .strictObject({
     region: LookedBoxSchema,
-    outside: z.strictObject({
-      page: z.number().int().nonnegative(),
-      design: z.number().int().nonnegative(),
-    }),
+    outside: LookedOutsideSchema,
     scale: z.number().positive(),
     differing: z.number().int().nonnegative(),
     text: LookedTextSchema,
@@ -591,6 +604,8 @@ const LookedComparedSchema = z
     textLeftOutIsNoMoreThanWhatWasCompared,
     'the pixels a comparison left out of itself are pixels it covered, and the differing ones among them are a part of them',
   )
+
+export type LookedCompared = z.infer<typeof LookedComparedSchema>
 
 const pairsStandOnAComparison = (looked: {compared: unknown; pairs: readonly unknown[]}) =>
   looked.compared !== null || looked.pairs.length === 0
