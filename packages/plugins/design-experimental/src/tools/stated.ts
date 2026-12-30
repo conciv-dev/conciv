@@ -1,13 +1,13 @@
 import {z} from 'zod'
 import type {Tree} from '../model/tree.js'
 import type {DesignRung} from '../model/rung.js'
-import {RefusedSchema} from '../hints/refused.js'
 import type {TextRun} from '../model/typography.js'
 import {namedByTheDesign} from '../model/naming.js'
 import type {Resolver} from '../services/resolver.js'
 import {readStatedTypeface} from '../hints/typeface.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import {nearestColourToken} from '../resolve/ladder-resolver.js'
+import {NearColourSchema, RefusedSchema} from '../hints/refused.js'
 import type {Corner, Corners, Insets, Padding} from '../model/geometry.js'
 import {fitUnit, readStatedSpacings, type Unit} from '../resolve/unit-fit.js'
 import type {AutoLayout, FomEffect, FomNode, FomStroke} from '../model/nodes.js'
@@ -33,18 +33,12 @@ const NamedSchema = z.discriminatedUnion('names', [
 
 type Named = z.infer<typeof NamedSchema>
 
-const NearestSchema = z.strictObject({
-  token: z.string().min(1),
-  authored: z.string().min(1),
-  deltaE: z.number().nonnegative(),
-})
-
 const PaintedSchema = z.strictObject({
   color: z.string().min(1),
   alpha: z.number(),
   variable: z.string().min(1).nullable(),
   named: NamedSchema,
-  nearest: NearestSchema.nullable(),
+  nearest: NearColourSchema.nullable(),
 })
 
 const GradientPointSchema = z.strictObject({x: z.number(), y: z.number()}).nullable()
