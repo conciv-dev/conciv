@@ -1,6 +1,6 @@
 import {PageTools} from './tools.js'
-import {pageHooks} from './bundler.js'
 import {toolErrors} from '@conciv/errors'
+import {makePageHooks} from './bundler.js'
 import {PageConnection} from './connection.js'
 import {Effect, FileSystem, Path} from 'effect'
 import {makeSymbolicator} from './symbolicate.js'
@@ -16,7 +16,18 @@ export default Plugin.define({
         Effect.orDie,
       )
       if (config?.plugins.includes('conciv:plugins')) {
-        yield* ctx.bundler.transform((editor) => editor.add(pageHooks, {enforce: 'pre'}))
+        const appRoot = yield* Effect.cached(
+          ctx.bundler.config().pipe(
+            Effect.map((served) => served.root),
+            Effect.catchAll(() => Effect.succeed(null)),
+          ),
+        )
+        yield* ctx.bundler.transform((editor) =>
+          editor.add(
+            makePageHooks(() => appRoot),
+            {enforce: 'pre'},
+          ),
+        )
       }
       const symbolicator = yield* makeSymbolicator({root: ctx.location.directory})
       const grabs = makeGrabStore({
