@@ -77,12 +77,18 @@ function scrollInset(value: string): number {
   return parseFloat(value) || 0
 }
 
+function stripScale(strip: HTMLElement, visualWidth: number): number {
+  const ratio = visualWidth / strip.offsetWidth
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : 1
+}
+
 function hiddenPastStripEdge(element: HTMLElement, strip: HTMLElement): number {
   const inset = getComputedStyle(strip)
   const tab = element.getBoundingClientRect()
   const view = strip.getBoundingClientRect()
-  const left = view.left + scrollInset(inset.scrollPaddingLeft) - tab.left
-  const right = tab.right + scrollInset(inset.scrollPaddingRight) - view.right
+  const scale = stripScale(strip, view.width)
+  const left = (view.left - tab.left) / scale + scrollInset(inset.scrollPaddingLeft)
+  const right = (tab.right - view.right) / scale + scrollInset(inset.scrollPaddingRight)
   return left > 0 ? -left : Math.max(right, 0)
 }
 
