@@ -1,4 +1,3 @@
-import {Effect} from 'effect'
 import type {QueryClient} from '@conciv/client'
 import {Definition} from '@conciv/protocol/page'
 import {causeFrom, pageErrors} from './errors/errors.js'
@@ -26,31 +25,29 @@ export function symbolicateInSession(routed: () => MountedSession | undefined, q
   }
 }
 
-function attempt<A>(run: () => Promise<A>) {
-  return Effect.tryPromise({
-    try: run,
-    catch: (cause) => pageErrors.SOURCE_OPEN_FAILED(causeFrom(cause)),
-  })
+async function attempt<A>(run: () => Promise<A>): Promise<A> {
+  try {
+    return await run()
+  } catch (cause) {
+    throw pageErrors.SOURCE_OPEN_FAILED(causeFrom(cause))
+  }
 }
 
-export const openSource = Effect.fn('Page.openSource')(
-  function* (opener: SourceOpener, element: Element) {
-    const located = yield* attempt(() => opener.locate(element))
-
-    if (!located) return yield* Effect.fail(pageErrors.SOURCE_NOT_FOUND())
-    const desktop = opener.desktop
-
-    if (!desktop) return yield* Effect.fail(pageErrors.DESKTOP_UNAVAILABLE())
-    const frames = located.frames.flatMap(({fileName, line, column}) =>
-      fileName === undefined || line === undefined ? [] : [{fileName, line, column}],
-    )
-    const source = located.source ?? (frames.length > 0 ? yield* attempt(() => opener.symbolicate(frames)) : null)
-
-    if (!source) return yield* Effect.fail(pageErrors.SOURCE_NOT_FOUND())
-    yield* attempt(() => desktop.launch(source.file, {line: source.line, column: source.column}))
-  },
-  Effect.as<OpenedSource>('opened'),
-  Effect.catch((error) =>
-    Effect.succeed<OpenedSource>(error.code === pageErrors.SOURCE_NOT_FOUND.code ? 'no-source' : 'failed'),
-  ),
-)
+export async function openSource(
+  opener: SourceOpener,
+  {element, signal}: {element: Element; signal: AbortSignal},
+): Promise<OpenedSource> {
+  const located = await attempt(() => opener.locate(element))
+  signal.throwIfAborted()
+  if (!located) return 'no-source'
+  const desktop = opener.desktop
+  if (!desktop) return 'failed'
+  const frames = located.frames.flatMap(({fileName, line, column}) =>
+    fileName === undefined || line === undefined ? [] : [{fileName, line, column}],
+  )
+  const source = located.source ?? (frames.length > 0 ? await attempt(() => opener.symbolicate(frames)) : null)
+  signal.throwIfAborted()
+  if (!source) return 'no-source'
+  await attempt(() => desktop.launch(source.file, {line: source.line, column: source.column}))
+  return 'opened'
+}

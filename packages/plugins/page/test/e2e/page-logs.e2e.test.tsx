@@ -25,11 +25,13 @@ describe('the page plugin in the widget', () => {
     }) => {
       performance.clearResourceTimings()
       const user = userEvent.setup()
-      const engine = await openPage(createEngine, {config: {logLevel: 'debug'}})
+      const engine = await openPage(createEngine, {
+        config: {logLevel: 'debug', plugins: [['conciv.page', {root: '#fern-shop'}]]},
+      })
       const tabId = await openTab(engine)
       const rpc = widgetClient(engine)
       render(() => (
-        <main>
+        <main id="fern-shop">
           <button
             type="button"
             onClick={(event) => {
@@ -45,7 +47,11 @@ describe('the page plugin in the widget', () => {
         </main>
       ))
 
-      const waited = engine.session.tool('page_wait').call({tabId, selector: '#toast', state: 'visible'})
+      const wait = engine.session.tool('page_wait')
+      expect(await wait.failure({tabId, selector: '#toast', state: 'visible', timeout: 1})).toMatchObject({
+        message: expect.stringContaining('wait timed out for #toast (visible)'),
+      })
+      const waited = wait.call({tabId, selector: '#toast', state: 'visible'})
       await user.click(screen.getByRole('button', {name: 'Add the fern'}))
 
       expect(screen.getByText('Added to your cart')).toBeVisible()
@@ -82,6 +88,7 @@ describe('the page plugin in the widget', () => {
             toolCallId: expect.any(String),
           }),
         )
+      expect(await widgetEvents(rpc, {text: 'page console capture could not attach'})).toEqual([])
       expect(
         await widgetEvents(rpc, {
           where: `data.kind == "request" && data.url.startsWith(${JSON.stringify(engine.address.apiBase)})`,

@@ -9,12 +9,11 @@ import {makeSimulator} from './simulator.js'
 import {useQueryClient} from '@conciv/client'
 import {SessionCaptures} from './captures.js'
 import {redactedUrl} from './redacted-url.js'
-import {answerCommands} from './attachment.js'
 import {capturePlugins} from './screenshot.js'
+import {answerCommands} from './attachment.js'
 import {addRef, type Refs} from './snapshot.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {makeGrabNotePicker} from './grab-note.js'
-import {Effect, Fiber, Layer, Scope} from 'effect'
 import {makePageOperations} from './operations.js'
 import {symbolicateInSession} from './open-source.js'
 import {PageFailedTool, PageToolCard} from './cards.js'
@@ -25,16 +24,8 @@ import {NoteCard, OpaqueNoteCard} from '@internal/frontend-app-api'
 import {GRAB_NOTE_ORIGIN, PAGE_TOOL_PREFIX} from './page-helpers.js'
 import {describe, followRootFibers, locate, makeTracker, reactBridge, watchFibers} from './react.js'
 import {BrowserTabUrl, Page, PageOperation, ReactTree, SolidTree} from '@conciv/frontend-plugin-api/page'
+import {type BaseContext, createKeyed, Plugin, Slot, Style, ToolRegistry} from '@conciv/frontend-plugin-api'
 import {makePageIntrospector, type PageFramework, type PageIntrospector, type SolidPage} from './framework.js'
-import {
-  type BaseContext,
-  createKeyed,
-  createScopedRuntime,
-  Plugin,
-  Slot,
-  Style,
-  ToolRegistry,
-} from '@conciv/frontend-plugin-api'
 
 const PageOptionsSchema = z
   .object({taskTimeoutMs: z.number().int().positive().optional(), root: z.string().min(1).optional()})
@@ -52,33 +43,27 @@ export default Plugin.define({
     const root = () => PageOptionsSchema.parse(ctx.options).root
     const highlight = makeHighlight({
       opener: {symbolicate, desktop: ctx.desktop},
+      log: ctx.log,
       toast: (title, variant) => void ctx.toast.show({title, variant}),
       root,
     })
-    const {runtime, scope} = createScopedRuntime(Layer.empty)
-    const simulator = runtime.runSync(
-      makeSimulator({
-        session: () => attached()?.id ?? null,
-        taskTimeoutMs: () => PageOptionsSchema.parse(ctx.options).taskTimeoutMs,
-        log: ctx.log,
-        onStop: (sessionId) => {
-          const session = attached()
+    const simulator = makeSimulator({
+      session: () => attached()?.id ?? null,
+      taskTimeoutMs: () => PageOptionsSchema.parse(ctx.options).taskTimeoutMs,
+      log: ctx.log,
+      onStop: (sessionId) => {
+        const session = attached()
 
-          if (session?.id === sessionId) void session.run.interrupt()
-        },
-      }).pipe(Scope.provide(scope)),
-    )
+        if (session?.id === sessionId) void session.run.interrupt()
+      },
+    })
     const tracker = makeTracker(ctx.log)
     onCleanup(tracker.dispose)
     const resolveFramework = makePageIntrospector(ctx.log)
     const published: {set: ((resolved: PageFramework | null) => void) | null} = {set: null}
-    const setup = {live: true}
-    onCleanup(() => {
-      setup.live = false
-    })
     const pageIntrospector: PageIntrospector = async () => {
       const resolved = await resolveFramework()
-      if (!setup.live) {
+      if (ctx.signal.aborted) {
         if (resolved?.kind === 'solid') resolved.dispose()
         return null
       }
@@ -92,17 +77,16 @@ export default Plugin.define({
         published.set = null
       }
     })
-    const operations = makePageOperations(
-      [highlight.effect],
+    const operations = makePageOperations(ctx, {
+      effects: [highlight.effect],
       simulator,
       tracker,
-      (title) => void ctx.toast.show({title, variant: 'error'}),
-      ctx.log,
+      notify: (title) => void ctx.toast.show({title, variant: 'error'}),
       root,
-      () => ctx.servers.list().flatMap((id) => ctx.servers.get(id)?.url ?? []),
-      () => ctx.app.inspectable(),
-      pageIntrospector,
-    )
+      engines: () => ctx.servers.list().flatMap((id) => ctx.servers.get(id)?.url ?? []),
+      inspectable: () => ctx.app.inspectable(),
+      introspect: pageIntrospector,
+    })
 
     createKeyed(
       () => {
@@ -125,8 +109,9 @@ export default Plugin.define({
         return server?.compatible && server.connected ? server : undefined
       },
       (server) => {
-        const answering = Effect.runFork(
+        onCleanup(
           answerCommands({
+            signal: ctx.signal,
             client: server.client,
             tabId: ctx.browserTab.id,
             operations,
@@ -134,8 +119,6 @@ export default Plugin.define({
             log: ctx.log,
           }),
         )
-
-        onCleanup(() => void Effect.runFork(Fiber.interrupt(answering)))
       },
     )
 
@@ -153,11 +136,7 @@ export default Plugin.define({
 
         return session?.server.connected && going ? session : undefined
       },
-      (session) => {
-        const holding = runtime.runFork(Effect.scoped(simulator.hold(session.id).pipe(Effect.andThen(Effect.never))))
-
-        onCleanup(() => void runtime.runFork(Fiber.interrupt(holding)))
-      },
+      (session) => onCleanup(simulator.hold(session.id)),
     )
 
     createKeyed(
@@ -215,10 +194,7 @@ export default Plugin.define({
     ctx.provide(ReactTree, reactTree)
     ctx.add(BrowserTabUrl, {redact: redactedUrl})
 
-    return () => {
-      operations.dispose()
-      grab.dispose()
-    }
+    return grab.dispose
   },
 })
 

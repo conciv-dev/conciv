@@ -1,22 +1,24 @@
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
+import {delay} from 'es-toolkit'
 import type {Tracker} from './react.js'
 import {screenshot} from './screenshot.js'
+import {pageWarning} from './page-warning.js'
+import {memoizeImport} from './import-cache.js'
 import {type PageCommand} from './page-helpers.js'
 import type {Beat, Simulator} from './simulator.js'
 import {dehydrate, navigatePath} from './dehydrate.js'
 import {causeFrom, pageErrors} from './errors/errors.js'
 import {isElement, isField, isHtml} from './elements.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {createRoot, from, observable, onCleanup} from 'solid-js'
 import {redactedResourceUrl, redactedUrl} from './redacted-url.js'
-import {createEventListener} from '@solid-primitives/event-listener'
-import {Effect, Exit, Option, Schedule, Scope, ScopedRef} from 'effect'
-import {insidePage, type Page, resolvePage, rootFrameLoad} from './page-root.js'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {insidePage, type Page, requirePage, resolvePage, rootFrameLoad} from './page-root.js'
 import {oneReading, type PageFramework, type PageIntrospector, REACT_PAGE} from './framework.js'
 import {ok, PAGE_QUEUE_STOPPED, PAGE_QUEUE_STOPPED_MESSAGE, type PageResult} from './page-types.js'
 import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
 import {
-  cacheImport,
   makeSnapshotLoader,
   type PendingCssText,
   type SnapshotLibrary,
@@ -56,16 +58,20 @@ type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type'>
 
 type Queued = NonNullable<PageCommand['queued']>
 
-type Call = {
+type Reading = {
   simulator: Simulator
   tracker: Tracker
   agentId: string
   snapdom: () => Promise<typeof import('@zumer/snapdom')>
   queued?: Queued
-  signal?: AbortSignal
+  signal: AbortSignal
+  waitForHotUpdate: HotWait
   page: Page
   framework: PageFramework
   inspectable: boolean
+}
+
+type Call = Reading & {
   hidden: Hidden
   read: (locator: Locator) => Element
   target: (locator: Locator) => Element
@@ -103,8 +109,7 @@ const NAMED_BY: Record<PageFramework['kind'], string> = {react: 'React', solid: 
 const readingPage = async (introspect: PageIntrospector): Promise<PageFramework> => (await introspect()) ?? REACT_PAGE
 
 export type PageOperations = {
-  execute: (command: PageCommand, signal?: AbortSignal) => Promise<Outcome>
-  dispose: () => void
+  execute: (command: PageCommand, signal: AbortSignal) => Promise<Outcome>
 }
 
 function serialize(value: unknown): unknown {
@@ -112,33 +117,20 @@ function serialize(value: unknown): unknown {
   return dehydrate(value)
 }
 
-function waitFor(
-  page: Page,
-  hidden: Hidden,
-  selector: string,
-  state: 'visible' | 'hidden',
-  timeout: number,
-  signal: AbortSignal | undefined,
-): Promise<PageResult> {
-  const reached = Effect.try({
-    try: () => {
-      signal?.throwIfAborted()
-      const el = selectDeep(page.scope, selector, hidden)[0]
-      const visible = el !== undefined && isHtml(el) && el.offsetParent !== null
-      return visible === (state === 'visible')
-    },
-    catch: (error) => error,
-  })
-  return Effect.runPromise(
-    reached.pipe(
-      Effect.repeat({schedule: Schedule.spaced(WAIT_POLL_MS), until: (done) => done}),
-      Effect.timeoutOrElse({
-        duration: timeout,
-        orElse: () => Effect.fail(pageErrors.WAIT_TIMED_OUT({selector, state})),
-      }),
-      Effect.as(ok({state})),
-    ),
-  )
+async function waitFor(call: Call, action: Extract<Action, {type: 'wait'}>): Promise<PageResult> {
+  const {selector, state = 'visible', timeout = 5000} = action
+  if (!selector) badArgs('wait requires a selector')
+  const deadline = performance.now() + timeout
+  do {
+    call.signal.throwIfAborted()
+    const el = selectDeep(call.page.scope, selector, call.hidden)[0]
+    const visible = el !== undefined && isHtml(el) && el.offsetParent !== null
+    if (visible === (state === 'visible')) return ok({state})
+    const remaining = deadline - performance.now()
+    if (remaining <= 0) break
+    await delay(Math.min(WAIT_POLL_MS, remaining), {signal: call.signal})
+  } while (performance.now() < deadline)
+  throw pageErrors.WAIT_TIMED_OUT({selector, state})
 }
 
 function maskedValueAttribute(el: Element, attribute: string): string | null {
@@ -172,24 +164,19 @@ async function touchingAsync(call: Call, value: () => Promise<unknown>): Promise
 }
 
 async function acting(call: Call, input: Locator, value: () => unknown, beat: Beat = 'click'): Promise<Answer> {
-  const queued = call.queued
-  if (queued === undefined) {
-    call.simulator.startTask(call.agentId)
-    call.simulator.touchTask()
-    return Effect.runPromise(
-      Effect.tryPromise({try: async () => value(), catch: (error) => error}).pipe(Effect.map(result)),
-    )
+  const {simulator, queued, agentId, signal} = call
+  try {
+    stillQueued(call)
+    simulator.startTask(agentId)
+    simulator.touchTask()
+    if (!queued) return result(await value())
+    const element = paceTarget(input, call)
+    if (element) await simulator.arriveAt({element, agent: agentId, beat, signal})
+    stillQueued(call)
+    return result(await simulator.landQueued({beat, act: value, signal}))
+  } finally {
+    if (queued && queued.index === queued.of - 1) simulator.finishQueue(queued.id)
   }
-  return Effect.runPromise(
-    playQueued({input, call, queued, beat, value}).pipe(
-      Effect.map(result),
-      Effect.ensuring(
-        Effect.sync(() => {
-          if (queued.index === queued.of - 1) call.simulator.finishQueue(queued.id)
-        }),
-      ),
-    ),
-  )
 }
 
 function queueStoppedError(): EvlogError {
@@ -198,20 +185,9 @@ function queueStoppedError(): EvlogError {
   })
 }
 
-function stoppedBefore(call: Call, queued: Queued): void {
-  if (call.simulator.queueStopped(queued.id)) throw queueStoppedError()
-}
-
-function stillPlaying(call: Call, queued: Queued): Effect.Effect<void, unknown> {
-  return Effect.suspend(() => {
-    if (call.signal?.aborted) return Effect.fail(call.signal.reason)
-    return call.simulator.queueStopped(queued.id) ? Effect.fail(queueStoppedError()) : Effect.void
-  })
-}
-
 function stillQueued(call: Call): void {
-  call.signal?.throwIfAborted()
-  if (call.queued !== undefined) stoppedBefore(call, call.queued)
+  call.signal.throwIfAborted()
+  if (call.queued && call.simulator.queueStopped(call.queued.id)) throw queueStoppedError()
 }
 
 function paceTarget(input: Locator, call: Call): Element | null {
@@ -219,26 +195,6 @@ function paceTarget(input: Locator, call: Call): Element | null {
   if (element === null || element === call.page.body || insideConciv(element)) return null
   return typeof actionable(element) === 'string' ? null : element
 }
-
-const playQueued = Effect.fnUntraced(function* (options: {
-  input: Locator
-  call: Call
-  queued: Queued
-  beat: Beat
-  value: () => unknown
-}) {
-  const {input, call, queued, beat, value} = options
-  if (call.simulator.queueStopped(queued.id)) return yield* Effect.fail(queueStoppedError())
-  call.simulator.startTask(call.agentId)
-  call.simulator.touchTask()
-  const element = paceTarget(input, call)
-  if (element !== null) yield* call.simulator.arriveAt({element, agent: call.agentId, beat})
-  yield* stillPlaying(call, queued)
-  return yield* call.simulator.landQueued({
-    beat,
-    act: Effect.tryPromise({try: async () => value(), catch: (error) => error}),
-  })
-})
 
 function actionableTarget(call: Call, input: Locator): Element {
   const element = actionable(call.target(input))
@@ -273,13 +229,9 @@ async function selectOn(input: Locator, call: Call, value: string): Promise<Page
 
 type FormField = Extract<Action, {readonly type: 'fill_form'}>['fields'][number]
 
-async function fillForm(
-  fields: readonly FormField[],
-  call: Call,
-  signal: AbortSignal | undefined,
-): Promise<PageResult> {
+async function fillForm(fields: readonly FormField[], call: Call): Promise<PageResult> {
   for (const field of fields) {
-    signal?.throwIfAborted()
+    stillQueued(call)
     if (field.type === 'text') await fillOn(field, call, field.value)
     if (field.type === 'select') await selectOn(field, call, field.value)
     if (field.type === 'check') await setCheckedOn(field, call, field.checked)
@@ -302,8 +254,6 @@ function hasLocator(input: Locator): boolean {
   return input.ref !== undefined || input.selector !== undefined || input.name !== undefined
 }
 
-const waitForHotUpdate = watchHotUpdates(import.meta.hot)
-
 function listEffects(effects: readonly PageEffect[], requestedEffect: string | undefined) {
   if (requestedEffect !== undefined) badArgs('action list does not take an effect name; it reports every effect')
   return {
@@ -325,8 +275,13 @@ function driveEffect(effect: PageEffect, action: string): void {
   effect.set(action === 'toggle' ? !effect.enabled() : action === 'enable' || action === 'start')
 }
 
-function afterResultFlush(action: () => void): void {
-  setTimeout(action, 0)
+function afterResultFlush(signal: AbortSignal, action: () => void): void {
+  const timer = setTimeout(() => {
+    signal.removeEventListener('abort', cancel)
+    action()
+  }, 0)
+  const cancel = () => clearTimeout(timer)
+  signal.addEventListener('abort', cancel, {once: true})
 }
 
 function evaluate(code: string, view: Page['window']): unknown {
@@ -345,12 +300,7 @@ async function shot(input: {exclude?: string[]}, call: Call): Promise<Answer> {
   return result(value, [file])
 }
 
-function perform(
-  action: Action,
-  call: Call,
-  effects: readonly PageEffect[],
-  signal: AbortSignal | undefined,
-): Answer | Promise<Answer> {
+function perform(action: Action, call: Call, effects: readonly PageEffect[]): Answer | Promise<Answer> {
   switch (action.type) {
     case 'route':
       return touching(call, () => {
@@ -390,7 +340,7 @@ function perform(
     case 'screenshot':
       return shot(action, call)
     case 'hmr':
-      return touchingAsync(call, () => waitForHotUpdate(action.timeout))
+      return touchingAsync(call, () => call.waitForHotUpdate(action.timeout, call.signal))
     case 'locate':
       return touchingAsync(call, async () => {
         const {kind, introspector} = call.framework
@@ -463,14 +413,10 @@ function perform(
         return {effect: effect.name, enabled: effect.enabled()}
       })
     case 'wait':
-      return touchingAsync(call, () =>
-        action.selector
-          ? waitFor(call.page, call.hidden, action.selector, action.state ?? 'visible', action.timeout ?? 5000, signal)
-          : badArgs('wait requires a selector'),
-      )
+      return touchingAsync(call, () => waitFor(call, action))
     case 'reload':
       return touching(call, () => {
-        afterResultFlush(() => call.page.window.location.reload())
+        afterResultFlush(call.signal, () => call.page.window.location.reload())
         return ok({initiated: true})
       })
     case 'text':
@@ -524,7 +470,7 @@ function perform(
     case 'fill':
       return acting(call, action, () => fillOn(action, call, action.value), 'input')
     case 'fill_form':
-      return acting(call, {}, () => fillForm(action.fields, call, signal))
+      return acting(call, {}, () => fillForm(action.fields, call))
     case 'select':
       return acting(call, action, () => selectOn(action, call, action.value))
     case 'check':
@@ -550,7 +496,7 @@ function perform(
       )
     case 'queue':
     case 'queue_async':
-      return accepted(call, action.actions.length, signal)
+      return accepted(call, action.actions.length)
     case 'setattr':
       return touching(call, () => {
         call.target(action).setAttribute(action.attribute, action.value)
@@ -651,29 +597,20 @@ function missingTarget(locator: Locator, framework: PageFramework): never {
 
 type TargetSlot = {el: Element | null}
 
-function accepted(call: Call, of: number, signal: AbortSignal | undefined): Answer {
+function accepted(call: Call, of: number): Answer {
   const queued = call.queued
   if (queued === undefined) badArgs('page_queue plays through the engine queue only')
   call.simulator.startTask(call.agentId)
   call.simulator.touchTask()
-  call.simulator.acceptQueue(queued.id, signal)
+  call.simulator.acceptQueue(queued.id, call.signal)
   return result({queueId: queued.id, status: 'playing', done: 0, of})
 }
 
 function callCtx(
-  simulator: Simulator,
-  tracker: Tracker,
-  agentId: string,
-  refs: Refs,
-  page: Page,
-  inspectable: boolean,
-  consoleBuf: ConsoleEntry[],
-  slot: TargetSlot,
-  queued: Queued | undefined,
-  signal: AbortSignal | undefined,
-  snapdom: Call['snapdom'],
-  framework: PageFramework,
+  reading: Reading,
+  {refs, consoleBuf, slot}: {refs: Refs; consoleBuf: ConsoleEntry[]; slot: TargetSlot},
 ): Call {
+  const {page, framework, inspectable} = reading
   const remember = (el: Element | null): Element | null => {
     if (el !== null) slot.el = el
     return el
@@ -681,15 +618,7 @@ function callCtx(
   const hidden = readHidden(inspectable)
   const resolve = (locator: Locator): Element | null => remember(locatorTarget(locator, refs, page, hidden, framework))
   return {
-    simulator,
-    tracker,
-    agentId,
-    snapdom,
-    ...(queued === undefined ? {} : {queued}),
-    ...(signal === undefined ? {} : {signal}),
-    page,
-    framework,
-    inspectable,
+    ...reading,
     hidden,
     resolve,
     read: (locator) => {
@@ -817,122 +746,124 @@ type CommandSpan = {readonly toolCallId: string; readonly start: number; end: nu
 
 const RECENT_COMMANDS = 100
 
-type FrameConsole = {readonly document: Document | null; readonly entries: ConsoleEntry[]}
+type FrameConsole = {document: Document; entries: ConsoleEntry[]; dispose: () => void}
+
+function captureConsoles(root: () => string | undefined, log: BaseContext['log']) {
+  const host = consoleBuffer(window)
+  let frame: FrameConsole | undefined
+  const capturedConsole = (page: Page) => {
+    if (page.window === window) return host
+    if (frame?.document === page.document) return frame.entries
+    frame?.dispose()
+    frame = undefined
+    frame = createRoot((dispose) => ({document: page.document, entries: consoleBuffer(page.window), dispose}))
+    return frame.entries
+  }
+
+  const warn = pageWarning(log, 'page console capture could not attach')
+  const follow = (event?: Event) => {
+    try {
+      const page = event ? rootFrameLoad(root(), event) : resolvePage(root())
+      if (page) capturedConsole(page)
+    } catch (cause) {
+      warn({cause})
+    }
+  }
+  follow()
+  makeEventListener(document, 'load', follow, true)
+  onCleanup(() => frame?.dispose())
+  return capturedConsole
+}
 
 export function makePageOperations(
-  effects: readonly PageEffect[],
-  simulator: Simulator,
-  tracker: Tracker,
-  notify: (message: string) => void,
-  log: BaseContext['log'],
-  root: () => string | undefined,
-  engines: () => readonly string[],
-  inspectable: () => boolean,
-  introspect: PageIntrospector,
+  ctx: Pick<BaseContext, 'log' | 'signal'>,
+  options: {
+    effects: readonly PageEffect[]
+    simulator: Simulator
+    tracker: Tracker
+    notify: (message: string) => void
+    root: () => string | undefined
+    engines: () => readonly string[]
+    inspectable: () => boolean
+    introspect: PageIntrospector
+  },
 ): PageOperations {
+  const {log} = ctx
+  const {effects, simulator, tracker, notify, root, engines, inspectable, introspect} = options
   const refs: Refs = {map: new Map(), n: 0}
-  const scope = Scope.makeUnsafe()
-  const consoleBuf = Effect.runSync(consoleBuffer(window).pipe(Scope.provide(scope)))
+  const capturedConsole = captureConsoles(root, log)
   const spans: CommandSpan[] = []
   const toolCallAt = (time: number) =>
     spans.findLast((span) => span.start <= time && (span.end === undefined || time <= span.end))?.toolCallId
-  Effect.runSync(
-    pageCapture({log, toolCallAt, ours: (url) => !inspectable() && isConcivTraffic(url, engines())}).pipe(
-      Scope.provide(scope),
-    ),
-  )
-  const frameConsole = Effect.runSync(
-    ScopedRef.make((): FrameConsole => ({document: null, entries: []})).pipe(Scope.provide(scope)),
-  )
-  const snapshots = makeSnapshotLoader(notify)
-  const snapdom = cacheImport(() => import('@zumer/snapdom'))
+  pageCapture({log, toolCallAt, ours: (url) => !inspectable() && isConcivTraffic(url, engines())})
+  const waitForHotUpdate = watchHotUpdates(import.meta.hot, log)
+  const snapshots = makeSnapshotLoader(notify, ctx)
+  const snapdom = memoizeImport(() => import('@zumer/snapdom'))
   void snapshots.warm()
-
-  const capturedConsole = Effect.fnUntraced(function* (page: Page) {
-    if (page.window === window) return consoleBuf
-    const held = yield* ScopedRef.get(frameConsole)
-    if (held.document === page.document) return held.entries
-    yield* ScopedRef.set(
-      frameConsole,
-      consoleBuffer(page.window).pipe(Effect.map((entries): FrameConsole => ({document: page.document, entries}))),
-    )
-    return (yield* ScopedRef.get(frameConsole)).entries
+  onCleanup(() => {
+    for (const effect of effects) if (effect.enabled()) effect.set(false)
   })
 
-  void Effect.runFork(resolvePage(root()).pipe(Effect.flatMap(capturedConsole), Effect.ignore))
-  createEventListener(
-    document,
-    'load',
-    (event) => void Effect.runFork(rootFrameLoad(root(), event).pipe(Effect.flatMap(capturedConsole), Effect.ignore)),
-    true,
-  )
-
-  const dispatch = Effect.fnUntraced(function* (command: PageCommand, signal: AbortSignal | undefined) {
-    yield* Effect.try({try: () => signal?.throwIfAborted(), catch: toPageFailure})
-    const page = yield* resolvePage(root())
-    const entries = yield* capturedConsole(page)
+  const dispatch = async (command: PageCommand, signal: AbortSignal): Promise<Outcome> => {
+    signal.throwIfAborted()
+    const page = requirePage(root())
+    const entries = capturedConsole(page)
     void snapshots.warm()
     const {action} = command
     const mode = command.queued === undefined ? captureMode(action) : 'none'
     const slot: TargetSlot = {el: null}
     const shown = inspectable()
     const captures = makeCaptureCollector(action.type, page, shown, snapshots.loaded, log)
-    const framework = oneReading(yield* Effect.promise(() => readingPage(introspect)))
+    const framework = oneReading(await readingPage(introspect))
+    signal.throwIfAborted()
     const call = callCtx(
-      simulator,
-      tracker,
-      command.agentId,
-      refs,
-      page,
-      shown,
-      entries,
-      slot,
-      command.queued,
-      signal,
-      () => Effect.runPromise(snapdom),
-      framework,
+      {
+        simulator,
+        tracker,
+        agentId: command.agentId,
+        page,
+        inspectable: shown,
+        queued: command.queued,
+        signal,
+        waitForHotUpdate,
+        snapdom,
+        framework,
+      },
+      {refs, consoleBuf: entries, slot},
     )
-    const answer = yield* Effect.tryPromise({
-      try: async () => perform(action, capturingCall(call, mode, captures), effects, signal),
-      catch: toPageFailure,
-    })
+    const answer = await perform(action, capturingCall(call, mode, captures), effects)
+    signal.throwIfAborted()
     const record = readPlainRecord(answer.value)
     if (!record || !isJsonSerializable(record)) {
-      return yield* Effect.fail(pageErrors.RESULT_NOT_SERIALIZABLE({action: action.type}))
+      throw pageErrors.RESULT_NOT_SERIALIZABLE({action: action.type})
     }
     if (mode !== 'none') captures.take('after', slot.el, true)
-    const capture = yield* Effect.promise(() => tryBuildCaptureBundle(captures.entries(), action.type, log))
-    const value = yield* Effect.try({try: () => z.json().parse(record), catch: toPageFailure})
-    const success: Outcome = {
+    const capture = await tryBuildCaptureBundle(captures.entries(), action.type, log)
+    const value = z.json().parse(record)
+    return {
       type: 'success',
       result: capture === undefined ? {value, files: answer.files} : {value, files: answer.files, capture},
     }
-    return success
-  })
+  }
 
-  function execute(command: PageCommand, signal?: AbortSignal): Promise<Outcome> {
+  async function execute(command: PageCommand, signal: AbortSignal): Promise<Outcome> {
     const span: CommandSpan | undefined =
       command.toolCallId === undefined
         ? undefined
         : {toolCallId: command.toolCallId, start: performance.now(), end: undefined}
     if (span !== undefined) spans.push(span)
     if (spans.length > RECENT_COMMANDS) spans.shift()
-    return Effect.runPromise(
-      dispatch(command, signal).pipe(
-        Effect.catch((error) => Effect.succeed(failure(error))),
-        Effect.catchDefect((defect) => Effect.succeed(failure(toPageFailure(defect)))),
-      ),
-    ).finally(() => {
-      if (span !== undefined) span.end = performance.now()
-    })
+    try {
+      return await dispatch(command, signal)
+    } catch (cause) {
+      signal.throwIfAborted()
+      return failure(toPageFailure(cause))
+    } finally {
+      if (span) span.end = performance.now()
+    }
   }
 
-  function dispose(): void {
-    for (const effect of effects) if (effect.enabled()) effect.set(false)
-    Effect.runSync(Scope.close(scope, Exit.void))
-  }
-
-  return {execute, dispose}
+  return {execute}
 }
 
 function fail(message: string): never {
@@ -996,41 +927,7 @@ const CONSOLE_LEVELS = ['log', 'info', 'warn', 'error'] as const
 
 const FORWARD_MARKER = /\[vite\] \(client\)|\[Server\]/
 
-function patchConsole(
-  view: Page['window'],
-  level: (typeof CONSOLE_LEVELS)[number],
-  push: Push,
-): Effect.Effect<void, never, Scope.Scope> {
-  const sink = view.console
-  return Effect.acquireRelease(
-    Effect.sync(() => {
-      const original = sink[level].bind(sink)
-      const wrapper = (...args: unknown[]) => {
-        const text = push(level, args)
-        if (!FORWARD_MARKER.test(text)) original(...args)
-      }
-      sink[level] = wrapper
-      return {original, wrapper}
-    }),
-    ({original, wrapper}) =>
-      Effect.sync(() => {
-        if (sink[level] === wrapper) sink[level] = original
-      }),
-  )
-}
-
-function listenWindow<Type extends keyof WindowEventMap>(
-  view: Page['window'],
-  type: Type,
-  listener: (event: WindowEventMap[Type]) => void,
-): Effect.Effect<void, never, Scope.Scope> {
-  return Effect.acquireRelease(
-    Effect.sync(() => view.addEventListener(type, listener)),
-    () => Effect.sync(() => view.removeEventListener(type, listener)),
-  )
-}
-
-const consoleBuffer = Effect.fnUntraced(function* (view: Page['window']) {
+function consoleBuffer(view: Page['window']): ConsoleEntry[] {
   const buf: ConsoleEntry[] = []
   const push: Push = (level, args) => {
     const text = args.map((a) => String(a)).join(' ')
@@ -1038,13 +935,24 @@ const consoleBuffer = Effect.fnUntraced(function* (view: Page['window']) {
     if (buf.length > CONSOLE_CAP) buf.shift()
     return text
   }
-  yield* Effect.forEach(CONSOLE_LEVELS, (level) => patchConsole(view, level, push), {discard: true})
-  yield* listenWindow(view, 'error', (event) => push('uncaught', [thrownText(event.error, event.message)]))
-  yield* listenWindow(view, 'unhandledrejection', (event) =>
+  const sink = view.console
+  for (const level of CONSOLE_LEVELS) {
+    const original = sink[level]
+    const wrapper = (...args: unknown[]) => {
+      const text = push(level, args)
+      if (!FORWARD_MARKER.test(text)) original.apply(sink, args)
+    }
+    sink[level] = wrapper
+    onCleanup(() => {
+      if (sink[level] === wrapper) sink[level] = original
+    })
+  }
+  makeEventListener(view, 'error', (event) => push('uncaught', [thrownText(event.error, event.message)]))
+  makeEventListener(view, 'unhandledrejection', (event) =>
     push('unhandled', [thrownText(event.reason, String(event.reason))]),
   )
   return buf
-})
+}
 
 type Capture = {
   readonly log: BaseContext['log']
@@ -1082,20 +990,13 @@ function logRequest(capture: Capture, entry: PerformanceResourceTiming): void {
   capture.log[status !== undefined && status >= 400 ? 'warn' : 'info']({message: 'the page made a request', ...fields})
 }
 
-const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
-  yield* Effect.acquireRelease(
-    Effect.sync(() => {
-      const observer = new PerformanceObserver((list) =>
-        list.getEntries().forEach((entry) => {
-          if (entry instanceof PerformanceResourceTiming) logRequest(capture, entry)
-        }),
-      )
-      observer.observe({type: 'resource', buffered: true})
-      return observer
-    }),
-    (observer) => Effect.sync(() => observer.disconnect()),
-  )
-})
+function pageCapture(capture: Capture): void {
+  const observer = new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) if (entry instanceof PerformanceResourceTiming) logRequest(capture, entry)
+  })
+  observer.observe({type: 'resource', buffered: true})
+  onCleanup(() => observer.disconnect())
+}
 
 function thrownText(thrown: unknown, fallback: string): string {
   if (!(thrown instanceof Error) || thrown.stack === undefined || thrown.stack === '') return fallback
@@ -1105,63 +1006,78 @@ function thrownText(thrown: unknown, fallback: string): string {
 
 type HotUpdateWait = z.output<Extract<Operation, {readonly name: 'hmr'}>['output']>
 
-type HotEvent = 'vite:beforeUpdate' | 'vite:afterUpdate' | 'vite:error'
-
-export type HotSurface = {on: (event: HotEvent, listener: (payload: unknown) => void) => void}
+type HotWait = (timeoutMs: number, signal: AbortSignal) => Promise<HotUpdateWait>
 
 type Settled = {at: number; error: string | null}
 
 const ErrorPayloadSchema = z.object({err: z.object({message: z.string()})})
 
-const SETTLED = 'settled'
-
 const RECENT_SETTLE_MS = 1000
-
-const nextFrame: Effect.Effect<void> = Effect.callback((resume) => {
-  const frame = requestAnimationFrame(() => resume(Effect.void))
-  return Effect.sync(() => cancelAnimationFrame(frame))
-})
-
-function nextSettle(settled: EventTarget): Effect.Effect<void> {
-  return Effect.callback((resume, signal) => {
-    settled.addEventListener(SETTLED, () => resume(Effect.void), {once: true, signal})
-  })
-}
 
 function outcome(last: Settled, waitedMs: number): HotUpdateWait {
   return {supported: true, applied: last.error === null, waitedMs, error: last.error}
 }
 
-function watchHotUpdates(hot: HotSurface | undefined): (timeoutMs: number) => Promise<HotUpdateWait> {
-  if (hot === undefined) return async () => ({supported: false, applied: false, waitedMs: 0, error: null})
-  const state: {last: Settled | null} = {last: null}
-  const settled = new EventTarget()
-  const settle = (error: string | null): void => {
-    state.last = {at: performance.now(), error}
-    settled.dispatchEvent(new Event(SETTLED))
+async function untilDeadline(signal: AbortSignal, start: (done: () => void) => () => void) {
+  if (signal.aborted) return
+  const {promise, resolve} = Promise.withResolvers<void>()
+  const done = () => resolve()
+  const stop = start(done)
+  signal.addEventListener('abort', done, {once: true})
+  try {
+    await promise
+  } finally {
+    signal.removeEventListener('abort', done)
+    stop()
   }
-  hot.on('vite:beforeUpdate', () => {
-    state.last = null
-  })
-  hot.on('vite:afterUpdate', () => settle(null))
-  hot.on('vite:error', (payload) => {
-    const parsed = ErrorPayloadSchema.safeParse(payload)
-    settle(parsed.success ? parsed.data.err.message : 'the hot update failed')
-  })
-  const wait = Effect.fnUntraced(function* (timeoutMs: number) {
+}
+
+function watchHotUpdates(hot: ImportMeta['hot'], log: BaseContext['log']): HotWait {
+  if (!hot) return async () => ({supported: false, applied: false, waitedMs: 0, error: null})
+  const warn = pageWarning(log, 'the hot update error could not be read')
+  const last = from<Settled | null>((publish) => {
+    const before = () => publish(null)
+    const after = () => publish({at: performance.now(), error: null})
+    const failed = (payload: unknown) => {
+      const parsed = ErrorPayloadSchema.safeParse(payload)
+      if (!parsed.success) warn({cause: parsed.error})
+      publish({at: performance.now(), error: parsed.success ? parsed.data.err.message : 'the hot update failed'})
+    }
+    hot.on('vite:beforeUpdate', before)
+    hot.on('vite:afterUpdate', after)
+    hot.on('vite:error', failed)
+    return () => {
+      hot.off('vite:beforeUpdate', before)
+      hot.off('vite:afterUpdate', after)
+      hot.off('vite:error', failed)
+    }
+  }, null)
+  const updates = observable(last)
+  return async (timeoutMs, signal) => {
     const startedAt = performance.now()
-    const recent = state.last
-    if (recent !== null && startedAt - recent.at <= RECENT_SETTLE_MS) return outcome(recent, 0)
-    const landed = yield* nextSettle(settled).pipe(Effect.timeoutOption(timeoutMs))
-    const last = state.last
-    if (Option.isNone(landed) || last === null) {
+    const recent = last()
+    if (recent && startedAt - recent.at <= RECENT_SETTLE_MS) return outcome(recent, 0)
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+    await untilDeadline(
+      deadline,
+      (done) =>
+        updates.subscribe((update) => {
+          if (update && update !== recent) done()
+        }).unsubscribe,
+    )
+    signal.throwIfAborted()
+    const landed = last()
+    if (deadline.aborted || !landed) {
       const waitedMs = Math.round(performance.now() - startedAt)
       return {supported: true, applied: false, waitedMs, error: `the hot update did not land within ${timeoutMs}ms`}
     }
-    if (last.error === null) {
-      yield* nextFrame.pipe(Effect.timeoutOption(Math.max(timeoutMs - (performance.now() - startedAt), 0)))
+    if (landed.error === null) {
+      await untilDeadline(deadline, (done) => {
+        const frame = requestAnimationFrame(done)
+        return () => cancelAnimationFrame(frame)
+      })
+      signal.throwIfAborted()
     }
-    return outcome(last, Math.round(performance.now() - startedAt))
-  })
-  return (timeoutMs) => Effect.runPromise(wait(timeoutMs))
+    return outcome(landed, Math.round(performance.now() - startedAt))
+  }
 }

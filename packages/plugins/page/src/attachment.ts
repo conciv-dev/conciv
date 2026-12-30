@@ -1,13 +1,15 @@
 import {z} from 'zod'
+import {Mutex} from 'es-toolkit'
+import {pageWarning} from './page-warning.js'
 import type {ConcivClient} from '@conciv/client'
 import type {PageOperations} from './operations.js'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {Effect, Exit, FiberMap, Semaphore, Stream} from 'effect'
 import type {PageOperation} from '@conciv/frontend-plugin-api/page'
 import {Command, Control, Definition, Outcome} from '@conciv/protocol/page'
 
 export type Answering = {
+  readonly signal: AbortSignal
   readonly client: ConcivClient
   readonly tabId: BrowserTabId
   readonly operations: PageOperations
@@ -28,111 +30,84 @@ function failed(code: string, cause: unknown): Outcome {
   return {type: 'failure', code, message: (cause instanceof Error ? cause.message : String(cause)).slice(0, 2048)}
 }
 
-function caught(cause: unknown) {
-  return cause
-}
-
-function dispatchCommand(answering: Pick<Answering, 'operations' | 'registered'>) {
-  return (command: Command, signal: AbortSignal): Promise<Outcome> => {
-    const {action} = command
-    if (action.type !== 'operation') return answering.operations.execute({...command, action}, signal)
-    const operation = answering.registered().find((entry) => entry.name === action.name)
-    if (!operation) return Promise.resolve(UNSUPPORTED)
-    return operation.run(action.input, signal).then(
-      (value): Outcome => {
-        const json = z.json().safeParse(value)
-        if (!json.success) return failed('handler-error', `${action.name} returned a value that is not JSON`)
-        return {type: 'success', result: {value: json.data, files: []}}
-      },
-      (cause: unknown) => failed('handler-error', cause),
-    )
+async function dispatchCommand(
+  input: Answering,
+  {command, signal}: {command: Command; signal: AbortSignal},
+): Promise<Outcome> {
+  const {action} = command
+  try {
+    if (action.type !== 'operation') return await input.operations.execute({...command, action}, signal)
+    const operation = input.registered().find((entry) => entry.name === action.name)
+    if (!operation) return UNSUPPORTED
+    const json = z.json().safeParse(await operation.run(action.input, signal))
+    if (!json.success) return failed('handler-error', `${action.name} returned a value that is not JSON`)
+    return {type: 'success', result: {value: json.data, files: []}}
+  } catch (cause) {
+    signal.throwIfAborted()
+    return failed('handler-error', cause)
   }
 }
 
-export function answerCommands(input: Answering): Effect.Effect<void> {
-  return Effect.scoped(
-    Effect.gen(function* () {
-      const client = input.client
-      const rpc = client.rpc(Definition)
-      const owner = {tabId: input.tabId}
-      const execute = dispatchCommand(input)
-      const ending = new AbortController()
-      yield* Effect.addFinalizer(() => Effect.sync(() => ending.abort()))
-      const ended = ending.signal
-      const outbound = yield* Semaphore.make(1)
-      const calls = yield* FiberMap.make<string>()
-      const run = yield* FiberMap.runtime(calls)()
+export function answerCommands(input: Answering): () => void {
+  const {client, tabId, log} = input
+  const rpc = client.rpc(Definition)
+  const ending = new AbortController()
+  const ended = AbortSignal.any([input.signal, ending.signal])
+  const calls = new Map<string, AbortController>()
+  const outbound = new Mutex()
+  const warnRead = pageWarning(log, 'page command failed')
+  const warnSend = pageWarning(log, 'page send failed')
 
-      const reply = (requestId: string, outcome: Outcome) =>
-        outbound
-          .withPermit(
-            Effect.tryPromise({
-              try: () => rpc.result({...owner, requestId, outcome: z.encode(Outcome, outcome)}),
-              catch: caught,
-            }),
-          )
-          .pipe(
-            Effect.tapError((cause) =>
-              Effect.sync(
-                () =>
-                  ended.aborted ||
-                  input.log.warn({message: 'page send failed', action: 'page', tabId: owner.tabId, cause}),
-              ),
-            ),
-            Effect.exit,
-            Effect.map(Exit.isSuccess),
-          )
+  const answer = async (requestId: string, controller: AbortController) => {
+    const signal = AbortSignal.any([ended, controller.signal])
+    try {
+      const raw = await rpc.command({tabId, requestId}, {signal})
+      signal.throwIfAborted()
+      const command = Command.safeParse(raw)
+      const outcome = command.success ? await dispatchCommand(input, {command: command.data, signal}) : UNSUPPORTED
+      signal.throwIfAborted()
+      await outbound.acquire()
+      try {
+        if (signal.aborted) return
+        await rpc.result({tabId, requestId, outcome: z.encode(Outcome, outcome)}, {signal})
+      } catch (cause) {
+        if (signal.aborted) return
+        if (command.data?.queued?.index === -1) controller.abort()
+        warnSend({tabId, requestId, cause})
+      } finally {
+        outbound.release()
+      }
+    } catch (cause) {
+      if (!signal.aborted) warnRead({tabId, requestId, cause})
+    } finally {
+      if (calls.get(requestId) === controller) calls.delete(requestId)
+    }
+  }
 
-      const answer = (requestId: string) =>
-        Effect.gen(function* () {
-          const abort = new AbortController()
-          yield* Effect.addFinalizer((exit) => Effect.sync(() => Exit.hasInterrupts(exit) && abort.abort()))
-          const raw = yield* Effect.tryPromise({
-            try: (signal) => rpc.command({...owner, requestId}, {signal}),
-            catch: caught,
-          })
-          const command = Command.safeParse(raw)
-          if (!command.success) return yield* reply(requestId, UNSUPPORTED)
-          const outcome = yield* Effect.tryPromise({
-            try: () => execute(command.data, AbortSignal.any([ended, abort.signal])),
-            catch: (cause) => failed('handler-error', cause),
-          }).pipe(Effect.catch(Effect.succeed))
-          const sent = yield* reply(requestId, outcome)
-          if (!sent && command.data.queued?.index === -1) abort.abort()
-          return sent
-        }).pipe(
-          Effect.scoped,
-          Effect.catch((cause) =>
-            Effect.sync(
-              () =>
-                ended.aborted ||
-                input.log.warn({message: 'page command failed', action: 'page', tabId: owner.tabId, cause}),
-            ),
-          ),
-        )
+  const follow = async () => {
+    try {
+      for await (const event of client.event.subscribe({types: [CONTROL], signal: ended})) {
+        if (ended.aborted) return
+        const control = Control.safeParse(event.data)
+        if (!control.success || control.data.tabId !== tabId) continue
+        const {requestId, type} = control.data
+        calls.get(requestId)?.abort()
+        if (type === 'cancel') {
+          calls.delete(requestId)
+          continue
+        }
+        const controller = new AbortController()
+        calls.set(requestId, controller)
+        void answer(requestId, controller)
+      }
+    } catch (cause) {
+      if (!ended.aborted) log.warn({message: 'page event subscription failed', action: 'page', tabId, cause})
+    } finally {
+      ending.abort()
+      calls.clear()
+    }
+  }
 
-      yield* Stream.fromAsyncIterable(client.event.subscribe({types: [CONTROL], signal: ended}), caught).pipe(
-        Stream.runForEach((event) =>
-          Effect.sync(() => {
-            const control = Control.safeParse(event.data)
-            if (!control.success || control.data.tabId !== owner.tabId) return
-            if (control.data.type === 'cancel') return void run(control.data.requestId, Effect.void)
-            run(control.data.requestId, answer(control.data.requestId))
-          }),
-        ),
-        Effect.catch((cause) =>
-          Effect.sync(
-            () =>
-              ended.aborted ||
-              input.log.warn({
-                message: 'page event subscription failed',
-                action: 'page',
-                tabId: owner.tabId,
-                cause,
-              }),
-          ),
-        ),
-      )
-    }),
-  )
+  void follow()
+  return () => ending.abort()
 }
