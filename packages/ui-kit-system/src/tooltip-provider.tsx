@@ -4,6 +4,7 @@ import {getPlacement} from '@zag-js/popper'
 import {LayerPortal} from './layer-portal.js'
 import {ReactiveMap} from '@solid-primitives/map'
 import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
+import {placedPositioner} from './layered-positioner.js'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import {createTriggerGestures, type TriggerGestures} from './tooltip-gestures.js'
@@ -103,6 +104,8 @@ const LAYER = 'flex shrink-0 items-center justify-center data-[leaving]:absolute
 const FUSE =
   'fixed top-0 left-0 invisible data-[placed]:visible [transform:translate3d(var(--x),var(--y),0)] w-[var(--reference-width)] h-0.5 px-1 data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:h-[var(--reference-height)] data-[orientation=vertical]:px-0 data-[orientation=vertical]:py-1 *:block *:size-full *:rounded-full *:bg-primary *:origin-top-left'
 
+const Positioner = placedPositioner(Ark.Positioner, POSITIONER)
+
 const ProviderContext = createContext<TooltipProviderValue>()
 
 export function useTooltipProvider(): TooltipProviderValue | undefined {
@@ -180,10 +183,9 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
   return (
     <>
       <Ark.RootProvider value={boxApi} lazyMount unmountOnExit>
-        {/* oxlint-disable-next-line conciv/no-raw-positioner -- the provider portals one OneTooltip root for every tooltip on the page, so this positioner is already in the layer and a second portal per tooltip would re-enter it */}
-        <Ark.Positioner
+        <Positioner
           data-layer="tooltip"
-          class={cn(POSITIONER, machine.glide.current() && GLIDE)}
+          class={machine.glide.current() ? GLIDE : undefined}
           ref={(element) => mountPositioner(stage, element)}
           onTransitionRun={(event) => startLean({stage, loop: leanLoop, event})}
           onTransitionEnd={(event) => settleGlide(stage, event)}
@@ -194,7 +196,7 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
             </Ark.Arrow>
             <For each={layerKeys()}>{(key) => <Layer stage={stage} memberKey={key} />}</For>
           </Ark.Content>
-        </Ark.Positioner>
+        </Positioner>
       </Ark.RootProvider>
       <Show when={arming()} keyed>
         {(armed) => <Fuse arming={armed} />}

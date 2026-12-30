@@ -33,7 +33,7 @@ export default {
     type: 'problem',
     messages: {
       rawPositioner:
-        "Rendering <{{name}}> opens the surface beside its trigger, where a transformed, filtered or contained ancestor becomes the containing block and clips or offsets it. Wrap Ark's positioner once instead: `const Positioner = layeredPositioner({{name}})` from './layered-positioner.js', and export that part from the namespace, so every consumer of the namespace opens in the layer. A surface that must stay where it is portals itself and says why in an `oxlint-disable-next-line conciv/no-raw-positioner -- <reason>`.",
+        "Rendering <{{name}}> opens the surface beside its trigger, where a transformed, filtered or contained ancestor becomes the containing block and clips or offsets it. Wrap Ark's positioner once instead: `const Positioner = layeredPositioner({{name}})` from './layered-positioner.js', and export that part from the namespace, so every consumer of the namespace opens in the layer. A surface that portals its own layer around the positioner — a dialog, a drawer, the tooltip provider — takes `placedPositioner` from the same file, which merges the class and leaves the surface to place itself.",
     },
     schema: [],
   },

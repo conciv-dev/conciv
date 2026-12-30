@@ -4,6 +4,7 @@ import X from 'lucide-solid/icons/x'
 import * as zagDrawer from '@zag-js/drawer'
 import {LayerPortal} from './layer-portal.js'
 import {describeAnatomy} from './agent/anatomy.js'
+import {placedPositioner} from './layered-positioner.js'
 import {getActiveElement, whenNode} from '@zag-js/dom-query'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {type ChangeDetails, useMachine} from './agent/use-machine.js'
@@ -160,11 +161,12 @@ function Backdrop(props: ComponentProps<typeof Ark.Backdrop> & {contained?: bool
   return <Ark.Backdrop {...rest} class={cn(local.contained ? PLACE.contained : PLACE.page, BACKDROP, local.class)} />
 }
 
+const Placed = placedPositioner(Ark.Positioner)
+
 function Positioner(props: ComponentProps<typeof Ark.Positioner> & {contained?: boolean}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'contained'])
   return (
-    // oxlint-disable-next-line conciv/no-raw-positioner -- a drawer is placed by Place, which portals the page drawer and deliberately skips the portal when the drawer is contained, so the decision cannot be made here
-    <Ark.Positioner
+    <Placed
       data-layer="drawer"
       {...rest}
       class={cn(local.contained ? PLACE.contained : PLACE.page, POSITIONER, local.class)}

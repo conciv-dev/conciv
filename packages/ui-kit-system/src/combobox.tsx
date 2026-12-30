@@ -3,7 +3,6 @@ import {createMemo, splitProps} from 'solid-js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {layeredPositioner} from './layered-positioner.js'
->>>>>>> cef2f59783 (refactor(ui-kit-system): one wrapper puts a positioner in the layer)
 import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {
   Combobox as Ark,
