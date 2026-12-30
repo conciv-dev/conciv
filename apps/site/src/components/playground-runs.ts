@@ -125,7 +125,8 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     if (state.frame?.id !== id) return
     clear()
     rewind()
-    set({frame: undefined, started: false, failure: error})
+    set({frame: undefined, started: false, failure: error, paused: false})
+    followHold()
   }
   const ready = (id: number): void => {
     if (state.frame?.id !== id) return
