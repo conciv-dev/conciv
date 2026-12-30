@@ -128,7 +128,7 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 153
+    "testBudget": 155
   },
   "inlinedDependencies": {
     "@hono/node-server": "2.1.5"

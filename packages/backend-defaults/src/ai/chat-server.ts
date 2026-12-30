@@ -1,9 +1,11 @@
 import {z} from 'zod'
 import type {EvlogError} from 'evlog'
+import {aiEvent} from './ai-event.js'
 import {guardedAdapter} from './run-guard.js'
 import {aborted} from '../engine/lib/aborted.js'
 import {AIError, chat} from '@tanstack/ai-effect'
 import type {CodeDriver} from './quickjs-thread.js'
+import type {LogLevel} from '@conciv/types/config-types'
 import type {ChatTool} from '@conciv/types/chat-tool-types'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {getPendingTurn} from '@tanstack/ai/adapter-internals'
@@ -110,14 +112,33 @@ function compactionStamp(messages: ChatStores['messages'], runtime: EngineRuntim
   })
 }
 
-function withoutSandboxStatus() {
+const FailedSandboxSchema = z.looseObject({
+  status: z.literal('failed'),
+  provider: z.string(),
+  error: z.string().optional(),
+})
+
+function withoutSandboxStatus(runtime: EngineRuntime) {
   return defineChatMiddleware({
     name: 'conciv-without-sandbox-status',
-    onChunk: (_ctx, chunk) =>
-      (chunk.type === EventType.ACTIVITY_SNAPSHOT || chunk.type === EventType.ACTIVITY_DELTA) &&
-      chunk.activityType === sandboxStatusActivity.activityType
-        ? null
-        : undefined,
+    onChunk: (ctx, chunk) => {
+      if (chunk.type === EventType.ACTIVITY_DELTA)
+        return chunk.activityType === sandboxStatusActivity.activityType ? null : undefined
+      if (chunk.type !== EventType.ACTIVITY_SNAPSHOT) return undefined
+      if (chunk.activityType !== sandboxStatusActivity.activityType) return undefined
+      const failed = FailedSandboxSchema.safeParse(chunk.content).data
+      if (failed !== undefined)
+        runtime.logInUnit(
+          'ai.sandbox',
+          Log.error('[ai] the sandbox could not start', {
+            runId: ctx.runId,
+            threadId: ctx.threadId,
+            provider: failed.provider,
+            cause: failed.error,
+          }),
+        )
+      return null
+    },
   })
 }
 
@@ -599,17 +620,18 @@ const saveShown = Effect.fn('ChatServer.saveShown')(function* (
   yield* messages.persistThread(threadId, lastToolResults([...kept, ...saving]))
 })
 
-function silentCategories(logger: DebugConfig['logger']): DebugConfig {
+function debugCategories(logger: DebugConfig['logger'], level: LogLevel): DebugConfig {
+  const debugging = level === 'debug' || level === 'trace'
   return {
     logger,
     errors: true,
-    provider: false,
-    output: false,
+    provider: level === 'trace',
+    output: level === 'trace',
     middleware: false,
-    tools: false,
-    agentLoop: false,
-    config: false,
-    request: false,
+    tools: debugging,
+    agentLoop: debugging,
+    config: debugging,
+    request: debugging,
     sandbox: false,
   }
 }
@@ -628,16 +650,18 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     Effect.scoped(RcMap.get(writers, threadId).pipe(Effect.flatMap((lock) => lock.withPermit(write))))
   const live = new Map<string, LiveRun>()
   const withdrawals = new WeakSet<ChatEvent>()
-  const debug = silentCategories({
-    debug: () => undefined,
-    info: () => undefined,
+  const sdkLogger: DebugConfig['logger'] = {
+    debug: (message) =>
+      void config.runtime.forkUnit('ai.sdk', Log.debug('[ai] the AI SDK reported', {detail: message})),
+    info: (message) => void config.runtime.forkUnit('ai.sdk', Log.info('[ai] the AI SDK noted', {detail: message})),
     warn: (message) => void config.runtime.forkUnit('ai.sdk', Log.warn('[ai] the AI SDK warned', {detail: message})),
     error: (message, meta) =>
       void config.runtime.forkUnit(
         'ai.sdk',
         Log.error('[ai] the AI SDK reported an error', {detail: message, cause: meta?.error}),
       ),
-  })
+  }
+  const debug = () => debugCategories(sdkLogger, config.logSettings.read().level)
   const sandbox = defineSandbox({
     id: 'conciv',
     provider: localSandbox(config.sandbox),
@@ -885,7 +909,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
             tools: [...tools.codeMode, ...tools.refusing],
             search: tools.search,
             shapeResult: config.codeModeResult,
-            debug,
+            debug: debug(),
             tracer,
             ids: config.ids,
             job: {
@@ -1020,9 +1044,9 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       retry: {maxRetries: 2},
       agentLoopStrategy: untilFinishReason(['length']),
       modelOptions: plan.modelOptions,
-      debug,
+      debug: debug(),
       middleware: [
-        withoutSandboxStatus(),
+        withoutSandboxStatus(config.runtime),
         defineChatMiddleware({
           name: 'conciv-steer',
           setup: () => endOlderRuns(turn, entry),
@@ -1069,6 +1093,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         withSandbox(sandbox, {locks}),
         agentFileEvents(config.runtime),
         toolHistory(),
+        aiEvent(config.runtime),
         concivTurn(turn, plan, view, entry, offered.preface),
         ...tracing,
       ],
@@ -1230,7 +1255,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       logSettings: config.logSettings,
       run,
       withdrawals,
-      debug,
+      debug: debug(),
       seenRun: (runId) => (live.has(runId) ? Effect.succeed(true) : stores.runs.known(runId)),
       runtime: config.runtime,
     })),
@@ -1293,7 +1318,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         tools: codeMode,
         search,
         shapeResult: (value) => value,
-        debug,
+        debug: debug(),
         tracer,
         ids: config.ids,
       })
