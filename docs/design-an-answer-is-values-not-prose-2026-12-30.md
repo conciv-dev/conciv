@@ -192,6 +192,33 @@ A caller closing an escape has to add a token or write a literal, and both need 
 would hold, so making it parse a clause for a value it can paste was the old shape's accident rather
 than a property worth keeping.
 
+## Rebases, and the one reading that was a judgement
+
+Rebased twice. The first, onto [#1906](https://github.com/conciv-dev/conciv/pull/1906)
+(`d03fd98725`), was mechanical: every conflict was an import block, resolved to main's ordering with
+this branch's import deltas re-applied and `oxlint --fix` run over the result. That resolution
+silently dropped one import `oxlint` cannot see — `readPaintTolerance`, which `fallow audit` caught
+as an unused export on the other end — so afterwards every import main held was diffed against this
+branch's: 20 specifiers are absent and all 20 are a deletion or a relocation recorded here, the
+relocations being `GROWTH_WORDS` and `GrowthWord` to `hints/refused.ts` and `readRoles` and
+`TokenRole` to `model/roles.ts`.
+
+The second, onto [#1916](https://github.com/conciv-dev/conciv/pull/1916) and
+[#1917](https://github.com/conciv-dev/conciv/pull/1917) (`70f83ee296`), conflicted in one hunk:
+`references/rows.md`, where #1917 also rewrote the paragraph that describes a stated row's `named`
+ladder.
+
+**The reading taken: both edits stand, because they are about different clauses of one paragraph and
+contend for no claim.** #1917's is the tail — an unbuilt page is a page the matcher looked over, so
+every design node it states is in `unpaired` and every `accounted` row reads `unmatched`, and
+`unpaired` is empty only where no pairing ran at all. This branch's is the middle — `named` answers
+`unnamed` with a `refused`, the same reading `design_check` carries on an escape, read once in
+`references/check-answer.md`, and the `nearest` clause says a colour past ten delta E answers a
+`refused` that names no nearest colour token rather than a sentence saying so. One is about naming a
+value and the other about pairing a node; they share no field and no verdict. Main's paragraph was
+taken whole and the two clauses re-applied onto it, with an assertion in the resolution that #1917's
+sentence survived.
+
 ## Gates to run
 
 Nothing was run on this branch but `oxlint` and `fallow audit`. No test, typecheck or build.
