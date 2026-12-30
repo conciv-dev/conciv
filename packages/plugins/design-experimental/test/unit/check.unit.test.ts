@@ -531,7 +531,7 @@ describe('the check reads a built region against the design it came from', () =>
 
   const FITTER = {geometry: 0.696}
 
-  it('states a departure only where the pairing is confident enough to be read against, so a reading taken on a pair the assignment forced says it is unconfident and reaches no verdict while the reading itself is kept, and says a seat another candidate fits the stated box better than twice as well is outscored however confident the edge was', () => {
+  it('states a departure only where the pairing is confident enough to be read against, so a reading taken on a pair the assignment forced says it is unconfident and reaches no verdict while the reading itself is kept, and says a seat another candidate fits the stated box more than a fifth better is outscored however confident the edge was', () => {
     const confidently = {...pairedTo('0:1', '0'), confidence: CONFIDENT_ENOUGH_TO_SCORE}
     const forced = {...pairedTo('0:2', '0'), confidence: THE_ROOT_THE_ASSIGNMENT_FORCED}
     const seated: Ballot = {candidate: {model: 'dom', key: '0'}, score: {total: 1.526, terms: SEATED}, chosen: true}

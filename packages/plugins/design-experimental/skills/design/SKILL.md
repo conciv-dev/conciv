@@ -131,7 +131,7 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   `violated`, and a hint whose pair is not confidently matched, or whose reading distinguishes
   nothing, comes back `advisory` and is no departure. A seat the answer does not stand behind is one
   of those pairs, and it is named: `outscored` lists every design node seated on an element that
-  another candidate agrees with the design's box better than twice as well, where the seated element
+  another candidate agrees with the design's box more than a fifth better, where the seated element
   led on neither the words it draws nor the name it carries, so the seat was won against the box. Read
   that list before any departure. A reading at such a seat says `stands: "outscored"`, is held to
   `advisory`, and describes the element the pairing chose and not the one the design states — so never

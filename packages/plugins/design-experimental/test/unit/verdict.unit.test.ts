@@ -222,7 +222,7 @@ describe('every verdict the tools declare is one a run can reach', () => {
     })
     expect(
       scorer.verdict(outscored),
-      'a region whose every standing matched and whose readings all agree is still not done while one design node sits on an element another candidate fits its stated box better than twice as well, because the agreement was read against an element the design may not state at all',
+      'a region whose every standing matched and whose readings all agree is still not done while one design node sits on an element another candidate fits its stated box more than a fifth better, because the agreement was read against an element the design may not state at all',
     ).toBe('unsettled')
 
     const previous: Edge = {...pair, right: {model: 'dom', key: 'old'}}

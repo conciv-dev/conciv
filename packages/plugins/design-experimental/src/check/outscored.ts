@@ -3,7 +3,7 @@ import type {Ballot, Edge} from '../model/edge.js'
 
 const NOTHING = 0
 
-const OUTSCORES_BY = 2
+const OUTSCORES_BY = 1.2
 
 const FITS_THE_BOX = 'geometry'
 
