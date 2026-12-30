@@ -152,7 +152,17 @@ function insertText(element: Element, text: string): void {
     element.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true, inputType: 'insertText', data: text}))
     return
   }
-  element.ownerDocument.execCommand('insertText', false, text)
+  const selection = element.ownerDocument.getSelection()
+  if (selection === null || selection.rangeCount === 0) return
+  const range = selection.getRangeAt(0)
+  const written = element.ownerDocument.createTextNode(text)
+  range.deleteContents()
+  range.insertNode(written)
+  range.setStartAfter(written)
+  range.collapse(true)
+  selection.removeAllRanges()
+  selection.addRange(range)
+  element.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true, inputType: 'insertText', data: text}))
 }
 
 function keyName(key: string): string {
