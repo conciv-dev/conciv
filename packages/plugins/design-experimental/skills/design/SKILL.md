@@ -92,10 +92,12 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   it belongs to: `accounted[].frame`, `unpaired[].frame`, `unread[].frame` and `declared[].frame` each
   name the file and node of the design that owes the row, so an element two designs both state appears
   once under each of them rather than once with no column to tell them apart. `overclaimed` names those
-  double claims directly, one row per page element or source opening several designs seat a node on,
-  and it resolves none of them — a page composed of a navbar document and a landing-page document is
-  described twice over on purpose. `served` is a list on the same terms, one entry per ref whatever the
-  number of refs, so a second design answered through a different door says so in its own entry.
+  double claims directly, one row per page element or source opening several designs seat a node on at a
+  width all of them govern, and it resolves none of them — a page composed of a navbar document and a
+  landing-page document is described twice over on purpose. The responsive frames of one section govern
+  no width in common, so a call that passes them in one array as the next point asks reads it empty.
+  `served` is a list on the same terms, one entry per ref whatever the number of refs, so a second design
+  answered through a different door says so in its own entry.
 - Pass every responsive frame in one array. A section is drawn once per device, the frames side by side
   on the same Figma page: a URL names one of them and `get_metadata` on their parent lists the rest by
   name. A frame is evidence only at the width it was drawn at, so one frame short is a band of widths

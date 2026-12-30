@@ -5,6 +5,7 @@ import type {Tree} from '../../src/model/tree.js'
 import type {FomNode} from '../../src/model/nodes.js'
 import {readDeclared} from '../../src/tools/declared.js'
 import {readOverclaimed} from '../../src/tools/overclaimed.js'
+import {EVERY_WIDTH, governFrames} from '../../src/pairing/governs.js'
 import {edgeStanding, type Mapping, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 
 describe('a call over several designs', () => {
@@ -43,6 +44,11 @@ describe('a call over several designs', () => {
 
   const stated = (key: string): Tree<FomNode> => {
     const root = framed({key, kind: 'frame', box: BOX, text: null, children: []})
+    return {root, byKey: {[key]: root}}
+  }
+
+  const drawnAt = (key: string, width: number): Tree<FomNode> => {
+    const root = framed({key, kind: 'frame', box: {...BOX, w: width}, text: null, children: []})
     return {root, byKey: {[key]: root}}
   }
 
@@ -87,8 +93,8 @@ describe('a call over several designs', () => {
     ])
 
     const overclaimed = readOverclaimed([
-      {design: LANDING, mapping: mapped([landingSeat, landingOpening, twiceInOneDesign])},
-      {design: NAVBAR, mapping: mapped([navbarSeat, navbarOpening])},
+      {design: LANDING, band: EVERY_WIDTH, mapping: mapped([landingSeat, landingOpening, twiceInOneDesign])},
+      {design: NAVBAR, band: EVERY_WIDTH, mapping: mapped([navbarSeat, navbarOpening])},
     ])
 
     expect(
@@ -100,16 +106,70 @@ describe('a call over several designs', () => {
     ])
 
     expect(
-      readOverclaimed([{design: LANDING, mapping: mapped([landingSeat, twiceInOneDesign])}]),
+      readOverclaimed([{design: LANDING, band: EVERY_WIDTH, mapping: mapped([landingSeat, twiceInOneDesign])}]),
       'one design seating two of its own nodes on one element is a node-shared refusal of that design and no contest between designs',
     ).toEqual([])
 
     expect(
       readOverclaimed([
-        {design: LANDING, mapping: mapped([landingSeat])},
-        {design: NAVBAR, mapping: null},
+        {design: LANDING, band: EVERY_WIDTH, mapping: mapped([landingSeat])},
+        {design: NAVBAR, band: EVERY_WIDTH, mapping: null},
       ]),
       'a design the store holds no pairing for claims nothing, so nothing it never seated reads as a double claim',
     ).toEqual([])
+  })
+
+  it('reads a page element two frames of one responsive design seat a node on as one design read at two widths, and the same element two designs drawn at one width seat on as the contest it is', () => {
+    const DESKTOP = {file: LANDING.file, node: '3678:1277'}
+    const MOBILE = {file: LANDING.file, node: '3678:1276'}
+    const WIDE = 1440
+    const NARROW = 375
+    const ARTICLE = {model: 'dom', key: '/body/main/article'} as const
+
+    const responsive = governFrames({
+      frames: [
+        {design: MOBILE, tree: drawnAt(MOBILE.node, NARROW)},
+        {design: DESKTOP, tree: drawnAt(DESKTOP.node, WIDE)},
+      ],
+      readings: [],
+    }).governed
+
+    expect(
+      responsive.map((one) => one.band),
+      'each frame of a responsive pair governs the band from its own width up to the next frame, so the two meet nowhere',
+    ).toEqual([
+      {from: NARROW, to: WIDE - 1},
+      {from: WIDE, to: null},
+    ])
+
+    expect(
+      readOverclaimed(
+        responsive.map((one) => ({
+          design: one.frame.design,
+          band: one.band,
+          mapping: mapped([seat({design: one.frame.design.node, right: ARTICLE})]),
+        })),
+      ),
+      'two frames of one design drawn at two widths both seat on the element, and neither claims it at a width the other governs, so the answer claims no contest',
+    ).toEqual([])
+
+    const atOneWidth = governFrames({
+      frames: [
+        {design: LANDING, tree: drawnAt(LANDING.node, WIDE)},
+        {design: NAVBAR, tree: drawnAt(NAVBAR.node, WIDE)},
+      ],
+      readings: [],
+    }).governed
+
+    expect(
+      readOverclaimed(
+        atOneWidth.map((one) => ({
+          design: one.frame.design,
+          band: one.band,
+          mapping: mapped([seat({design: one.frame.design.node, right: ARTICLE})]),
+        })),
+      ).map((row) => ({at: row.at.key, by: row.by.map((one) => one.frame.node)})),
+      'two designs drawn at one width both govern it, so the element they both seat on is named with both of them',
+    ).toEqual([{at: ARTICLE.key, by: [LANDING.node, NAVBAR.node]}])
   })
 })

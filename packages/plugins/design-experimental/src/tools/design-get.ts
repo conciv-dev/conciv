@@ -8,6 +8,8 @@ import {designErrors} from '../errors/errors.js'
 import type {Mapping} from '../model/mapping.js'
 import {Resolver} from '../services/resolver.js'
 import {readOverclaimed} from './overclaimed.js'
+import {EVERY_WIDTH} from '../pairing/governs.js'
+import type {WidthBand} from '../page/intervals.js'
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Vocabulary} from '../services/vocabulary.js'
 import {type OpenTabs, readPageRef} from './page.js'
@@ -48,6 +50,7 @@ const NO_FRAME_SETTLED = 0
 
 type Answering = {
   readonly design: DesignRef
+  readonly band: WidthBand
   readonly tree: Tree<FomNode> | null
   readonly value: Mapping
 }
@@ -59,8 +62,13 @@ const framesAnswering = (input: {
   readonly primary: DesignRef
 }): readonly Answering[] =>
   input.frames.length === NO_FRAME_SETTLED
-    ? [{design: input.primary, tree: input.design, value: input.value}]
-    : input.frames.map((frame) => ({design: frame.design, tree: frame.tree, value: frame.value}))
+    ? [{design: input.primary, band: EVERY_WIDTH, tree: input.design, value: input.value}]
+    : input.frames.map((frame) => ({
+        design: frame.design,
+        band: frame.band,
+        tree: frame.tree,
+        value: frame.value,
+      }))
 
 const designsAnsweringOnce = (answering: readonly Answering[]): readonly DesignRef[] => [
   ...new Map(answering.map((one) => [framedAs(one.design), one.design])).values(),
@@ -93,7 +101,7 @@ What each entry of unread says in how, and what each column of an accounted row 
 
 Every row of a list this answer pools over several designs names the frame it belongs to in frame, the file and node of the design that owes it: accounted, unpaired, unread and declared each cover every design the call read rather than the first of them, and an element two designs both state appears in accounted once under each of them, correctly. Only a declared entry that says absent names no frame, because absent is what no design this call read holds a node for.
 
-overclaimed is the one answer about the designs rather than about the page: one row per page element or source opening that more than one design seats a node on, naming the element in at and every claimant in by with its frame, its design node and the confidence that pair was made at. A page composed of several Figma documents may be described twice over — a landing page states the navbar the navbar document also states — and both claims are true, so this field names the double claim and resolves nothing. It is a different thing from the refusedWhy value contested, which is one design node losing a candidate to another node of the same design. An empty list says no element the designs of this call were paired against is claimed by more than one of them.
+overclaimed is the one answer about the designs rather than about the page: one row per page element or source opening that more than one design seats a node on at a width both of them govern, naming the element in at and every claimant in by with its frame, its design node and the confidence that pair was made at. A page composed of several Figma documents may be described twice over — a landing page states the navbar the navbar document also states — and both claims are true, so this field names the double claim and resolves nothing. Two frames of one design drawn at two widths, which is what a responsive call passes in one array, govern no width in common: each is evidence at the width it was drawn at, both seat on the same page, and that is one design read twice rather than two designs claiming one element, so it is not in this list. It is a different thing from the refusedWhy value contested, which is one design node losing a candidate to another node of the same design. An empty list says no element the designs of this call were paired against is claimed by more than one of them.
 
 declared is what the page itself says about which design node an element was built from, and whether the evidence agrees. The plugin writes that claim: once a pairing settles a design node onto an element whose source place is unambiguous, confident at or above the floor a check verdict rests on, and matched rather than tentative, the next stamp pass adds data-conciv-fom beside data-conciv-site on that element’s own opening in the code the dev server serves, so the id is earned from a pairing that was made rather than asserted by hand and is rewritten after a refactor instead of rotting. That is a transform of the module as it is served and never a write to the file on disk: neither attribute is in the route you authored, so grepping your source for one says nothing about whether the pass ran, and the open page is where both are read. A claim is never a thumb on the scale: it is fed back into the next pairing as a seed of no weight, which guarantees the pair is kept as a candidate and scored on its merits however far the element has moved, and nothing more, so the solve is free to disagree. Each entry says which of five it is, and a design node the pass refused to claim is one of them rather than a silence: unclaimed names in failed which of the preconditions that node failed, in place the source opening it would have been written on, and in why the step that would close it. references/absences.md states those five, every value failed takes, what an empty list means and what a claim does not name.
 
@@ -222,7 +230,9 @@ export const designGetTool = (input: {
         declared: [...claimed],
         unpaired: answering.flatMap((one) => readUnpaired(one.value).map((ref) => ({...ref, frame: one.design}))),
         overclaimed: [
-          ...readOverclaimed(answering.map((one) => ({design: one.design, mapping: readStored(one.design)}))),
+          ...readOverclaimed(
+            answering.map((one) => ({design: one.design, band: one.band, mapping: readStored(one.design)})),
+          ),
         ],
         ...readWidths(settled.readings, settled.unserved),
         unanswered: [...settled.unanswered],

@@ -26,6 +26,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const CARDS: readonly string[] = ['1:14', '1:53', '1:96']
   const EVERY_ROW = 1000
   const DESIGN_WIDTH = 390
+  const NARROW_WIDTH = 375
   const PAGE_PLUGIN = '@internal/plugin-page'
   const NOTHING = 0
   const ALPHA_OF_A_PIXEL = 3
@@ -67,6 +68,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     unanswered: z.array(z.looseObject({design: z.looseObject({node: z.string().min(1)}), reason: z.string().min(1)})),
     pending: z.array(z.string()),
     unpaired: z.array(z.string()),
+    overclaimed: z.array(z.looseObject({at: z.string().min(1), by: z.array(z.string().min(1))})),
     unserved: z.array(z.looseObject({width: z.number(), reason: z.string().min(1)})),
     unreached: z.array(z.looseObject({designSource: z.string().min(1), reason: z.string().min(1)})),
     unreadDesignSources: z.array(z.string().min(1)),
@@ -202,6 +204,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '  unanswered: got.unanswered,',
       '  pending: got.pending.map((ref) => ref.key),',
       '  unpaired: got.unpaired.map((ref) => ref.key),',
+      '  overclaimed: got.overclaimed.map((row) => ({at: row.at.key, by: row.by.map((one) => one.frame.node)})),',
       '  unserved: got.unserved,',
       '  unreached: got.unreached,',
       '  unreadDesignSources: got.unread.map((one) => one.designSource),',
@@ -481,7 +484,11 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const both = await readGet(journey, [DESIGN, narrow])
       const again = await readCheck(journey, true)
       expect(both.measured).toContain(DESIGN_WIDTH)
-      expect(both.measured).toContain(375)
+      expect(both.measured).toContain(NARROW_WIDTH)
+      expect(
+        both.overclaimed,
+        'the two frames of this section are one design drawn at two widths, each governing a band the other does not, so an element both of them seat on is no contest between designs',
+      ).toEqual([])
       expect(again.measured).toEqual(both.measured)
       expect(again.evaluated).toEqual(checked.evaluated)
 
