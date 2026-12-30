@@ -113,6 +113,7 @@ export const Whiteboard = Rpc.define({
         cursor: Cursor,
       }),
     },
+    position: {input: RoomInput, output: z.object({cursor: Cursor})},
   },
   events: {
     cursor: {schema: cursorEvent},

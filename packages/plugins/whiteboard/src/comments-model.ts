@@ -1,4 +1,5 @@
 import {useWhiteboardDb} from './db.js'
+import {useWhiteboardRoom} from './room.js'
 import {createPinDrag} from './pin-drag.js'
 import {maxBy, uniq, uniqBy} from 'es-toolkit'
 import {useLiveQuery} from '@tanstack/solid-db'
@@ -19,8 +20,6 @@ import {
   resolveThread,
 } from './comment-writes.js'
 
-export type CommentsModel = ReturnType<typeof createCommentsModel>
-
 export type ComposeTarget = {source: {file: string; line: number | null} | null; screen: {x: number; y: number}}
 
 export type ChatCover = {
@@ -31,7 +30,8 @@ export type ChatCover = {
   addComment: (target: ComposeTarget, text: string, reveal: boolean) => void
 }
 
-export function createCommentsModel(room: Accessor<string>) {
+export function createCommentsModel() {
+  const {room} = useWhiteboardRoom()
   const db = useWhiteboardDb()
   const accountId = (): string => db.accountId()
 
@@ -117,7 +117,7 @@ export function createCommentsModel(room: Accessor<string>) {
   }
   const markRead = (threadId: string): void =>
     markThreadRead(db, {
-      room: room(),
+      room,
       accountId: accountId(),
       threadId,
       seenAt: newestForeign(threadId) ?? Date.now(),
@@ -149,7 +149,7 @@ export function createCommentsModel(room: Accessor<string>) {
 
   const reply = (segments: MentionSegment[]): void => {
     const parent = openRoot()
-    if (parent && segments.length > 0) insertReply(db, {room: room(), accountId: accountId(), parent, parts: segments})
+    if (parent && segments.length > 0) insertReply(db, {room, accountId: accountId(), parent, parts: segments})
   }
   const resolve = (): void => {
     const parent = openRoot()
@@ -174,7 +174,7 @@ export function createCommentsModel(room: Accessor<string>) {
   const addComment = (target: ComposeTarget, text: string, reveal: boolean): void => {
     const cid = crypto.randomUUID()
     const at = state.viewport ? screenToScene(state.viewport, target.screen.x, target.screen.y) : target.screen
-    insertComposedComment(db, {room: room(), accountId: accountId(), cid, source: target.source, text, at})
+    insertComposedComment(db, {room, accountId: accountId(), cid, source: target.source, text, at})
     if (reveal) openThread(cid)
   }
   const drag = createPinDrag({detachAnchor, movePin, pinButton, closeThread, toggleThread})

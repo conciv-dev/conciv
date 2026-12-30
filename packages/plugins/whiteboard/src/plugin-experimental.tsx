@@ -3,19 +3,15 @@ import {render} from 'solid-js/web'
 import {useQuery} from '@conciv/client'
 import {createStore} from 'solid-js/store'
 import pluginCss from './.generated/css.js'
+import {whiteboardStores} from './stores.js'
 import {whiteboardToolCards} from './cards.js'
-import type {ChatCover} from './comments-model.js'
 import {OpaqueUi} from '@internal/frontend-app-api'
 import {ComposePopover} from './compose-popover.js'
 import {Page} from '@conciv/frontend-plugin-api/page'
-import {makeCommentCompose} from './comment-compose.js'
-import {follow, runInOwnerScope} from './solid-runtime.js'
 import {WhiteboardCanvasMachine} from './canvas-machine.js'
 import {getOwner, type JSX, onCleanup, Show} from 'solid-js'
-import {Layer, ManagedRuntime, SubscriptionRef} from 'effect'
-import type {ComposePhase} from './comment-compose-machine.js'
 import {WhiteboardCanvas, WhiteboardNotices} from './overlay.js'
-import {type CanvasBackground, readCanvasBackground, whiteboardStores} from './stores.js'
+import {CommentComposeProvider, createCommentCompose} from './comment-compose.js'
 import {ComposerPill, Plugin, SettingsPage, Slot, Style, ToolRegistry, usePlugin} from '@conciv/frontend-plugin-api'
 
 const COMMENT_BIND_DEADLINE_MS = 5_000
@@ -54,22 +50,14 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
   stores: whiteboardStores,
   setup(ctx) {
     ctx.add(Style, pluginCss)
-    const runtime = ManagedRuntime.make(Layer.empty)
-    onCleanup(() => void runtime.dispose())
     const [canvas, setCanvas] = createStore<WhiteboardCanvasMachine.CanvasState>({
       ...WhiteboardCanvasMachine.initialCanvas,
     })
-    const compose = runInOwnerScope(
-      runtime,
-      makeCommentCompose(ComposeOptions.parse(ctx.options).commentBindDeadlineMs),
-    )
-    const phase = follow(runtime, compose.phase)
-    const comments = follow(runtime, compose.cover)
-    const composing = (): Extract<ComposePhase, {status: 'composing'}> | undefined => {
-      const current = phase()
-      return current.status === 'composing' ? current : undefined
-    }
-    const visible = (): boolean => canvas.open && phase().status === 'idle'
+    const compose = createCommentCompose({
+      bindDeadlineMs: ComposeOptions.parse(ctx.options).commentBindDeadlineMs,
+      log: ctx.log,
+    })
+    const visible = (): boolean => canvas.open && compose.view().idle
     const page = ctx.use(Page)
     const surface = useQuery(() => ({
       queryKey: ['plugin', 'whiteboard', 'canvas-surface'],
@@ -84,21 +72,18 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
       next.effects.forEach(() => void surface.refetch())
     }
     const close = (): void => dispatchCanvas({type: 'closed'})
-    const background = (): CanvasBackground => readCanvasBackground(ctx.stores.canvas.value.transparent)
     const layer = document.createElement('div')
     const overlay: Slot = {
       at: 'page.overlay',
       get hides() {
-        return visible() && Boolean(comments()?.threadOpen() || comments()?.inboxOpen() || comments()?.prompting())
+        return visible() && compose.view().hidesChat
       },
       render: () => (
         <Show when={visible()}>
-          <WhiteboardNotices ctx={ctx} runtime={runtime} surface={surface} layer={layer} />
+          <WhiteboardNotices surface={surface} layer={layer} />
         </Show>
       ),
     }
-    const bindComments = (cover: ChatCover | undefined): void =>
-      void runtime.runSync(SubscriptionRef.set(compose.cover, cover))
     const pill: ComposerPill = {
       id: 'whiteboard-open',
       order: 20,
@@ -114,41 +99,31 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
       order: 19,
       show: () => {
         const live = page()
-        if (live.status !== 'active' || comments() === undefined) return undefined
+        if (live.status !== 'active' || !compose.view().canComment) return undefined
         return {
           label: 'Comment',
           icon: 'message-square-plus',
           title: 'Comment on an element',
-          run: () => {
-            runtime.runFork(
-              compose.start({
-                pick: () => live.value.pick(),
-                canvasOpen: () => canvas.open,
-                added: () => void ctx.toast.show({title: 'Comment added to the whiteboard', variant: 'success'}),
-                unbound: () =>
-                  void ctx.toast.show({
-                    title: 'The comment was not added: open the whiteboard and try again',
-                    variant: 'error',
-                  }),
-              }),
-            )
-          },
+          run: () =>
+            compose.start({
+              pick: () => live.value.pick(),
+              canvasOpen: () => canvas.open,
+              added: () => void ctx.toast.show({title: 'Comment added to the whiteboard', variant: 'success'}),
+              unbound: () =>
+                void ctx.toast.show({
+                  title: 'The comment was not added: open the whiteboard and try again',
+                  variant: 'error',
+                }),
+            }),
         }
       },
     }
     onCleanup(
       render(
         () => (
-          <WhiteboardCanvas
-            ctx={ctx}
-            runtime={runtime}
-            surface={surface}
-            background={background()}
-            visible={visible()}
-            layer={layer}
-            close={close}
-            bindComments={bindComments}
-          />
+          <CommentComposeProvider compose={compose}>
+            <WhiteboardCanvas surface={surface} visible={visible} layer={layer} close={close} />
+          </CommentComposeProvider>
         ),
         document.createDocumentFragment(),
         undefined,
@@ -176,16 +151,14 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
     ctx.add(Slot, {
       at: 'page.overlay',
       get hides() {
-        return composing() !== undefined
+        return compose.view().anchor !== undefined
       },
       render: () => (
-        <Show when={composing()} keyed>
-          {(current) => (
-            <ComposePopover
-              ui={ctx.ui}
-              anchor={current.anchor}
-              answer={(text) => void runtime.runFork(compose.answer(text))}
-            />
+        <Show when={compose.view().anchor} keyed>
+          {(anchor) => (
+            <CommentComposeProvider compose={compose}>
+              <ComposePopover anchor={anchor} />
+            </CommentComposeProvider>
           )}
         </Show>
       ),

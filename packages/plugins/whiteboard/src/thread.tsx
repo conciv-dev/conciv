@@ -1,11 +1,10 @@
 import {z} from 'zod'
-import {Effect} from 'effect'
+import {useCanvas} from './canvas.js'
 import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
 import {createStore} from 'solid-js/store'
-import {useWhiteboardRuntime} from './solid-runtime.js'
-import {createMemo, For, type JSX, Show} from 'solid-js'
-import {Log, usePlugin} from '@conciv/frontend-plugin-api'
+import {usePlugin} from '@conciv/frontend-plugin-api'
+import {createMemo, For, type JSX, onCleanup, Show} from 'solid-js'
 import {type MentionFieldApi, type MentionItem, OpaqueUi} from '@internal/frontend-app-api'
 
 const TextPart = z.object({type: z.literal('text'), text: z.string()})
@@ -103,24 +102,24 @@ function ThreadHeader(props: {root: CommentRow}): JSX.Element {
   const ctx = usePlugin()
   const ui = ctx.ui
   const model = useComments()
-  const runtime = useWhiteboardRuntime()
+  const closing = new AbortController()
+  onCleanup(() => closing.abort())
   const confirmDelete = (): void => {
     const root = props.root
-    runtime.runFork(
-      Effect.tryPromise(() =>
-        ctx.dialogs.confirm({
-          title: 'Delete this thread?',
-          description: 'This removes the comment, all its replies, and its pin.',
-          confirm: 'Delete',
-          danger: true,
-        }),
-      ).pipe(
-        Effect.map((confirmed) => confirmed && model.deleteThread(root)),
-        Effect.catchCause((cause) =>
-          Log.error('the delete confirm failed', {plugin: 'whiteboard', thread: root.id, cause}),
-        ),
-      ),
-    )
+    void ctx.dialogs
+      .confirm({
+        title: 'Delete this thread?',
+        description: 'This removes the comment, all its replies, and its pin.',
+        confirm: 'Delete',
+        danger: true,
+      })
+      .then(
+        (confirmed) => {
+          if (confirmed && !closing.signal.aborted) model.deleteThread(root)
+        },
+        (error: unknown) =>
+          ctx.log.error({message: 'the delete confirm failed', action: 'whiteboard', thread: root.id, error}),
+      )
   }
   return (
     <header class="pb-1.5 border-b border-base flex gap-0.5 items-center">
@@ -205,9 +204,10 @@ function ThreadContent(props: {onReplyReady: (field: HTMLElement) => void}): JSX
   )
 }
 
-export function ThreadPopover(props: {visible: boolean}): JSX.Element {
+export function ThreadPopover(): JSX.Element {
   const ui = usePlugin().ui
   const model = useComments()
+  const canvas = useCanvas()
   const [reply, setReply] = createStore<{field: HTMLElement | undefined; missed: boolean}>({
     field: undefined,
     missed: false,
@@ -227,7 +227,7 @@ export function ThreadPopover(props: {visible: boolean}): JSX.Element {
     <ui.Popover
       anchor={model.openPinButton}
       initialFocus={readInitialFocus}
-      open={props.visible && model.openRoot() !== undefined}
+      open={canvas.visible() && model.openRoot() !== undefined}
       onOpenChange={(open) => open || model.closeThread()}
       label="Comment thread"
     >

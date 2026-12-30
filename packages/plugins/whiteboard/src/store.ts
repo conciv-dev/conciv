@@ -260,6 +260,7 @@ export function makeWhiteboardStore(storage: PluginContext['storage']) {
           Effect.flatMap((lastSeen) => publish({table: 'cursor', room: event.room, cursor: {...event, lastSeen}})),
         ),
       since,
+      readSequence,
       listElements,
       getElement,
       upsertElement,
