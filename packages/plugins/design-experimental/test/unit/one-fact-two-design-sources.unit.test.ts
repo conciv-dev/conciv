@@ -297,6 +297,17 @@ describe('a fact means one thing whichever design source read it', () => {
       'the server writes the text style the design names into the prose it appends after the code, so the reader takes the name from there rather than truncating the answer at the first line that is not code',
     ).toHaveProperty(['extra/4xl'], 'Extra/4xl')
 
+    const asTheServerSpellsThem = `These styles are contained in the design: Extra/4xl: Font(family: "font/font Name/font name", style: font/weight/regular, size: font/size/sm, letterSpacing: font/letter spacing/small), Heading Large/bold: Font(family: "font/font Name/font name", style: font/weight/Bold, size: font/size/4xl, letterSpacing: font/letter spacing/regular), shadow/xs: Effect(type: DROP_SHADOW, offset: (0, 1), radius: 2, spread: 0), small/medium: Font(family: "font/font Name/font name", style: font/weight/Medium, size: font/size/sm, letterSpacing: font/letter spacing/small).`
+
+    expect(
+      namesInTheProse(asTheServerSpellsThem),
+      'a style the file names with a space reads as one name and so does one the file names with a slash, and the sentence states them in a list, so each name starts where the list says it does rather than carrying the tail of the style spelled before it, and the effect spelled between two fonts is no font and names nothing',
+    ).toEqual({
+      'extra/4xl': 'Extra/4xl',
+      'heading-large/bold': 'Heading Large/bold',
+      'small/medium': 'small/medium',
+    })
+
     const renumbered = (text: string) =>
       text.replaceAll(
         /(?<page>\d+):(?<layer>\d+)/gu,
