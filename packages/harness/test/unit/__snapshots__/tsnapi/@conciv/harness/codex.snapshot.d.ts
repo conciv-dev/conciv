@@ -31,7 +31,7 @@ export declare function codex(_: ConfigProvider.ConfigProvider, _: CodexLog): {
     systemPrompt: "flag";
     mcp: "http";
     slashCommands: "none";
-    imageInput: false;
+    imageInput: "fileRef";
     init: "none";
     login: "probe";
   };

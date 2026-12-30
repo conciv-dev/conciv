@@ -4,10 +4,12 @@ import {codexHistory} from './codex/history.js'
 import {definedEntries} from './_shared/env.js'
 import {type ConfigProvider, Effect} from 'effect'
 import {causeFrom, harnessErrors} from '@conciv/errors'
+import {withImageFileRefs} from './_shared/image-refs.js'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import {readOptionalConfig} from './_shared/optional-config.js'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
 import type {HarnessChatDeps} from '@conciv/types/harness-types'
+import type {ModelMessage} from '@conciv/types/chat-message-types'
 import {codex as codexAdapter, type TextAdapter} from './adapters.js'
 import {defineChatConfig, defineHarness, loginProbe, modelQueries} from './_shared/contract.js'
 import {codexDefaultModel, codexHome, type CodexLog, codexModels, codexUsesOpenaiLogin} from './codex/models.js'
@@ -59,6 +61,7 @@ const codexChatConfig = Effect.fn('core.harness.codexChatConfig')(function* (dep
   return {
     adapter: codexTurnAdapter(deps, deps.model ?? (yield* codexDefaultModel(codexHome(deps.env), logger))),
     modelOptions: deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {},
+    prepare: (messages: ModelMessage[]) => withImageFileRefs('codex', messages, deps.cwd),
   }
 })
 
@@ -115,7 +118,7 @@ export function codex(provider: ConfigProvider.ConfigProvider, logger: CodexLog)
       systemPrompt: 'flag',
       mcp: 'http',
       slashCommands: 'none',
-      imageInput: false,
+      imageInput: 'fileRef',
       init: 'none',
       login: 'probe',
     },
