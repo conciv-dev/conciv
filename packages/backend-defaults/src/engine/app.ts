@@ -626,6 +626,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
   if (!givenObservability) yield* rollback(observability.disposeEffect)
   const earlyRuntime = contextUnitRuntime(observability.context)
   const tracer = observability.tracer
+  const meter = observability.meter
   const appEnv = yield* readAppEnv(opts.home)
   const engineLife = new AbortController()
   yield* rollback(Effect.sync(() => engineLife.abort(engineRuntimeErrors.ENGINE_STOPPED())))
@@ -1015,6 +1016,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
         Effect.provide(pluginContext),
       ),
     tracer,
+    meter,
     ids: opts.ids,
     codeModeJob,
     codeModeWait,

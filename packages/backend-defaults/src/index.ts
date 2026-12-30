@@ -5,7 +5,6 @@ import type {EvlogError} from 'evlog'
 import {markers} from './db/schema.js'
 import {MarkerId} from './marker-id.js'
 import {chatRuns} from './db/run-schema.js'
-import type {Meter} from '@opentelemetry/api'
 import {and, eq, isNotNull} from 'drizzle-orm'
 import {createUiChannel} from './approvals.js'
 import {Effect, Fiber, type Scope} from 'effect'
@@ -27,7 +26,15 @@ import {cappedValue, type ChatHistoryWindow, type ChatHydration} from '@conciv/p
 import {chatToolSet, type CodeCapability, directValue, type UnavailableTool} from './code-mode.js'
 import {deletedSessionError, firstUserTitle, sessionDeleted, type TurnDeps, turnHooks} from './turn.js'
 import {createTranscriptImporter, messageHarnesses, normalizedMessages, toolNameNormalizer} from './transcript.js'
-import {type ChatJoin, type ChatSend, type CodeDriver, createChatServer, drizzleChatStores, type Tracer} from './ai.js'
+import {
+  type ChatJoin,
+  type ChatSend,
+  type CodeDriver,
+  createChatServer,
+  drizzleChatStores,
+  type Meter,
+  type Tracer,
+} from './ai.js'
 import {
   type ChatEvent,
   ChatEventType,
@@ -64,7 +71,7 @@ type ChatPlaneDeps = TurnDeps & {
   driver: CodeDriver | null
   openPermissions: (sessionId: SessionId) => Effect.Effect<ReadonlySet<string>>
   tracer: Tracer | undefined
-  meter?: Meter
+  meter: Meter | undefined
   inbox: {promote: (sessionId: SessionId) => Effect.Effect<number | undefined, EvlogError>}
   ids: Maker
   codeModeJob: CodeModeJob
