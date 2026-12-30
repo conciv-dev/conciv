@@ -158,7 +158,10 @@ const MISPLACED_STANDING = 'a standing is held at the edge it stands for, and th
 const UNSTANDING =
   'an edge in a mapping carries no standing at its own triple, and the table keeps one row per standing'
 
-const UNREADABLE_EDGE = 'a stored row holds a right side, and the edge it holds does not fit the edge contract'
+const UNWRITABLE_EDGE =
+  'a mapping writes the edge of every standing it holds, and this one does not fit the edge contract'
+
+const TWICE_STOOD = 'the table keeps one row per standing, and this mapping holds two standings at one place'
 
 export const rowsOfMapping = (mapping: Mapping, target: ObjectTarget): readonly EdgeWrite[] => {
   const voted = votedNodes(mapping)
@@ -179,8 +182,18 @@ export const rowsOfMapping = (mapping: Mapping, target: ObjectTarget): readonly 
       ballots: readBallots({at: entry.at, standing: entry.standing, edge, voted}),
     }
   })
-  const stood = new Set(mapping.standings.map((entry) => standsAt(entry.at)))
-  if (mapping.edges.some((edge) => !stood.has(standsAt(edge)))) throw new Error(UNSTANDING)
+  const held = new Set<string>()
+  for (const entry of mapping.standings) {
+    const at = standsAt(entry.at)
+    if (held.has(at)) throw new Error(`${TWICE_STOOD}: ${at}`)
+    held.add(at)
+    const edge = standsOn(entry.standing)
+    if (edge === null) continue
+    const fits = EdgeSchema.safeParse(edge)
+    if (!fits.success)
+      throw new Error(`${UNWRITABLE_EDGE}: ${edge.kind}|${edge.left.key}|${edge.right.key}: ${fits.error.message}`)
+  }
+  if (mapping.edges.some((edge) => !held.has(standsAt(edge)))) throw new Error(UNSTANDING)
   return rows
 }
 
@@ -234,9 +247,7 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
     moved: row.movedFrom === null || row.movedWhy === null ? null : {from: row.movedFrom, why: row.movedWhy},
     ...coverOfRow(row),
   })
-  if (!found.success)
-    throw new Error(`${UNREADABLE_EDGE}: ${row.kind}|${row.leftKey}|${row.rightKey}: ${found.error.message}`)
-  return found.data
+  return found.success ? found.data : null
 }
 
 const lostOfRow = (row: EdgeRow, was: Edge): Standing | null => {

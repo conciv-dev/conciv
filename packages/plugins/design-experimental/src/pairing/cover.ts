@@ -383,7 +383,7 @@ const heldByItsOwnPart = (input: CoverInput): Pairings => {
       kind: part.kind,
       left: refusal.node,
       right: part.right,
-      relation: 'equivalent',
+      relation: 'contains',
       reason: {by: 'carried', from: part.left},
       confidence: part.confidence,
       margin: part.margin,
