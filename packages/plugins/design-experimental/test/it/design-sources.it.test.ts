@@ -296,4 +296,51 @@ describe('the agent reads a design and the answer names the design source that s
       server.close()
     }
   })
+
+  test('a design whose node names a page rather than a frame says which page it named, and a frame that genuinely holds nothing is still read as a design', async ({
+    createEngine,
+    expect,
+  }) => {
+    const engine = await createEngine({plugins: [[PLUGIN, {pageFromStore: true}]]}, {})
+    const canvas = {
+      nodes: {
+        '1:8': {
+          document: {
+            id: '1:8',
+            name: 'Page 1',
+            type: 'CANVAS',
+            children: [{...FRAME.nodes['1:8'].document, id: '1:9'}],
+          },
+        },
+      },
+    }
+
+    expect(
+      await engine.session.tool('design_get').failure({
+        design: 'https://www.figma.com/design/pricing/Pricing-390?node-id=0-0',
+        page: PAGE,
+        region: null,
+        document: null,
+      }),
+      'the document root is read from the link alone, so a call pointed at it is refused before any design source is asked and the refusal names what it was pointed at',
+    ).toMatchObject({message: expect.stringContaining('the document root 0:0')})
+
+    expect(
+      await engine.session.tool('design_get').call(asked(canvas)),
+      'a node-id that names a canvas is a page the frames sit on and not a frame, and the design source says which canvas it was handed rather than reading the first frame under it as the design the call named',
+    ).toMatchObject({
+      served: [],
+      unreached: [
+        {
+          designSource: THE_DESIGN_SOURCE,
+          reason: expect.stringContaining('the canvas 1:8, the page named Page 1'),
+        },
+      ],
+    })
+
+    expect(
+      await engine.session.tool('design_get').call(asked(FRAME)),
+      'a frame that states nothing inside it is a frame all the same, so it is read and served as one and nothing about it is refused',
+    ).toMatchObject(servedFresh)
+  })
 })

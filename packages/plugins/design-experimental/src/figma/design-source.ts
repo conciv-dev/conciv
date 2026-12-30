@@ -19,10 +19,10 @@ import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
 import {DesignSource, type Exported} from '../services/design-source.js'
 import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
-import {type BoundNames, pickFrame, pickStyleNames, readFomTree} from './fom-reader.js'
-import {type FigmaNodesDocument, FigmaNodesDocumentSchema, NO_VARIABLE_NAMES} from './figma-schema.js'
+import {type BoundNames, pickFrame, pickPage, pickStyleNames, readFomTree} from './fom-reader.js'
 import {connectFigmaMcp, DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from './mcp-server.js'
 import {DOCUMENT_SOURCES, freshlyRead, type Instead, keepServed, keepUnreached, type Tree} from '../model/tree.js'
+import {type FigmaNode, type FigmaNodesDocument, FigmaNodesDocumentSchema, NO_VARIABLE_NAMES} from './figma-schema.js'
 import {
   figmaMcpPayloadSource,
   PASTED_FIELD,
@@ -76,12 +76,21 @@ const theAgentFetchesIt = (ref: DesignRef): Instead => ({
   tools: [...THE_TOOLS_THAT_TAKE_IT],
 })
 
+const THE_DOCUMENT_ROOT = 'DOCUMENT'
+
+const namedAPage = (page: FigmaNode): string =>
+  page.type === THE_DOCUMENT_ROOT
+    ? `the document root ${page.id}, which holds every page of the file rather than a frame`
+    : `the canvas ${page.id}, the page named ${page.name}, which holds frames rather than being one`
+
 const grow = (
   document: FigmaNodesDocument,
   ref: DesignRef,
   file: string,
   bound: BoundNames,
 ): Effect.Effect<Tree<FomNode>, DesignError> => {
+  const page = pickPage(document, ref.node)
+  if (page !== null) return Effect.fail(designErrors.LINK_UNREAD({design: refName(ref), named: namedAPage(page)}))
   const frame = pickFrame(document, ref.node)
   if (frame === null) return Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: refName(ref)}))
   const named = {...bound, instead: theAgentFetchesIt(ref)}

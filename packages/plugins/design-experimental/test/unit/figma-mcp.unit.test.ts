@@ -140,7 +140,7 @@ describe('the payloads Figma itself answers with', () => {
 
       expect(
         pickFrame(wrapped, '1:1')?.id,
-        'a canvas states no bounding box, so the frame inside it is what a design is read from',
+        'a canvas states no bounding box, so this lookup descends past it; a design source refuses a node that names a page before it ever asks for the frame under one',
       ).toBe('3:3')
 
       expect(pickFrame(readDocument({'1:1': null}), '1:1')).toBeNull()
