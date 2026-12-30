@@ -52,7 +52,9 @@ envelope with a suggested fix.
   arguments unchanged, to the engine that holds its `tab` (a `BrowserTabId`, the page) or its `session` (a `SessionId`)
   (found by `list_tabs` with that `tab` or `session` on each usable engine, which answers a row for a session it holds
   even after its page closed, `state: 'closed'`, so `wait_jobs` with the session reaches the engine after the user
-  closed the page: `HUB_TAB_NOT_OPEN` when none holds it, `TAB_LOOKUP_FAILED` naming every engine it could not ask (unreachable, unusable, or failing the lookup) when none it asked holds it, `NO_ENGINE_RUNNING` when no engine runs,
+  closed the page: `HUB_TAB_NOT_OPEN` when none holds it, `TAB_LOOKUP_FAILED` naming every engine it could not ask (unreachable, unusable, or failing the lookup) when none it
+  asked holds it, which it answers only after asking every engine whose lookup failed a second time, and which states
+  that the call was never sent so the caller can send it again, `NO_ENGINE_RUNNING` when no engine runs,
   `TAB_ON_TWO_ENGINES` when two do). With neither it goes to the only usable engine, to act outside any tab;
   `TAB_NEEDED` when more than one runs. The engine's result comes back unchanged. Each call opens its own MCP client
   and closes it after; it has no timeout (an Allow may take any time), progress comes back through the client's

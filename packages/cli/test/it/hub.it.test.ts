@@ -2,12 +2,12 @@ import {z} from 'zod'
 import {join} from 'node:path'
 import {once} from 'node:events'
 import {realpathSync} from 'node:fs'
-import {createServer} from 'node:http'
 import {describe, expect} from 'vitest'
 import {createRequire} from 'node:module'
 import {makeRpcClient} from '@conciv/client'
 import {createInterface} from 'node:readline'
 import {type ChildProcess, spawn} from 'node:child_process'
+import {createServer, type IncomingHttpHeaders} from 'node:http'
 
 import {cli} from '../utils/cli.js'
 import {test} from '../utils/hub-test.js'
@@ -52,6 +52,82 @@ describe('the hub', () => {
   ]
 
   const ServerListingSchema = z.object({servers: z.tuple([z.object({root: z.string()}).loose()])})
+
+  const ToolCallSchema = z.object({method: z.literal('tools/call'), params: z.object({name: z.string()})})
+
+  const HOP_BY_HOP: readonly string[] = ['host', 'connection', 'content-length', 'transfer-encoding']
+
+  function parsedJson(text: string): unknown {
+    try {
+      return JSON.parse(text)
+    } catch {
+      return null
+    }
+  }
+
+  function toolCalled(body: Buffer): string | null {
+    return ToolCallSchema.safeParse(parsedJson(body.toString('utf8'))).data?.params.name ?? null
+  }
+
+  function passedHeaders(headers: IncomingHttpHeaders | Record<string, string>): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(headers).flatMap(([name, value]) =>
+        value === undefined || HOP_BY_HOP.includes(name.toLowerCase())
+          ? []
+          : [[name, Array.isArray(value) ? value.join(', ') : value]],
+      ),
+    )
+  }
+
+  async function swallowsTheFirstProbe(target: string) {
+    const forwarded: string[] = []
+    const swallowed = {probe: false}
+    const origin = new URL(target).origin
+    const proxy = createServer((req, res) => {
+      const chunks: Buffer[] = []
+      req.on('data', (chunk: Buffer) => chunks.push(chunk))
+      req.on('end', () => {
+        const body = Buffer.concat(chunks)
+        const called = toolCalled(body)
+        if (called === 'list_tabs' && !swallowed.probe) {
+          swallowed.probe = true
+          return
+        }
+        if (called !== null) forwarded.push(called)
+        void fetch(new URL(req.url ?? '/', origin), {
+          method: req.method,
+          headers: passedHeaders(req.headers),
+          ...(body.length > 0 ? {body} : {}),
+        })
+          .then(async (answer) => {
+            res.writeHead(answer.status, passedHeaders(Object.fromEntries(answer.headers)))
+            const reader = answer.body?.getReader()
+            const pump = async (): Promise<void> => {
+              const read = await reader?.read()
+              if (read === undefined || read.done) return
+              res.write(read.value)
+              return pump()
+            }
+            await pump()
+            res.end()
+          })
+          .catch(() => res.destroy())
+      })
+    })
+    proxy.listen(0, '127.0.0.1')
+    await once(proxy, 'listening')
+    const proxied = new URL(target)
+    proxied.host = `127.0.0.1:${z.object({port: z.number()}).parse(proxy.address()).port}`
+    return {
+      mcpUrl: proxied.href,
+      forwarded: () => [...forwarded],
+      close: async () => {
+        proxy.closeAllConnections()
+        proxy.close()
+        await once(proxy, 'close')
+      },
+    }
+  }
 
   function readText(reply: unknown): unknown {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
@@ -573,6 +649,7 @@ describe('the hub', () => {
     })
     expect(TextReplySchema.parse(unread).content[0].text).toContain(row.root)
     expect(TextReplySchema.parse(unread).content[0].text).not.toContain('open now')
+    expect(TextReplySchema.parse(unread).content[0].text).toContain('The call was not sent to any engine')
     stalled.closeAllConnections()
     stalled.close()
     await once(stalled, 'close')
@@ -587,6 +664,18 @@ describe('the hub', () => {
       ],
       isError: true,
     })
+
+    const engineMcp = row.mcpUrl
+    if (engineMcp === null) throw new Error('the engine registered no MCP address')
+    const slow = await swallowsTheFirstProbe(engineMcp)
+    withHomeDb(home, (db) => {
+      registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL, mcpUrl: slow.mcpUrl})
+      recordHubConnection(db, 'claude', Date.now())
+    })
+    const waited = await agent.callTool('wait_jobs', {jobs: [], session})
+    expect(slow.forwarded()).toContain('wait_jobs')
+    expect(TextReplySchema.parse(waited).content[0].text).not.toContain('could not tell whether tab')
+    await slow.close()
 
     const nobody = tempDir('hub-empty-home-')
     expect(await (await hub(nobody)).callTool('discover_tools', {toolNames: ['shelf_label'], session})).toMatchObject({
