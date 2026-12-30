@@ -690,6 +690,7 @@ write_no_follow() {
 # findings that caused the block and the path of the full report.
 print_block_message() {
   local report="${FALLOW_GATE_REPORT:-.fallow/gate-report.json}" report_path findings count
+  local path_fallow path_version
   case "$report" in
     /*) report_path="$report" ;;
     *) report_path="$(pwd -P)/$report" ;;
@@ -712,6 +713,11 @@ print_block_message() {
   count="$(printf '%s' "$findings" | grep -c . || true)"
   {
     echo "fallow-gate: blocked by fallow ${VERSION:-unknown} at $BIN_DESC"
+    if path_fallow="$(command -v fallow 2>/dev/null)" && [ "$path_fallow" != "$BIN_DESC" ]; then
+      path_version="$("$path_fallow" --version 2>/dev/null || true)"
+      path_version="${path_version#fallow }"
+      echo "fallow-gate: PATH also has fallow ${path_version%%[[:space:]]*} at $path_fallow, which this gate does not run."
+    fi
     if [ "$count" -gt 0 ]; then
       echo "fallow-gate: verdict fail, $count finding(s) caused the block:"
       printf '%s\n' "$findings" | head -n "$GATE_MAX_FINDINGS" | sed 's/^/  /'
@@ -726,17 +732,20 @@ print_block_message() {
 }
 
 run_audit() {
-  # A real installed Git hook keeps its caller's PATH and does not add
-  # node_modules/.bin, so a project-local install is invisible to `command -v`.
-  # The arms below cover the layouts a project-local install can take, in the
-  # order they are cheapest to probe. Keep them in step with the Lefthook job
-  # `fallow init --hooks` prints: the two must resolve the same installs.
-  if command -v fallow >/dev/null 2>&1; then
-    RUNNER=(fallow)
-    BIN_DESC="$(command -v fallow)"
-  elif [ -x ./node_modules/.bin/fallow ]; then
+  # The fallow the project pins decides the verdict, so the arms below try a
+  # project-local install before the one on PATH. The `-x` probe is a direct
+  # path test and needs no PATH entry: a real installed Git hook keeps its
+  # caller's PATH and does not add node_modules/.bin, which is why a
+  # project-local install is invisible to `command -v`. The yarn and npx arms
+  # after them cover the layouts that have no node_modules/.bin to probe. Keep
+  # the order in step with the pre-commit hook `fallow init --hooks` prints:
+  # the two must resolve the same installs.
+  if [ -x ./node_modules/.bin/fallow ]; then
     RUNNER=(./node_modules/.bin/fallow)
     BIN_DESC="./node_modules/.bin/fallow"
+  elif command -v fallow >/dev/null 2>&1; then
+    RUNNER=(fallow)
+    BIN_DESC="$(command -v fallow)"
   elif command -v yarn >/dev/null 2>&1 && YARN_BIN="$(yarn bin fallow 2>/dev/null)" && [ -n "$YARN_BIN" ]; then
     # Yarn Plug'n'Play has no node_modules/.bin at all, so neither the launcher
     # check above nor npx can see the install.
@@ -746,13 +755,13 @@ run_audit() {
     RUNNER=(npx --no-install fallow)
     BIN_DESC="npx --no-install fallow"
   else
-    echo "fallow-gate: fallow binary not found (tried PATH, node_modules/.bin, yarn and npx --no-install), skipping audit." >&2
+    echo "fallow-gate: fallow binary not found (tried node_modules/.bin, PATH, yarn and npx --no-install), skipping audit." >&2
     exit 0
   fi
 
   VERSION_RAW="$("${RUNNER[@]}" --version 2>/dev/null || true)"
   VERSION="${VERSION_RAW#fallow }"
-  VERSION="${VERSION%% *}"
+  VERSION="${VERSION%%[[:space:]]*}"
 
   MIN_VERSION="${FALLOW_GATE_MIN_VERSION-2.85.0}"
   if [ -n "$MIN_VERSION" ] && [ -n "$VERSION" ]; then
