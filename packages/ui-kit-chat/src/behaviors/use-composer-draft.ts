@@ -2,7 +2,7 @@ import {AsyncDebouncer} from '@tanstack/pacer'
 import {createEffect, onCleanup} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import type {ComposerDraft} from '../primitives/composer/composer-context.js'
-import {type DraftStorage, writeComposerDraft} from './composer-draft-storage.js'
+import {type ComposerDraftRecord, type DraftStorage, writeComposerDraft} from './composer-draft-storage.js'
 
 const DRAFT_WRITE_DELAY_MS = 300
 
@@ -12,29 +12,33 @@ export type ComposerDraftPersistenceOptions = {
   storage: () => DraftStorage | undefined
   writer?: () => ComposerDraftWriter | undefined
   key: () => string
-  draft: () => ComposerDraft
+  record: () => ComposerDraftRecord
 }
 
-type DraftWrite = (storage: DraftStorage, key: string, draft: ComposerDraft) => Promise<void>
+type DraftWrite = (storage: DraftStorage, key: string, record: ComposerDraftRecord) => Promise<void>
 
 type DraftDebouncer = AsyncDebouncer<DraftWrite>
 
-function isCleared(draft: ComposerDraft): boolean {
+function isEmptyMessage(draft: ComposerDraft): boolean {
   return draft.draft === '' && draft.attachments.length === 0 && draft.quote === null && draft.items.length === 0
 }
 
-function wasTyped(previous: ComposerDraft | undefined): boolean {
+function isCleared(record: ComposerDraftRecord): boolean {
+  return record.inFlight === null && isEmptyMessage(record.draft)
+}
+
+function wasTyped(previous: ComposerDraftRecord | undefined): boolean {
   return previous !== undefined && !isCleared(previous)
 }
 
 function writeToDocument(
   write: ComposerDraftWriter,
   key: string,
-  draft: ComposerDraft,
-  previous: ComposerDraft | undefined,
-): ComposerDraft {
-  if (!isCleared(draft) || wasTyped(previous)) write(key, draft)
-  return draft
+  record: ComposerDraftRecord,
+  previous: ComposerDraftRecord | undefined,
+): ComposerDraftRecord {
+  if (!isCleared(record) || wasTyped(previous)) write(key, record.draft)
+  return record
 }
 
 function writeToStorage(
@@ -42,32 +46,32 @@ function writeToStorage(
   write: DraftWrite,
   storage: DraftStorage,
   key: string,
-  draft: ComposerDraft,
-  previous: ComposerDraft | undefined,
-): ComposerDraft {
-  if (!isCleared(draft)) {
-    void debouncer.maybeExecute(storage, key, draft)
-    return draft
+  record: ComposerDraftRecord,
+  previous: ComposerDraftRecord | undefined,
+): ComposerDraftRecord {
+  if (!isCleared(record)) {
+    void debouncer.maybeExecute(storage, key, record)
+    return record
   }
   debouncer.cancel()
-  if (wasTyped(previous)) void write(storage, key, draft)
-  return draft
+  if (wasTyped(previous)) void write(storage, key, record)
+  return record
 }
 
 export function useComposerDraftPersistence(options: ComposerDraftPersistenceOptions): () => void {
   let latestWrite = 0
-  const write: DraftWrite = (storage, key, draft) => {
+  const write: DraftWrite = (storage, key, record) => {
     const turn = ++latestWrite
-    return writeComposerDraft(storage, key, draft, () => turn === latestWrite)
+    return writeComposerDraft(storage, key, record, () => turn === latestWrite)
   }
   const debouncer = new AsyncDebouncer(write, {wait: DRAFT_WRITE_DELAY_MS})
-  createEffect<ComposerDraft | undefined>((previous) => {
-    const draft = options.draft()
+  createEffect<ComposerDraftRecord | undefined>((previous) => {
+    const record = options.record()
     const documentWriter = options.writer?.()
-    if (documentWriter) return writeToDocument(documentWriter, options.key(), draft, previous)
+    if (documentWriter) return writeToDocument(documentWriter, options.key(), record, previous)
     const storage = options.storage()
     if (!storage) return previous
-    return writeToStorage(debouncer, write, storage, options.key(), draft, previous)
+    return writeToStorage(debouncer, write, storage, options.key(), record, previous)
   })
   const flush = () => void debouncer.flush()
   makeEventListener(window, 'pagehide', flush)

@@ -2,9 +2,9 @@ import {Dynamic} from 'solid-js/web'
 import {createStore} from 'solid-js/store'
 import {runClick} from '../util/run-click.js'
 import {Primitive} from '../util/primitive.js'
+import {differenceWith, isEqual} from 'es-toolkit'
 import type {DraftItem} from '@conciv/types/chat-types'
 import {causeFrom, chatKitErrors} from '@conciv/errors'
-import {differenceWith, isEqual, uniqBy} from 'es-toolkit'
 import {useComposerHandlers} from './composer-handlers.js'
 import {useSendFromUser} from '../thread/viewport-context.js'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
@@ -14,9 +14,15 @@ import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
 import {type QueuedMessage, QueueItemProvider} from '../queue-item/queue-item.js'
 import {type ActionButtonState, createActionButton} from '../util/create-action-button.js'
-import {type DraftStorage, readComposerDraft} from '../../behaviors/composer-draft-storage.js'
 import {type ComposerDraft, ComposerProvider, useComposerContext} from './composer-context.js'
 import {type ComposerDraftWriter, useComposerDraftPersistence} from '../../behaviors/use-composer-draft.js'
+import {
+  type ComposerDraftRecord,
+  type DraftStorage,
+  mergeStaged,
+  mergeUnsentMessage,
+  readComposerDraft,
+} from '../../behaviors/composer-draft-storage.js'
 import {
   createEffect,
   createMemo,
@@ -50,6 +56,7 @@ type ComposerState = {
   editing: boolean
   dictating: boolean
   sendingAttachments: boolean
+  inFlight: ComposerDraft | undefined
   element: HTMLFormElement | undefined
 }
 
@@ -87,15 +94,6 @@ async function sendContent(
 ): Promise<void> {
   if (handler) await handler(content, draft)
   else await fallback(content)
-}
-
-function mergeStaged(current: ComposerDraft, source: ComposerDraft): ComposerDraft {
-  const currentIds = new Set(current.attachments.map((value) => value.id))
-  return {
-    ...current,
-    attachments: [...current.attachments, ...source.attachments.filter((value) => !currentIds.has(value.id))],
-    items: uniqBy([...current.items, ...source.items], (item) => item.key),
-  }
 }
 
 function isAsyncGenerator(
@@ -204,6 +202,7 @@ function Root(props: FormProps): JSX.Element {
     editing: false,
     dictating: false,
     sendingAttachments: false,
+    inFlight: undefined,
     element: undefined,
   })
   const [local, rest] = splitProps(props, [
@@ -344,11 +343,12 @@ function Root(props: FormProps): JSX.Element {
     const restored = storage ? readComposerDraft(storage, draftKey()) : null
     if (restored) updateDraft(() => restored)
   })
+  const draftRecord = (): ComposerDraftRecord => ({draft: snapshotDraft(), inFlight: state.inFlight ?? null})
   const flushDraft = useComposerDraftPersistence({
     storage: () => local.draftStorage,
     writer: () => local.draftWriter,
     key: draftKey,
-    draft: snapshotDraft,
+    record: draftRecord,
   })
   const completeSentAttachments = async (sent: ComposerDraft): Promise<CompleteAttachment[]> => {
     try {
@@ -366,8 +366,7 @@ function Root(props: FormProps): JSX.Element {
     try {
       await sendContent(handlers.onSend, (value) => chat.sendMessage(value), content, sent)
     } catch (error) {
-      updateDraft((current) => mergeStaged(current, sent))
-      putBackTextAndQuote(sent)
+      updateDraft((current) => mergeUnsentMessage(current, sent))
       return error ?? chatKitErrors.SEND_FAILED()
     }
     const after = chat.error()
@@ -376,6 +375,7 @@ function Root(props: FormProps): JSX.Element {
   const deliverDraft = async (): Promise<unknown> => {
     const sent = snapshotDraft()
     setState('sendingAttachments', true)
+    setState('inFlight', sent)
     updateDraft((current) => ({...current, draft: '', quote: null}))
     try {
       const uploaded = (await completeSentAttachments(sent)).filter((entry) => !removedIds.has(entry.id))
@@ -385,6 +385,8 @@ function Root(props: FormProps): JSX.Element {
       return failure
     } catch (error) {
       return error
+    } finally {
+      setState('inFlight', undefined)
     }
   }
   const send = async (): Promise<void> => {

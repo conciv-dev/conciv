@@ -7,3 +7,8 @@ slow upload is a new draft and is kept whole, even when it starts with the text 
 or the send fails, the unsent message comes back once, in front of it. An attachment you remove while it is still
 uploading stays out of that message and out of the box, whether the upload then fails or succeeds: the removal is
 your edit and it wins over the send it arrived during.
+
+A message still on its way is also kept where a closed page cannot take it with it. The saved draft now carries the
+message in flight beside the box's own text, so a reload after the tab dies mid-upload finds that message waiting in
+front of whatever was typed after it, with its attachment, exactly as a failed send leaves it. A delivery that
+succeeds takes the saved copy with it, so nothing comes back twice.

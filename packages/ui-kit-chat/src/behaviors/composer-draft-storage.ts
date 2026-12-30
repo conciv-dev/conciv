@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {uniqBy} from 'es-toolkit'
+import {sumBy, uniqBy} from 'es-toolkit'
 import {DraftItemSchema} from '@conciv/types/chat-types'
 import type {ComposerDraft} from '../primitives/composer/composer-context.js'
 import {
@@ -20,7 +20,7 @@ const PersistedAttachmentSchema = z.object({
   data: z.string(),
 })
 
-const PersistedDraftSchema = z.object({
+const PersistedMessageSchema = z.object({
   text: z.string().catch(''),
   quote: z.string().nullable().catch(null),
   attachments: z.array(PersistedAttachmentSchema).catch([]),
@@ -30,7 +30,15 @@ const PersistedDraftSchema = z.object({
     .transform((entries) => entries.flatMap((entry) => DraftItemSchema.safeParse(entry).data ?? [])),
 })
 
+const PersistedDraftSchema = PersistedMessageSchema.extend({
+  inFlight: PersistedMessageSchema.nullable().catch(null),
+})
+
 export type PersistedComposerDraft = z.infer<typeof PersistedDraftSchema>
+
+type PersistedMessage = z.infer<typeof PersistedMessageSchema>
+
+export type ComposerDraftRecord = {draft: ComposerDraft; inFlight: ComposerDraft | null}
 
 type PersistedAttachment = z.infer<typeof PersistedAttachmentSchema>
 
@@ -68,17 +76,40 @@ function toPendingAttachment(persisted: PersistedAttachment): PendingAttachment[
   ]
 }
 
+function toComposerDraft(message: PersistedMessage): ComposerDraft {
+  return {
+    draft: message.text,
+    quote: message.quote,
+    attachments: message.attachments.flatMap(toPendingAttachment),
+    items: uniqBy(message.items, (item) => item.key),
+  }
+}
+
+export function mergeStaged(current: ComposerDraft, source: ComposerDraft): ComposerDraft {
+  const currentIds = new Set(current.attachments.map((value) => value.id))
+  return {
+    ...current,
+    attachments: [...current.attachments, ...source.attachments.filter((value) => !currentIds.has(value.id))],
+    items: uniqBy([...current.items, ...source.items], (item) => item.key),
+  }
+}
+
+export function mergeUnsentMessage(current: ComposerDraft, unsent: ComposerDraft): ComposerDraft {
+  return {
+    ...mergeStaged(current, unsent),
+    draft: [unsent.draft, current.draft].filter((value) => value !== '').join('\n'),
+    quote: current.quote ?? unsent.quote,
+  }
+}
+
 export function readComposerDraft(storage: DraftStorage, key: string): ComposerDraft | null {
   const raw = storage.getItem(key)
   if (!raw) return null
   const parsed = PersistedDraftSchema.safeParse(parseJson(raw))
   if (!parsed.success) return null
-  return {
-    draft: parsed.data.text,
-    quote: parsed.data.quote,
-    attachments: parsed.data.attachments.flatMap(toPendingAttachment),
-    items: uniqBy(parsed.data.items, (item) => item.key),
-  }
+  const draft = toComposerDraft(parsed.data)
+  if (!parsed.data.inFlight) return draft
+  return mergeUnsentMessage(draft, toComposerDraft(parsed.data.inFlight))
 }
 
 export type EncodableAttachment = Pick<BaseAttachment, 'id' | 'type' | 'name'> & {file?: File}
@@ -103,9 +134,10 @@ async function encodeAttachment(attachment: EncodableAttachment, budget: number)
 
 export async function encodeAttachments(
   attachments: readonly EncodableAttachment[],
+  allowance: number = MAX_PERSISTED_ATTACHMENT_CHARACTERS,
 ): Promise<PersistedComposerDraft['attachments']> {
   const encoded: PersistedAttachment[] = []
-  let budget = MAX_PERSISTED_ATTACHMENT_CHARACTERS
+  let budget = allowance
   for (const attachment of attachments) {
     const persisted = await encodeAttachment(attachment, budget)
     for (const entry of persisted) budget -= entry.data.length
@@ -114,17 +146,28 @@ export async function encodeAttachments(
   return encoded
 }
 
+async function encodeMessage(draft: ComposerDraft, allowance: number): Promise<PersistedMessage> {
+  return {
+    text: draft.draft,
+    quote: draft.quote,
+    attachments: await encodeAttachments(draft.attachments, allowance),
+    items: draft.items,
+  }
+}
+
 export async function writeComposerDraft(
   storage: DraftStorage,
   key: string,
-  draft: ComposerDraft,
+  record: ComposerDraftRecord,
   isLatest: () => boolean = () => true,
 ): Promise<void> {
+  const draft = await encodeMessage(record.draft, MAX_PERSISTED_ATTACHMENT_CHARACTERS)
+  const spent = sumBy(draft.attachments, (entry) => entry.data.length)
   const payload: PersistedComposerDraft = {
-    text: draft.draft,
-    quote: draft.quote,
-    attachments: await encodeAttachments(draft.attachments),
-    items: draft.items,
+    ...draft,
+    inFlight: record.inFlight
+      ? await encodeMessage(record.inFlight, MAX_PERSISTED_ATTACHMENT_CHARACTERS - spent)
+      : null,
   }
   if (!isLatest()) return
   try {
