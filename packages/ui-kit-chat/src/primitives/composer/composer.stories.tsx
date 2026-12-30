@@ -373,3 +373,23 @@ export const AFailedUploadPutsTheUnsentMessageBackOnce: Story = {
     await expect(c.getByText('screen.png').closest('[data-attachment]')).toHaveAttribute('data-status', 'incomplete')
   },
 }
+
+export const RemovingAnAttachmentWhileItUploadsKeepsItOut: Story = {
+  render: () => <HeldUploadComposerApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    const input = c.getByLabelText('Attachment message')
+    await userEvent.type(input, 'with the screenshot')
+    await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
+
+    await userEvent.click(c.getByRole('button', {name: 'Remove screen.png'}))
+    await waitFor(() => expect(c.queryByText('screen.png')).toBeNull())
+    await userEvent.click(c.getByRole('button', {name: 'Fail the upload'}))
+
+    await waitFor(() => expect(input).toHaveValue('with the screenshot'))
+    await expect(c.queryByText('screen.png')).toBeNull()
+  },
+}

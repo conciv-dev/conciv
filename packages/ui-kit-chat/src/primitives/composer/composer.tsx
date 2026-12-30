@@ -310,9 +310,9 @@ function Root(props: FormProps): JSX.Element {
       return {...merged, draft: stored.draft, quote: stored.quote}
     })
   }
-  const putBackInDraft = (unsent: ComposerDraft) => {
+  const putBackTextAndQuote = (unsent: ComposerDraft) => {
     updateDraft((current) => ({
-      ...mergeStaged(current, unsent),
+      ...current,
       draft: [unsent.draft, current.draft].filter((value) => value !== '').join('\n'),
       quote: current.quote ?? unsent.quote,
     }))
@@ -355,7 +355,7 @@ function Root(props: FormProps): JSX.Element {
       return await completeAll(attachmentAdapter(), sent.attachments)
     } catch (error) {
       updateDraft((current) => ({...current, attachments: failedAttachments(current.attachments, error)}))
-      putBackInDraft(sent)
+      putBackTextAndQuote(sent)
       throw error
     } finally {
       setState('sendingAttachments', false)
@@ -366,7 +366,8 @@ function Root(props: FormProps): JSX.Element {
     try {
       await sendContent(handlers.onSend, (value) => chat.sendMessage(value), content, sent)
     } catch (error) {
-      putBackInDraft(sent)
+      updateDraft((current) => mergeStaged(current, sent))
+      putBackTextAndQuote(sent)
       return error ?? chatKitErrors.SEND_FAILED()
     }
     const after = chat.error()
