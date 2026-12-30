@@ -159,8 +159,9 @@ const NOTHING_CULLED: readonly Culled[] = []
 
 export const reviveMapping = (stored: StoredMapping): Mapping => {
   const held = new Map(stored.standings.map((entry) => [standsAt(entry.at), entry]))
+  const joined = new Map(stored.edges.map((edge) => [standsAt(edge), edge]))
   return {
-    edges: stored.edges,
+    edges: [...joined.values()],
     standings: [...held.values()],
     at: (edge) => held.get(standsAt(edge))?.standing ?? null,
     revision: stored.revision,
