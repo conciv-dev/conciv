@@ -122,7 +122,7 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
 
   const separates = (right: readonly number[], wrong: readonly number[]) =>
     right
-      .flatMap((one) => wrong.map((other) => (other < one ? 1 : other === one ? 0.5 : 0)))
+      .flatMap((one) => wrong.map((other): number => (other < one ? 1 : other === one ? 0.5 : 0)))
       .reduce((all, one) => all + one, 0) /
     (right.length * wrong.length)
 
