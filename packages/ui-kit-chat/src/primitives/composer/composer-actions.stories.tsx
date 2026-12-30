@@ -229,6 +229,7 @@ export const Collapsed: Story = {
   },
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const trigger = await waitFor(() => canvas.getByRole('button', {name: OVERFLOW_LABEL}))
     await expect(canvas.getByRole('button', {name: GRAB_LABEL})).toBeVisible()
     await expect(canvas.queryByRole('button', {name: COMPACT_LABEL})).toBeNull()
@@ -237,7 +238,7 @@ export const Collapsed: Story = {
     await userEvent.click(trigger)
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'))
     await waitFor(() =>
-      expect(canvas.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      expect(page.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
         NEW_SESSION_LABEL,
         COMPACT_LABEL,
         CANVAS_LABEL,
@@ -246,7 +247,7 @@ export const Collapsed: Story = {
       ]),
     )
 
-    await userEvent.click(canvas.getByRole('menuitem', {name: COMPACT_LABEL}))
+    await userEvent.click(page.getByRole('menuitem', {name: COMPACT_LABEL}))
     await waitFor(() => expect(canvas.getByText(`Last action: ${COMPACT_LABEL}`)).toBeVisible())
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'))
   },
@@ -273,6 +274,7 @@ export const CappedDefault: Story = {
   },
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const trigger = await waitFor(() => canvas.getByRole('button', {name: OVERFLOW_LABEL}))
     await expect(canvas.getByRole('button', {name: GRAB_LABEL})).toBeVisible()
     await expect(canvas.queryByRole('button', {name: NEW_SESSION_LABEL})).toBeNull()
@@ -280,7 +282,7 @@ export const CappedDefault: Story = {
 
     await userEvent.click(trigger)
     await waitFor(() =>
-      expect(canvas.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      expect(page.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
         NEW_SESSION_LABEL,
         COMPACT_LABEL,
         CANVAS_LABEL,
@@ -289,7 +291,7 @@ export const CappedDefault: Story = {
       ]),
     )
 
-    await userEvent.click(canvas.getByRole('menuitem', {name: NEW_SESSION_LABEL}))
+    await userEvent.click(page.getByRole('menuitem', {name: NEW_SESSION_LABEL}))
     await waitFor(() => expect(canvas.getByText(`Last action: ${NEW_SESSION_LABEL}`)).toBeVisible())
   },
 }
@@ -346,25 +348,26 @@ export const PairedMenuItems: Story = {
   },
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const trigger = await waitFor(() => canvas.getByRole('button', {name: OVERFLOW_LABEL}))
     await waitFor(() => expect(canvas.getByRole('button', {name: NEW_SESSION_LABEL})).toBeVisible())
 
     await userEvent.click(trigger)
     await waitFor(() =>
-      expect(canvas.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      expect(page.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
         COMPACT_LABEL,
         OPEN_LABEL,
         COPY_LABEL,
       ]),
     )
 
-    await userEvent.click(canvas.getByRole('menuitem', {name: COPY_LABEL}))
+    await userEvent.click(page.getByRole('menuitem', {name: COPY_LABEL}))
     await waitFor(() => expect(canvas.getByText(`Last action: ${COPY_LABEL}`)).toBeVisible())
 
     await userEvent.click(canvas.getByText(UNAVAILABLE_TOGGLE))
     await userEvent.click(trigger)
     await waitFor(() =>
-      expect(canvas.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([COMPACT_LABEL, RETRY_LABEL]),
+      expect(page.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([COMPACT_LABEL, RETRY_LABEL]),
     )
   },
 }
@@ -394,11 +397,12 @@ export const DisabledAction: Story = {
   play: async ({canvasElement}) => {
     disabledSelectSpy.mockClear()
     const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const trigger = await waitFor(() => canvas.getByRole('button', {name: OVERFLOW_LABEL}))
     await waitFor(() => expect(canvas.getByRole('button', {name: GRAB_LABEL})).toBeDisabled())
 
     await userEvent.click(trigger)
-    const item = await waitFor(() => canvas.getByRole('menuitem', {name: COMPACT_LABEL}))
+    const item = await waitFor(() => page.getByRole('menuitem', {name: COMPACT_LABEL}))
     await expect(item).toHaveAttribute('aria-disabled', 'true')
 
     await userEvent.click(item)
@@ -410,7 +414,7 @@ export const DisabledAction: Story = {
     await waitFor(() => expect(canvas.getByRole('button', {name: GRAB_LABEL})).toBeEnabled())
 
     await userEvent.click(trigger)
-    const enabledItem = await waitFor(() => canvas.getByRole('menuitem', {name: COMPACT_LABEL}))
+    const enabledItem = await waitFor(() => page.getByRole('menuitem', {name: COMPACT_LABEL}))
     await expect(enabledItem).not.toHaveAttribute('aria-disabled', 'true')
     await userEvent.click(enabledItem)
     await waitFor(() => expect(canvas.getByText(`Last action: ${COMPACT_LABEL}`)).toBeVisible())
