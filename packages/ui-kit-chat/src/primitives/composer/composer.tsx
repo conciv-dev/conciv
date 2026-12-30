@@ -89,11 +89,14 @@ async function sendContent(
   else await fallback(content)
 }
 
-function sendFailure(error: unknown): unknown {
-  return error ?? chatKitErrors.SEND_FAILED()
+function mergeStaged(current: ComposerDraft, source: ComposerDraft): ComposerDraft {
+  const currentIds = new Set(current.attachments.map((value) => value.id))
+  return {
+    ...current,
+    attachments: [...current.attachments, ...source.attachments.filter((value) => !currentIds.has(value.id))],
+    items: uniqBy([...current.items, ...source.items], (item) => item.key),
+  }
 }
-
-type SendOutcome = {failure: unknown; left: boolean}
 
 function isAsyncGenerator(
   value: Promise<PendingAttachment> | AsyncGenerator<PendingAttachment, void>,
@@ -160,7 +163,7 @@ async function removeAdapterAttachment(adapter: AttachmentAdapter | undefined, a
   await requireAttachmentAdapter(adapter).remove(attachment)
 }
 
-function restoredAttachments(attachments: Attachment[], error: unknown): Attachment[] {
+function failedAttachments(attachments: Attachment[], error: unknown): Attachment[] {
   return attachments.map((attachment) =>
     isCompleteAttachment(attachment) ? attachment : failedAttachment(attachment, error),
   )
@@ -300,30 +303,21 @@ function Root(props: FormProps): JSX.Element {
     }
     updateDraft((current) => ({...current, attachments: current.attachments.filter((value) => value.id !== id)}))
   }
-  const mergeStaged = (current: ComposerDraft, original: ComposerDraft): ComposerDraft => {
-    const currentIds = new Set(current.attachments.map((value) => value.id))
-    return {
-      ...current,
-      attachments: [...current.attachments, ...original.attachments.filter((value) => !currentIds.has(value.id))],
-      items: uniqBy([...current.items, ...original.items], (item) => item.key),
-    }
-  }
-  const restoreDraft = (original: ComposerDraft) => {
+  const restoreDraft = (stored: ComposerDraft) => {
     updateDraft((current) => {
-      const merged = mergeStaged(current, original)
+      const merged = mergeStaged(current, stored)
       if (current.draft !== '' || current.quote !== null) return merged
-      return {...merged, draft: original.draft, quote: original.quote}
+      return {...merged, draft: stored.draft, quote: stored.quote}
     })
   }
-  const putBackUnsentMessage = (original: ComposerDraft) => {
+  const putBackInDraft = (unsent: ComposerDraft) => {
     updateDraft((current) => ({
-      ...mergeStaged(current, original),
-      draft: [original.draft, current.draft].filter((value) => value !== '').join('\n'),
-      quote: current.quote ?? original.quote,
+      ...mergeStaged(current, unsent),
+      draft: [unsent.draft, current.draft].filter((value) => value !== '').join('\n'),
+      quote: current.quote ?? unsent.quote,
     }))
   }
-  const takeSentText = () => updateDraft((current) => ({...current, draft: '', quote: null}))
-  const clearSentStaged = (sent: ComposerDraft) => {
+  const removeSentStaged = (sent: ComposerDraft) => {
     updateDraft((current) => ({
       ...current,
       attachments: differenceWith(current.attachments, sent.attachments, (left, right) => left.id === right.id),
@@ -356,47 +350,41 @@ function Root(props: FormProps): JSX.Element {
     key: draftKey,
     draft: snapshotDraft,
   })
-  const markSendFailed = (error: unknown) => {
-    updateDraft((current) => ({...current, attachments: restoredAttachments(current.attachments, error)}))
-  }
-  const completedContent = async (
-    original: ComposerDraft,
-  ): Promise<{content: string | SendContent} | {failure: unknown}> => {
+  const completeSentAttachments = async (sent: ComposerDraft): Promise<CompleteAttachment[]> => {
     try {
-      const complete = await completeAll(attachmentAdapter(), original.attachments)
-      return {content: buildContent(original.draft.trim(), complete)}
+      return await completeAll(attachmentAdapter(), sent.attachments)
     } catch (error) {
-      markSendFailed(error)
-      return {failure: error}
+      updateDraft((current) => ({...current, attachments: failedAttachments(current.attachments, error)}))
+      putBackInDraft(sent)
+      throw error
     } finally {
       setState('sendingAttachments', false)
     }
   }
-  const runSend = async (content: string | SendContent, original: ComposerDraft): Promise<SendOutcome> => {
+  const deliverContent = async (content: string | SendContent, sent: ComposerDraft): Promise<unknown> => {
     const before = chat.error()
     try {
-      await sendContent(handlers.onSend, (value) => chat.sendMessage(value), content, original)
+      await sendContent(handlers.onSend, (value) => chat.sendMessage(value), content, sent)
     } catch (error) {
-      return {failure: sendFailure(error), left: false}
+      putBackInDraft(sent)
+      return error ?? chatKitErrors.SEND_FAILED()
     }
     const after = chat.error()
-    return {failure: after === before ? undefined : after, left: true}
+    return after === before ? undefined : after
   }
   const deliverDraft = async (): Promise<unknown> => {
-    const original = snapshotDraft()
+    const sent = snapshotDraft()
     setState('sendingAttachments', true)
-    takeSentText()
-    const prepared = await completedContent(original)
-    if ('failure' in prepared) {
-      putBackUnsentMessage(original)
-      return prepared.failure
+    updateDraft((current) => ({...current, draft: '', quote: null}))
+    try {
+      const uploaded = await completeSentAttachments(sent)
+      removeSentStaged({...sent, items: deliversItems() ? sent.items : []})
+      const failure = await deliverContent(buildContent(sent.draft.trim(), uploaded), sent)
+      if (failure !== undefined) handlers.onSendError?.(failure)
+      return failure
+    } catch (error) {
+      return error
     }
-    clearSentStaged(deliversItems() ? original : {...original, items: []})
-    const outcome = await runSend(prepared.content, original)
-    if (!outcome.failure) return undefined
-    if (!outcome.left) putBackUnsentMessage(original)
-    handlers.onSendError?.(outcome.failure)
-    return outcome.failure
   }
   const send = async (): Promise<void> => {
     if (!canSubmit(composer.canSend(), staged(), state.sendingAttachments || composer.isStopping())) return
