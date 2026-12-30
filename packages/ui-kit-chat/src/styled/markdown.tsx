@@ -1,6 +1,7 @@
 import {lazy, Suspense, useContext, type JSX} from 'solid-js'
 import CodeXml from 'lucide-solid/icons/code-xml'
 import {PlainTextFallbackContext, type MarkdownProps} from './markdown-context.js'
+import {MARKDOWN_COMPACT_CLASS, MARKDOWN_PROSE_CLASS} from './turn-classes.js'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -60,7 +61,15 @@ export function preloadMarkdownRenderer(): void {
 export function Markdown(props: MarkdownProps): JSX.Element {
   const plainText = useContext(PlainTextFallbackContext)
   return (
-    <Suspense fallback={plainText ? <div class="whitespace-pre-wrap">{props.content}</div> : undefined}>
+    <Suspense
+      fallback={
+        plainText ? (
+          <div class={`${props.compact ? MARKDOWN_COMPACT_CLASS : MARKDOWN_PROSE_CLASS} whitespace-pre-wrap`}>
+            {props.content}
+          </div>
+        ) : undefined
+      }
+    >
       <MarkdownRenderer {...props} />
     </Suspense>
   )

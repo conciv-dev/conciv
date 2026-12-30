@@ -468,12 +468,10 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       else returnToEnd()
     },
     glideToEnd,
-    measureRow: (element) =>
-      queueMicrotask(() => {
-        if (!element.isConnected) return
-        instance.measureElement(element)
-        recordEstimateThatMatched(element)
-      }),
+    measureRow: (element) => {
+      instance.measureElement(element)
+      recordEstimateThatMatched(element)
+    },
     remeasure: () => {
       instance.measureElement(null)
       instance.measure()

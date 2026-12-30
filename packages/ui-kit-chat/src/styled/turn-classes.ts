@@ -38,6 +38,10 @@ export const GROUP_ROW_JOINED_CLASS = `${GROUP_ROW_CLASS} [[data-thread-list]_&]
 
 export const ANSWER_ACTION_ROW_CLASS = `flex items-start h-6 min-w-0 ${TURN_INDENT_CLASS}`
 
+export const MARKDOWN_PROSE_CLASS = 'prose-chat [&>[data-code-surface]]:[margin-block:calc(var(--spacing)*2)]'
+
+export const MARKDOWN_COMPACT_CLASS = 'chat-markdown-compact'
+
 export const ANSWER_CONTENT_CLASS = 'flex-1 min-w-0 text-base leading-relaxed color-base'
 
 export const ANSWER_CONTENT_SETTLED_CLASS = 'flex-1 min-w-0 text-base leading-relaxed text-pretty color-base'
