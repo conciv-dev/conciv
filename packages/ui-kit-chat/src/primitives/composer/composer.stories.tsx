@@ -179,6 +179,14 @@ export const QueueMapsPendingMessages: Story = {
   },
 }
 
+const PLAIN_IMAGE_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAT0lEQVR42u3PQQkAAAgEsItlQHOaxQi+hcEKLNXzWgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQELgsK0qF4o0pzFwAAAABJRU5ErkJggg=='
+
+function imageFile(name: string): File {
+  const bytes = Uint8Array.from(atob(PLAIN_IMAGE_BASE64), (character) => character.charCodeAt(0))
+  return new File([bytes], name, {type: 'image/png'})
+}
+
 function AttachmentChip(): JSX.Element {
   return (
     <Attachment.Root class="flex gap-1 items-center">
@@ -256,13 +264,13 @@ export const AttachmentAdapterLifecycle: StoryObj<LifecycleArgs> = {
       ),
     )
 
-    await userEvent.upload(fileInput, new File(['first'], 'photo.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('photo.png'))
     await waitFor(() => expect(c.getByText('photo.png')).toBeVisible())
     await userEvent.click(c.getByRole('button', {name: 'Remove photo.png'}))
     await waitFor(() => expect(c.queryByText('photo.png')).toBeNull())
     await expect(args.onRemove).toHaveBeenCalledTimes(1)
 
-    await userEvent.upload(fileInput, new File(['image bytes'], 'send.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('send.png'))
     await userEvent.type(c.getByLabelText('Attachment message'), 'describe this')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
     await waitFor(() => expect(args.onSend).toHaveBeenCalledTimes(1))
@@ -270,7 +278,7 @@ export const AttachmentAdapterLifecycle: StoryObj<LifecycleArgs> = {
       {
         content: [
           {type: 'text', content: 'describe this'},
-          {type: 'image', source: {type: 'data', value: 'aW1hZ2UgYnl0ZXM=', mimeType: 'image/png'}},
+          {type: 'image', source: {type: 'data', value: PLAIN_IMAGE_BASE64, mimeType: 'image/png'}},
         ],
       },
       {
@@ -309,7 +317,7 @@ export const AttachmentSendFailureRestoresDraft: StoryObj<SendArgs> = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image'], 'retry.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('retry.png'))
     await userEvent.type(c.getByLabelText('Attachment message'), 'keep this draft')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
     await waitFor(() => expect(c.getByLabelText('Attachment message')).toHaveValue('keep this draft'))
@@ -364,7 +372,7 @@ export const AnUploadInFlightKeepsTheNextMessage: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('screen.png'))
     const input = c.getByLabelText('Attachment message')
     await userEvent.type(input, longBody)
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
@@ -384,7 +392,7 @@ export const EditingDuringAnUploadNeverRepeatsTheSentMessage: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('screen.png'))
     const input = c.getByLabelText('Attachment message')
     await userEvent.type(input, 'hi')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
@@ -403,7 +411,7 @@ export const AFailedUploadPutsTheUnsentMessageBackOnce: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('screen.png'))
     const input = c.getByLabelText('Attachment message')
     await userEvent.type(input, 'first')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
@@ -422,7 +430,7 @@ export const RemovingAnAttachmentWhileItUploadsKeepsItOut: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('screen.png'))
     const input = c.getByLabelText('Attachment message')
     await userEvent.type(input, 'with the screenshot')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
@@ -445,9 +453,7 @@ function pastedFiles(files: readonly File[]): DataTransfer {
 }
 
 function pastedImages(count: number): DataTransfer {
-  return pastedFiles(
-    Array.from({length: count}, (_value, index) => new File(['image bytes'], `shot-${index}.png`, {type: 'image/png'})),
-  )
+  return pastedFiles(Array.from({length: count}, (_value, index) => imageFile(`shot-${index}.png`)))
 }
 
 export const APasteTheComposerRefusesTellsTheUser: Story = {
@@ -482,12 +488,7 @@ export const AMixedPasteStillAddsTheAcceptedFile: Story = {
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     await userEvent.click(c.getByLabelText('Attachment message'))
-    await userEvent.paste(
-      pastedFiles([
-        new File(['notes'], 'notes.txt', {type: 'text/plain'}),
-        new File(['image bytes'], 'keep.png', {type: 'image/png'}),
-      ]),
-    )
+    await userEvent.paste(pastedFiles([new File(['notes'], 'notes.txt', {type: 'text/plain'}), imageFile('keep.png')]))
     await waitFor(() => expect(c.getByText('keep.png')).toBeVisible())
     await expect(c.getByRole('status', {name: 'Attachment notice'})).toHaveTextContent(
       'File type text/plain is not accepted',
@@ -501,7 +502,7 @@ export const APickedFileTheComposerRefusesTellsTheUser: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'picked.png', {type: 'image/png'}), {
+    await userEvent.upload(fileInput, imageFile('picked.png'), {
       applyAccept: false,
     })
     await waitFor(() =>
@@ -571,7 +572,7 @@ export const AnInterruptedUploadKeepsTheUnsentMessage: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('screen.png'))
     const input = c.getByLabelText('Attachment message')
     await userEvent.type(input, 'first')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
@@ -592,7 +593,7 @@ export const ADeliveredMessageLeavesNothingToRestore: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('screen.png'))
     await userEvent.type(c.getByLabelText('Attachment message'), 'only once')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
     await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
@@ -668,7 +669,7 @@ export const ARemovedAttachmentIsNotRestoredWithTheUnsentMessage: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('screen.png'))
     await userEvent.type(c.getByLabelText('Attachment message'), 'without the screenshot')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
 
@@ -692,7 +693,7 @@ export const RemovingAnAttachmentWhileItUploadsKeepsItOutOfTheMessage: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('screen.png'))
     await userEvent.type(c.getByLabelText('Attachment message'), 'with the screenshot')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
 
@@ -774,7 +775,7 @@ export const AMessageTheRunAlreadyHasIsNotRestored: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('screen.png'))
     await userEvent.type(c.getByLabelText('Attachment message'), 'only one copy')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
     await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('only one copy'))
@@ -797,7 +798,7 @@ export const ASendLostAfterTheHandoffComesBackOnce: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('screen.png'))
     await userEvent.type(c.getByLabelText('Attachment message'), 'keep this one')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
     await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
@@ -820,7 +821,7 @@ export const ARemovedAttachmentStaysOutWhenTheSendIsLost: Story = {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
     if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
-    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.upload(fileInput, imageFile('screen.png'))
     await userEvent.type(c.getByLabelText('Attachment message'), 'keep the words')
     await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
 
