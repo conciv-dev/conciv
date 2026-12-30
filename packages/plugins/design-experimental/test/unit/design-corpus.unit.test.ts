@@ -2,6 +2,7 @@ import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {existsSync, readFileSync} from 'node:fs'
 import {composedPairing} from '../utils/pairing.js'
+import {anchorsItsPair} from '../../src/model/edge.js'
 import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {
@@ -20,15 +21,71 @@ describe('the shipped pairing is scored against the design corpus', () => {
   const CORPUS = process.env.DESIGN_CORPUS ?? null
 
   const PAGES = [
-    {page: 'chal1-figma', nodes: 'figma-tagged-nodes', baseline: 0.962},
-    {page: 'chal1-figma-div', nodes: 'figma-tagged-nodes', baseline: 0.877},
-    {page: 'chal1-figma2', nodes: 'figma2-nodes', baseline: 0.99},
-    {page: 'chal1-figma3', nodes: 'figma3-tagged-nodes', baseline: 0.946},
-    {page: 'chal1-figma4', nodes: 'figma4-tagged-nodes', baseline: 0.97},
-    {page: 'tag2-figma4-3', nodes: 'figma4-tagged-nodes', baseline: 0.994},
-    {page: 'tag2-figma4-3-div', nodes: 'figma4-tagged-nodes', baseline: 0.9},
-    {page: 'tag2-figma5-2', nodes: 'figma5-tagged-nodes', baseline: 0.997},
-    {page: 'tag2-figma5-2-div', nodes: 'figma5-tagged-nodes', baseline: 0.875},
+    {
+      page: 'chal1-figma',
+      nodes: 'figma-tagged-nodes',
+      baseline: 0.962,
+      labels: 133,
+      seatsAtLeast: 125,
+      misseatsAtMost: 3,
+    },
+    {
+      page: 'chal1-figma-div',
+      nodes: 'figma-tagged-nodes',
+      baseline: 0.877,
+      labels: 130,
+      seatsAtLeast: 112,
+      misseatsAtMost: 14,
+    },
+    {page: 'chal1-figma2', nodes: 'figma2-nodes', baseline: 0.99, labels: 98, seatsAtLeast: 97, misseatsAtMost: 0},
+    {
+      page: 'chal1-figma3',
+      nodes: 'figma3-tagged-nodes',
+      baseline: 0.946,
+      labels: 37,
+      seatsAtLeast: 36,
+      misseatsAtMost: 0,
+    },
+    {
+      page: 'chal1-figma4',
+      nodes: 'figma4-tagged-nodes',
+      baseline: 0.97,
+      labels: 396,
+      seatsAtLeast: 382,
+      misseatsAtMost: 1,
+    },
+    {
+      page: 'tag2-figma4-3',
+      nodes: 'figma4-tagged-nodes',
+      baseline: 0.994,
+      labels: 530,
+      seatsAtLeast: 468,
+      misseatsAtMost: 0,
+    },
+    {
+      page: 'tag2-figma4-3-div',
+      nodes: 'figma4-tagged-nodes',
+      baseline: 0.9,
+      labels: 471,
+      seatsAtLeast: 401,
+      misseatsAtMost: 22,
+    },
+    {
+      page: 'tag2-figma5-2',
+      nodes: 'figma5-tagged-nodes',
+      baseline: 0.997,
+      labels: 296,
+      seatsAtLeast: 290,
+      misseatsAtMost: 0,
+    },
+    {
+      page: 'tag2-figma5-2-div',
+      nodes: 'figma5-tagged-nodes',
+      baseline: 0.875,
+      labels: 280,
+      seatsAtLeast: 242,
+      misseatsAtMost: 32,
+    },
   ]
 
   const ROWS = [
@@ -71,7 +128,10 @@ describe('the shipped pairing is scored against the design corpus', () => {
     )
     const seats = new Map<string, string>()
     for (const edge of solved.value.edges)
-      if (edge.kind === 'fom-dom' && !seats.has(edge.left.key)) seats.set(edge.left.key, edge.right.key)
+      if (edge.kind === 'fom-dom' && anchorsItsPair(edge)) {
+        expect(seats.has(edge.left.key), `${one.page} anchors ${edge.left.key} on a second element`).toBe(false)
+        seats.set(edge.left.key, edge.right.key)
+      }
     return scoreCorpus({nodes, rows, seats})
   }
 
@@ -117,8 +177,10 @@ describe('the shipped pairing is scored against the design corpus', () => {
     'scores every page of the corpus and reports its rate beside the reproduced baseline',
     async () => {
       const table: Record<string, unknown> = {}
+      const scores = new Map<string, CorpusScore>()
       for (const one of PAGES) {
         const scored = await solve(one)
+        scores.set(one.page, scored)
         table[one.page] = {
           nodes: scored.nodes,
           withTruth: scored.withTruth,
@@ -135,7 +197,21 @@ describe('the shipped pairing is scored against the design corpus', () => {
         }
       }
       console.log(JSON.stringify(table, null, 1))
-      expect(Object.keys(table)).toHaveLength(PAGES.length)
+
+      for (const one of PAGES) {
+        const scored = scores.get(one.page)
+        expect(scored?.withTruth, `${one.page} no longer holds the labels its reference rate was measured over`).toBe(
+          one.labels,
+        )
+        expect(
+          scored?.correct,
+          `${one.page} seats fewer labels than the run that recorded this floor`,
+        ).toBeGreaterThanOrEqual(one.seatsAtLeast)
+        expect(
+          scored?.wrong,
+          `${one.page} misseats more labels than the run that recorded this ceiling`,
+        ).toBeLessThanOrEqual(one.misseatsAtMost)
+      }
     },
     1_800_000,
   )
