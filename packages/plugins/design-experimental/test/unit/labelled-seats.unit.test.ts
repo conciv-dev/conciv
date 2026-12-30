@@ -1,6 +1,8 @@
 import {z} from 'zod'
 import {readFileSync} from 'node:fs'
 import {describe, expect, it} from 'vitest'
+import {readOutscored} from '../../src/check/outscored.js'
+import {type Edge, ScoreSchema} from '../../src/model/edge.js'
 import {LabelledSetSchema, scoreSeats, SeatSchema} from '../utils/seat-score.js'
 
 describe('a labelled frame is scored against the answer the instrument gave', () => {
@@ -37,8 +39,74 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
     }),
   })
 
+  const BallotSchema = z.strictObject({
+    candidate: z.string().min(1),
+    score: z.number(),
+    terms: ScoreSchema.shape.terms,
+    chosen: z.boolean(),
+  })
+
+  const SeatedSchema = z.strictObject({
+    page: z.string().min(1).nullable(),
+    relation: z.string().min(1).nullable(),
+    reason: z.string().min(1).nullable(),
+    confidence: z.number().nullable(),
+    margin: z.number().nullable(),
+    ballots: z.array(BallotSchema),
+  })
+
+  const BallotsSchema = z.strictObject({
+    note: z.string().min(1),
+    frames: z.record(
+      z.string().min(1),
+      z.strictObject({
+        revision: z.number().int(),
+        head: z.string().min(1),
+        seats: z.record(z.string().min(1), SeatedSchema),
+      }),
+    ),
+    recorded: z.array(
+      SeatedSchema.safeExtend({
+        run: z.string().min(1),
+        revision: z.number().int(),
+        design: z.string().min(1),
+        head: z.string().min(1),
+        observation: z.string().min(1),
+        route: z.string().min(1),
+        element: z.strictObject({name: z.string().min(1), width: z.number(), height: z.number()}),
+      }),
+    ),
+  })
+
   const read = (name: string): unknown =>
     JSON.parse(readFileSync(new URL(`../fixtures/labelled-seats/${name}`, import.meta.url), 'utf8'))
+
+  const asEdge = (input: {readonly design: string; readonly seat: z.infer<typeof SeatedSchema>}): Edge | null => {
+    const {page} = input.seat
+    if (page === null) return null
+    return {
+      kind: 'fom-dom',
+      left: {model: 'fom', key: input.design},
+      right: {model: 'dom', key: page},
+      relation: 'equivalent',
+      reason: {
+        by: 'vote',
+        ballots: input.seat.ballots.map((ballot) => ({
+          candidate: {model: 'dom', key: ballot.candidate},
+          score: {total: ballot.score, terms: ballot.terms},
+          chosen: ballot.chosen,
+        })),
+      },
+      confidence: input.seat.confidence ?? 0,
+      margin: input.seat.margin ?? 0,
+      moved: null,
+    }
+  }
+
+  const doubted = (input: {readonly design: string; readonly seat: z.infer<typeof SeatedSchema>}): boolean => {
+    const edge = asEdge(input)
+    return edge !== null && readOutscored(edge) !== null
+  }
 
   const frames = [
     {name: 'features-2570-1747', expected: {labelled: 6, right: 4, wrong: 2, refused: 0, absent: 0, shared: 0}},
@@ -93,6 +161,42 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
     }
 
     expect(totals).toEqual({labelled: 39, right: 28, wrong: 5, refused: 6, refusedElsewhere: 39})
+
+    const ballots = BallotsSchema.parse(read('seat-ballots.json'))
+    const doubt = {right: 0, wrong: 0, refused: 0}
+    for (const frame of frames) {
+      const labelled = LabelledSetSchema.parse(read(`${frame.name}.json`))
+      const answered = AnsweredSchema.parse(read(`${frame.name}.answered.json`))
+      const held = ballots.frames[frame.name]
+      if (held === undefined) throw new Error(`no ballots were recorded for ${frame.name}`)
+      expect(held.head, frame.name).toBe(answered.head)
+      expect(String(held.revision), frame.name).toBe(answered.rightPage.revision)
+      const scored = scoreSeats({labels: labelled.labels, seats: answered.rightPage.seats})
+      for (const row of scored.rows) {
+        const seat = held.seats[row.design]
+        if (seat === undefined) throw new Error(`no ballots were recorded for ${row.design}`)
+        if (row.answer === 'absent') continue
+        if (doubted({design: row.design, seat})) doubt[row.answer] += 1
+      }
+    }
+
+    expect(
+      doubt,
+      'the cost of the doubt on the labelled corpus is nothing: no seat a probe followed to its element is called into question, and the five wrong seats of this corpus are a different defect from the one the reading names — each is a sibling, a parent or a child whose box the design states at the same size, so every candidate agrees with the box about equally and the seat was lost on extent or on tree position, not against the box',
+    ).toEqual({right: 0, wrong: 0, refused: 0})
+
+    expect(
+      ballots.recorded.map((seat) => [seat.revision, seat.design, doubted({design: seat.design, seat})]),
+      'the seats two acceptance runs recorded as wrong are every one of them named: the newsletter run seated a 129x40 Buttons node on a 4.7x9.3 path inside its own arrow icon, five times over, and the CTA run seated the 40x40 circle of a button on the page section at both widths',
+    ).toEqual([
+      [1024, '2683:2861', true],
+      [1025, '2682:18474', true],
+      [1026, '2683:2861', true],
+      [1027, '2682:18474', true],
+      [1028, '2683:2861', true],
+      [1036, 'I2662:2013;2400:28990', true],
+      [1037, 'I2683:1154;2400:28990', true],
+    ])
 
     const siblings = LabelledSetSchema.parse(read('bento-3678-5042.json'))
     expect(new Set(siblings.labels.map((label) => label.line)).size).toBe(1)
