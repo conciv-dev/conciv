@@ -1,5 +1,5 @@
 import {log} from 'evlog'
-import {createHash} from 'node:crypto'
+import {preambleId} from './preamble-id.js'
 import {WIDGET_DOCK_ROUTE, WIDGET_ROUTE} from './widget-module.js'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {IncomingMessage, OutgoingHttpHeader, ServerResponse} from 'node:http'
@@ -10,8 +10,7 @@ const PREAMBLE_PREFIX = '/@conciv/plugin-preamble/'
 const REPORTER_ROUTE = '/@conciv/plugin-preamble-reporter.js'
 
 function preambleRoute(plugin: string, source: string): string {
-  const digest = createHash('sha256').update(`${plugin}\u0000${source}`).digest('base64url').slice(0, 16)
-  return `${PREAMBLE_PREFIX}${encodeURIComponent(plugin)}-${digest}.js`
+  return `${PREAMBLE_PREFIX}${preambleId(plugin, source)}.js`
 }
 
 const REPORTER = `const records = (globalThis.__concivPreambles ??= [])

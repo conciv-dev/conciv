@@ -7,9 +7,12 @@ test.describe('React DevTools on Next.js', () => {
     await expect(counter).toHaveText('Count is 0')
     await page.getByRole('tab', {name: 'React'}).click()
     const devtools = page.getByTitle('React DevTools').contentFrame()
+    const rows = devtools.locator('[data-testname="ComponentTreeListItem"]')
+    const rowTimeout = 20_000
+    await rows.first().waitFor({state: 'visible', timeout: rowTimeout})
     await devtools.getByPlaceholder('Search (text or /regex/)').fill('PageCounter')
-    const component = devtools.locator('[data-testname="ComponentTreeListItem"]').filter({hasText: 'PageCounter'})
-    await expect(component).toBeVisible()
+    const component = rows.filter({hasText: 'PageCounter'})
+    await component.waitFor({state: 'visible', timeout: rowTimeout})
     await component.click()
 
     const hooks = devtools.locator('[data-testname="InspectedElementHooksTree"]')

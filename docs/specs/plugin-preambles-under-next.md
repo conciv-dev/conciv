@@ -31,8 +31,8 @@ Three pieces carry it:
 - the engine answers an HTTP route with the preamble sources it already collects for the Vite path
 - `withConciv` registers a conciv module in Next's `instrumentationClientInject`, so Next runs it
   ahead of the host's own `instrumentation-client` and before hydration
-- a bundler loader, registered for both Turbopack and webpack, fetches that route when it compiles
-  that one module and emits the preamble sources as real module source inside it
+- a loader registered for both Turbopack and webpack emits an ordered list of static imports
+  and serves each preamble as its own module
 
 A plugin author changes nothing. A plugin written against the Vite host works on Next unedited.
 
@@ -124,8 +124,9 @@ one, so the route joins the engine's open path list beside `/health`. This is sa
 reason `/health` is: the engine binds `127.0.0.1` only. The route is read-only and answers a list a
 plugin author put there deliberately.
 
-**The response is validated by zod where it is read**, in the loader, as every untrusted input is.
-The loader treats a malformed or failing answer as "no preambles" and says so.
+**The loader validates the response with Zod.** It skips invalid entries and warns once with the
+count and available plugin names. A failed request or malformed response produces a warning and
+leaves the empty client module in place.
 
 **`withConciv` registers conciv's module in `instrumentationClientInject`.** Next runs those module
 specifiers in array order, ahead of the host's own `instrumentation-client` file, after the document
@@ -133,22 +134,20 @@ loads and before hydration begins. conciv's entry is appended to whatever the ho
 the host's entries keep their order, so composing with another wrapper works. `withConciv` already
 owns and merges `env`, `turbopack` and `webpack` the same way.
 
-**The injected module is rewritten at compile time by a loader, registered twice.** Under Turbopack
-through `turbopack.rules`, under webpack through the `webpack` hook `withConciv` already registers.
-The loader targets conciv's own module, never the host's. It is async: it fetches the engine route
-and returns the preamble sources as the first statements of the module it rewrites, followed by that
-module's original body.
+**Each preamble is a separate module.** Both bundlers apply the loader to conciv's client file.
+With no query, it reads `GET /preambles` and emits one static import per preamble in `enforce`
+order. Each import targets `./conciv-preambles.js?<id>`. The ID is the same encoded plugin name
+and digest used in Vite's script URL. Reordering plugins changes the import order. Editing a
+preamble changes its module ID.
 
-The loader's shape encodes the decision more exactly than prose, and this is the form the prototype
-ran:
+For a request with a query, the loader reads the current preambles and returns the matching source
+as the entire module body. Static imports are legal and each module has its own top-level scope.
+If the ID is stale the loader warns with the plugin name and query and emits an empty module.
 
-```js
-module.exports = async function (source) {
-  const callback = this.async()
-  const preambles = await readPreambles(process.env.NEXT_PUBLIC_CONCIV_PORT)
-  callback(null, `${preambles.map((preamble) => preamble.source).join('\n')}\n${source}`)
-}
-```
+**Only a successful lookup by ID is cacheable.** The loader calls `this.cacheable(false)` for the
+import list, a failed read or a stale ID. Webpack rebuilds these modules on the next compilation.
+Turbopack 16.4.3 tracks loader dependencies but ignores this flag. A change to the engine's HTTP
+response alone does not invalidate the list under Turbopack.
 
 **The engine port reaches the loader through the environment.** `withConciv` already writes
 `NEXT_PUBLIC_CONCIV_PORT` into `process.env`, and the Turbopack loader worker inherits it. Measured.
@@ -162,9 +161,9 @@ page, and it is what makes the result independent of machine speed.
 code the bundler parses. No `eval`, no `Function`, no `<script>`, and no file written to the host's
 project.
 
-**Failure degrades the way the Vite path already does.** An unreachable engine, a failing route or a
-plugin that gives no source leaves the module with no preamble sources and warns, naming the plugin
-where one is known. The host app boots either way. A dev tool never blocks the app it is attached to.
+**An engine read failure leaves the app free to boot.** A synchronous throw during preamble
+evaluation has a different effect. Vite uses separate script tags. Next.js evaluates injected
+entries in sequence before client startup, so a throw can stop later modules and prevent hydration.
 
 **The engine's boot order already holds.** `register()` boots the engine from Next's server
 instrumentation, which runs before Next serves anything, so by the time a client chunk compiles the
@@ -206,7 +205,9 @@ one, `backend-defaults` and `unplugin` by what they add.
 
 ## Out of Scope
 
-- The Vite delivery, which ships and is unchanged.
+- Changes to Vite's delivery. Both hosts share the same preamble ID function.
+- Isolating exceptions during module evaluation or resolving dependencies from the plugin's own
+  package. Static imports must resolve where the host loads the preamble.
 - Bundlers other than Turbopack and webpack. rspack, rollup and esbuild hosts keep today's behavior.
 - Production builds. This is a development-only mechanism, as the widget already is.
 - Any change to the plugin-facing API. `PREAMBLE`, `ctx.bundler.transform` and `enforce` stay exactly
