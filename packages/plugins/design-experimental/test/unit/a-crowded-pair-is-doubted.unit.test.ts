@@ -81,7 +81,13 @@ describe('a pair nothing separates from a rival', () => {
     const styled = (properties: Readonly<Record<string, string>>): CssomNode => ({
       key: '0',
       fingerprint: null,
-      declarations: [],
+      declarations: Object.entries(properties).map(([property, value]) => ({
+        property,
+        value,
+        authored: value,
+        specificity: [0, 1, 0],
+        order: 0,
+      })),
       properties,
       container: null,
     })
