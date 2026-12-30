@@ -4,11 +4,12 @@ import {readFileSync} from 'node:fs'
 import {element} from '../utils/nodes.js'
 import {describe, expect, it} from 'vitest'
 import {composedPairing} from '../utils/pairing.js'
+import {mappingOfRows} from '../../src/store/rows.js'
 import type {DomNode, FomNode} from '../../src/model/nodes.js'
-import {anchorsItsPair, type Edge} from '../../src/model/edge.js'
 import {readFingerprint, type Tree} from '../../src/model/tree.js'
 import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
 import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
+import {anchorsItsPair, type Edge, EdgeSchema} from '../../src/model/edge.js'
 import {pickFrame, pickStyleNames, readFomTree} from '../../src/figma/fom-reader.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 
@@ -147,6 +148,14 @@ describe('a design node and the parts its expansion added do not bid against eac
     const seat = edges.find((edge) => edge.left.key === desktop.badge)
     expect(seat?.right.key).toBe(BADGE_ELEMENT)
     expect(seat === undefined ? null : anchorsItsPair(seat), 'and the badge, not its part, anchors the pair').toBe(true)
+    expect(
+      seat?.relation,
+      'and that anchor sits inside a cover, so it says how it joins and not that it is the same node',
+    ).toBe('contains')
+    expect(
+      seat === undefined ? null : EdgeSchema.safeParse(seat).success,
+      'which is what the contract the store reads a stored row back through demands, so the seat survives being written',
+    ).toBe(true)
 
     const joined = edges.find((edge) => edge.left.key === part)
     expect(joined?.right.key).toBe(BADGE_ELEMENT)
@@ -165,6 +174,40 @@ describe('a design node and the parts its expansion added do not bid against eac
     expect(atMobile.filter((edge) => edge.right.key === BADGE_ROW).map((edge) => edge.left.key)).not.toContain(
       mobile.badge,
     )
+  })
+
+  it('reads a stored row the edge contract refuses back as no standing, so one such row cannot wedge a later run', () => {
+    const covered = {
+      kind: 'fom-dom',
+      leftObject: 'left',
+      rightObject: 'right',
+      leftKey: '3501:1112',
+      rightKey: BADGE_ELEMENT,
+      state: 'matched',
+      runs: 1,
+      missing: 0,
+      relation: 'equivalent',
+      confidence: 0.995_756_861_591_901,
+      margin: 0.590_604_823_537_05,
+      reason: 'carried',
+      reasonDetail: null,
+      movedFrom: null,
+      movedWhy: null,
+      coverId: BADGE_ELEMENT,
+      coverLevel: 0,
+      refusedTests: null,
+      refusedConfidence: null,
+      refusedMargin: null,
+      refusedWhy: null,
+    } as const
+
+    const read = mappingOfRows({edges: [covered], ballots: [], revision: '1075', fingerprints: null})
+
+    expect(read.edges, 'the row states a cover and an equivalence together, which no edge may hold').toEqual([])
+    expect(
+      read.standings,
+      'and the run reads the rest of its pairing rather than failing, which is what revision 1075 of /register did',
+    ).toEqual([])
   })
 
   it('leaves a node whose part took no element refused, so a design node the page does not draw stays unpaired', async () => {
