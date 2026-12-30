@@ -10,6 +10,6 @@ export function SolidPatchDiff(_) {}
 // #endregion
 
 // #region Other
-export { b as createCSSVariablesTheme }
-export { E as registerCustomTheme }
+export { x as createCSSVariablesTheme }
+export { D as registerCustomTheme }
 // #endregion
