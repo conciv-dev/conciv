@@ -1,5 +1,6 @@
 import * as combobox from '@zag-js/combobox'
-import {createMemo, splitProps} from 'solid-js'
+import {LayerPortal} from './layer-portal.js'
+import {type ComponentProps, createMemo, splitProps} from 'solid-js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {type ChangeDetails, useMachine} from './agent/use-machine.js'
@@ -35,9 +36,18 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
   return <Ark.RootProvider value={api} {...rest} />
 }
 
+function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
+  return (
+    <LayerPortal>
+      <Ark.Positioner {...props} />
+    </LayerPortal>
+  )
+}
+
 export const Combobox = {
   ...Ark,
   Root,
+  Positioner,
   Input: nativeFocusPart(Ark.Input, 'input'),
   Trigger: nativeFocusPart(Ark.Trigger, 'button'),
 }

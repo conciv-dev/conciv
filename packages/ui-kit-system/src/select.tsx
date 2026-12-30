@@ -1,6 +1,7 @@
 import {cn} from './utils/cn.js'
 import * as select from '@zag-js/select'
 import {POPUP_IN} from './popup-classes.js'
+import {LayerPortal} from './layer-portal.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
@@ -55,6 +56,14 @@ function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
   return <NativeTrigger {...rest} class={cn(TRIGGER, local.class)} />
 }
 
+function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
+  return (
+    <LayerPortal>
+      <Ark.Positioner {...props} />
+    </LayerPortal>
+  )
+}
+
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
   return <Ark.Content data-layer="dropdown" {...rest} class={cn(CONTENT, local.class)} />
@@ -89,5 +98,5 @@ function Label(props: ComponentProps<typeof Ark.Label>) {
   return <Ark.Label {...rest} class={cn(LABEL, local.class)} />
 }
 
-export const Select = {...Ark, Root, Trigger, ValueText, Content, Item, ItemText, ItemGroupLabel, Label}
+export const Select = {...Ark, Root, Trigger, Positioner, ValueText, Content, Item, ItemText, ItemGroupLabel, Label}
 export {createListCollection} from '@ark-ui/solid/select'

@@ -235,16 +235,15 @@ const expectSubmitted = (canvas: Canvas, expected: string) =>
   waitFor(() => expect(canvas.getByRole('status', {name: 'Submitted'}).textContent).toBe(expected))
 const expectSelection = (canvas: Canvas, expected: string) =>
   waitFor(() => expect(canvas.getByRole('status', {name: 'Selection'}).textContent).toBe(expected))
-const expectActiveOption = (canvas: Canvas, name: string) =>
-  waitFor(() =>
-    expect(textbox(canvas).getAttribute('aria-activedescendant')).toBe(canvas.getByRole('option', {name}).id),
-  )
+const expectActiveOption = (canvas: Canvas, page: Canvas, name: string) =>
+  waitFor(() => expect(textbox(canvas).getAttribute('aria-activedescendant')).toBe(page.getByRole('option', {name}).id))
 
 async function openEditor(canvasElement: HTMLElement) {
   const canvas = within(canvasElement)
+  const page = within(canvasElement.ownerDocument.body)
   const editor = await waitFor(() => textbox(canvas))
   await userEvent.click(editor)
-  return {canvas, editor}
+  return {canvas, page, editor}
 }
 
 function modifySelection(
@@ -257,25 +256,25 @@ function modifySelection(
   for (let step = 0; step < (steps.count ?? 1); step += 1) selection?.modify(alter, direction, steps.granularity)
 }
 
-async function selectFirstSlashItem(canvas: Canvas, expectedValue: string) {
+async function selectFirstSlashItem(canvas: Canvas, page: Canvas, expectedValue: string) {
   await userEvent.keyboard('/')
-  await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
+  await waitFor(() => expect(page.getByRole('option', {name: '/clear'})).toBeVisible())
   await userEvent.keyboard('{Enter}')
   await expectValue(canvas, expectedValue)
 }
 
 export const SlashSelectInsertsChipAndSpace: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
+    const {canvas, page, editor} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await waitFor(() => expect(canvas.getByRole('listbox', {name: 'Slash commands'})).toBeVisible())
-    await expect(canvas.getAllByRole('option')).toHaveLength(3)
+    await waitFor(() => expect(page.getByRole('listbox', {name: 'Slash commands'})).toBeVisible())
+    await expect(page.getAllByRole('option')).toHaveLength(3)
     await userEvent.keyboard('cl')
-    await waitFor(() => expect(canvas.queryByRole('option', {name: '/help'})).not.toBeInTheDocument())
-    await expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible()
+    await waitFor(() => expect(page.queryByRole('option', {name: '/help'})).not.toBeInTheDocument())
+    await expect(page.getByRole('option', {name: '/clear'})).toBeVisible()
     await userEvent.keyboard('{Enter}')
     await expectValue(canvas, '"/clear "')
-    await expect(canvas.queryByRole('listbox')).not.toBeInTheDocument()
+    await expect(page.queryByRole('listbox')).not.toBeInTheDocument()
     await expect(within(editor).getByText('/clear')).toBeVisible()
     await userEvent.keyboard('hi')
     await expectValue(canvas, '"/clear hi"')
@@ -284,23 +283,23 @@ export const SlashSelectInsertsChipAndSpace: Story = {
 
 export const GroupHeadersAndDescriptions: Story = {
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await waitFor(() => expect(canvas.getByRole('listbox', {name: 'Slash commands'})).toBeVisible())
-    const groups = canvas.getAllByRole('group')
+    await waitFor(() => expect(page.getByRole('listbox', {name: 'Slash commands'})).toBeVisible())
+    const groups = page.getAllByRole('group')
     await expect(groups[0]).toHaveAccessibleName('Commands')
     await expect(groups[1]).toHaveAccessibleName('MCP')
-    await expect(canvas.getByRole('option', {name: '/clear'})).toHaveAccessibleDescription('Clear the transcript')
-    await expect(canvas.getByRole('option', {name: '/help'})).toHaveAccessibleDescription(/connected MCP servers/)
-    await expect(canvas.getByText('Compact the conversation')).toBeVisible()
+    await expect(page.getByRole('option', {name: '/clear'})).toHaveAccessibleDescription('Clear the transcript')
+    await expect(page.getByRole('option', {name: '/help'})).toHaveAccessibleDescription(/connected MCP servers/)
+    await expect(page.getByText('Compact the conversation')).toBeVisible()
   },
 }
 
 export const MentionArrowSelect: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
+    const {canvas, page, editor} = await openEditor(canvasElement)
     await userEvent.keyboard('@')
-    await waitFor(() => expect(canvas.getByRole('listbox', {name: 'Mention a participant'})).toBeVisible())
+    await waitFor(() => expect(page.getByRole('listbox', {name: 'Mention a participant'})).toBeVisible())
     await userEvent.keyboard('{ArrowDown}')
     await userEvent.keyboard('{Enter}')
     await expectValue(canvas, '"@ai:sonnet "')
@@ -310,22 +309,22 @@ export const MentionArrowSelect: Story = {
 
 export const ArrowNavigationWraps: Story = {
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await expectActiveOption(canvas, '/clear')
+    await expectActiveOption(canvas, page, '/clear')
     await userEvent.keyboard('{ArrowUp}')
-    await expectActiveOption(canvas, '/help')
+    await expectActiveOption(canvas, page, '/help')
     await userEvent.keyboard('{ArrowDown}')
-    await expectActiveOption(canvas, '/clear')
+    await expectActiveOption(canvas, page, '/clear')
   },
 }
 
 export const PointerSelectionInsertsChip: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
+    const {canvas, page, editor} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/compact'})).toBeVisible())
-    await userEvent.click(canvas.getByRole('option', {name: '/compact'}))
+    await waitFor(() => expect(page.getByRole('option', {name: '/compact'})).toBeVisible())
+    await userEvent.click(page.getByRole('option', {name: '/compact'}))
     await expectValue(canvas, '"/compact "')
     await expect(within(editor).getByText('/compact')).toBeVisible()
     await waitFor(() => expect(textbox(canvas)).toHaveFocus())
@@ -337,36 +336,36 @@ export const PointerSelectionInsertsChip: Story = {
 export const CategoriesDrillAndBack: Story = {
   args: {mode: 'categories'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await waitFor(() => expect(canvas.getByRole('option', {name: 'Session'})).toBeVisible())
-    await expect(canvas.getByRole('option', {name: 'Context'})).toBeVisible()
-    await expect(canvas.queryByRole('option', {name: '/clear'})).not.toBeInTheDocument()
-    await userEvent.click(canvas.getByRole('option', {name: 'Session'}))
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
-    await expect(canvas.getByRole('option', {name: '/compact'})).toBeVisible()
-    await expect(canvas.queryByRole('option', {name: '/usage'})).not.toBeInTheDocument()
-    await expect(canvas.getByRole('button', {name: 'Session'})).toBeVisible()
-    await userEvent.click(canvas.getByRole('button', {name: 'Session'}))
-    await waitFor(() => expect(canvas.getByRole('option', {name: 'Context'})).toBeVisible())
-    await expect(canvas.queryByRole('button', {name: 'Session'})).not.toBeInTheDocument()
+    await waitFor(() => expect(page.getByRole('option', {name: 'Session'})).toBeVisible())
+    await expect(page.getByRole('option', {name: 'Context'})).toBeVisible()
+    await expect(page.queryByRole('option', {name: '/clear'})).not.toBeInTheDocument()
+    await userEvent.click(page.getByRole('option', {name: 'Session'}))
+    await waitFor(() => expect(page.getByRole('option', {name: '/clear'})).toBeVisible())
+    await expect(page.getByRole('option', {name: '/compact'})).toBeVisible()
+    await expect(page.queryByRole('option', {name: '/usage'})).not.toBeInTheDocument()
+    await expect(page.getByRole('button', {name: 'Session'})).toBeVisible()
+    await userEvent.click(page.getByRole('button', {name: 'Session'}))
+    await waitFor(() => expect(page.getByRole('option', {name: 'Context'})).toBeVisible())
+    await expect(page.queryByRole('button', {name: 'Session'})).not.toBeInTheDocument()
   },
 }
 
 export const CategoryKeyboardDrillAndBackspaceReturns: Story = {
   args: {mode: 'categories'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await expectActiveOption(canvas, 'Session')
+    await expectActiveOption(canvas, page, 'Session')
     await userEvent.keyboard('{ArrowDown}')
-    await expectActiveOption(canvas, 'Context')
+    await expectActiveOption(canvas, page, 'Context')
     await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/usage'})).toBeVisible())
-    await expect(canvas.getByRole('button', {name: 'Context'})).toBeVisible()
+    await waitFor(() => expect(page.getByRole('option', {name: '/usage'})).toBeVisible())
+    await expect(page.getByRole('button', {name: 'Context'})).toBeVisible()
     await expectValue(canvas, '"/"')
     await userEvent.keyboard('{Backspace}')
-    await waitFor(() => expect(canvas.getByRole('option', {name: 'Session'})).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: 'Session'})).toBeVisible())
     await expectValue(canvas, '"/"')
   },
 }
@@ -374,16 +373,16 @@ export const CategoryKeyboardDrillAndBackspaceReturns: Story = {
 export const BackAffordanceSurvivesAQueryInsideACategory: Story = {
   args: {mode: 'categories'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await waitFor(() => expect(canvas.getByRole('option', {name: 'Session'})).toBeVisible())
-    await userEvent.click(canvas.getByRole('option', {name: 'Session'}))
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: 'Session'})).toBeVisible())
+    await userEvent.click(page.getByRole('option', {name: 'Session'}))
+    await waitFor(() => expect(page.getByRole('option', {name: '/clear'})).toBeVisible())
     await waitFor(() => expect(textbox(canvas)).toHaveFocus())
     await userEvent.keyboard('cle')
-    await waitFor(() => expect(canvas.queryByRole('option', {name: '/compact'})).not.toBeInTheDocument())
-    await expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible()
-    await expect(canvas.getByRole('button', {name: 'Session'})).toBeVisible()
+    await waitFor(() => expect(page.queryByRole('option', {name: '/compact'})).not.toBeInTheDocument())
+    await expect(page.getByRole('option', {name: '/clear'})).toBeVisible()
+    await expect(page.getByRole('button', {name: 'Session'})).toBeVisible()
     await userEvent.keyboard('{Enter}')
     await expectValue(canvas, '"/clear "')
   },
@@ -392,18 +391,18 @@ export const BackAffordanceSurvivesAQueryInsideACategory: Story = {
 export const TypedQueryAtRootSearchesFlat: Story = {
   args: {mode: 'categories'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {page} = await openEditor(canvasElement)
     await userEvent.keyboard('/usa')
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/usage'})).toBeVisible())
-    await expect(canvas.queryByRole('option', {name: 'Session'})).not.toBeInTheDocument()
-    await expect(canvas.queryByRole('button', {name: 'Session'})).not.toBeInTheDocument()
+    await waitFor(() => expect(page.getByRole('option', {name: '/usage'})).toBeVisible())
+    await expect(page.queryByRole('option', {name: 'Session'})).not.toBeInTheDocument()
+    await expect(page.queryByRole('button', {name: 'Session'})).not.toBeInTheDocument()
   },
 }
 
 export const ChipAtomicBackspace: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
-    await selectFirstSlashItem(canvas, '"/clear "')
+    const {canvas, page, editor} = await openEditor(canvasElement)
+    await selectFirstSlashItem(canvas, page, '"/clear "')
     await userEvent.keyboard('{Backspace}')
     await expectValue(canvas, '"/clear"')
     await userEvent.keyboard('{Backspace}')
@@ -414,8 +413,8 @@ export const ChipAtomicBackspace: Story = {
 
 export const ChipAtomicForwardDelete: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
-    await selectFirstSlashItem(canvas, '"/clear "')
+    const {canvas, page, editor} = await openEditor(canvasElement)
+    await selectFirstSlashItem(canvas, page, '"/clear "')
     await userEvent.keyboard('x')
     await expectValue(canvas, '"/clear x"')
     await expectSelection(canvas, '8:8')
@@ -429,9 +428,9 @@ export const ChipAtomicForwardDelete: Story = {
 
 export const RangeCutAcrossChips: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
+    const {canvas, page, editor} = await openEditor(canvasElement)
     await userEvent.keyboard('hi ')
-    await selectFirstSlashItem(canvas, '"hi /clear "')
+    await selectFirstSlashItem(canvas, page, '"hi /clear "')
     await userEvent.keyboard('yo')
     await expectValue(canvas, '"hi /clear yo"')
     await expectSelection(canvas, '12:12')
@@ -445,12 +444,12 @@ export const RangeCutAcrossChips: Story = {
 
 export const UndoRedoChipInsert: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
+    const {canvas, page, editor} = await openEditor(canvasElement)
     const modifier = undoModifier()
     await userEvent.keyboard('/cl')
     await expectValue(canvas, '"/cl"')
     await settleHistoryGroup()
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: '/clear'})).toBeVisible())
     await userEvent.keyboard('{Enter}')
     await expectValue(canvas, '"/clear "')
     await userEvent.keyboard(`{${modifier}>}z{/${modifier}}`)
@@ -463,9 +462,9 @@ export const UndoRedoChipInsert: Story = {
 
 export const UndoRestoresDeletedChip: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
+    const {canvas, page, editor} = await openEditor(canvasElement)
     const modifier = undoModifier()
-    await selectFirstSlashItem(canvas, '"/clear "')
+    await selectFirstSlashItem(canvas, page, '"/clear "')
     await settleHistoryGroup()
     await userEvent.keyboard('{Backspace}')
     await expectValue(canvas, '"/clear"')
@@ -480,9 +479,9 @@ export const UndoRestoresDeletedChip: Story = {
 
 export const ExternalReplaceFlattensChips: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
+    const {canvas, page, editor} = await openEditor(canvasElement)
     const modifier = undoModifier()
-    await selectFirstSlashItem(canvas, '"/clear "')
+    await selectFirstSlashItem(canvas, page, '"/clear "')
     await userEvent.click(canvas.getByRole('button', {name: 'Replace with directive'}))
     await expectValue(canvas, '"@ai:opus"')
     await expect(within(editor).getByText('@ai:opus')).toBeVisible()
@@ -497,9 +496,9 @@ export const ExternalReplaceFlattensChips: Story = {
 
 export const InsertTextPreservesChips: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
+    const {canvas, page, editor} = await openEditor(canvasElement)
     const modifier = undoModifier()
-    await selectFirstSlashItem(canvas, '"/clear "')
+    await selectFirstSlashItem(canvas, page, '"/clear "')
     await settleHistoryGroup()
     await userEvent.click(canvas.getByRole('button', {name: 'Insert text'}))
     await expectValue(canvas, '"/clear  inserted"')
@@ -513,17 +512,17 @@ export const InsertTextPreservesChips: Story = {
 
 export const EscapeDismissKeepsTypedText: Story = {
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/cl')
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: '/clear'})).toBeVisible())
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(canvas.queryByRole('listbox')).not.toBeInTheDocument())
+    await waitFor(() => expect(page.queryByRole('listbox')).not.toBeInTheDocument())
     await expect(textbox(canvas)).not.toHaveAttribute('aria-controls')
     await expect(textbox(canvas)).not.toHaveAttribute('aria-activedescendant')
     await expectValue(canvas, '"/cl"')
     await userEvent.keyboard('x')
     await expectValue(canvas, '"/clx"')
-    await expect(canvas.queryByRole('listbox')).not.toBeInTheDocument()
+    await expect(page.queryByRole('listbox')).not.toBeInTheDocument()
     await userEvent.keyboard('{Enter}')
     await expectSubmitted(canvas, '"/clx"')
   },
@@ -531,14 +530,14 @@ export const EscapeDismissKeepsTypedText: Story = {
 
 export const DismissedMenuReleasesTheKeyboard: Story = {
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('hi /cl')
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: '/clear'})).toBeVisible())
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(canvas.queryByRole('listbox')).not.toBeInTheDocument())
+    await waitFor(() => expect(page.queryByRole('listbox')).not.toBeInTheDocument())
     await expect(textbox(canvas)).not.toHaveAttribute('aria-controls')
     await userEvent.keyboard('{ArrowUp}{ArrowDown}')
-    await expect(canvas.queryByRole('listbox')).not.toBeInTheDocument()
+    await expect(page.queryByRole('listbox')).not.toBeInTheDocument()
     await userEvent.keyboard('{Enter}')
     await expectSubmitted(canvas, '"hi /cl"')
   },
@@ -547,21 +546,21 @@ export const DismissedMenuReleasesTheKeyboard: Story = {
 export const AsyncLoadingThenReady: Story = {
   args: {mode: 'delayed'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await waitFor(() => expect(canvas.getByText('Loading suggestions…')).toBeVisible())
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
-    await expect(canvas.queryByText('Loading suggestions…')).not.toBeInTheDocument()
+    await waitFor(() => expect(page.getByText('Loading suggestions…')).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: '/clear'})).toBeVisible())
+    await expect(page.queryByText('Loading suggestions…')).not.toBeInTheDocument()
   },
 }
 
 export const AsyncEmpty: Story = {
   args: {mode: 'empty'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await waitFor(() => expect(canvas.getByText('No matches')).toBeVisible())
-    await expect(canvas.queryByRole('option')).not.toBeInTheDocument()
+    await waitFor(() => expect(page.getByText('No matches')).toBeVisible())
+    await expect(page.queryByRole('option')).not.toBeInTheDocument()
     await userEvent.keyboard('{Enter}')
     await expectSubmitted(canvas, '"/"')
   },
@@ -570,18 +569,18 @@ export const AsyncEmpty: Story = {
 export const EmptyListSwallowsNothingButStaysOpen: Story = {
   args: {mode: 'empty'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/xy')
-    await waitFor(() => expect(canvas.getByText('No matches')).toBeVisible())
+    await waitFor(() => expect(page.getByText('No matches')).toBeVisible())
     await expect(textbox(canvas)).not.toHaveAttribute('aria-activedescendant')
     await userEvent.keyboard('{ArrowDown}{ArrowUp}')
-    await expect(canvas.getByText('No matches')).toBeVisible()
+    await expect(page.getByText('No matches')).toBeVisible()
     await expectValue(canvas, '"/xy"')
     await userEvent.keyboard('{Backspace}')
     await expectValue(canvas, '"/x"')
-    await expect(canvas.getByText('No matches')).toBeVisible()
+    await expect(page.getByText('No matches')).toBeVisible()
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(canvas.queryByRole('listbox')).not.toBeInTheDocument())
+    await waitFor(() => expect(page.queryByRole('listbox')).not.toBeInTheDocument())
     await expectValue(canvas, '"/x"')
   },
 }
@@ -589,71 +588,71 @@ export const EmptyListSwallowsNothingButStaysOpen: Story = {
 export const AsyncError: Story = {
   args: {mode: 'error'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await waitFor(() => expect(canvas.getByText('Suggestions failed to load')).toBeVisible())
-    await expect(canvas.queryByRole('option')).not.toBeInTheDocument()
+    await waitFor(() => expect(page.getByText('Suggestions failed to load')).toBeVisible())
+    await expect(page.queryByRole('option')).not.toBeInTheDocument()
   },
 }
 
 export const StaleResultAfterCloseDiscarded: Story = {
   args: {mode: 'manual'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
     await waitFor(() => expect(canvas.getByRole('button', {name: 'Resolve root'})).toBeVisible())
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(canvas.queryByRole('listbox')).not.toBeInTheDocument())
+    await waitFor(() => expect(page.queryByRole('listbox')).not.toBeInTheDocument())
     await userEvent.click(canvas.getByRole('button', {name: 'Resolve root'}))
     await waitFor(() => expect(canvas.queryByRole('button', {name: 'Resolve root'})).not.toBeInTheDocument())
-    await expect(canvas.queryByRole('listbox')).not.toBeInTheDocument()
-    await expect(canvas.queryByRole('option')).not.toBeInTheDocument()
+    await expect(page.queryByRole('listbox')).not.toBeInTheDocument()
+    await expect(page.queryByRole('option')).not.toBeInTheDocument()
   },
 }
 
 export const StaleResultAfterQueryMovesDiscarded: Story = {
   args: {mode: 'manual'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
     await waitFor(() => expect(canvas.getByRole('button', {name: 'Resolve root'})).toBeVisible())
     await userEvent.keyboard('c')
     await waitFor(() => expect(canvas.getByRole('button', {name: 'Resolve c'})).toBeVisible())
     await userEvent.click(canvas.getByRole('button', {name: 'Resolve root'}))
     await waitFor(() => expect(canvas.queryByRole('button', {name: 'Resolve root'})).not.toBeInTheDocument())
-    await expect(canvas.queryByRole('option')).not.toBeInTheDocument()
-    await expect(canvas.getByText('Loading suggestions…')).toBeVisible()
+    await expect(page.queryByRole('option')).not.toBeInTheDocument()
+    await expect(page.getByText('Loading suggestions…')).toBeVisible()
     await userEvent.click(canvas.getByRole('button', {name: 'Resolve c'}))
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
-    await expect(canvas.getByRole('option', {name: '/compact'})).toBeVisible()
+    await waitFor(() => expect(page.getByRole('option', {name: '/clear'})).toBeVisible())
+    await expect(page.getByRole('option', {name: '/compact'})).toBeVisible()
   },
 }
 
 export const LoadingKeepsCarriedItemsInert: Story = {
   args: {mode: 'manual'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
     await waitFor(() => expect(canvas.getByRole('button', {name: 'Resolve root'})).toBeVisible())
     await userEvent.click(canvas.getByRole('button', {name: 'Resolve root'}))
-    await expectActiveOption(canvas, '/clear')
+    await expectActiveOption(canvas, page, '/clear')
     await userEvent.click(canvas.getByRole('button', {name: 'Focus end'}))
     await waitFor(() => expect(textbox(canvas)).toHaveFocus())
     await userEvent.keyboard('c')
     await expectValue(canvas, '"/c"')
     await waitFor(() => expect(canvas.getByRole('button', {name: 'Resolve c'})).toBeVisible())
-    await expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible()
+    await expect(page.getByRole('option', {name: '/clear'})).toBeVisible()
     await userEvent.keyboard('{Enter}')
     await expectValue(canvas, '"/c"')
     await expectSubmitted(canvas, '""')
     await userEvent.keyboard('{ArrowDown}')
-    await expect(canvas.getByText('Loading suggestions…')).toBeVisible()
-    await userEvent.click(canvas.getByRole('option', {name: '/clear'}))
+    await expect(page.getByText('Loading suggestions…')).toBeVisible()
+    await userEvent.click(page.getByRole('option', {name: '/clear'}))
     await expectValue(canvas, '"/c"')
     await userEvent.click(canvas.getByRole('button', {name: 'Resolve c'}))
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/compact'})).toBeVisible())
-    await expect(canvas.queryByText('Loading suggestions…')).not.toBeInTheDocument()
-    await userEvent.click(canvas.getByRole('option', {name: '/clear'}))
+    await waitFor(() => expect(page.getByRole('option', {name: '/compact'})).toBeVisible())
+    await expect(page.queryByText('Loading suggestions…')).not.toBeInTheDocument()
+    await userEvent.click(page.getByRole('option', {name: '/clear'}))
     await expectValue(canvas, '"/clear "')
   },
 }
@@ -661,45 +660,45 @@ export const LoadingKeepsCarriedItemsInert: Story = {
 export const LoadingKeepsTheHighlightOnCarriedItems: Story = {
   args: {mode: 'manual'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/c')
     await waitFor(() => expect(canvas.getByRole('button', {name: 'Resolve c'})).toBeVisible())
     await userEvent.click(canvas.getByRole('button', {name: 'Resolve c'}))
-    await expectActiveOption(canvas, '/clear')
+    await expectActiveOption(canvas, page, '/clear')
     await userEvent.click(canvas.getByRole('button', {name: 'Focus end'}))
     await waitFor(() => expect(textbox(canvas)).toHaveFocus())
     await userEvent.keyboard('{ArrowDown}')
-    await expectActiveOption(canvas, '/compact')
+    await expectActiveOption(canvas, page, '/compact')
     await userEvent.keyboard('o')
     await expectValue(canvas, '"/co"')
-    await waitFor(() => expect(canvas.getByText('Loading suggestions…')).toBeVisible())
-    await expect(canvas.getByRole('option', {name: '/compact'})).toBeVisible()
-    await expectActiveOption(canvas, '/compact')
+    await waitFor(() => expect(page.getByText('Loading suggestions…')).toBeVisible())
+    await expect(page.getByRole('option', {name: '/compact'})).toBeVisible()
+    await expectActiveOption(canvas, page, '/compact')
   },
 }
 
 export const EnterDuringInitialLoadingDoesNotSubmit: Story = {
   args: {mode: 'manual'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await waitFor(() => expect(canvas.getByText('Loading suggestions…')).toBeVisible())
-    await expect(canvas.queryByRole('option')).not.toBeInTheDocument()
+    await waitFor(() => expect(page.getByText('Loading suggestions…')).toBeVisible())
+    await expect(page.queryByRole('option')).not.toBeInTheDocument()
     await userEvent.keyboard('{Enter}')
     await expectValue(canvas, '"/"')
     await expectSubmitted(canvas, '""')
     await userEvent.click(canvas.getByRole('button', {name: 'Resolve root'}))
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
-    await userEvent.click(canvas.getByRole('option', {name: '/clear'}))
+    await waitFor(() => expect(page.getByRole('option', {name: '/clear'})).toBeVisible())
+    await userEvent.click(page.getByRole('option', {name: '/clear'}))
     await expectValue(canvas, '"/clear "')
   },
 }
 
 export const ShiftEnterBreaksLineWhileTypeaheadIsOpen: Story = {
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('hi /cl')
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: '/clear'})).toBeVisible())
     await userEvent.keyboard('{Shift>}{Enter}{/Shift}')
     await expectValue(canvas, '"hi /cl\\n"')
     await expectSubmitted(canvas, '""')
@@ -711,12 +710,12 @@ export const ShiftEnterBreaksLineWhileTypeaheadIsOpen: Story = {
 export const ActiveOptionScrollsIntoView: Story = {
   args: {mode: 'long'},
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await waitFor(() => expect(canvas.getByRole('option', {name: '/command-00'})).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: '/command-00'})).toBeVisible())
     for (let step = 0; step < 20; step += 1) await userEvent.keyboard('{ArrowDown}')
-    await expectActiveOption(canvas, '/command-20')
-    await expect(canvas.getByRole('option', {name: '/command-20'})).toBeVisible()
+    await expectActiveOption(canvas, page, '/command-20')
+    await expect(page.getByRole('option', {name: '/command-20'})).toBeVisible()
     await userEvent.keyboard('{Enter}')
     await expectValue(canvas, '"/command-20 "')
   },
@@ -733,17 +732,17 @@ export const LongSuggestionListKeepsHighlightVisibleWhileScrolling: Story = {
   args: {mode: 'scroll'},
   parameters: SUGGESTION_LIST_DRIVEN_BY_THE_INPUT,
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await waitFor(() => expect(canvas.getByRole('option', {name: scrollFirstLabel})).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: scrollFirstLabel})).toBeVisible())
     for (let step = 0; step < 36; step += 1) await userEvent.keyboard('{ArrowDown}')
-    await expectActiveOption(canvas, scrollMidLabel)
-    await expect(canvas.getByRole('option', {name: scrollMidLabel})).toBeVisible()
-    await expect(canvas.getByRole('option', {name: scrollMidLabel})).toHaveAccessibleDescription(scrollMidDescription)
-    const groups = canvas.getAllByRole('group')
+    await expectActiveOption(canvas, page, scrollMidLabel)
+    await expect(page.getByRole('option', {name: scrollMidLabel})).toBeVisible()
+    await expect(page.getByRole('option', {name: scrollMidLabel})).toHaveAccessibleDescription(scrollMidDescription)
+    const groups = page.getAllByRole('group')
     await expect(groups[0]).toHaveAccessibleName('Workspace')
     await expect(groups[1]).toHaveAccessibleName('Automation')
-    await expect(canvas.getByRole('group', {name: 'Automation'})).toBeVisible()
+    await expect(page.getByRole('group', {name: 'Automation'})).toBeVisible()
   },
 }
 
@@ -751,15 +750,15 @@ export const LongSuggestionListWrapsFromLastToFirst: Story = {
   args: {mode: 'scroll'},
   parameters: SUGGESTION_LIST_DRIVEN_BY_THE_INPUT,
   play: async ({canvasElement}) => {
-    const {canvas} = await openEditor(canvasElement)
+    const {canvas, page} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
-    await expectActiveOption(canvas, scrollFirstLabel)
+    await expectActiveOption(canvas, page, scrollFirstLabel)
     await userEvent.keyboard('{ArrowUp}')
-    await expectActiveOption(canvas, scrollLastLabel)
-    await expect(canvas.getByRole('option', {name: scrollLastLabel})).toBeVisible()
+    await expectActiveOption(canvas, page, scrollLastLabel)
+    await expect(page.getByRole('option', {name: scrollLastLabel})).toBeVisible()
     await userEvent.keyboard('{ArrowDown}')
-    await expectActiveOption(canvas, scrollFirstLabel)
-    await expect(canvas.getByRole('option', {name: scrollFirstLabel})).toBeVisible()
+    await expectActiveOption(canvas, page, scrollFirstLabel)
+    await expect(page.getByRole('option', {name: scrollFirstLabel})).toBeVisible()
   },
 }
 
@@ -785,30 +784,30 @@ export const ManualModeCollapsesStalePendingBehindASummary: Story = {
 
 export const ScreenReaderSurface: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
+    const {canvas, page, editor} = await openEditor(canvasElement)
     await expect(editor).not.toHaveAttribute('aria-controls')
     await userEvent.keyboard('/')
-    const listbox = await waitFor(() => canvas.getByRole('listbox', {name: 'Slash commands'}))
+    const listbox = await waitFor(() => page.getByRole('listbox', {name: 'Slash commands'}))
     await expect(editor).toHaveAttribute('aria-autocomplete', 'list')
     await expect(editor).toHaveAttribute('aria-haspopup', 'listbox')
     await expect(editor.getAttribute('aria-controls')).toBe(listbox.id)
-    await expectActiveOption(canvas, '/clear')
+    await expectActiveOption(canvas, page, '/clear')
     await userEvent.keyboard('{ArrowDown}')
-    await expectActiveOption(canvas, '/compact')
-    await expect(canvas.getByRole('option', {name: '/compact'})).toHaveAccessibleName('/compact')
+    await expectActiveOption(canvas, page, '/compact')
+    await expect(page.getByRole('option', {name: '/compact'})).toHaveAccessibleName('/compact')
   },
 }
 
 export const TrailingSpaceNotDuplicated: Story = {
   play: async ({canvasElement}) => {
-    const {canvas, editor} = await openEditor(canvasElement)
+    const {canvas, page, editor} = await openEditor(canvasElement)
     await userEvent.keyboard(' b')
     await expectValue(canvas, '" b"')
     await expectSelection(canvas, '2:2')
     modifySelection(editor, 'move', 'backward', {granularity: 'lineboundary'})
     await expectSelection(canvas, '0:0')
     await userEvent.keyboard('@')
-    await waitFor(() => expect(canvas.getByRole('option', {name: '@Opus'})).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: '@Opus'})).toBeVisible())
     await userEvent.keyboard('{Enter}')
     await expectValue(canvas, '"@ai:opus b"')
   },

@@ -21,8 +21,10 @@ export const TriggerOpensPanel: Story = {
   ),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     await userEvent.click(c.getByText('AI'))
-    await waitFor(() => expect(c.getByText('The chat panel lives here.')).toBeVisible())
+    const surface = await page.findByRole('dialog', {name: 'Assistant'})
+    await waitFor(() => expect(within(surface).getByText('The chat panel lives here.')).toBeVisible())
   },
 }
 
@@ -52,10 +54,11 @@ export const OpensOnRunStart: Story = {
   render: () => <RunStartFrame />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
 
-    await expect(c.getByText('Panel opened by the run.')).not.toBeVisible()
+    await expect(page.getByText('Panel opened by the run.')).not.toBeVisible()
     await userEvent.click(c.getByText('start run'))
 
-    await waitFor(() => expect(c.getByText('Panel opened by the run.')).toBeVisible())
+    await waitFor(() => expect(page.getByText('Panel opened by the run.')).toBeVisible())
   },
 }

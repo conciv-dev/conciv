@@ -1,0 +1,17 @@
+---
+'@conciv/ui-kit-system': patch
+'@conciv/app': patch
+---
+
+Every floating surface in the kit opens in the widget's layer, not beside its trigger. A menu already
+did; a popover, a select, a combobox, a hover card and a colour picker did not, so any of them opened
+inside a thread row, whose `transform` makes it a stacking context no `z-index` can leave: the next
+turn painted across the open surface. `Select` and `Combobox` re-exported Ark's own positioner, so
+nothing in the kit stood between a caller and the defect; each namespace now carries its own
+`Positioner` part and every call site gets the layer without changing. A surface keeps its box and
+its placement; only its paint order changes.
+
+The layer is now a place the widget owns rather than the page's body. Mounted in a shadow root it
+already was; mounted into a page it is the widget's own root, so a surface sits above whatever the
+widget sits above and a click inside one is a click inside the widget — with "Close on outside
+click" on, choosing from a dropdown no longer closed the panel.

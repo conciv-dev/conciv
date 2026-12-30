@@ -1,11 +1,12 @@
 import type {ShellScreen} from '../router.js'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {useRoutedSessions} from './routed-sessions.js'
+import {LayerHostContext} from '@conciv/ui-kit-system'
 import {useLiveSessions} from '../app/live-sessions.js'
 import type {AttentionNotice} from '../app/attention.js'
 import {revealDock, usePlatform} from '../app/platform.js'
 import {followActingNotice} from '../app/acting-notice.js'
-import {createReaction, onCleanup, onMount} from 'solid-js'
+import {createReaction, onCleanup, onMount, useContext} from 'solid-js'
 import type {PanelDefinition} from '@conciv/protocol/widget'
 import {type Navigate, useWidgetAddress} from './navigate.js'
 import {followCoreAttention} from '../app/attention-sources.js'
@@ -114,6 +115,7 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
   gate: false,
   init: () => {
     const platform = usePlatform()
+    const layerHost = useContext(LayerHostContext)
     const liveSessions = useLiveSessions()
     const panelOpen = usePanelOpen()
     const routedSessions = useRoutedSessions()
@@ -159,7 +161,10 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
       if (!preferences.read('closeOnOutsideClick') || !panelOpen() || settings.surface === 'dock') return
       const root = widget?.getRootNode()
       const host = root instanceof ShadowRoot ? root.host : widget
-      if (host && !event.composedPath().includes(host)) commands.dismissPanel()
+      const layer = layerHost?.()
+      if (!host) return
+      const ours = (node: EventTarget) => node === host || node === layer
+      if (!event.composedPath().some(ours)) commands.dismissPanel()
     })
     return {
       ...commands,

@@ -62,6 +62,7 @@ export { isShadowRoot }
 export { isSkinName }
 export { Kbd }
 export { LayerAreaContext }
+export { LayerHostContext }
 export { LIST_PANEL }
 export { LIST_PANEL_GROUP_LABEL }
 export { LIST_PANEL_ITEM }

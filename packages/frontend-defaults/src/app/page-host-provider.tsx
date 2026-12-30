@@ -1,7 +1,9 @@
 import {insert} from 'solid-js/web'
+import {createStore} from 'solid-js/store'
 import {widgetErrors} from '@conciv/errors'
 import {widgetSheet} from '../lib/widget-styles.js'
 import {WIDGET_LAYER} from '../lib/widget-layer.js'
+import {LayerHostContext} from '@conciv/ui-kit-system'
 import {type Platform, usePlatform} from './platform.js'
 import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
 import type {ConcivSurface} from '@conciv/types/config-types'
@@ -118,8 +120,17 @@ export function PageHostProvider(props: ParentProps): JSX.Element {
   const host = usePlatform().host
   registerFonts(CHAT_FONTS)
   if (host.kind === 'document') {
-    const page = pageHost(document)
-    return <PageHostContext.Provider value={page}>{props.children}</PageHostContext.Provider>
+    const [page, setPage] = createStore<{layer: HTMLElement | undefined}>({layer: undefined})
+    const layer = createMemo(() => page.layer)
+    return (
+      <PageHostContext.Provider value={pageHost(document)}>
+        <LayerHostContext.Provider value={layer}>
+          <div class="contents" ref={(element) => setPage('layer', element)}>
+            {props.children}
+          </div>
+        </LayerHostContext.Provider>
+      </PageHostContext.Provider>
+    )
   }
   onCleanup(removePageTagsOnceNoWidgetIsLeft)
   const root = host.kind === 'shadow' ? host.root : openHostElement(host)

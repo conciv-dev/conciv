@@ -2,6 +2,7 @@ import {cn} from './utils/cn.js'
 import {resolveView} from './realm.js'
 import {createStore} from 'solid-js/store'
 import type {EventObject} from '@zag-js/core'
+import {LayerPortal} from './layer-portal.js'
 import * as hoverCard from '@zag-js/hover-card'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
@@ -234,24 +235,26 @@ function Content(props: JSX.HTMLAttributes<HTMLDivElement> & {children: JSX.Elem
     'pointer-events': exit.closing ? 'none' : undefined,
   })
   return (
-    <Ark.Positioner
-      style={{transition: card.motion.gliding ? glideTransition(['transform']) : undefined}}
-      onTransitionEnd={(event) => {
-        if (event.target === event.currentTarget && event.propertyName === 'transform') card.settle()
-      }}
-    >
-      <Ark.Content {...rest} ref={bindContent} class={cn(CONTENT, local.class)} style={box()}>
-        <div ref={card.bind} class={BODY}>
-          {local.children}
-        </div>
-      </Ark.Content>
-      <Show when={api().open}>
-        <Opened onOpen={enter} onClose={leave} />
-      </Show>
-      <Show when={glideFrom()} keyed>
-        {(from) => <Swapped onSwap={() => glide(from)} />}
-      </Show>
-    </Ark.Positioner>
+    <LayerPortal>
+      <Ark.Positioner
+        style={{transition: card.motion.gliding ? glideTransition(['transform']) : undefined}}
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget && event.propertyName === 'transform') card.settle()
+        }}
+      >
+        <Ark.Content {...rest} ref={bindContent} class={cn(CONTENT, local.class)} style={box()}>
+          <div ref={card.bind} class={BODY}>
+            {local.children}
+          </div>
+        </Ark.Content>
+        <Show when={api().open}>
+          <Opened onOpen={enter} onClose={leave} />
+        </Show>
+        <Show when={glideFrom()} keyed>
+          {(from) => <Swapped onSwap={() => glide(from)} />}
+        </Show>
+      </Ark.Positioner>
+    </LayerPortal>
   )
 }
 

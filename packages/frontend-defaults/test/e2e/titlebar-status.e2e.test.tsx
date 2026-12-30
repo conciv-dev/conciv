@@ -17,7 +17,7 @@ describe('status items in the address bar', () => {
     await mountShell({engine, plugins: [statusItemsPlugin]})
 
     const status = await screen.findByRole('group', {name: 'Status'})
-    const card = page.getByRole('group', {name: 'Status'}).getByRole('group')
+    const card = page.getByRole('group', {name: 'Status detail'})
     const outdated = await within(status).findByRole('button', {name: ENGINE_OUTDATED_MESSAGE})
     const recording = await within(status).findByRole('button', {name: 'Recording the page'})
     const tests = await within(status).findByRole('button', {name: 'Tests pass'})
