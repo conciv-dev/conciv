@@ -285,7 +285,7 @@ export const AttachmentSendFailureRestoresDraft: Story = {
   },
 }
 
-function HeldUploadComposerApp(props: {onSend: (content: string | SendContent, draft: ComposerDraft) => void}) {
+function HeldUploadComposerApp(): JSX.Element {
   const upload = Promise.withResolvers<void>()
   const base = createSimpleImageAttachmentAdapter()
   const adapter: AttachmentAdapter = {
@@ -295,18 +295,15 @@ function HeldUploadComposerApp(props: {onSend: (content: string | SendContent, d
       return base.send(attachment)
     },
   }
-  const handlers = untrack(() => ({onSend: props.onSend}))
   const chat = createChat({threadId: 'composer', connection: storyConnection({chunks: createTextChunks('unused')})})
   return (
     <ChatProvider chat={chat}>
-      <ComposerHandlersProvider value={handlers}>
-        <Composer.Root attachmentAdapter={adapter} class="flex flex-col gap-2">
-          <Composer.Attachments component={AttachmentChip} />
-          <Composer.Input aria-label="Attachment message" />
-          <Composer.AddAttachment>Add image</Composer.AddAttachment>
-          <Composer.Send>Send attachment</Composer.Send>
-        </Composer.Root>
-      </ComposerHandlersProvider>
+      <Composer.Root attachmentAdapter={adapter} class="flex flex-col gap-2">
+        <Composer.Attachments component={AttachmentChip} />
+        <Composer.Input aria-label="Attachment message" />
+        <Composer.AddAttachment>Add image</Composer.AddAttachment>
+        <Composer.Send>Send attachment</Composer.Send>
+      </Composer.Root>
       <button type="button" onClick={() => upload.resolve()}>
         Finish the upload
       </button>
@@ -314,11 +311,10 @@ function HeldUploadComposerApp(props: {onSend: (content: string | SendContent, d
   )
 }
 
-const heldUploadSendSpy = fn()
 const longBody = 'describe this screenshot, every label and every colour in it, '.padEnd(240, 'in full. ')
 
 export const AnUploadInFlightKeepsTheNextMessage: Story = {
-  render: () => <HeldUploadComposerApp onSend={heldUploadSendSpy} />,
+  render: () => <HeldUploadComposerApp />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
