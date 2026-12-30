@@ -124,6 +124,16 @@ function editor(element: Element): boolean {
   return element instanceof HTMLElement && element.isContentEditable
 }
 
+function takesText(element: Element): boolean {
+  if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) return true
+  return element instanceof HTMLElement && element.isContentEditable
+}
+
+function holdsCaretIn(element: Element, selection: Selection): boolean {
+  if (selection.rangeCount === 0) return false
+  return element.contains(selection.getRangeAt(0).commonAncestorContainer)
+}
+
 function setNativeValue(element: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   const prototype = element instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype
   Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(element, value)
@@ -153,7 +163,9 @@ function insertText(element: Element, text: string): void {
     return
   }
   const selection = element.ownerDocument.getSelection()
-  if (selection === null || selection.rangeCount === 0) return
+  if (selection === null) return
+  if (!holdsCaretIn(element, selection)) caretAtEnd(element)
+  if (!holdsCaretIn(element, selection)) return
   const range = selection.getRangeAt(0)
   const written = element.ownerDocument.createTextNode(text)
   range.deleteContents()
@@ -269,12 +281,17 @@ export function createWidgetDom(root: DriveRoot): WidgetDom {
       .flatMap((scope) => Array.from(scope.children))
       .some((child) => child instanceof HTMLElement && child.innerText.includes(text))
 
+  const field = (found: Element): Element => {
+    if (!takesText(found)) throw driveErrors.TARGET_NOT_EDITABLE({target: numberElement(found)})
+    return found
+  }
+
   const type = (params: TypeParams): void => {
     if (params.target === undefined) {
-      insertText(focused(), params.text)
+      insertText(field(focused()), params.text)
       return
     }
-    const found = find(params.target)
+    const found = field(find(params.target))
     caretAtEnd(found)
     insertText(found, params.text)
   }

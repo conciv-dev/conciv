@@ -1183,6 +1183,14 @@ export declare const driveErrors: import("evlog").ErrorCatalog<"drive", {
     }) => string;
     readonly fix: "Focus an element that is a control or a field.";
   };
+  readonly TARGET_NOT_EDITABLE: {
+    readonly status: 400;
+    readonly message: ({ target }: {
+      target: number;
+    }) => string;
+    readonly why: "Only a field or a text box can be typed into.";
+    readonly fix: "Type into an element the snapshot reports as an editor.";
+  };
   readonly SEMANTIC_TARGET_STALE: {
     readonly status: 404;
     readonly message: ({ id }: {
