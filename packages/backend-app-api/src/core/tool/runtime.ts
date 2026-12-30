@@ -1,3 +1,4 @@
+import {Log} from '@internal/log'
 import {toolErrors} from '@conciv/errors'
 import {isRecord} from '../../util/record.js'
 import {$ZodType, toJSONSchema} from 'zod/v4/core'
@@ -57,17 +58,27 @@ export const execute = (
 
 const decodeInput = (tool: Tool.Info<Tool.ValueSchema, Tool.ValueSchema | undefined>, value: unknown) =>
   Effect.gen(function* () {
-    const result = yield* validateInput(tool.input, value)
+    const name = effectiveName(tool)
+    const result = yield* validateInput(tool.input, value, name)
     if (result.issues)
-      return yield* Effect.fail(Tool.makeError({message: formatInputIssues(effectiveName(tool), result.issues, value)}))
+      return yield* Effect.fail(Tool.makeError({message: formatInputIssues(name, result.issues, value)}))
     return result.value
   })
 
-const validateInput = (schema: Tool.ValueSchema, value: unknown): Effect.Effect<StandardSchemaV1.Result<unknown>> => {
+const validateInput = (
+  schema: Tool.ValueSchema,
+  value: unknown,
+  tool: string,
+): Effect.Effect<StandardSchemaV1.Result<unknown>> => {
   if (isStandardSchema(schema)) return validateStandard(schema, value)
   return Effect.gen(function* () {
     const codec = Schema.isSchema(schema) ? schema : codecFor(schema)
-    if (codec === undefined) return {value}
+    if (codec === undefined) {
+      yield* Log.warn('a tool declares an input schema the engine cannot read, so its arguments ran unvalidated', {
+        tool,
+      })
+      return {value}
+    }
     return yield* Schema.decodeUnknownEffect(codec)(value, {errors: 'all'}).pipe(
       Effect.match({
         onFailure: (error) => formatEffectIssues(error.issue),
