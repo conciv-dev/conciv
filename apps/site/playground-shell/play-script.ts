@@ -1,8 +1,8 @@
 import {z} from 'zod'
 import {WidgetDrive} from '@conciv/protocol/simulation'
 import {type ClientLink, createORPCClient} from '@orpc/client'
-import {COMPOSER, createDrive, type Drive} from './widget-drive'
 import {aborted, createHold, createPace, type Pace} from './pace'
+import {COMPOSER, createDrive, type Drive, type Opener} from './widget-drive'
 import type {BrowserEngineConnection, EngineClient, PageSource, RpcClientContext} from '@conciv/client'
 import {
   createFakeEngine,
@@ -176,16 +176,23 @@ function sharedEvents(input: unknown, output: unknown, ready: () => void): unkno
 
 type WithFocus = PlaygroundEngineOptions['withFocus']
 
+function openerBefore(uiSteps: readonly UiStep[], index: number): Opener | undefined {
+  const previous = uiSteps[index - 1]
+  if (previous?.kind !== 'click') return undefined
+  return {role: previous.role, label: previous.label}
+}
+
 async function performStep(
   drive: Drive,
   pace: Pace,
   withFocus: WithFocus,
   step: UiStep,
+  opener: Opener | undefined,
   signal: AbortSignal,
 ): Promise<void> {
   if (step.kind === 'click') {
-    await drive.shown(step.role, step.label, signal)
-    return withFocus(signal, () => drive.click(step.role, step.label, signal))
+    await drive.shown(step.role, step.label, signal, opener)
+    return withFocus(signal, () => drive.click(step.role, step.label, signal, opener))
   }
   await drive.hover(step.role, step.label, signal)
   await pace.beat(signal)
@@ -376,7 +383,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       report(turn, uiStepAt(turn, place, index))
       await pace.beat(signal)
       if (signal.aborted) return
-      await performStep(drive, pace, options.withFocus, uiStep, signal)
+      await performStep(drive, pace, options.withFocus, uiStep, openerBefore(uiSteps, index), signal)
     }
   }
   const waitFor = (turnFinished: Promise<void> | undefined): Promise<void> =>
