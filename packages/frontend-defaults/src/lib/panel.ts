@@ -173,6 +173,7 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
       working,
       waiting,
       widget: () => widget,
+      layer: () => layerHost?.(),
       holdWidget: (element: HTMLElement | undefined) => {
         widget = element
       },

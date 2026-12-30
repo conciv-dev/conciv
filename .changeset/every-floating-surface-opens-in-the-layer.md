@@ -15,3 +15,9 @@ The layer is now a place the widget owns rather than the page's body. Mounted in
 already was; mounted into a page it is the widget's own root, so a surface sits above whatever the
 widget sits above and a click inside one is a click inside the widget — with "Close on outside
 click" on, choosing from a dropdown no longer closed the panel.
+
+A click inside one is a click inside the widget; so is focus inside one. The panel's focus trap read
+focus inside a layered surface as focus taken by the host page, so opening a dropdown switched the
+trap off and closing it switched the trap back on — and arming the trap puts focus in the composer.
+It now counts the layer as the panel's own place, so a surface keeps focus while it is open and the
+composer is left alone when it closes.

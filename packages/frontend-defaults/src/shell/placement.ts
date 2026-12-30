@@ -205,7 +205,7 @@ function createPlacement(): Placement {
         const keepsFocus = panel.takeCloseKeepsFocus()
         const widget = panel.widget()
         if (shown) {
-          held = (widget && hostFocusTarget(widget)) ?? held
+          held = (widget && hostFocusTarget(widget, panel.layer())) ?? held
           return
         }
         if (keepsFocus || landingKeepsFocus()) return
