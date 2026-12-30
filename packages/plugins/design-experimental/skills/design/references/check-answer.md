@@ -291,7 +291,10 @@ from what it holds and that padding instead of being pinned at the node; `holds-
 what it holds already fills or overruns that length, so no padding comes to it and the length to change is
 the length of what it holds, at the child that differs; or `unread` where the design source carried nothing
 inside the node with an area, so neither what it holds along that axis nor the padding that would come to it
-was read. `square` is that reading where the design draws a square holding no text, which is the one shape
+was read. A text node whose design fixes an axis reads `unread` for that reason too — it holds words and no
+element with an area — and what the design fixed there is the measure those words are set in, so what closes
+it is the measure and never a padding this reading could name. Every kind the design states a fixed axis on
+is read this way: the axis is the design's statement and the layer kind it is written on is not. `square` is that reading where the design draws a square holding no text, which is the one shape
 nothing inside it sizes, and `step` is the single name this project states for both of its axes. `reflow`
 says in `holds` what the width this run read establishes: `under-it` where a child would go under the
 smallest width the design states for one, so `becomes` is the arrangement the design states and `arranges`

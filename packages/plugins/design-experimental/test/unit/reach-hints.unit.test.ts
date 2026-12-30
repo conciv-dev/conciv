@@ -167,13 +167,14 @@ describe('a length the design fixes is answered with the padding step that comes
     readonly type?: Typography | null
     readonly dialect?: Dialect
     readonly holds?: readonly Box[]
+    readonly childless?: boolean
   }) => {
     const edges = [pairedTo('0:1', '0')]
     const mapping = mappedTo(edges)
     const type = input.type === undefined ? TYPE : input.type
     const column: FomNode = {
       ...drawn(input.states, input.sizing, input.kind ?? 'frame'),
-      children: [saying(type)],
+      children: input.childless === true ? [] : [saying(type)],
     }
     const holder = input.within === undefined ? null : holding(input.within, column)
     const design: Tree<FomNode> =
@@ -489,5 +490,34 @@ describe('a length the design fixes is answered with the padding step that comes
         step: {utility: 'size-[24px]'},
       }).success,
     ).toBe(false)
+  })
+
+  it('reads the axis a text node fixes, which is a measure the page can only keep or break', () => {
+    const kept = read({
+      states: {x: 0, y: 0, w: 368, h: 96},
+      lays: {x: 0, y: 0, w: 368, h: 48},
+      sizing: {h: 'fixed', v: null},
+      kind: 'text',
+      childless: true,
+    })
+
+    expect(
+      kept.hints,
+      'a page that lays the measure out at the width the design fixes states nothing about that width, however tall the words come out',
+    ).toEqual([])
+
+    const broken = read({
+      states: {x: 0, y: 0, w: 368, h: 96},
+      lays: {x: 0, y: 0, w: 737, h: 48},
+      sizing: {h: 'fixed', v: null},
+      kind: 'text',
+      childless: true,
+    })
+
+    expect(
+      broken.hints,
+      'and a page twice that wide is read, because a text node states its measure as much as a frame states its width',
+    ).toMatchObject([{kind: 'reach', axis: 'width', pads: {names: 'unread'}, discriminates: true}])
+    expect(broken.deltas).toMatchObject([{honoured: 'violated'}])
   })
 })
