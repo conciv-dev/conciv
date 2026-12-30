@@ -2,8 +2,8 @@ import type {Flow} from '../hints/flow.js'
 import type {McpStyles} from './mcp-context.js'
 import type {UnreadFact} from '../model/tree.js'
 import type {Color, FomPaint} from '../model/paint.js'
-import type {AutoLayout, FomEffect, FomGrowth, FomShadow, FomSizing, FomStroke} from '../model/nodes.js'
 import {namesASlant, readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
+import type {AutoLayout, FomBlur, FomEffect, FomGrowth, FomShadow, FomSizing, FomStroke} from '../model/nodes.js'
 import {type Axis, type Corners, type Insets, type InsetSide, readCornersBy, readInsetsBy} from '../model/geometry.js'
 import {
   asTheFileNamesIt,
@@ -22,6 +22,7 @@ export type McpFacts = {
   readonly autoLayout: AutoLayout | null
   readonly sizing: FomSizing | null
   readonly radius: Corners | null
+  readonly opacity: number | null
   readonly fills: readonly FomPaint[]
   readonly text: TextRun | null
   readonly variables: Readonly<Record<string, string>>
@@ -53,6 +54,10 @@ const BOX_SHADOW_BLUR_RADIUS = 'boxShadow'
 
 const DROP_SHADOW_FILTER_DEVIATION = 'dropShadowFilter'
 
+const LAYER_BLUR_RADIUS = 'layerBlur'
+
+const BACKGROUND_BLUR_RADIUS = 'backgroundBlur'
+
 const PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   gap: ['itemSpacing'],
   p: ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'],
@@ -67,6 +72,8 @@ const PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   border: ['strokes'],
   shadow: [BOX_SHADOW_BLUR_RADIUS],
   'drop-shadow': [DROP_SHADOW_FILTER_DEVIATION],
+  blur: [LAYER_BLUR_RADIUS],
+  'backdrop-blur': [BACKGROUND_BLUR_RADIUS],
   leading: ['lineHeight'],
   tracking: ['letterSpacing'],
 }
@@ -252,7 +259,18 @@ const CAST_FORMS: Readonly<Record<string, (written: string) => FomShadow | null>
   [DROP_SHADOW_FILTER_DEVIATION]: readFilteredCast,
 }
 
-const readEffects = (styled: readonly Styled[]): readonly FomEffect[] =>
+const BLURS: Readonly<Record<string, FomBlur['layer']>> = {
+  [LAYER_BLUR_RADIUS]: 'layer-blur',
+  [BACKGROUND_BLUR_RADIUS]: 'background-blur',
+}
+
+const readBlur = (styled: readonly Styled[], property: string): readonly FomEffect[] => {
+  const layer = BLURS[property]
+  const radius = readLength(styled, property)
+  return layer === undefined || radius === null ? [] : [{layer, radius}]
+}
+
+const readCasts = (styled: readonly Styled[]): readonly FomEffect[] =>
   styled.flatMap((one) => {
     const form = CAST_FORMS[one.property]
     if (form === undefined || one.value === UNREAD) return []
@@ -261,6 +279,27 @@ const readEffects = (styled: readonly Styled[]): readonly FomEffect[] =>
       return cast === null ? [] : [cast]
     })
   })
+
+const readEffects = (styled: readonly Styled[]): readonly FomEffect[] => [
+  ...readCasts(styled),
+  ...Object.keys(BLURS).flatMap((property) => readBlur(styled, property)),
+]
+
+const PER_HUNDRED = 100
+
+const A_STATED_OPACITY = /^opacity-(?:\[(?<held>[\d.]+%?)\]|(?<hundredths>\d{1,3}))$/u
+
+const readOpacity = (classes: readonly string[]): number | null => {
+  for (const word of classes) {
+    const found = A_STATED_OPACITY.exec(word)?.groups
+    if (found === undefined) continue
+    if (found.hundredths !== undefined) return Number(found.hundredths) / PER_HUNDRED
+    const held = found.held ?? ''
+    const read = held.endsWith('%') ? Number(held.slice(0, -1)) / PER_HUNDRED : Number(held)
+    if (Number.isFinite(read)) return read
+  }
+  return UNREAD
+}
 
 const DRAWN_BY_THE_WORD = 1
 
@@ -442,6 +481,7 @@ export const readMcpFacts = (input: {
     autoLayout: readAutoLayout(input.styles.classes, styled),
     sizing: readSizing(input.styles.classes, input.within),
     radius: readCorners(styled),
+    opacity: readOpacity(input.styles.classes),
     fills: painted.fills,
     text: readText(input.styles, styled),
     variables: readVariables(styled, input.names),

@@ -16,10 +16,25 @@ export type McpAbsence = {
 
 export type McpDesign = {readonly tree: Tree<FomNode>; readonly absence: McpAbsence}
 
-const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints', 'ink']
+const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['reflow', 'constraints', 'ink']
 
 const UNEXPRESSED =
-  'get_design_context states the design as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this design source reads none of the three, and it states no render box either, so a node of this design says which box it is laid out in and never which box its ink covers, which is the box Figma would export it at; the REST API and the Figma MCP read the opacity, the constraint anchor and the render box, and no Figma design source states a reflow rule at all — that statement is conciv’s own and only a design document the project names carries it'
+  'get_design_context states the design as class names on a React tree, and it writes no utility anywhere in that tree for a reflow rule or a constraint anchor, so this design source reads neither, and it states no render box either, so a node of this design says which box it is laid out in and never which box its ink covers, which is the box Figma would export it at; the REST API and the Figma MCP read the constraint anchor and the render box, and no Figma design source states a reflow rule at all — that statement is conciv’s own and only a design document the project names carries it'
+
+const OPACITY_FACTS: readonly UnreadFact[] = ['opacity']
+
+const unspokenOpacity = (input: {
+  readonly nodes: readonly string[]
+  readonly of: number
+  readonly designSource: string
+}): Unread => ({
+  facts: [...OPACITY_FACTS],
+  how: 'unspoken',
+  designSource: input.designSource,
+  call: CONTEXT_CALL,
+  nodes: [...input.nodes],
+  reason: `get_design_context writes an opacity utility on the nodes Figma states one below full for and none at all on the rest, so a node with no such utility states no opacity here rather than stating a full one; it wrote one for ${String(input.of - input.nodes.length)} of the ${String(input.of)} nodes of this design and none for the other ${String(input.nodes.length)}, and the REST API states an opacity for every node`,
+})
 
 const UNNAMED_FACTS: readonly UnreadFact[] = ['tokens']
 
@@ -138,6 +153,7 @@ type Tally = {
   textNodes: number
   textWithoutContent: string[]
   withoutSizing: string[]
+  withoutOpacity: string[]
   unexpressedPaint: string[]
   paintedByAnAsset: string[]
 }
@@ -165,6 +181,7 @@ const grown = (shape: McpShape, within: Within): FomNode => {
   if (shape.kind === 'text' && (facts.text === null || facts.text.content === null))
     growth.tally.textWithoutContent.push(shape.id)
   if (facts.sizing === null) growth.tally.withoutSizing.push(shape.id)
+  if (facts.opacity === null) growth.tally.withoutOpacity.push(shape.id)
   if (facts.unexpressed.includes(PAINTS)) growth.tally.unexpressedPaint.push(shape.id)
   if (facts.fills.length === NONE && facts.unexpressed.length === NONE && (held?.draws ?? false))
     growth.tally.paintedByAnAsset.push(shape.id)
@@ -177,7 +194,7 @@ const grown = (shape: McpShape, within: Within): FomNode => {
     fills: facts.fills,
     stroke: facts.stroke,
     effects: facts.effects,
-    opacity: null,
+    opacity: facts.opacity,
     autoLayout: facts.autoLayout,
     reflow: null,
     sizing: facts.sizing,
@@ -231,6 +248,7 @@ export const readMcpDesign = (
     textNodes: NONE,
     textWithoutContent: [],
     withoutSizing: [],
+    withoutOpacity: [],
     unexpressedPaint: [],
     paintedByAnAsset: [],
   }
@@ -248,6 +266,10 @@ export const readMcpDesign = (
     answered && tally.withoutSizing.length > NONE
       ? [unspokenGrowth({nodes: tally.withoutSizing, of: tally.nodes, designSource})]
       : []
+  const unclear =
+    answered && tally.withoutOpacity.length > NONE
+      ? [unspokenOpacity({nodes: tally.withoutOpacity, of: tally.nodes, designSource})]
+      : []
   const uncarriedByTheCode =
     answered && tally.withoutStyles.length > NONE
       ? [uncoded({nodes: tally.withoutStyles, of: tally.nodes, designSource})]
@@ -262,6 +284,7 @@ export const readMcpDesign = (
         ...uncarriedByACodeDesignSource(designSource),
         ...unspoken,
         ...unsized,
+        ...unclear,
         ...uncarriedByTheCode,
         ...unpainted,
       ]),

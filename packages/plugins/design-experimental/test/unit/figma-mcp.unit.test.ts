@@ -7,11 +7,14 @@ import {describe, expect, it} from 'vitest'
 import {designErrors} from '../../src/errors/errors.js'
 import {variableKey} from '../../src/figma/mcp-paint.js'
 import {readMcpFacts} from '../../src/figma/mcp-facts.js'
+import {NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {readMcpStyles} from '../../src/figma/mcp-context.js'
 import {readNodesDocument} from '../../src/figma/figma-api.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
 import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
 import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
+import {readStatedRows, StatedRowSchema} from '../../src/tools/stated.js'
 import {readMcpShapes, unexpandedUnder} from '../../src/figma/mcp-metadata.js'
 import {figmaMcpPayloadSource, readHandedInAnswers} from '../../src/figma/mcp-payload.js'
 import {readWindowDocument, type WindowFigma, type WindowNode} from '../../src/figma/window-document.js'
@@ -526,21 +529,44 @@ describe('the payloads Figma itself answers with', () => {
 
       expect(
         design.tree.unread?.map((said) => said.how),
-        'this design source states two facts it carries for no node at all and one it carries for some nodes and not for others, in that order, and it states nothing about words it could not read because it read the words of every text node of this frame',
-      ).toEqual(['uncarried', 'uncarried', 'unspoken'])
+        'this design source states two facts it carries for no node at all, then the facts it carries for some nodes and not for others, in that order, and it states nothing about words it could not read because it read the words of every text node of this frame',
+      ).toEqual(['uncarried', 'uncarried', 'unspoken', 'unspoken', 'unshaped'])
 
-      const [unexpressed, unnamed, unsized] = design.tree.unread ?? []
+      const [unexpressed, unnamed, unsized, unclear, undrawn] = design.tree.unread ?? []
 
       expect(
         unexpressed?.facts,
         'the facts this design source writes no class for anywhere are stated once for the design, not once per node',
-      ).toEqual(['opacity', 'reflow', 'constraints', 'ink'])
-      expect({opacity: root.opacity, reflow: root.reflow, constraints: root.constraints, ink: root.ink}).toEqual({
-        opacity: null,
+      ).toEqual(['reflow', 'constraints', 'ink'])
+      expect({reflow: root.reflow, constraints: root.constraints, ink: root.ink}).toEqual({
         reflow: null,
         constraints: null,
         ink: null,
       })
+      expect(
+        unclear?.how === 'unspoken' && unclear.nodes.length,
+        'an opacity is a utility this design source writes only where Figma states one below full, so the nodes with none state no opacity rather than a full one, and this frame states none for any of its nodes',
+      ).toBe(design.absence.nodes)
+      expect(root.opacity).toBeNull()
+      expect(
+        undrawn?.nodes,
+        'the icons of this page are drawn with an exported asset of their own, so each is named here instead of answering a node painted with nothing',
+      ).toEqual([
+        '2359:110',
+        '2547:17689',
+        '2547:17692',
+        '2547:17695',
+        '2547:17698',
+        '2547:17701',
+        '2547:17704',
+        '2359:156',
+        '2547:17717',
+        '2547:17720',
+        '2547:17723',
+        '2547:17726',
+        '2547:17729',
+        '2547:17732',
+      ])
       expect(
         unnamed?.facts,
         'the names this design source reads are the one fact it states separately, because the defs table it reads them from names no owning node, so which style a node was given is unreadable here and the REST design source reads it',
@@ -600,6 +626,40 @@ describe('the payloads Figma itself answers with', () => {
         painted.stops.map((stop) => Math.round(stop.at)),
         'every stop the markup offsets is carried at the place it states, in the hundredths the stops of a design read from the REST API are stated in',
       ).toEqual([13, 33, 43, 54, 72, 90])
+      expect(
+        glow?.effects,
+        'the blur over that gradient is a utility of its own, and the radius it states is the radius Figma blurs the layer by',
+      ).toEqual([{layer: 'layer-blur', radius: 150}])
+      expect(
+        glow?.opacity,
+        'this design source does write an opacity utility, so the node states the eight tenths it is drawn at rather than reading as a node with no opacity',
+      ).toBe(0.8)
+
+      const row = readStatedRows({
+        tree: design.tree,
+        spoken: {dialect: NO_DIALECT, resolver: ladderResolver},
+      }).find((one) => one.key === glow?.key)
+
+      expect(
+        StatedRowSchema.parse(row),
+        'and the row a caller reads states all three, where the run that found this read a node drawn with nothing',
+      ).toMatchObject({
+        kind: 'vector',
+        boxW: 1152,
+        boxH: 322,
+        fills: [{layer: 'gradient', kind: 'radial'}],
+        effects: [{layer: 'layer-blur', radius: 150}],
+        opacity: 0.8,
+      })
+
+      const unclear = (design.tree.unread ?? []).find((one) => one.facts.includes('opacity'))
+      const withoutAnOpacity = unclear?.how === 'unspoken' ? unclear.nodes : []
+
+      expect(
+        withoutAnOpacity,
+        'the utility is written only where Figma states an opacity below full, so the nodes of this frame that carry none are named rather than read as fully opaque',
+      ).toHaveLength(13)
+      expect(withoutAnOpacity, 'the glow is not one of them: it states its own').not.toContain('2662:2035')
 
       const unshaped = (design.tree.unread ?? []).filter((one) => one.how === 'unshaped')
 

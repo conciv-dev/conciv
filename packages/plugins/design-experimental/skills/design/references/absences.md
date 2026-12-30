@@ -140,8 +140,9 @@ One entry of `unread` names the facts it covers and how the design source came t
 - `unspoken` when the call answered and carried that fact for some nodes of the design and not for others,
   naming those others in `nodes`.
 - `uncarried` when the call answered in full and its answer does not carry that fact at all, which is how
-  the Figma desktop server reports the clip, stroke, effect, opacity, reflow, growth and constraint facts
-  the REST API reads.
+  the Figma desktop server reports the reflow rule and the constraint anchor the REST API reads. An opacity
+  it writes a utility for only where Figma states one below full, so that absence is `unspoken` and names its
+  nodes.
 
 ## What `declared` says
 
