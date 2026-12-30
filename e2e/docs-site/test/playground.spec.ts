@@ -75,12 +75,19 @@ test.describe('the docs playground follows the reader', () => {
       await expect(control(watched, 'Restart animation')).toBeEnabled()
     })
 
-    test('every demo the reader settles on plays', async ({page}) => {
+    test('every demo the reader settles on plays its script, not just its status', async ({page}) => {
       await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
-      await onScreen(demo(page, QUEUE))
-      await onScreen(demo(page, POINT))
-      await onScreen(demo(page, ALLOW))
-      await onScreen(demo(page, TESTS))
+      const scripted: Readonly<Record<string, string>> = {
+        [QUEUE]: 'Turn 2 / 2',
+        [POINT]: 'Points at the heading',
+        [ALLOW]: 'Edits src/App.tsx',
+        [TESTS]: 'Runs the tests',
+      }
+      for (const [title, milestone] of Object.entries(scripted)) {
+        const figure = demo(page, title)
+        await onScreen(figure)
+        await expect(figure.getByText(milestone, {exact: true})).toBeVisible()
+      }
     })
   })
 
