@@ -23,6 +23,7 @@ export default defineConfig({
     customExports: (exports) => ({
       ...exports,
       './nextjs': {'edge-light': './dist/nextjs-edge.js', default: exports['./nextjs']},
+      './nextjs/installs': './src/nextjs/conciv-installs.js',
     }),
   },
   fixedExtension: false,

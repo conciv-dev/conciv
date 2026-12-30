@@ -6,5 +6,5 @@ import {e2ePluginCopyDir} from '@internal/e2e-utils/dev-endpoint'
 const nextConfig: NextConfig = {experimental: {agentUpgrade: false}}
 
 export default withConciv(nextConfig, {
-  plugins: [pathToFileURL(e2ePluginCopyDir(import.meta.dirname, 'live-line')).href],
+  plugins: ['conciv.page', pathToFileURL(e2ePluginCopyDir(import.meta.dirname, 'live-line')).href],
 })

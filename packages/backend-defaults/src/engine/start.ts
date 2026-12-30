@@ -16,7 +16,7 @@ import {Plugin as PluginRegistry} from '@conciv/backend-app-api'
 import {type HarnessAdapter, harnessRegistry} from '@conciv/harness'
 import {makeMaker, type Maker} from '@conciv/protocol/schema/identifier'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
-import {buildApp, type EngineLogs, type MadeApp, type MakeAppOpts} from './app.js'
+import {buildApp, type EngineInstalls, type EngineLogs, type MadeApp, type MakeAppOpts} from './app.js'
 
 import {makeEditorOpener} from './editor/open.js'
 import {savedLogs} from '@conciv/home/log-settings'
@@ -175,7 +175,7 @@ export type Engine = {
       ...input: Parameters<PluginBundlerHooks[Hook]>
     ) => Promise<Effect.Success<ReturnType<PluginBundlerHooks[Hook]>>>
   } & {changes: (listener: () => void) => void}
-  installs: () => Promise<ReadonlyArray<{readonly plugin: string; readonly source: string}>>
+  installs: EngineInstalls
   cfg: ResolvedConcivConfig
   logs: EngineLogs
 } & EngineRouterBrand
@@ -535,7 +535,7 @@ const startEngine = Effect.fn('core.server.startEngine')(function* (engine: Engi
         load: (id: string) => runBundlerHook(made, (plugins) => plugins.load(id)),
         changes: (listener: () => void) => watchBundlerChanges(made, listener),
       },
-      installs: () => runBundlerHook(made, (plugins) => plugins.installs()),
+      installs: made.installs,
       stop: () => earlyRuntime.startOutsideUnits(stopping),
     },
     readEngineRouter(made),

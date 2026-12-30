@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import {join} from 'node:path'
 import {describe, expect} from 'vitest'
+import {join, relative, sep} from 'node:path'
 import {test} from '../utils/unplugin-test.js'
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {withConciv} from '../../src/core/nextjs.js'
@@ -9,6 +9,13 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {ConcivConfig} from '@conciv/types/config-types'
 
 describe('withConciv', () => {
+  const client = '@conciv/unplugin/nextjs/installs'
+  const folder = join(import.meta.dirname, '../../src/nextjs')
+  const modulePath = join(folder, 'conciv-installs.js')
+  const ruleKey = relative(process.cwd(), modulePath).split(sep).join('/')
+  const installAlias = {[client]: `./${ruleKey}`}
+  const loader = join(folder, 'install-loader.cjs')
+  const installRules = {[ruleKey]: {loaders: [loader]}}
   const EngineOptionsSchema = z.object({port: z.number()})
   const enginePort = (config: {env: Record<string, string | undefined>}) =>
     EngineOptionsSchema.parse(JSON.parse(config.env['CONCIV_OPTIONS'] ?? '{}')).port
@@ -83,16 +90,18 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {},
+        instrumentationClientInject: [client],
+        turbopack: {resolveAlias: installAlias, rules: installRules},
         webpack: expect.any(Function),
       }),
     },
     {
-      name: "the user's env, server packages and turbopack settings stay, with no package listed twice",
+      name: "the user's env, server packages, client injection order and turbopack rules stay",
       nextConfig: {
         env: {API_URL: 'https://api.example.test'},
         serverExternalPackages: ['sharp', '@conciv/backend'],
-        turbopack: {resolveAlias: {lodash: 'lodash-es'}},
+        instrumentationClientInject: ['analytics', 'monitoring'],
+        turbopack: {resolveAlias: {lodash: 'lodash-es'}, rules: {'*.svg': {loaders: ['svgr']}}},
       },
       options: {port: 3999},
       expected: (port: number) => ({
@@ -110,7 +119,11 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {resolveAlias: {lodash: 'lodash-es'}},
+        instrumentationClientInject: ['analytics', 'monitoring', client],
+        turbopack: {
+          resolveAlias: {lodash: 'lodash-es', ...installAlias},
+          rules: {'*.svg': {loaders: ['svgr']}, ...installRules},
+        },
         webpack: expect.any(Function),
       }),
     },
@@ -143,7 +156,7 @@ describe('withConciv', () => {
     })
   })
 
-  test('the webpack hook keeps the engine out of edge bundles, compiles instrumentation first in node dev, and runs the user hook after', async () => {
+  test('webpack keeps the engine out of edge, compiles instrumentation first in node dev and adds the client loader before the user hook', async () => {
     const project = tempDir('next-app-')
     mkdirSync(join(project, 'src'))
     writeFileSync(join(project, 'src', 'instrumentation.ts'), '')
@@ -153,6 +166,11 @@ describe('withConciv', () => {
         resolve: {alias: {...webpackConfig.resolve?.alias, user: 'kept'}},
       }),
     })
+
+    const host = {loader: 'svgr'}
+    const browser = config.webpack?.({module: {rules: [host]}}, {dev: true})
+    expect(browser?.module?.rules).toEqual([host, expect.objectContaining({loader})])
+    expect(browser?.resolve?.alias).toEqual({[client]: modulePath, user: 'kept'})
 
     const edge = config.webpack?.({resolve: {alias: {}}}, {nextRuntime: 'edge'})
     expect(edge?.resolve?.alias).toEqual({

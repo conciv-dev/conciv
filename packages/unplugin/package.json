@@ -19,11 +19,15 @@
     "directory": "packages/unplugin"
   },
   "files": [
-    "dist"
+    "dist",
+    "src/nextjs/conciv-installs.d.ts",
+    "src/nextjs/conciv-installs.js",
+    "src/nextjs/install-loader.cjs"
   ],
   "type": "module",
   "sideEffects": [
-    "./dist/nextjs/widget.js"
+    "./dist/nextjs/widget.js",
+    "./src/nextjs/conciv-installs.js"
   ],
   "exports": {
     ".": "./dist/index.js",
@@ -38,7 +42,8 @@
     "./vite": "./dist/vite.js",
     "./vite-bridge": "./dist/vite-bridge.js",
     "./webpack": "./dist/webpack.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./nextjs/installs": "./src/nextjs/conciv-installs.js"
   },
   "publishConfig": {
     "access": "public"

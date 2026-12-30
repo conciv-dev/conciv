@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import styles from './page.module.css'
+import {PageCounter} from './page-counter'
 import {HydrationMark} from './hydration-mark'
 
 export default function Home() {
@@ -10,6 +11,7 @@ export default function Home() {
         <div className={styles.intro}>
           <h1>To get started, edit the page.tsx file.</h1>
           <HydrationMark />
+          <PageCounter />
           <p>
             Looking for a starting point or more instructions? Head over to{' '}
             <a

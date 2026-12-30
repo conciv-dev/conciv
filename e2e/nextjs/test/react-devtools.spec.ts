@@ -1,0 +1,21 @@
+import {expect, test} from '@internal/e2e-utils/fixtures'
+
+test.describe('React DevTools on Next.js', () => {
+  test('editing a hook in the React tab changes the Next.js page counter', async ({page}) => {
+    const counter = page.getByRole('button', {name: /Count is/u})
+    await expect(counter).toHaveText('Count is 0')
+    await page.getByRole('tab', {name: 'React'}).click()
+    const devtools = page.getByTitle('React DevTools').contentFrame()
+    await devtools.getByPlaceholder('Search (text or /regex/)').fill('PageCounter')
+    const component = devtools.locator('[data-testname="ComponentTreeListItem"]').filter({hasText: 'PageCounter'})
+    await expect(component).toBeVisible()
+    await component.click()
+
+    const hooks = devtools.locator('[data-testname="InspectedElementHooksTree"]')
+    const value = hooks.locator('[data-testname="EditableValue"]').first()
+    await value.click()
+    await value.fill('7')
+    await value.press('Enter')
+    await expect(counter).toHaveText('Count is 7')
+  })
+})
