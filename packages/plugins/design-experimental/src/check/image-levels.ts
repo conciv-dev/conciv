@@ -113,6 +113,8 @@ export type Weighed = {
   readonly level: Level
   readonly mask: Mask
   readonly text: readonly Box[]
+  readonly differing: number
+  readonly unattributed: number
 }
 
 export type Looking = {
@@ -665,8 +667,18 @@ const claimDifferences = (input: {
   return [...attributed, ...readUnattributed(input.mask, input.owners)]
 }
 
-const countDiffering = (mask: Mask): number =>
-  mask.differs.reduce((total, pixel) => (pixel === NOTHING ? total : total + STEP), NOTHING)
+type WeighedPixels = {readonly differing: number; readonly unattributed: number}
+
+const countWhatWasWeighed = (mask: Mask, owners: Int32Array): WeighedPixels => {
+  let differing = NOTHING
+  let unattributed = NOTHING
+  for (let at = NOTHING; at < mask.differs.length; at += STEP) {
+    if (mask.differs[at] === NOTHING) continue
+    differing += STEP
+    if (owners[at] === UNCLAIMED) unattributed += STEP
+  }
+  return {differing, unattributed}
+}
 
 const scaleBox = (box: Box, origin: Point, scale: number): Box => ({
   x: (box.x - origin.x) * scale,
@@ -720,8 +732,15 @@ const readLook = (input: {
   const excluded = markExcluded(mask, leftOutBoxes)
   const leftOut = countLeftOut(mask, excluded)
   const weighed = withoutExcluded(mask, excluded)
-  const whatWasWeighed: Weighed = {level: look.level, mask: weighed, text: leftOutBoxes}
   const owners = assignOwners(mask, boxes)
+  const counted = countWhatWasWeighed(weighed, owners)
+  const whatWasWeighed: Weighed = {
+    level: look.level,
+    mask: weighed,
+    text: leftOutBoxes,
+    differing: counted.differing,
+    unattributed: counted.unattributed,
+  }
   const tallies = tallyFrames({mask: weighed, owners, excluded, frames: look.frames.length})
   const readings = look.frames.flatMap((frame, at): readonly PairReading[] => {
     const tally = tallies[at]
@@ -750,7 +769,7 @@ const readLook = (input: {
       weighed: [whatWasWeighed],
       unread: [{level: look.level, at: look.at, reason: sayNothingWasWeighed(pixels)}],
     }
-  const rate = countDiffering(weighed) / weighedPixels
+  const rate = counted.differing / weighedPixels
   const tests = look.frames.length + weighedPixels
   const differences = claimDifferences({mask: weighed, frames: look.frames, boxes, owners, tallies}).flatMap(
     (claim): readonly LevelDifference[] => {
