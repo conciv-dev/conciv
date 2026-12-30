@@ -2,10 +2,10 @@ import {join} from 'node:path'
 import {describe, vi} from 'vitest'
 import {TestLLM} from '../utils/engine.js'
 import {test} from '../utils/engine-test.js'
-import {realpathSync, symlinkSync} from 'node:fs'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
+import {mkdirSync, readdirSync, realpathSync, symlinkSync, writeFileSync} from 'node:fs'
 
 describe('sessions', () => {
   test("the list answers the newest session first, a page at a time, every run is listed with its model and outcome, and a plugin's engine part lists the same runs", async ({
@@ -166,6 +166,45 @@ describe('sessions', () => {
     expect(afterDelete.sessions.map((session) => session.id)).not.toContain(sessionId)
     expect(events).toContainEqual(expect.objectContaining({type: 'RUN_ERROR', code: 'session.DELETED'}))
     expect(afterRestore.sessions.map((session) => session.id)).toContain(sessionId)
+  })
+
+  test('the attached images of a deleted session wait out the retention, so a restore finds them, and an engine start removes the images of a session deleted past it and of one this project no longer records', async ({
+    createEngine,
+    connect,
+    fakeTimers,
+    expect,
+  }) => {
+    const engine = await createEngine({historyRetention: '1m'})
+    const client = connect(engine)
+    const images = join(engine.root, '.conciv', 'images')
+    const kept = await client.sessions.create()
+    const deleted = await client.sessions.create()
+    const plant = (sessionId: string, names: string[]): void => {
+      mkdirSync(join(images, sessionId), {recursive: true})
+      for (const name of names) writeFileSync(join(images, sessionId, name), 'a pixel')
+    }
+    plant(kept.sessionId, ['img-1.png'])
+    plant(deleted.sessionId, ['img-2.png', 'img-3.jpg'])
+    plant('ses_crashed_run', ['img-4.png'])
+
+    const before = readdirSync(images).toSorted()
+    await client.sessions.delete({sessionId: deleted.sessionId})
+    const afterDelete = readdirSync(images).toSorted()
+    await client.sessions.restore({sessionId: deleted.sessionId})
+    const afterRestore = readdirSync(join(images, deleted.sessionId)).toSorted()
+    await client.sessions.delete({sessionId: deleted.sessionId})
+    await engine.restart()
+    const withinRetention = readdirSync(images).toSorted()
+    fakeTimers({toFake: ['Date'], now: Date.now() + 2 * 60_000})
+    await engine.restart()
+    const pastRetention = readdirSync(images).toSorted()
+
+    expect(before).toEqual([deleted.sessionId, kept.sessionId, 'ses_crashed_run'].toSorted())
+    expect(afterDelete).toEqual([deleted.sessionId, kept.sessionId, 'ses_crashed_run'].toSorted())
+    expect(afterRestore).toEqual(['img-2.png', 'img-3.jpg'])
+    expect(withinRetention).toEqual([deleted.sessionId, kept.sessionId].toSorted())
+    expect(pastRetention).toEqual([kept.sessionId])
+    expect(readdirSync(join(images, kept.sessionId))).toEqual(['img-1.png'])
   })
 })
 

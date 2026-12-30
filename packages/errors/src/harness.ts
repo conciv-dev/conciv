@@ -43,6 +43,12 @@ export const harnessErrors = /* @__PURE__ */ defineErrorCatalog('harness', {
     why: 'The settings file or attached images could not be written',
     fix: 'Check temporary storage and project directory permissions',
   },
+  IMAGE_FILES_FAILED: {
+    status: 500,
+    message: ({harness}: {harness: string}) => `the engine could not write the images attached for ${harness}`,
+    why: 'The attached images could not be written to the project tmp directory',
+    fix: 'Check the project directory permissions and the free space on the disk',
+  },
   CLAUDE_PATH_HAS_WHITESPACE: {
     message: ({flag, path}: {flag: string; path: string}) =>
       `claudeExecutable: ${flag} path "${path}" contains whitespace. The claude harness cannot pass a path containing whitespace because @tanstack/ai-claude-code splits its executable string on plain spaces before spawning. Move it to a space-free path.`,

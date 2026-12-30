@@ -127,6 +127,34 @@ export const rowById = Effect.fn('core.sessions.rowById')(function* (store: RowS
   return yield* sessionRecord(row)
 })
 
+export const recordedSessionIds = Effect.fn('core.sessions.recordedIds')(function* (store: RowStore) {
+  const rows = yield* store.db
+    .select({id: sessions.id})
+    .from(sessions)
+    .pipe(
+      Effect.mapError((cause) =>
+        engineErrors.SESSION_READ_FAILED({step: 'list the sessions this project records', ...causeFrom(cause)}),
+      ),
+    )
+  return new Set(rows.map((row) => row.id))
+})
+
+export const sessionsDeletedBefore = Effect.fn('core.sessions.deletedBefore')(function* (
+  store: RowStore,
+  cutoff: number,
+) {
+  const rows = yield* store.db
+    .select({id: sessions.id})
+    .from(sessions)
+    .where(lt(sessions.deletedAt, cutoff))
+    .pipe(
+      Effect.mapError((cause) =>
+        engineErrors.SESSION_READ_FAILED({step: 'list the sessions deleted before the cutoff', ...causeFrom(cause)}),
+      ),
+    )
+  return rows.map((row) => row.id)
+})
+
 export const rowByNativeRef = Effect.fn('core.sessions.rowByNativeRef')(function* (
   store: RowStore,
   ref: NativeSessionRef,

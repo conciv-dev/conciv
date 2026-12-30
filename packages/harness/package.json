@@ -92,7 +92,7 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 14
+    "testBudget": 15
   },
   "inlinedDependencies": {
     "@agentclientprotocol/sdk": "1.8.0",

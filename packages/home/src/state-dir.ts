@@ -1,7 +1,7 @@
 import {Log} from '@internal/log'
 import {randomUUID} from 'node:crypto'
 import {dirname, join} from 'node:path'
-import {Effect, FileSystem} from 'effect'
+import {Effect, FileSystem, Result} from 'effect'
 import {CONCIV_STATE_DIR} from '@conciv/types/state-types'
 import {causeFrom, engineErrors, toolErrors} from '@conciv/errors'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
@@ -9,6 +9,58 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 export function concivStateDir(root: string): string {
   return join(root, CONCIV_STATE_DIR)
 }
+
+function projectImagesDir(root: string): string {
+  return join(concivStateDir(root), 'images')
+}
+
+export function sessionImagesDir(root: string, sessionId: string): string {
+  return join(projectImagesDir(root), sessionId)
+}
+
+export const removeSessionImages = Effect.fn('core.home.removeSessionImages')(function* (
+  root: string,
+  sessionIds: readonly string[],
+) {
+  if (sessionIds.length === 0) return 0
+  const fs = yield* FileSystem.FileSystem
+  const images = projectImagesDir(root)
+  const removed = yield* Effect.forEach(
+    sessionIds,
+    (sessionId) => Effect.result(fs.remove(join(images, sessionId), {recursive: true, force: true})),
+    {concurrency: 'unbounded'},
+  )
+  const failures = removed.filter((outcome) => Result.isFailure(outcome))
+  if (failures.length > 0)
+    yield* Log.warn('The attached images of some sessions could not be removed', {
+      root,
+      count: failures.length,
+      cause: failures[0]?.failure,
+    })
+  return sessionIds.length - failures.length
+}, Effect.uninterruptible)
+
+export const sweepSessionImages = Effect.fn('core.home.sweepSessionImages')(function* (
+  root: string,
+  recorded: ReadonlySet<string>,
+) {
+  const fs = yield* FileSystem.FileSystem
+  const listed = yield* Effect.result(fs.readDirectory(projectImagesDir(root)))
+  if (Result.isFailure(listed)) {
+    if (listed.failure.reason._tag === 'NotFound') return
+    return yield* Log.warn('The attached images of this project could not be listed', {
+      root,
+      cause: listed.failure,
+    })
+  }
+  const gone = listed.success.filter((sessionId) => !recorded.has(sessionId))
+  const removed = yield* removeSessionImages(root, gone)
+  if (removed > 0)
+    yield* Log.info('The attached images of sessions this project no longer records were removed', {
+      root,
+      count: removed,
+    })
+})
 
 const CONCIV_STATE_GITIGNORE = ['*', '!.gitignore', '!settings/', '!settings/**', ''].join('\n')
 
