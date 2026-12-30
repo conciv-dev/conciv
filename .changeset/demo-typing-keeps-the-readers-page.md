@@ -1,5 +1,6 @@
 ---
+'@conciv/errors': patch
 '@conciv/app': patch
 ---
 
-Typing driven into the widget no longer moves the page around it in Firefox
+Typing driven into the widget stays inside the field it names, and refuses anything that is not one
