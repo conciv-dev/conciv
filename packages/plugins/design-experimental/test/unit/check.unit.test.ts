@@ -534,8 +534,8 @@ describe('the check reads a built region against the design it came from', () =>
   it('states a departure only where the pairing is confident enough to be read against, so a reading taken on a pair the assignment forced says it is unconfident and reaches no verdict while the reading itself is kept, and says a seat another candidate fits the stated box better than twice as well is outscored however confident the edge was', () => {
     const confidently = {...pairedTo('0:1', '0'), confidence: CONFIDENT_ENOUGH_TO_SCORE}
     const forced = {...pairedTo('0:2', '0'), confidence: THE_ROOT_THE_ASSIGNMENT_FORCED}
-    const seated: Ballot = {candidate: {model: 'dom', key: '0'}, score: 1.526, terms: SEATED, chosen: true}
-    const fitter: Ballot = {candidate: {model: 'dom', key: '2'}, score: 0.696, terms: FITTER, chosen: false}
+    const seated: Ballot = {candidate: {model: 'dom', key: '0'}, score: {total: 1.526, terms: SEATED}, chosen: true}
+    const fitter: Ballot = {candidate: {model: 'dom', key: '2'}, score: {total: 0.696, terms: FITTER}, chosen: false}
     const outscored: Edge = {...pairedTo('0:3', '0'), reason: {by: 'vote', ballots: [seated, fitter]}}
     const edges: readonly Edge[] = [confidently, forced, outscored]
     const hints = edges.map((edge) => flows({design: edge.left.key, target: '0'}))

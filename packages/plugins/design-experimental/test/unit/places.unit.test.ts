@@ -113,6 +113,7 @@ describe('a place names the component a finding sits in', () => {
   it('says the run read no stamp anywhere rather than reporting every node as one that carries no stamp, and still names the component the design relates to', () => {
     const asked = {
       hints: [hintOn('0:1', '0'), hintOn('0:2', '1')],
+      also: [],
       openings: [],
       route: '/',
       correspondence: [relatedTo({design: '0:1', key: '@/components/ui/button#Button', confidence: 0.9, margin: 0.4})],

@@ -125,8 +125,12 @@ describe('every verdict the tools declare is one a run can reach', () => {
       reason: {
         by: 'vote',
         ballots: [
-          {candidate: pair.right, score: 1.526, terms: {structure: 0.5, geometry: 0.278, family: 0.748}, chosen: true},
-          {candidate: {model: 'dom', key: '19'}, score: 0.696, terms: {geometry: 0.696}, chosen: false},
+          {
+            candidate: pair.right,
+            score: {total: 1.526, terms: {structure: 0.5, geometry: 0.278, family: 0.748}},
+            chosen: true,
+          },
+          {candidate: {model: 'dom', key: '19'}, score: {total: 0.696, terms: {geometry: 0.696}}, chosen: false},
         ],
       },
     }

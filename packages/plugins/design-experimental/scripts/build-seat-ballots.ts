@@ -117,7 +117,7 @@ const frames = Object.fromEntries(
 const recorded = RECORDED.map((one) => {
   const run = db.prepare('select head, branch, observation, target_id from runs where run_id = ?').get(one.revision)
   if (run === undefined) throw new Error(`the store holds no run ${one.revision}`)
-  const target = db.prepare('select route from targets where target_id = ?').get(run.target_id)
+  const target = db.prepare('select route from targets where target_id = ?').get(Number(run.target_id))
   const seat = readSeat(one.revision, one.design)
   return {
     ...one,
