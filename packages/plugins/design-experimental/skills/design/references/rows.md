@@ -32,6 +32,7 @@ An orphan’s `refusedWhy` says why it has no partner. It is null on rows that h
 - `crowded` means the chosen pair’s margin over a different page object was too small.
 - `unseparated` means the pair failed the confidence or margin test.
 - `unbuilt` means the node or its descendants state text and none of those individual strings occurs in the normalized page text. The cover skips that node. This test says nothing about paint or layout. Older rows required all those strings to appear together in order.
+- `zero-area` means the design states the node with no area of its own — no width, no height, or neither — so there was nothing to measure a page element against and the solve never contested it. A stroke, a shadow or a child can still draw where that node sits, and the page can owe a rule the design draws as a hairline; what the node states as its own extent is nothing. The node is in `unpaired` and its `accounted` row reads `unmatched`, so a page that omits it never reads `done`.
 
 For a band refusal, `refusedTests` names the failed tests and `refusedConfidence` and `refusedMargin` give the readings used.
 
