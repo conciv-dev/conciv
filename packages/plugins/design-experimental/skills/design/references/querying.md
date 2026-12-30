@@ -22,6 +22,11 @@ playground on `/about-us`.
   was written under; every answer says in `design` which frame its rows are of and in `unasked` the
   frames it holds none of. A repair `external_design_check` made is a write of its own frame, so its
   revision is read back by naming it or its frame, never by the route alone.
+- **Name the route in `route` or in `page`.** Every stored table is filed under the route the pairing was
+  made on, and both `route: '/about-us'` and `page: {tab: '<tab id>', route: '/about-us'}` — the reference
+  `external_design_get` and `external_design_check` take — name it; a call from inside a page may name
+  neither and reads the route that page is on. `from: 'tokens'` reads the tab of `page` rather than its
+  route, because it measures the page that is open.
 - **`where` is CEL with no string helpers on these columns.** `startsWith(token, "--fore")` fails with
   `found no matching overload for 'startsWith(dyn, string)'`. Use `where` for equality and `grep` for
   substring.
