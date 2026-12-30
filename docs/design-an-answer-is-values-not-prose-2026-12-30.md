@@ -8,7 +8,10 @@ The claim under test was that `design_check` spends an agent's context restating
 departure, fields that sit in the row beside it. The maintainer's position: return values, let the
 skill teach the reading. The worry: the sentence is where _what to change_ lives.
 
-**The two-arm build comparison was not run.** Two reasons, both outside this branch:
+**The two-arm build comparison is held, not missing.** The maintainer runs the live controls
+serially once the branches land, because the store makes concurrent runs impossible; the status of
+this branch against them is reasoned-unchanged, not unknown. Two reasons it is not this branch's to
+run:
 
 1. **Arm A has not landed.** `feat/the-cta-built-with-the-tools` holds no commit against
    `origin/main` and `docs/design-the-cta-built-with-the-tools-2026-12-30.md` does not exist, so
@@ -19,9 +22,10 @@ skill teach the reading. The worry: the sentence is where _what to change_ lives
    `host.ts:127` under the plugin id, with no worktree in the path — and every dev server that
    starts runs `carryStoredHintsForward` over it. Starting a server on this branch while arm A is
    live would refile arm A's stored `growth` and `reach` findings and delete its `bleed` ones
-   mid-run. That is a finding in itself: **a vocabulary change in one worktree rewrites every other
-   worktree's stored findings at startup.** Arm B needs an isolated state root, or arm A finished
-   first.
+   mid-run, and this branch now refiles every stored `escape` away as well. That is a finding in
+   itself: **a vocabulary change in one worktree rewrites every other worktree's stored findings at
+   startup.** A live run needs an isolated state root, or the lanes run one at a time — which is how
+   the maintainer is running them.
 
 What was measured instead is the thing the arms were to produce a sample of: the characters a check
 answer spends on prose, over every answer the store already holds.
