@@ -16,7 +16,6 @@ import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {anchorsItsPair, type Ballot, COVER_JOINED, type Edge, type EdgeRelation} from '../model/edge.js'
 import {explainedWrappers, keepExplained, parentCredit, readExplained, readNesting} from './wrappers.js'
-import {carriableCosts, countUncarried, type CoverInput, readCarriable, unbuiltLeftovers} from './cover.js'
 import {
   NOTHING_SETTLED,
   readAstray,
@@ -27,6 +26,15 @@ import {
   readSettled,
   sitsUnder,
 } from './settled.js'
+import {
+  carriableCosts,
+  countUncarried,
+  type CoverInput,
+  readCarriable,
+  unbuiltLeftovers,
+  type Unwitnessed,
+  unwitnessedPairs,
+} from './cover.js'
 
 const NO_EVIDENCE = 0
 
@@ -47,6 +55,10 @@ const INVERTED_SHOWN = 5
 const NOTHING_CROWDED = 0
 
 const CROWDED_SHOWN = 5
+
+const NOTHING_UNWITNESSED = 0
+
+const UNWITNESSED_SHOWN = 5
 
 const NO_SEPARATION = 0
 
@@ -112,6 +124,9 @@ const scoreCandidates = (input: {
 type Inverted = {readonly edge: Edge; readonly says: string}
 
 type Crowded = {readonly edge: Edge; readonly margin: number}
+
+const sayUnwitnessed = (one: Unwitnessed): string =>
+  `${one.edge.left.key} pairs to ${one.edge.right.key} with nothing outside its own chain scored against it, and that element renders no text where the design node states: ${one.states}`
 
 const sayCrowded = (one: Crowded): string =>
   `${one.edge.left.key} pairs to ${one.edge.right.key} at a margin of ${one.margin} over its nearest candidate from a different page object`
@@ -523,11 +538,27 @@ export const measuredPairing: Matcher = (input) =>
           (edge) => edge.cover?.level === COVER_JOINED && invertedAt.has(address(edge.left)),
         ).length,
       })
-    yield* logUnjoined({kind: input.kind, covered, costs, carried, refuse})
+    const unwitnessed = unwitnessedPairs({edges: covered.edges, left: input.left, right: input.right})
+    const unwitnessedAt = new Set(unwitnessed.map((one) => address(one.edge.left)))
+    const witnessed: Pairings = {
+      edges: covered.edges.filter((edge) => !unwitnessedAt.has(address(edge.left))),
+      refused: [...covered.refused, ...unwitnessed.map((one) => refusedPair(one.edge, 'unbuilt'))],
+    }
+    if (unwitnessed.length > NOTHING_UNWITNESSED)
+      yield* Log.info(
+        'design refused a seat no element outside its own chain was ever scored against and the element renders no text at all, while the design node it took states text',
+        {
+          kind: input.kind,
+          unwitnessed: unwitnessed.length,
+          covered: covered.edges.length,
+          examples: unwitnessed.slice(NOTHING_UNWITNESSED, UNWITNESSED_SHOWN).map(sayUnwitnessed),
+        },
+      )
+    yield* logUnjoined({kind: input.kind, covered: witnessed, costs, carried, refuse})
     const settledMapping = yield* input.pairing.stabiliser({
       kind: input.kind,
-      fresh: covered.edges,
-      refused: covered.refused,
+      fresh: witnessed.edges,
+      refused: witnessed.refused,
       previous: input.previous,
       band: input.band,
       revision: input.revision,

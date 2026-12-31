@@ -6,9 +6,17 @@ import type {AnyNode} from '../model/nodes.js'
 import {type Band, seenAt} from '../model/mapping.js'
 import {readChildren, readPlacement} from './placement.js'
 import {type Lineage, readInverts, sitsUnder} from './settled.js'
-import {readConfidence, readEdgeKind, readMargin, readSeparation, readVoted} from './solver.js'
-import {COVER_ANCHOR, COVER_JOINED, type Edge, type EdgeRelation, type Score} from '../model/edge.js'
+import {readConfidence, readEdgeKind, readMargin, readRivalry, readSeparation, readVoted} from './solver.js'
 import type {Absorbs, CostMatrix, Differs, Inverts, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import {
+  anchorsItsPair,
+  COVER_ANCHOR,
+  COVER_JOINED,
+  type Edge,
+  type EdgeRelation,
+  type Score,
+  type Separation,
+} from '../model/edge.js'
 
 export type Carry = {readonly node: Ref; readonly partner: Ref}
 
@@ -57,12 +65,17 @@ const readSecond = (input: {
   readonly scored: readonly Scored[]
   readonly chosen: Ref
   readonly differs: Differs
-}): number => {
-  const [second = NOTHING] = input.scored
+}): {readonly second: number; readonly separation: Separation} => {
+  const [second] = input.scored
     .filter((one) => input.differs(one.partner, input.chosen))
     .map((one) => one.score.total)
     .toSorted((one, other) => other - one)
-  return second
+  const kin = input.scored.some(
+    (one) => one.partner.key !== input.chosen.key && !input.differs(one.partner, input.chosen),
+  )
+  return second === undefined
+    ? {second: NOTHING, separation: readRivalry({rivalled: false, kin})}
+    : {second, separation: readRivalry({rivalled: true, kin})}
 }
 
 const joinedEdge = (input: {
@@ -74,29 +87,30 @@ const joinedEdge = (input: {
   readonly tried: Refusal['tried'] | undefined
   readonly scored: readonly Scored[]
   readonly differs: Differs
-}): Edge => ({
-  kind: input.join.anchor.kind,
-  left: input.left,
-  right: input.right,
-  relation: input.relation,
-  reason: {by: 'carried', from: input.carried},
-  confidence: readConfidence(input.join.chosen.score.total),
-  eccentricity:
-    input.tried === undefined
-      ? undefined
-      : readSeparation({
-          ballots: input.tried,
-          right: input.right,
-          total: input.join.chosen.score.total,
-          differs: input.differs,
-        }).eccentricity,
-  margin: readMargin({
-    best: input.join.chosen.score.total,
-    second: readSecond({scored: input.scored, chosen: input.join.chosen.partner, differs: input.differs}),
-  }),
-  moved: null,
-  cover: {id: input.join.id, level: COVER_JOINED},
-})
+}): Edge => {
+  const against = readSecond({scored: input.scored, chosen: input.join.chosen.partner, differs: input.differs})
+  return {
+    kind: input.join.anchor.kind,
+    left: input.left,
+    right: input.right,
+    relation: input.relation,
+    reason: {by: 'carried', from: input.carried},
+    confidence: readConfidence(input.join.chosen.score.total),
+    eccentricity:
+      input.tried === undefined
+        ? undefined
+        : readSeparation({
+            ballots: input.tried,
+            right: input.right,
+            total: input.join.chosen.score.total,
+            differs: input.differs,
+          }).eccentricity,
+    margin: readMargin({best: input.join.chosen.score.total, second: against.second}),
+    separation: against.separation,
+    moved: null,
+    cover: {id: input.join.id, level: COVER_JOINED},
+  }
+}
 
 const anchored = (edge: Edge, relation: EdgeRelation, id: string): Edge => ({
   ...edge,
@@ -443,6 +457,27 @@ export type Unbuilt = {readonly node: Ref; readonly states: string}
 const textUnder = (node: AnyNode): readonly string[] => {
   const text = normaliseText(readPlacement(node)?.text ?? NOTHING_STATED)
   return [...(text === NOTHING_STATED ? [] : [text]), ...readChildren(node).flatMap(textUnder)]
+}
+
+export type Unwitnessed = {readonly edge: Edge; readonly states: string}
+
+export const unwitnessedPairs = (input: {
+  readonly edges: readonly Edge[]
+  readonly left: Tree<AnyNode>
+  readonly right: Tree<AnyNode>
+}): readonly Unwitnessed[] => {
+  const read = new Set<string>()
+  return input.edges.flatMap((edge): readonly Unwitnessed[] => {
+    if (edge.separation === undefined || edge.separation === 'rivalled' || !anchorsItsPair(edge)) return []
+    if (read.has(seenAt(edge.left))) return []
+    read.add(seenAt(edge.left))
+    const node = input.left.byKey[edge.left.key]
+    const seat = input.right.byKey[edge.right.key]
+    if (node === undefined || seat === undefined) return []
+    const states = textUnder(node)
+    if (states.length === NOTHING || textUnder(seat).length > NOTHING) return []
+    return [{edge, states: states.join(APART)}]
+  })
 }
 
 export const unbuiltLeftovers = (input: {
