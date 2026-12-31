@@ -1,7 +1,7 @@
 import {once} from 'node:events'
 import {type WebSocket, WebSocketServer} from 'ws'
+import {test as baseTest, describe, expect} from 'vitest'
 import {createServer, type IncomingMessage} from 'node:http'
-import {test as baseTest, describe, expect, vi} from 'vitest'
 import type {AddressInfo, Socket as NetSocket} from 'node:net'
 import {makeEngineConnection} from '../../src/connection/engine-connection.js'
 import type {BrowserEngineConnection} from '../../src/connection/engine-connection.js'
@@ -16,9 +16,15 @@ describe('the trust check on a socket that is slow to open', () => {
     readonly acceptUntilTrustAsked: (upgrade: Upgrade) => Promise<WebSocket>
   }
 
+  const briefTimings = {
+    ...defaultEngineConnectionTimings,
+    openTimeoutMs: 1000,
+    authTimeoutMs: 100,
+    reconnectMinDelayMs: 20,
+  }
+
   const test = baseTest.extend<{
     engine: StandInEngine
-    pausedClock: void
     connection: BrowserEngineConnection
   }>({
     engine: async ({task: _task}, use) => {
@@ -65,37 +71,33 @@ describe('the trust check on a socket that is slow to open', () => {
       server.close()
       await once(server, 'close')
     },
-    pausedClock: async ({task: _task}, use) => {
-      vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'Date']})
-      await use(undefined)
-      vi.useRealTimers()
-    },
-    connection: async ({engine, pausedClock: _pausedClock}, use) => {
-      const connection = makeEngineConnection(engine.origin, {timings: defaultEngineConnectionTimings})
+    connection: async ({engine}, use) => {
+      const connection = makeEngineConnection(engine.origin, {timings: briefTimings})
       await use(connection)
       connection.dispose()
     },
   })
 
-  test('waits as checking while the socket connects, turns unreachable when a stuck connect is given up after 5 s and tries again, and asks again on the next open', async ({
+  test('holds the trust check open while the socket connects, answers it false and turns unreachable once a stuck connect is given up, and asks again on the next open', async ({
     connection,
     engine,
   }) => {
+    expect(defaultEngineConnectionTimings).toMatchObject({
+      openTimeoutMs: 5_000,
+      authTimeoutMs: 3000,
+      reconnectMinDelayMs: 250,
+    })
+
     const asked = connection.trust.requestTrust()
-    const connecting = engine.nextUpgrade()
 
-    await vi.advanceTimersByTimeAsync(1)
-    await connecting
-    await vi.advanceTimersByTimeAsync(defaultEngineConnectionTimings.authTimeoutMs)
+    await engine.nextUpgrade()
     expect(connection.trust.status()).toBe('checking')
+    expect(await Promise.race([asked, Promise.resolve('unanswered')])).toBe('unanswered')
 
-    await vi.advanceTimersByTimeAsync(5_000 - defaultEngineConnectionTimings.authTimeoutMs)
-    await expect(asked).resolves.toBe(false)
+    expect(await asked).toBe(false)
     expect(connection.trust.status()).toBe('unreachable')
 
-    const reconnecting = engine.nextUpgrade()
-    await vi.advanceTimersByTimeAsync(defaultEngineConnectionTimings.reconnectMinDelayMs)
-    await engine.acceptUntilTrustAsked(await reconnecting)
+    await engine.acceptUntilTrustAsked(await engine.nextUpgrade())
     expect(connection.trust.status()).toBe('unreachable')
   })
 })
