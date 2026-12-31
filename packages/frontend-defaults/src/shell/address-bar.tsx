@@ -548,8 +548,7 @@ export function AddressBar(
           return
         }
         if (keepsOpen(details.reason, collection().size)) return
-        setField({open: false, typed: null})
-        if (details.reason === 'escape-key') requestAnimationFrame(input.blur)
+        setField({open: false, typed: details.reason === 'escape-key' ? address() : null})
       }}
       allowCustomValue
       openOnClick
