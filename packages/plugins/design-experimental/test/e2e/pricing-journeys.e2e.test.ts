@@ -743,8 +743,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       ).toEqual(expect.arrayContaining([...AMONG_THE_REFUSED_ON_AN_UNBUILT_PAGE]))
       expect(
         empty.unpaired,
-        'and the region is not among them because nothing was refused against anything',
-      ).not.toContain(FRAME)
+        'and the region is among them, because a page with no node under its root has nothing for any design node to seat on and the region is a node of its own design like the rest',
+      ).toContain(FRAME)
       expect(
         empty.unpaired,
         'a read of a route this plugin has read nothing of carries the refusals whole, and this design states this many of them, so a count that moves is a fixture edit to re-pin rather than one for the suite to absorb',
