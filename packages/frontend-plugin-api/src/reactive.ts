@@ -1,8 +1,7 @@
 import type {Live} from './core.js'
 import {usePlugin} from './solid.js'
-import {evlogLoggerLayer} from '@internal/log'
 import {Exit, Layer, ManagedRuntime, Scope} from 'effect'
-import {isLiveAccessor, LifetimeContext, useLog} from './internal.js'
+import {isLiveAccessor, LifetimeContext, useLog, WidgetLogContext} from './internal.js'
 import {
   type Accessor,
   createMemo,
@@ -14,6 +13,7 @@ import {
   onCleanup,
   runWithOwner,
   untrack,
+  useContext,
 } from 'solid-js'
 
 export {createSimpleContext} from './reactive/simple-context.js'
@@ -167,9 +167,7 @@ function activeRun(read: KeyedSource, callbacks: KeyedCallbacks): Accessor<Run> 
 }
 
 export function createScopedRuntime<R, E>(layer: Layer.Layer<R, E, never>) {
-  const log = useLog()
-  const logger = evlogLoggerLayer({}, (level, fields) => log[level](fields))
-  const runtime = ManagedRuntime.make(layer.pipe(Layer.provideMerge(logger)))
+  const runtime = ManagedRuntime.make(layer.pipe(Layer.provideMerge(useContext(WidgetLogContext).layer)))
   const scope = runtime.runSync(Scope.make())
   onCleanup(() => void runtime.runPromise(Scope.close(scope, Exit.void)).finally(() => runtime.dispose()))
   return {runtime, scope}

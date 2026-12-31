@@ -2,7 +2,8 @@ import type {Log} from 'evlog'
 import type {Live} from './core.js'
 import type {Context} from './context.js'
 import type {PanelFrame} from './solid.js'
-import {evlogLog, type WidgetLog} from '@internal/log/client'
+import type {WidgetLog} from '@internal/log/client'
+import {evlogLog, evlogLoggerLayer} from '@internal/log'
 import {type Accessor, createContext, type JSX, useContext} from 'solid-js'
 
 export const PluginContext = createContext<Context>()
@@ -19,6 +20,7 @@ function writeWithoutWidget(level: string, fields: Readonly<Record<string, unkno
 
 export const WidgetLogContext = createContext<WidgetLog>({
   log: evlogLog(writeWithoutWidget),
+  layer: evlogLoggerLayer({}, writeWithoutWidget),
 })
 
 export function useLog(): Log {
