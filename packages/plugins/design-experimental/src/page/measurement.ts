@@ -25,6 +25,13 @@ const MarkSchema = z.strictObject({
   decorative: z.boolean(),
 })
 
+const PlaceSchema = z.strictObject({
+  sheet: z.string().min(1).optional(),
+  selector: z.string().min(1).optional(),
+})
+
+export type Place = z.infer<typeof PlaceSchema>
+
 const DeclarationSchema = z.strictObject({
   property: z.string().min(1),
   value: z.string(),
@@ -35,6 +42,21 @@ const DeclarationSchema = z.strictObject({
   sheet: z.string().min(1).optional(),
   selector: z.string().min(1).optional(),
 })
+
+const A_PLACE_IS_SAID_ONCE =
+  'a declaration names the place it was said at and also the sheet or selector that place holds, so the two could disagree'
+
+const saysItsPlaceOnce = (said: {
+  readonly place?: number
+  readonly sheet?: string
+  readonly selector?: string
+}): boolean => said.place === undefined || (said.sheet === undefined && said.selector === undefined)
+
+const SaidDeclarationSchema = DeclarationSchema.extend({
+  place: z.number().int().nonnegative().optional(),
+}).refine(saysItsPlaceOnce, A_PLACE_IS_SAID_ONCE)
+
+export type SaidDeclaration = z.infer<typeof SaidDeclarationSchema>
 
 const ContainerSchema = z.strictObject({
   name: z.string().nullable(),
@@ -89,6 +111,7 @@ export const WholeCssomSchema = z.strictObject({
 
 const StatedCssomSchema = WholeCssomSchema.partial().extend({
   key: z.string().min(1),
+  declarations: z.array(SaidDeclarationSchema).readonly().optional(),
   dropped: z.array(z.string().min(1)).readonly().optional(),
 })
 
@@ -102,6 +125,7 @@ const StatedIntervalSchema = z.strictObject({
   dom: z.array(StatedDomSchema).readonly(),
   cssom: z.array(StatedCssomSchema).readonly(),
   gone: z.array(z.string().min(1)).readonly(),
+  places: z.array(PlaceSchema).readonly().optional(),
   stamps: z.array(PageStampSchema).readonly().optional(),
   claims: z.array(PageClaimSchema).readonly().optional(),
 })
