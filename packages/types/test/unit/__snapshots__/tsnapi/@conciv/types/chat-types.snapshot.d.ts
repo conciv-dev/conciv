@@ -21,6 +21,13 @@ export type HarnessModelInfo = z.infer<typeof HarnessModelSchema>;
 export type HarnessSessionId = z.infer<typeof HarnessSessionId>;
 export type HubAccess = z.infer<typeof HubAccessSchema>;
 export type HubAgents = z.infer<typeof HubAgentsSchema>;
+export type MessageHandoff = {
+  busy: () => boolean;
+  hold: (_: string, _: object) => string;
+  prepare: (_: string, _: string, _: object) => boolean;
+  finish: (_: string, _: boolean) => void;
+  listen: (_: (_: string, _?: object) => void) => () => void;
+};
 export type NativeSessionRef = z.infer<typeof NativeSessionRefSchema>;
 export type Ok = z.infer<typeof OkSchema>;
 export type PermissionDecision = z.infer<typeof PermissionDecisionSchema>;

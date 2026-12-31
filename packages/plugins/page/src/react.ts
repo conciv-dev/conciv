@@ -332,13 +332,15 @@ function knownRootFibers(): Fiber[] {
 const isReactDomKey = (k: string): boolean => k.startsWith('__reactFiber') || k.startsWith('__reactContainer')
 
 function scannedRootFibers(): Fiber[] {
+  const roots: Fiber[] = []
   for (const el of Array.from(document.querySelectorAll('*'))) {
     const key = Object.keys(el).find(isReactDomKey)
     if (!key) continue
     const fiber = (el as unknown as Record<string, Fiber>)[key]
-    return [getLatestFiber(getFiberStack(fiber).at(-1)?.return ?? fiber)]
+    const root = getLatestFiber(getFiberStack(fiber).at(-1)?.return ?? fiber)
+    if (!roots.includes(root)) roots.push(root)
   }
-  return []
+  return roots
 }
 
 function reactRootFibers(): Fiber[] {
@@ -385,9 +387,10 @@ export function followRootFibers(log: BaseContext['log']): () => Fiber[] {
   }, renderedKnownRoots())
   if (!hook.ok) return rootFibers
   return () => {
-    const rendered = roots()
-    if (rendered.size === 0 && knownRootFibers().length === 0) return scannedRootFibers()
-    return Array.from(rendered, (root) => root.current)
+    const found = new Map<unknown, Fiber>()
+    for (const root of roots()) found.set(root, root.current)
+    for (const fiber of scannedRootFibers()) found.set(fiber.stateNode ?? fiber, fiber)
+    return Array.from(found.values())
   }
 }
 

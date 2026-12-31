@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import type {Log} from 'evlog'
+import {Mutex} from 'es-toolkit'
 import {EvlogError} from 'evlog'
-import {Effect, Semaphore} from 'effect'
 import {agentErrors, toolErrors} from '@conciv/errors'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {usePluginClient} from '../app/engine-provider.js'
@@ -216,14 +216,17 @@ export function UiAgentHost(props: ParentProps) {
     return null
   }
 
-  const historyTurn = Effect.runSync(Semaphore.make(1))
+  const historyTurn = new Mutex()
 
-  const historyOp = (request: HistoryRequest) =>
-    request.op === 'entries'
-      ? historyStep(request)
-      : Effect.runPromise(
-          historyTurn.withPermits(1)(Effect.tryPromise({try: () => historyStep(request), catch: (error) => error})),
-        )
+  const historyOp = async (request: HistoryRequest) => {
+    if (request.op === 'entries') return historyStep(request)
+    await historyTurn.acquire()
+    try {
+      return await historyStep(request)
+    } finally {
+      historyTurn.release()
+    }
+  }
 
   const query = async ({request, signal}: {request: QueryRequest; signal: AbortSignal}) => {
     const input = {

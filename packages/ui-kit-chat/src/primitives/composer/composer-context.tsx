@@ -9,6 +9,7 @@ export type ComposerContextValue = {
   attachments: Accessor<Attachment[]>
   attachmentAdapter: Accessor<AttachmentAdapter | undefined>
   addAttachment: (file: File) => Promise<string | null>
+  addFiles: (files: readonly File[]) => Promise<void>
   hasAttachment: (id: string) => boolean
   replaceAttachment: (id: string, file: File) => Promise<string | null>
   removeAttachment: (id: string) => Promise<void>

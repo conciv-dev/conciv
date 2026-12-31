@@ -20,7 +20,7 @@ const PersistedAttachmentSchema = z.object({
   data: z.string(),
 })
 
-const PersistedDraftSchema = z.object({
+const PersistedMessageSchema = z.object({
   text: z.string().catch(''),
   quote: z.string().nullable().catch(null),
   attachments: z.array(PersistedAttachmentSchema).catch([]),
@@ -30,7 +30,7 @@ const PersistedDraftSchema = z.object({
     .transform((entries) => entries.flatMap((entry) => DraftItemSchema.safeParse(entry).data ?? [])),
 })
 
-export type PersistedComposerDraft = z.infer<typeof PersistedDraftSchema>
+export type PersistedComposerDraft = z.infer<typeof PersistedMessageSchema>
 
 type PersistedAttachment = z.infer<typeof PersistedAttachmentSchema>
 
@@ -68,17 +68,45 @@ function toPendingAttachment(persisted: PersistedAttachment): PendingAttachment[
   ]
 }
 
+function toComposerDraft(message: PersistedComposerDraft): ComposerDraft {
+  return {
+    draft: message.text,
+    quote: message.quote,
+    attachments: message.attachments.flatMap(toPendingAttachment),
+    items: uniqBy(message.items, (item) => item.key),
+  }
+}
+
+export function mergeStaged(current: ComposerDraft, source: ComposerDraft): ComposerDraft {
+  const currentIds = new Set(current.attachments.map((value) => value.id))
+  return {
+    ...current,
+    attachments: [...current.attachments, ...source.attachments.filter((value) => !currentIds.has(value.id))],
+    items: uniqBy([...current.items, ...source.items], (item) => item.key),
+  }
+}
+
+export function mergeUnsentMessage(current: ComposerDraft, unsent: ComposerDraft): ComposerDraft {
+  return {
+    ...mergeStaged(current, unsent),
+    draft: [unsent.draft, current.draft].filter((value) => value !== '').join('\n'),
+    quote: current.quote ?? unsent.quote,
+  }
+}
+
 export function readComposerDraft(storage: DraftStorage, key: string): ComposerDraft | null {
   const raw = storage.getItem(key)
   if (!raw) return null
-  const parsed = PersistedDraftSchema.safeParse(parseJson(raw))
-  if (!parsed.success) return null
-  return {
-    draft: parsed.data.text,
-    quote: parsed.data.quote,
-    attachments: parsed.data.attachments.flatMap(toPendingAttachment),
-    items: uniqBy(parsed.data.items, (item) => item.key),
-  }
+  const parsed = PersistedMessageSchema.safeParse(parseJson(raw))
+  return parsed.success ? toComposerDraft(parsed.data) : null
+}
+
+export function decodeHandoff(raw: string): ComposerDraft {
+  return toComposerDraft(PersistedMessageSchema.parse(JSON.parse(raw)))
+}
+
+export function serializeMessage(draft: ComposerDraft, attachments: PersistedAttachment[] = []): string {
+  return JSON.stringify({text: draft.draft, quote: draft.quote, items: draft.items, attachments})
 }
 
 export type EncodableAttachment = Pick<BaseAttachment, 'id' | 'type' | 'name'> & {file?: File}
@@ -101,17 +129,29 @@ async function encodeAttachment(attachment: EncodableAttachment, budget: number)
   ]
 }
 
+type KeptAttachments = {kept: PersistedAttachment[]; dropped: readonly string[]}
+
+async function encodeWithin(attachments: readonly EncodableAttachment[], allowance: number): Promise<KeptAttachments> {
+  const kept: PersistedAttachment[] = []
+  const dropped: string[] = []
+  let budget = allowance
+  for (const attachment of attachments) {
+    const persisted = await encodeAttachment(attachment, budget)
+    if (persisted.length === 0 && attachment.file) dropped.push(attachment.name)
+    for (const entry of persisted) budget -= entry.data.length
+    kept.push(...persisted)
+  }
+  return {kept, dropped}
+}
+
 export async function encodeAttachments(
   attachments: readonly EncodableAttachment[],
 ): Promise<PersistedComposerDraft['attachments']> {
-  const encoded: PersistedAttachment[] = []
-  let budget = MAX_PERSISTED_ATTACHMENT_CHARACTERS
-  for (const attachment of attachments) {
-    const persisted = await encodeAttachment(attachment, budget)
-    for (const entry of persisted) budget -= entry.data.length
-    encoded.push(...persisted)
-  }
-  return encoded
+  return (await encodeWithin(attachments, Number.POSITIVE_INFINITY)).kept
+}
+
+export function savedAttachments(attachments: readonly EncodableAttachment[]): Promise<KeptAttachments> {
+  return encodeWithin(attachments, MAX_PERSISTED_ATTACHMENT_CHARACTERS)
 }
 
 export async function writeComposerDraft(
@@ -119,17 +159,14 @@ export async function writeComposerDraft(
   key: string,
   draft: ComposerDraft,
   isLatest: () => boolean = () => true,
-): Promise<void> {
-  const payload: PersistedComposerDraft = {
-    text: draft.draft,
-    quote: draft.quote,
-    attachments: await encodeAttachments(draft.attachments),
-    items: draft.items,
-  }
-  if (!isLatest()) return
+): Promise<readonly string[] | null> {
+  const {kept, dropped} = await savedAttachments(draft.attachments)
+  if (!isLatest()) return null
   try {
-    storage.setItem(key, JSON.stringify(payload))
-  } catch {
-    return
+    storage.setItem(key, serializeMessage(draft, kept))
+  } catch (error) {
+    reportError(error)
+    return null
   }
+  return dropped
 }

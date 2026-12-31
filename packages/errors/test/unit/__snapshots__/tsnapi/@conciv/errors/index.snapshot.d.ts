@@ -731,6 +731,22 @@ export declare const chatKitErrors: import("evlog").ErrorCatalog<"chat-kit", {
     }) => string;
     readonly fix: "Attach a file of one of the accepted types.";
   };
+  readonly FILES_NOT_ATTACHED: {
+    readonly status: 415;
+    readonly message: ({ count }: {
+      count: number;
+    }) => string;
+    readonly why: "Each of them was refused, and only the count is reported so one paste raises one notice.";
+    readonly fix: "Attach them one at a time to see why each was refused.";
+  };
+  readonly DRAFT_ATTACHMENT_NOT_KEPT: {
+    readonly status: 413;
+    readonly message: ({ names }: {
+      names: string;
+    }) => string;
+    readonly why: "The saved draft lives in a store too small to hold it alongside the rest of the draft.";
+    readonly fix: "Send the message now: a reload would lose the attachment.";
+  };
   readonly ATTACHMENT_NOT_FOUND: {
     readonly status: 404;
     readonly message: "Attachment not found";
