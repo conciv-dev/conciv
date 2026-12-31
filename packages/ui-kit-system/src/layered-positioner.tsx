@@ -9,6 +9,7 @@ type LayerApi = {
   exiting?: boolean
   setOpen: (open: boolean) => void
   closeOnEscape?: boolean | undefined
+  onEscapeKeyDown?: ((event: KeyboardEvent) => void) | undefined
 }
 type LayerParts<P extends Positioned> = {
   Positioner: Component<P>
@@ -20,8 +21,10 @@ export function placedPositioner<P extends Positioned>({Positioner, Context}: La
     <Context>
       {(api) => {
         useLayerStack()?.enter(
-          () => {
-            if (api().closeOnEscape !== false) api().setOpen(false)
+          (event) => {
+            const layer = api()
+            if (event) layer.onEscapeKeyDown?.(event)
+            if (!event?.defaultPrevented && layer.closeOnEscape !== false) layer.setOpen(false)
           },
           () => api().open && !api().exiting,
         )

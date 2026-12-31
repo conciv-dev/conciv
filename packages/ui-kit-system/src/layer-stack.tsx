@@ -4,10 +4,12 @@ import {createEventListener} from '@solid-primitives/event-listener'
 import {createContext, onCleanup, type ParentProps, useContext} from 'solid-js'
 import {escapeTarget, type LayerStackEvent, type LayerStackState, transitionLayers} from './layer-stack-machine.js'
 
+type Dismiss = (event?: KeyboardEvent) => void
+
 type LayerStack = {
   readonly state: LayerStackState
-  enter: (dismiss: () => void, isOpen: () => boolean) => void
-  escape: () => boolean
+  enter: (dismiss: Dismiss, isOpen: () => boolean) => void
+  escape: (event?: KeyboardEvent) => boolean
 }
 
 const LayerStackContext = createContext<LayerStack>()
@@ -18,7 +20,7 @@ function useLayerStack() {
 
 function LayerStackProvider(props: ParentProps) {
   const [state, setState] = createStore<LayerStackState>({issued: 0, entries: []})
-  const dismissals = new Map<number, () => void>()
+  const dismissals = new Map<number, Dismiss>()
 
   function dispatch(event: LayerStackEvent) {
     const previous = unwrap(state)
@@ -38,10 +40,10 @@ function LayerStackProvider(props: ParentProps) {
         dispatch({type: 'closed', id})
       })
     },
-    escape() {
+    escape(event) {
       const id = escapeTarget(unwrap(stack.state))
       if (id === undefined) return false
-      dismissals.get(id)?.()
+      dismissals.get(id)?.(event)
       return true
     },
   }
@@ -55,7 +57,7 @@ function LayerStackProvider(props: ParentProps) {
       const target = event.composedPath()[0] ?? event.target
       if (target && 'closest' in target && typeof target.closest === 'function' && target.closest('[data-owns-escape]'))
         return
-      if (!stack.escape()) return
+      if (!stack.escape(event)) return
       event.preventDefault()
       event.stopImmediatePropagation()
     },

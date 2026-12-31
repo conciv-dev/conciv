@@ -185,6 +185,30 @@ describe('an agent reaches the page it names', () => {
 })
 
 describe('the chat agent hears what changed and what it ran', () => {
+  test('every agent-opened layer leaves the panel standing when Escape starts in the composer', async ({
+    createEngine,
+  }) => {
+    const engine = await startEngine(createEngine)
+    const tabId = await showWidget(engine)
+    const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
+    const panel = page.getByRole('dialog', {name: 'conciv chat agent'})
+    for (const {ref, name} of [
+      {ref: 'Model: Opus 5.5', name: 'Model'},
+      {ref: 'Connection', name: 'Connection'},
+      {ref: 'Session options', name: 'Session options'},
+    ]) {
+      await userEvent.click(composer)
+      const result = await engine.session.tool('agent_act').call({tabId, steps: [{ref, action: 'press'}]})
+      expect(result).toEqual(expect.objectContaining({ok: true}))
+      const layer = page.getByRole('dialog', {name, exact: true})
+      await expect.element(layer).toBeVisible()
+      await expect.element(composer).toHaveFocus()
+      await userEvent.keyboard('{Escape}')
+      await expect.element(layer).not.toBeInTheDocument()
+      await expect.element(panel).toBeVisible()
+    }
+  })
+
   test('a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the chat agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no, and marks the stopped calls cancelled in the trace', async ({
     createEngine,
   }) => {

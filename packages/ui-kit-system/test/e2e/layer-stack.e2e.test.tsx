@@ -5,6 +5,7 @@ import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
 import {createMemo, Show, untrack} from 'solid-js'
 import {render, screen} from '@solidjs/testing-library'
+import {Popover, usePopover} from '../../src/popover.js'
 import {createListCollection} from '../../src/select.js'
 import {EnvironmentProvider} from '../../src/environment.js'
 import {AnchoredListbox} from '../../src/anchored-listbox.js'
@@ -256,5 +257,39 @@ describe('Escape ownership', () => {
     await userEvent.keyboard('{Escape}')
     expect(reads).toBe(1)
     expect(dismissals).toBe(1)
+  })
+
+  test('a popover can clear a search on the first Escape and close on the second', async () => {
+    function Search() {
+      const [state, setState] = createStore({query: 'opus'})
+      const api = usePopover({
+        onEscapeKeyDown: (event) => {
+          if (!state.query) return
+          event.preventDefault()
+          setState('query', '')
+        },
+      })
+      return (
+        <Popover.RootProvider value={api}>
+          <Popover.Trigger>Models</Popover.Trigger>
+          <Popover.Positioner>
+            <Popover.Content aria-label="Models">
+              <input aria-label="Search" value={state.query} />
+            </Popover.Content>
+          </Popover.Positioner>
+        </Popover.RootProvider>
+      )
+    }
+    render(() => (
+      <LayerStackProvider>
+        <Search />
+      </LayerStackProvider>
+    ))
+    await userEvent.click(page.getByRole('button', {name: 'Models'}))
+    await screen.findByRole('textbox', {name: 'Search'})
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('textbox', {name: 'Search'})).toHaveValue('')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', {name: 'Models'})).not.toBeInTheDocument()
   })
 })
