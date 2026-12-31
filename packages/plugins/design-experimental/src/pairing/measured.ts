@@ -369,9 +369,7 @@ export const measuredPairing: Matcher = (input) =>
       differs,
     })
     const pairedAt = (one: {readonly left: Ref; readonly right: Ref}) => `${address(one.left)}|${address(one.right)}`
-    const declaredAt = new Set(
-      input.seeds.flatMap((seed) => (seed.why.by === 'declared' ? [pairedAt(seed)] : [])),
-    )
+    const declaredAt = new Set(input.seeds.flatMap((seed) => (seed.why.by === 'declared' ? [pairedAt(seed)] : [])))
     const saysDeclared = (edge: Edge): Edge =>
       declaredAt.has(pairedAt(edge))
         ? {...edge, reason: {by: 'declared', ballots: [...castBallots(edge.reason)]}}
