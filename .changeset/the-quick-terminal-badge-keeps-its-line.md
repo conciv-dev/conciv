@@ -2,8 +2,10 @@
 '@conciv/app': patch
 ---
 
-The quick terminal's badge keeps its line. The `quick terminal` pill in the quick terminal's header sat in the
-header's flex row with nothing holding its text together, so in a narrow panel the label wrapped and the pill grew to
-two lines of text inside a shape drawn for one. The label now behaves like every other badge in the widget: one line,
-and an ellipsis if the header really runs out of room, while the wordmark beside it and the pop-out, split and close
-buttons after it keep their size.
+The quick terminal's header stops crowding itself. Its row is spaced by `pad-optical-3.5`, which sets a gap as wide as
+its own padding, and that gap applied between every child — including between the pop-out, split and close buttons,
+which are meant to read as one cluster. Nearly 89px of a 380px header went to gaps, so at the width a docked panel
+actually has there was no room left: the `quick terminal` badge wrapped to two lines inside a pill drawn for one, and
+the three buttons were squeezed below their own size. The buttons are now one group, spaced from the rest of the
+header but flush with each other, and the badge holds a single line and gives up characters to an ellipsis only once
+the header really runs out of room, rather than taking that room from the controls beside it.
