@@ -45,7 +45,7 @@ export function PlaygroundPanes({
   const {notes} = playgroundScripts[script]
   return (
     <div className="@container size-full">
-      <div className="grid size-full grid-cols-1 grid-rows-2 gap-px overflow-clip bg-border @2xl:grid-cols-[minmax(0,1fr)_380px] @2xl:grid-rows-1">
+      <div className="grid size-full grid-cols-1 grid-rows-2 gap-px overflow-clip bg-border @2xl:grid-cols-[minmax(0,1fr)_380px] @2xl:grid-rows-1 @2xl:gap-0.5">
         <AppPane
           label={
             <>
