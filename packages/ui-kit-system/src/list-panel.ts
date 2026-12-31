@@ -2,7 +2,7 @@ export const LIST_PANEL =
   'z-dropdown min-w-40 rounded-lg bg-base color-base border border-base shadow-lg p-1 text-sm optical-inset-2 font-sans focus-visible:outline-none'
 
 export const LIST_PANEL_ITEM =
-  'flex items-center row-optical-2 rounded-md text-sm color-muted cursor-pointer select-none outline-none'
+  'flex items-center rounded-md text-sm color-muted cursor-pointer select-none outline-none'
 
 export const LIST_PANEL_GROUP_LABEL =
   'py-1.5 px-optical-inset text-xs leading-normal font-sans color-faint uppercase tracking-wide'
