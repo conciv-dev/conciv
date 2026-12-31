@@ -15,6 +15,7 @@ import {createEventListener, createEventSignal} from '@solid-primitives/event-li
 
 export type HighlightOptions = {
   opener: Omit<SourceOpener, 'locate'>
+  signal: AbortSignal
   toast: (title: string, variant: 'success' | 'error') => void
   root: () => string | undefined
 }
@@ -69,7 +70,6 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   const refs: Refs = {map: new Map(), n: 0}
   const [state, setState] = createStore<{hovered: Hovered | null}>({hovered: null})
   const last = {x: -1, y: -1}
-  const closing = new AbortController()
   const rootPage = (event?: Event): Page | null | undefined => {
     try {
       return event ? rootFrameLoad(props.root(), event) : resolvePage(props.root())
@@ -104,10 +104,10 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     event.preventDefault()
     event.stopPropagation()
     const opener = {...props.opener, locate: (element: Element) => locate(element, (ref) => addRef(ref, refs))}
-    const result = await openSource(opener, {element: hovered.host, signal: closing.signal}).catch(
+    const result = await openSource(opener, {element: hovered.host, signal: props.signal}).catch(
       (): OpenedSource => 'failed',
     )
-    if (closing.signal.aborted) return
+    if (props.signal.aborted) return
     const out = OPEN_RESULT[result]
     props.toast(out.label(hovered.file ?? hovered.tag), out.variant)
   }
@@ -132,10 +132,7 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   )
   createEventListener(views, 'scroll', reposition, true)
   createEventListener(views, 'resize', reposition)
-  onCleanup(() => {
-    closing.abort()
-    cancelAnimationFrame(frame.id)
-  })
+  onCleanup(() => cancelAnimationFrame(frame.id))
 
   const glide = prefersReducedMotion() ? '' : GLIDE
 
