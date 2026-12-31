@@ -6,6 +6,8 @@ import type {ContainerContext, Declaration} from '../model/declaration.js'
 import {type Fingerprint, PAGE_REPLY_LIMIT, type Unserved} from '../model/tree.js'
 import {
   type Measurement,
+  type Place,
+  type SaidDeclaration,
   type StatedCssom,
   type StatedDom,
   type StatedInterval,
@@ -55,7 +57,11 @@ const ROOTLESS = 'the page sent a width whose root element it never stated'
 
 const TANGLED = 'the page sent a width whose elements enclose one another'
 
+const UNPLACED = 'the page sent a declaration whose place the reply never stated'
+
 const NOTHING_CLAIMED: readonly PageClaim[] = []
+
+const NOTHING_PLACED: readonly Place[] = []
 
 const alike = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other)
 
@@ -168,6 +174,38 @@ const stateEach = (readings: readonly WholeReading[]): readonly StatedInterval[]
   })
 }
 
+const saidAt = (declaration: SaidDeclaration): string => JSON.stringify([declaration.sheet, declaration.selector])
+
+const placedIn = (
+  declarations: readonly SaidDeclaration[],
+  at: Map<string, number>,
+  places: Place[],
+): readonly SaidDeclaration[] =>
+  declarations.map((declaration) => {
+    const {sheet, selector, ...rest} = declaration
+    if (sheet === undefined && selector === undefined) return declaration
+    const key = saidAt(declaration)
+    const held = at.get(key)
+    if (held !== undefined) return {...rest, place: held}
+    const made = places.length
+    at.set(key, made)
+    places.push({...(sheet === undefined ? {} : {sheet}), ...(selector === undefined ? {} : {selector})})
+    return {...rest, place: made}
+  })
+
+const placesSaidOnce = (measured: readonly StatedInterval[]): readonly StatedInterval[] => {
+  const at = new Map<string, number>()
+  const places: Place[] = []
+  const said = measured.map((interval) => ({
+    ...interval,
+    cssom: interval.cssom.map((node) =>
+      node.declarations === undefined ? node : {...node, declarations: placedIn(node.declarations, at, places)},
+    ),
+  }))
+  const [first, ...rest] = said
+  return first === undefined || places.length === NOTHING ? said : [{...first, places}, ...rest]
+}
+
 export const statedIntervals = (input: {
   readonly readings: readonly WholeReading[]
   readonly refusals: readonly Unserved[]
@@ -189,8 +227,11 @@ export const statedIntervals = (input: {
     const notices = new Map(input.refusals.map((one) => [one.width, one]))
     for (const {width} of stated.slice(sizes.length)) notices.set(width, {width, instead, reason: PAGE_REPLY_LIMIT})
     const unserved = [...notices.values()]
-    if (spent + sized({measured: [], unserved, probes}) <= input.budget)
-      return {measured: stated.slice(NOTHING, sizes.length), unserved, probes}
+    if (spent + sized({measured: [], unserved, probes}) <= input.budget) {
+      const kept = stated.slice(NOTHING, sizes.length)
+      const once = placesSaidOnce(kept)
+      return {measured: sized(once) < sized(kept) ? once : kept, unserved, probes}
+    }
     const removed = sizes.pop()
     if (removed === undefined) throw new RangeError('the page reply cannot fit even the notices for the omitted widths')
     spent -= removed
@@ -213,11 +254,21 @@ const mergedProperties = (input: {
   return {...Object.fromEntries(kept), ...input.properties}
 }
 
-const wholeCssom = (said: StatedCssom, before: FlatCssom | undefined): FlatCssom | null => {
-  const {dropped, ...stated} = said
+const spoken = (said: SaidDeclaration, places: readonly Place[]): Declaration | null => {
+  const {place, ...rest} = said
+  if (place === undefined) return rest
+  const held = places[place]
+  return held === undefined ? null : {...rest, ...held}
+}
+
+const wholeCssom = (said: StatedCssom, before: FlatCssom | undefined, places: readonly Place[]): FlatCssom | null => {
+  const {dropped, declarations, ...stated} = said
+  const read = (declarations ?? []).map((one) => spoken(one, places))
+  if (read.includes(null)) return null
   const whole = WholeCssomSchema.safeParse({
     ...before,
     ...stated,
+    ...(declarations === undefined ? {} : {declarations: read.filter((one) => one !== null)}),
     properties: mergedProperties({properties: stated.properties, dropped, before}),
   })
   return whole.success ? whole.data : null
@@ -252,7 +303,15 @@ const grownDom = (input: {
   }
 }
 
-const applied = (interval: StatedInterval, dom: Map<string, FlatDom>, cssom: Map<string, FlatCssom>): string | null => {
+const unplaced = (said: StatedCssom, places: readonly Place[]): boolean =>
+  (said.declarations ?? []).some((one) => one.place !== undefined && places[one.place] === undefined)
+
+const applied = (
+  interval: StatedInterval,
+  dom: Map<string, FlatDom>,
+  cssom: Map<string, FlatCssom>,
+  places: readonly Place[],
+): string | null => {
   for (const key of interval.gone) {
     dom.delete(key)
     cssom.delete(key)
@@ -263,25 +322,37 @@ const applied = (interval: StatedInterval, dom: Map<string, FlatDom>, cssom: Map
     dom.set(said.key, node)
   }
   for (const said of interval.cssom) {
-    const node = wholeCssom(said, cssom.get(said.key))
-    if (node === null) return `${UNSAID}: ${said.key}`
+    const node = wholeCssom(said, cssom.get(said.key), places)
+    if (node === null) return `${unplaced(said, places) ? UNPLACED : UNSAID}: ${said.key}`
     cssom.set(said.key, node)
   }
   return null
 }
 
+type Carried = {
+  readonly stamps: readonly PageStamp[] | null
+  readonly claims: readonly PageClaim[]
+  readonly places: readonly Place[]
+}
+
+const NOTHING_CARRIED: Carried = {stamps: null, claims: NOTHING_CLAIMED, places: NOTHING_PLACED}
+
+const carried = (interval: StatedInterval, held: Carried): Carried => ({
+  stamps: interval.stamps ?? held.stamps,
+  claims: interval.claims ?? held.claims,
+  places: interval.places ?? held.places,
+})
+
 export const wholeIntervals = (intervals: readonly StatedInterval[]): WholeRead => {
   const dom = new Map<string, FlatDom>()
   const cssom = new Map<string, FlatCssom>()
-  let heldStamps: readonly PageStamp[] | null = null
-  let heldClaims: readonly PageClaim[] = NOTHING_CLAIMED
+  let held = NOTHING_CARRIED
   const readings: WholeReading[] = []
   for (const interval of intervals) {
-    const unsaid = applied(interval, dom, cssom)
+    held = carried(interval, held)
+    const unsaid = applied(interval, dom, cssom, held.places)
     if (unsaid !== null) return {read: 'unstated', detail: unsaid}
-    if (interval.stamps !== undefined) heldStamps = interval.stamps
-    if (interval.claims !== undefined) heldClaims = interval.claims
-    if (heldStamps === null) return {read: 'unstated', detail: `${UNSAID}: ${interval.root}`}
+    if (held.stamps === null) return {read: 'unstated', detail: `${UNSAID}: ${interval.root}`}
     const root = grownDom({key: interval.root, held: dom, within: new Set()})
     if (root === null)
       return {read: 'unstated', detail: `${dom.has(interval.root) ? TANGLED : ROOTLESS}: ${interval.root}`}
@@ -291,8 +362,8 @@ export const wholeIntervals = (intervals: readonly StatedInterval[]): WholeRead 
       taken: interval.taken,
       dom: root,
       cssom: [...cssom.values()],
-      stamps: heldStamps,
-      claims: heldClaims,
+      stamps: held.stamps,
+      claims: held.claims,
     })
   }
   return {read: 'whole', readings}
