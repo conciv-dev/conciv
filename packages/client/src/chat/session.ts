@@ -335,9 +335,7 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     const source = runSource()
     return source !== null && !isRunPhaseTerminal(source.lifecycle.phase)
   })
-  const onlyOutside = createMemo(
-    () => served.outside.some((call) => call.phase === 'running') && !chat.isLoading() && !sessionRunning(),
-  )
+  const onlyOutside = createMemo(() => served.outside.length > 0 && !chat.isLoading() && !sessionRunning())
   const status: Chat['status'] = () => (onlyOutside() ? 'ready' : chat.status())
   const sessionGenerating: Chat['sessionGenerating'] = () => !onlyOutside() && chat.sessionGenerating()
   const runInProgress = createMemo(() => !onlyOutside() && (chatBusy(chat) || sessionRunning()))
