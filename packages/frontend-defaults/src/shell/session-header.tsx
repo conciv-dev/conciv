@@ -338,6 +338,11 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
           positioning={{placement: 'bottom-end'}}
           open={sessionMenu.open()}
           onOpenChange={(details) => sessionMenu.setOpen(details.open)}
+          closeOnEscape={false}
+          onEscapeKeyDown={(event) => {
+            event.stopPropagation()
+            sessionMenu.setOpen(false)
+          }}
           persistentElements={[() => backButton]}
         >
           <Show when={sessionMenu.open()}>
