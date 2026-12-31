@@ -178,19 +178,30 @@ const readMutual = (input: {
   readonly band: Band | undefined
 }): Mutual | null => {
   const {refusal, costs, refuse, leftover} = input
-  const free = (partner: Ref) => leftover.right(partner) && leftover.keeps({node: refusal.node, partner})
+  const takesInstead = (node: Ref, within: (other: Ref) => boolean) =>
+    costs
+      .of(node)
+      .some(
+        (other) => leftover.right(other) && within(other) && (costs.at(node, other)?.total ?? NOTHING) > refuse(other),
+      )
+  const wantedByAnAncestor = (partner: Ref) =>
+    scoredAgainst({node: partner, lefts: true, among: leftover.left, costs}).some(
+      (other) =>
+        leftover.encloses(other.partner, refusal.node) &&
+        other.score.total > refuse(partner) &&
+        !takesInstead(other.partner, (over) => leftover.above(over, partner)),
+    )
+  const stepsDown = (partner: Ref) =>
+    takesInstead(
+      refusal.node,
+      (under) => leftover.above(partner, under) && leftover.keeps({node: refusal.node, partner: under}),
+    ) && wantedByAnAncestor(partner)
+  const free = (partner: Ref) =>
+    leftover.right(partner) && leftover.keeps({node: refusal.node, partner}) && !stepsDown(partner)
   const chosen = readBest(scoredAgainst({node: refusal.node, lefts: false, among: free, costs}))
   if (chosen === null || chosen.score.total <= refuse(chosen.partner)) return null
   const stepsAside = (over: Ref) =>
-    leftover.encloses(over, refusal.node) &&
-    costs
-      .of(over)
-      .some(
-        (other) =>
-          leftover.right(other) &&
-          leftover.above(other, chosen.partner) &&
-          (costs.at(over, other)?.total ?? NOTHING) > refuse(other),
-      )
+    leftover.encloses(over, refusal.node) && takesInstead(over, (other) => leftover.above(other, chosen.partner))
   const eligible = (node: Ref) =>
     leftover.left(node) &&
     !stepsAside(node) &&
@@ -575,7 +586,7 @@ export const carriableCosts = (input: {readonly costs: CostMatrix; readonly carr
 
 export const edgeCoverStage = {
   name: 'minimum-weight-edge-cover',
-  does: 'a design node that stands for a node of its own, and whose expansion is one part, holds the element that part took, with the part joined under it, so a node and its own expansion never bid against each other for one element. It then completes the assignment with mutual best matches that beat both refusal prices and separate from other page objects on the original ballots. It takes them in rounds, each round deciding against the page objects still free and the design nodes still unseated, so a node whose best candidate another node mutually won is asked again about what is left rather than carried onto that winner, and a design node whose own ancestor wants the same page object steps into it when that ancestor has a free page object above it to take instead, which keeps a design frame and the frame inside it on the two elements that draw them. Leftovers can join an existing pair by containment. An inverted design node with no such join can share its parent’s partner at zero margin. A unique mutual winner still free on both sides can count a newly paired parent toward the design refusal price.',
+  does: 'a design node that stands for a node of its own, and whose expansion is one part, holds the element that part took, with the part joined under it, so a node and its own expansion never bid against each other for one element. It then completes the assignment with mutual best matches that beat both refusal prices and separate from other page objects on the original ballots. It takes them in rounds, each round deciding against the page objects still free and the design nodes still unseated, so a node whose best candidate another node mutually won is asked again about what is left rather than carried onto that winner, and a design node whose own ancestor wants the same page object steps into it when that ancestor has a free page object above it to take instead, which keeps a design frame and the frame inside it on the two elements that draw them, and leaves that page object to the ancestor instead when the ancestor has nothing above it to take and the node itself has a free page object under it, so a frame root is not outbid for the element it draws by its own child. Leftovers can join an existing pair by containment. An inverted design node with no such join can share its parent’s partner at zero margin. A unique mutual winner still free on both sides can count a newly paired parent toward the design refusal price.',
   cites:
     'Padó and Lapata, Optimal Constituent Alignment with Edge Covers for Semantic Projection, ACL 2006:1161-1168; DeNero and Klein, The Complexity of Phrase Alignment Problems, ACL 2008:25-28; Molnar, A Heuristic Process for GUI Widget Matching, arXiv:1702.06968 (2017), the singleton heuristic counting matched widgets when it establishes uniqueness',
   use: coverResidue,
