@@ -98,6 +98,7 @@
     "tailwind-merge": "catalog:"
   },
   "devDependencies": {
+    "@internal/frontend-utils": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",

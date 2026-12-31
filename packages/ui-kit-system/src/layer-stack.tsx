@@ -1,7 +1,8 @@
+import {createSimpleContext} from '@internal/frontend-utils'
 import {createStore, reconcile, unwrap} from 'solid-js/store'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {createEventListener} from '@solid-primitives/event-listener'
-import {createContext, createMemo, createRenderEffect, onCleanup, type ParentProps, useContext} from 'solid-js'
+import {createMemo, createRenderEffect, onCleanup, useContext} from 'solid-js'
 import {
   escapeTarget,
   type LayerEntry,
@@ -18,10 +19,14 @@ type LayerStack = {
   escape: (event?: KeyboardEvent) => boolean
 }
 
-const LayerStackContext = createContext<LayerStack>()
+const {context: LayerStackContext, provider: LayerStackProvider} = createSimpleContext({
+  name: 'LayerStack',
+  gate: false,
+  init: createLayerStack,
+})
 
 function useLayerStack() {
-  return useContext(LayerStackContext)
+  return useContext(LayerStackContext)?.value
 }
 
 export function useEscapeOwner(active: () => boolean, dismiss: Dismiss): void {
@@ -32,7 +37,7 @@ export function useEscapeOwner(active: () => boolean, dismiss: Dismiss): void {
   })
 }
 
-function LayerStackProvider(props: ParentProps) {
+function createLayerStack(): LayerStack {
   const [state, setState] = createStore<LayerStackState>({issued: 0, entries: []})
   const dismissals = new Map<number, Dismiss>()
 
@@ -78,7 +83,7 @@ function LayerStackProvider(props: ParentProps) {
     {capture: true},
   )
 
-  return <LayerStackContext.Provider value={stack}>{props.children}</LayerStackContext.Provider>
+  return stack
 }
 
 export {LayerStackProvider, useLayerStack}

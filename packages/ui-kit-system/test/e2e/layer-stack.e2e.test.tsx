@@ -221,26 +221,27 @@ describe('Escape ownership', () => {
     expect(seen).toEqual(['Escape'])
   })
 
-  test('fifty opens and closes leave the stack empty', () => {
+  test('a menu renders standalone and leaves the stack empty after fifty opens and closes', async () => {
     const [state, setState] = createStore({show: false})
     let stack: ReturnType<typeof useLayerStack>
-    function Probe() {
+    function Actions() {
       stack = useLayerStack()
-      return null
+      return (
+        <Menu.Root open>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Positioner>
+            <Menu.Content>
+              <Menu.Item value="copy">Copy</Menu.Item>
+            </Menu.Content>
+          </Menu.Positioner>
+        </Menu.Root>
+      )
     }
     const entryCount = () => stack?.state.entries.length
     render(() => (
       <LayerStackProvider>
-        <Probe />
         <Show when={state.show}>
-          <Menu.Root open>
-            <Menu.Trigger>Actions</Menu.Trigger>
-            <Menu.Positioner>
-              <Menu.Content>
-                <Menu.Item value="copy">Copy</Menu.Item>
-              </Menu.Content>
-            </Menu.Positioner>
-          </Menu.Root>
+          <Actions />
         </Show>
       </LayerStackProvider>
     ))
@@ -251,6 +252,9 @@ describe('Escape ownership', () => {
       expect(entryCount()).toBe(0)
     }
     expect(stack?.state.issued).toBe(50)
+    render(() => <Actions />)
+    expect(stack).toBeUndefined()
+    await screen.findByRole('menuitem', {name: 'Copy'})
   })
 
   test('a hundred ordinary keys do not consult or change the open stack', async () => {
