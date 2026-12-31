@@ -10,14 +10,31 @@ const NO_SOURCE = ''
 
 const HIDDEN_FROM_READERS = 'true'
 
+const NOTHING_PAINTED = ''
+
+const PAINTS_TEXT_WITH_NO_TEXT_NODE = 'placeholder'
+
+const PAINTED_INSTEAD_OF_IT = 'value'
+
+const collapsed = (text: string): string => text.replace(/\s+/gu, ' ').trim()
+
+const attributeText = (element: PageElement, attribute: string): string =>
+  collapsed(element.getAttribute(attribute) ?? NOTHING_PAINTED)
+
+const readPainted = (element: PageElement): string | null => {
+  if (attributeText(element, PAINTED_INSTEAD_OF_IT) !== NOTHING_PAINTED) return null
+  const painted = attributeText(element, PAINTS_TEXT_WITH_NO_TEXT_NODE)
+  return painted === NOTHING_PAINTED ? null : painted
+}
+
 const readText = (element: PageElement): string | null => {
-  const own = Array.from(element.childNodes)
-    .filter((node) => node.nodeType === Node.TEXT_NODE)
-    .map((node) => node.textContent ?? '')
-    .join(' ')
-    .replace(/\s+/gu, ' ')
-    .trim()
-  return own === '' ? null : own
+  const own = collapsed(
+    Array.from(element.childNodes)
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent ?? '')
+      .join(' '),
+  )
+  return own === NOTHING_PAINTED ? readPainted(element) : own
 }
 
 const ownTextNodes = (element: PageElement): readonly ChildNode[] =>
@@ -40,11 +57,12 @@ const readTextBoxes = (element: PageElement): readonly Box[] | null => {
   })
 }
 
-const readRendered = (element: PageElement): string | null => {
+const readRendered = (input: {readonly element: PageElement; readonly painted: string}): string | null => {
+  const {element} = input
   const view = element.ownerDocument.defaultView
   const shown = view !== null && element instanceof view.HTMLElement ? element.innerText : (element.textContent ?? '')
-  const whole = shown.replace(/\s+/gu, ' ').trim()
-  return whole === '' ? null : whole
+  const whole = collapsed(`${shown} ${input.painted}`)
+  return whole === NOTHING_PAINTED ? null : whole
 }
 
 const statedViewBox = (element: SVGSVGElement): Size => {
@@ -98,13 +116,18 @@ const readBox = (element: PageElement): Box => {
 
 export const readDom: DomReader = (input) => {
   const byKey: Record<string, DomNode> = {}
+  const paintedUnder = new Map<string, string>()
   const grow = (keyed: KeyedElement): DomNode => {
     const {element} = keyed
     const children = keyed.children.map(grow)
+    const painted = [readPainted(element), ...children.map((child) => paintedUnder.get(child.key) ?? null)]
+      .flatMap((part) => (part === null ? [] : [part]))
+      .join(' ')
+    if (painted !== NOTHING_PAINTED) paintedUnder.set(keyed.key, painted)
     const stated: StatedElement = {
       tag: element.tagName.toLowerCase(),
       text: readText(element),
-      rendered: readRendered(element),
+      rendered: readRendered({element, painted}),
       marks: readMarks(element),
       role: element.getAttribute('role'),
       label: element.getAttribute('aria-label'),

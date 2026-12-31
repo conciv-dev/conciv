@@ -83,4 +83,8 @@ export const pageCouldTake = (input: {readonly role: string; readonly dom: DomNo
 export const readPageRole = (dom: DomNode): string =>
   dom.role ?? ROLE_OF_TAG[dom.tag.trim().toLowerCase()] ?? GENERIC_ROLE
 
+export const pageTakesTheRole = (input: {readonly role: string; readonly dom: DomNode}): boolean =>
+  readPageRole(input.dom) === input.role ||
+  input.dom.children.some((child) => pageTakesTheRole({role: input.role, dom: child}))
+
 export const readBehaviours = (role: string): readonly Behaviour[] => BEHAVIOURS_OF_ROLE[role] ?? NO_BEHAVIOUR
