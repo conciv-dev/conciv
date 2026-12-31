@@ -108,7 +108,7 @@ function Root(props: {
       autoFocus={false}
       modal={false}
       portalled={false}
-      closeOnEscape={false}
+      onEscapeKeyDown={(event) => event.stopPropagation()}
       closeOnInteractOutside={false}
       onOpenChange={({open}) => {
         if (!open) props.onDismiss()

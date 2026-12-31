@@ -203,21 +203,27 @@ describe('Escape ownership', () => {
         </>
       )
     }
-    render(() => (
+    async function dismissCommands() {
+      const editor = page.getByRole('textbox', {name: 'Editor'})
+      const deploy = page.getByRole('option', {name: 'Deploy'})
+      await userEvent.type(editor, '/')
+      await expect.element(deploy).toBeVisible()
+      await userEvent.keyboard('{Escape}')
+      await expect.element(deploy).not.toBeInTheDocument()
+      await expect.element(editor).toHaveValue('/')
+      await expect.element(editor).toHaveFocus()
+      await userEvent.keyboard('{Escape}')
+      await expect.element(editor).toHaveValue('')
+    }
+    const provided = render(() => (
       <EnvironmentProvider>
         <Editor />
       </EnvironmentProvider>
     ))
-    const editor = page.getByRole('textbox', {name: 'Editor'})
-    const deploy = page.getByRole('option', {name: 'Deploy'})
-    await userEvent.type(editor, '/')
-    await expect.element(deploy).toBeVisible()
-    await userEvent.keyboard('{Escape}')
-    await expect.element(deploy).not.toBeInTheDocument()
-    await expect.element(editor).toHaveValue('/')
-    await expect.element(editor).toHaveFocus()
-    await userEvent.keyboard('{Escape}')
-    await expect.element(editor).toHaveValue('')
+    await dismissCommands()
+    provided.unmount()
+    render(() => <Editor />)
+    await dismissCommands()
   })
 
   test('a fading tooltip lets the next Escape clear the filter', async () => {
