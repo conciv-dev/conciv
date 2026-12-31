@@ -10,7 +10,27 @@ import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
 import {type ChangeDetails, connectLayer, useMachine} from './agent/use-machine.js'
 import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
 
-const menuMachine = {...menu, described: describeAnatomy(menu.anatomy.build())}
+function withParentFocus(machine: menu.Machine): menu.Machine {
+  const actions = machine.implementations?.actions
+  return {
+    ...machine,
+    implementations: {
+      ...machine.implementations,
+      actions: {
+        ...actions,
+        focusTrigger(params) {
+          const {context, event} = params
+          const close = event.type === 'CONTROLLED.CLOSE' ? event.previousEvent : event
+          if (context.get('isSubmenu') && close?.type === 'CLOSE' && close.focusVisible === true)
+            return actions?.focusParentMenu?.(params)
+          actions?.focusTrigger?.(params)
+        },
+      },
+    },
+  }
+}
+
+const menuMachine = {...menu, machine: withParentFocus(menu.machine), described: describeAnatomy(menu.anatomy.build())}
 
 const POSITIONER = 'flex flex-col'
 const CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 max-h-[min(var(--available-height,100vh),calc(50dvh-2rem))] overflow-y-auto ${POPUP_IN} ${LIST_PANEL}`

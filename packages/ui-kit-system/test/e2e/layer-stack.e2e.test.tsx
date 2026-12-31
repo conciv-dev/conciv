@@ -42,6 +42,7 @@ describe('Escape ownership', () => {
               <Menu.Positioner>
                 <Menu.Content>
                   <Menu.Item value="copy">Copy</Menu.Item>
+                  {props.children}
                 </Menu.Content>
               </Menu.Positioner>
             </Show>
@@ -165,7 +166,7 @@ describe('Escape ownership', () => {
     await userEvent.pointer([{keys: '[/MouseLeft]'}])
   })
 
-  test('Escape cancels a menu search, dismisses the menu by keyboard, then clears the filter', async () => {
+  test('Escape cancels a menu search, returns from a submenu, dismisses the menu and clears the filter', async () => {
     let search: HTMLInputElement | undefined
     render(() => (
       <LayerStackProvider>
@@ -189,7 +190,16 @@ describe('Escape ownership', () => {
             )
               change.cancel()
           }}
-        />
+        >
+          <Menu.Root unmountOnExit>
+            <Menu.TriggerItem>Export</Menu.TriggerItem>
+            <Menu.Positioner>
+              <Menu.Content aria-label="Export">
+                <Menu.Item value="pdf">PDF</Menu.Item>
+              </Menu.Content>
+            </Menu.Positioner>
+          </Menu.Root>
+        </Actions>
       </LayerStackProvider>
     ))
     await userEvent.type(filter(), 'draft')
@@ -200,6 +210,14 @@ describe('Escape ownership', () => {
     await expect.element(find).toHaveValue('')
     await expect.element(copy()).toBeVisible()
     await expect.element(filter()).toHaveValue('draft')
+    const parent = page.getByRole('menu', {name: 'Actions'})
+    await expect.element(parent).toHaveFocus()
+    await userEvent.keyboard('{End}{ArrowRight}')
+    const submenu = page.getByRole('menu', {name: 'Export'})
+    await expect.element(submenu).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(submenu).not.toBeInTheDocument()
+    await expect.element(parent).toHaveFocus()
     await dismissActions()
     await expect.element(filter()).toHaveValue('draft')
     await userEvent.keyboard('{Escape}')
