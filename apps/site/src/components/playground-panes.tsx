@@ -16,7 +16,7 @@ const CONTENT_BOX =
 
 const NOTE_ROW = 'flex h-10 shrink-0 items-center gap-2 border-t px-4 font-mono text-[11px] text-muted-foreground'
 
-const PANES = 'grid size-full grid-cols-1 grid-rows-2 gap-px overflow-clip bg-border @2xl:flex @2xl:gap-0'
+const PANES = 'size-full grid-cols-1 grid-rows-2 gap-px overflow-clip bg-border @max-2xl:grid! @2xl:gap-0'
 
 const SEAM =
   'hidden bg-border @2xl:block @2xl:w-0.5 data-[separator=hover]:bg-primary data-[separator=active]:bg-primary'
