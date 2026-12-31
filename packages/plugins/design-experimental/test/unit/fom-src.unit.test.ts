@@ -44,10 +44,11 @@ describe('pairing a design layer with the component a page has not built yet', (
   const src = (input: {
     readonly element: string
     readonly site: string
+    readonly key?: string
     readonly props: Props
     readonly children: readonly SrcNode[]
   }): SrcNode => ({
-    key: input.site,
+    key: input.key ?? input.site,
     fingerprint: null,
     site: input.site,
     component: readOpenedComponent(input.element),
@@ -268,10 +269,10 @@ describe('pairing a design layer with the component a page has not built yet', (
   }
 
   const projectedSource = (): Tree<SrcNode> => {
-    const badge = src({element: 'div', site: BADGE_SITE, props: [], children: []})
+    const badge = src({element: 'div', site: BADGE_SITE, key: 'kBadge', props: [], children: []})
     const button = src({element: 'PrimaryButton', site: BUTTON_SITE, props: [], children: []})
     const root = src({element: DOCUMENT, site: ROOT_SITE, props: [], children: [badge, button]})
-    return {root, byKey: {[ROOT_SITE]: root, [BADGE_SITE]: badge, [BUTTON_SITE]: button}}
+    return {root, byKey: {[ROOT_SITE]: root, kBadge: badge, [BUTTON_SITE]: button}}
   }
 
   it('carries every design node the page solve paired onto the one call site that rendered it, claims no more than that scored hop did, and scores a layer name only where no page node was paired to carry anything', async () => {
@@ -291,8 +292,8 @@ describe('pairing a design layer with the component a page has not built yet', (
       carried.map((edge) => [edge.left.key, edge.right.key]).toSorted(),
       'two design nodes rendering from one component is a projection, which a one-to-one assignment cannot say',
     ).toEqual([
-      ['Badge A', BADGE_SITE],
-      ['Badge B', BADGE_SITE],
+      ['Badge A', 'kBadge'],
+      ['Badge B', 'kBadge'],
     ])
     expect(
       carried.map((edge) => edge.confidence),
@@ -312,7 +313,7 @@ describe('pairing a design layer with the component a page has not built yet', (
       'the layer the page solve never paired is the only one left with nothing to carry, so it is scored by name',
     ).toEqual([['Primary Button', BUTTON_SITE]])
     expect(
-      scored.every((edge) => edge.right.key !== BADGE_SITE),
+      scored.every((edge) => edge.right.key !== 'kBadge'),
       'a candidate that opens a bare element names no component, so nothing scores against it',
     ).toBe(true)
 
@@ -339,7 +340,7 @@ describe('pairing a design layer with the component a page has not built yet', (
       nothingCarried.value.edges.map((edge) => [edge.left.key, edge.right.key]),
       'with no spine to carry, the matcher falls back to the name score for every layer',
     ).toEqual([
-      ['Badge A', BADGE_SITE],
+      ['Badge A', 'kBadge'],
       ['Primary Button', BUTTON_SITE],
     ])
   })

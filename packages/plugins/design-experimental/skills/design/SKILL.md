@@ -159,6 +159,24 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   answer tells you how long it is. A `limit` you state governs those two as it governs the rest, so state
   one on a first read only when you want the inventory cut to it.
 
+## Carry the id into the code you write
+
+Every `accounted` row names its design node in `key`, which is the same key you pass back as `region`. When
+you build that node, write the key into the element you build for it, as `data-conciv-fom="<the key>"` on
+that element's own opening. The stamp pass keeps an attribute you wrote and never overwrites it, the page
+read mints it as a claim, and the next pairing reads it, so the correspondence is recorded where it was
+known rather than inferred from geometry afterwards. The claim is addressed by that opening's own stamp key,
+so it survives every edit above it in the file, and it is in the diff a person reviews because it is the
+code.
+
+A claim is never authoritative. It enters the score at no weight, which guarantees the pair is kept as a
+candidate and scored on its merits however far the element has moved, and the solve stays free to disagree:
+a wrong id costs one pair and pins nothing under it. What it buys is a record. `declared` says what became
+of each claim — `corroborated` where the pairing agreed, with the confidence and margin it agreed at, and
+`contradicted` where the pairing named another element, naming both — and a seat the page declared says
+`declared` where an inferred one says `vote`. So write the id of the node you built, and write none you are
+guessing at.
+
 ## Which am I doing
 
 `external_design_get` reads a design and makes the pairing. `external_design_check` reads that pairing

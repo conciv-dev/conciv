@@ -104,7 +104,7 @@ describe('a claim that is not made says which precondition the node failed', () 
     const plan = planFoms([mapping])
 
     expect([...plan.planned], 'only the place one element renders from earns a write').toEqual([
-      [HEADER_SITE, 'header'],
+      [`k${HEADER_SITE}`, 'header'],
     ])
 
     const rows = readDeclared({
@@ -152,9 +152,10 @@ describe('a claim that is not made says which precondition the node failed', () 
     })
     const folded = planFoms([mapping, sibling])
 
-    expect(folded.planned.get(HEADER_SITE), 'a second design naming that place leaves the pass nothing to write').toBe(
-      undefined,
-    )
+    expect(
+      folded.planned.get(`k${HEADER_SITE}`),
+      'a second design naming that place leaves the pass nothing to write',
+    ).toBe(undefined)
 
     const against = planAgainst({mapping, planned: folded.planned})
     const contested = readDeclared({
