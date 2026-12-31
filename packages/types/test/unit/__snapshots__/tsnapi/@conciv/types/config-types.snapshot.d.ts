@@ -22,6 +22,13 @@ export type Retention = {
   readonly totalMinutes: number;
   readonly totalMs: number;
 };
+export type RetentionResult = {
+  readonly ok: true;
+  readonly value: Retention;
+} | {
+  readonly ok: false;
+  readonly error: string;
+};
 export type TriggerPosition = z.infer<typeof TriggerPositionSchema>;
 export type WidgetConfig = z.infer<typeof WidgetConfigSchema>;
 // #endregion
@@ -34,7 +41,7 @@ export declare function effectiveLogs(_: {
   readonly global: Readonly<Record<string, unknown>>;
   readonly config: LogChoice;
 }): EffectiveLogs;
-export declare function parseRetention(_: string): Result.Result<Retention, string>;
+export declare function parseRetention(_: string): RetentionResult;
 export declare function readLogEnv(_: {
   readonly CONCIV_LOG_LEVEL?: string | undefined;
   readonly CONCIV_LOG_REDACT?: string | undefined;

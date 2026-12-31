@@ -21,7 +21,6 @@ import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {type BoundNames, pickFrame, pickPage, pickStyleNames, readFomTree} from './fom-reader.js'
 import {connectFigmaMcp, DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from './mcp-server.js'
-import {DOCUMENT_SOURCES, freshlyRead, type Instead, keepServed, keepUnreached, type Tree} from '../model/tree.js'
 import {type FigmaNode, type FigmaNodesDocument, FigmaNodesDocumentSchema, NO_VARIABLE_NAMES} from './figma-schema.js'
 import {
   figmaMcpPayloadSource,
@@ -30,6 +29,15 @@ import {
   THE_THREE_CALLS,
   THE_TOOLS_THAT_TAKE_IT,
 } from './mcp-payload.js'
+import {
+  DOCUMENT_SOURCES,
+  freshlyRead,
+  type Instead,
+  keepServed,
+  keepUnreached,
+  type Tree,
+  type Unreached,
+} from '../model/tree.js'
 import {
   cachedFigmaApiLayer,
   FIGMA_API,
@@ -237,6 +245,28 @@ const fileDesignSource = (input: {readonly path: string; readonly project: strin
   }
 }
 
+const neitherPictured = (local: Unreached, rest: Unreached): Exported => ({
+  unreached: {
+    designSource: `${local.designSource}, then ${rest.designSource}`,
+    reason: `${local.reason}; and then ${rest.reason}`,
+  },
+})
+
+const neitherServed = (input: {
+  readonly ref: DesignRef
+  readonly designSource: string
+  readonly local: string
+  readonly behind: string
+}): DesignError =>
+  designErrors.SOURCE_UNREACHABLE({
+    ref: `${refName(input.ref)}: ${input.designSource} said ${input.local}; and then the design source behind it said ${input.behind}`,
+  })
+
+const unanswered = (designSource: string, cause: DesignError): DesignSource => ({
+  read: () => Effect.fail(cause),
+  shoot: (input) => unreachedShot({designSource, ref: input.ref, scale: input.scale, reason: cause.message}),
+})
+
 const pictured =
   (local: DesignSource, rest: DesignSource, designSource: string): DesignSource['shoot'] =>
   (input) =>
@@ -249,7 +279,9 @@ const pictured =
             reason: exported.unreached.reason,
           }).pipe(
             Effect.flatMap(() => rest.shoot(input)),
-            Effect.map((served): Exported => ('shot' in served ? served : exported)),
+            Effect.map((served): Exported =>
+              'shot' in served ? served : neitherPictured(exported.unreached, served.unreached),
+            ),
           ),
     )
 
@@ -269,7 +301,11 @@ const localFirst = (local: DesignSource, rest: DesignSource, designSource: strin
           Effect.catch((cause) =>
             rest.read(input).pipe(
               Effect.map((tree) => keepUnreached(tree, [{designSource, reason: cause.message}])),
-              Effect.catch(() => Effect.fail(cause)),
+              Effect.catch((behind) =>
+                Effect.fail(
+                  neitherServed({ref: input.ref, designSource, local: cause.message, behind: behind.message}),
+                ),
+              ),
             ),
           ),
         ),
@@ -362,7 +398,7 @@ const chosenDesignSource = (input: {
         server,
         cause: local.failure,
       })
-      return rest
+      return localFirst(unanswered(FIGMA_DESKTOP_DESIGN_SOURCE, local.failure), rest, FIGMA_DESKTOP_DESIGN_SOURCE)
     }
     yield* Log.info('the Figma desktop server answered, it is the design source for the open document', {
       server,

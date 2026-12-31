@@ -194,9 +194,20 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     return result
   }
 
-  async function readGet(journey: Journey, design: string | readonly string[] = DESIGN) {
+  function oneProgram(bodies: readonly (readonly string[])[]): string {
+    const named = bodies.map((body, at) => [`async function readAt${String(at)}() {`, ...body, '}'].join('\n'))
+    const awaited = bodies.map((_, at) => `await readAt${String(at)}()`).join(', ')
+    return [...named, `return [${awaited}]`].join('\n')
+  }
+
+  async function readTogether(journey: Journey, bodies: readonly (readonly string[])[]): Promise<readonly unknown[]> {
+    const answered = await runProgram({journey, program: oneProgram(bodies)})
+    return z.array(z.unknown()).length(bodies.length).parse(answered)
+  }
+
+  function getBody(journey: Journey, design: string | readonly string[] = DESIGN): readonly string[] {
     const asked = {design, page: journey.page, region: {model: 'fom', key: FRAME}, document: null}
-    const program = [
+    return [
       `const got = await external_design_get(${JSON.stringify(asked)})`,
       'const read = got.intervals.flatMap((one) => one.hints)',
       'return {',
@@ -222,13 +233,17 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '    .map((hint) => ({design: hint.design.key, target: hint.target.key, refused: hint.refused})),',
       '  places: got.places.map((place) => ({source: place.source, unread: place.unread})),',
       '}',
-    ].join('\n')
-    return GotSchema.parse(await runProgram({journey, program}))
+    ]
   }
 
-  async function readCheck(journey: Journey, pin = false) {
+  async function readGet(journey: Journey, design: string | readonly string[] = DESIGN) {
+    const [got] = await readTogether(journey, [getBody(journey, design)])
+    return GotSchema.parse(got)
+  }
+
+  function checkBody(journey: Journey, pin = false): readonly string[] {
     const asked = {region: {model: 'fom', key: FRAME}, page: journey.page, limit: EVERY_ROW, pin}
-    const program = [
+    return [
       `const checked = await external_design_check(${JSON.stringify(asked)})`,
       `const cards = ${JSON.stringify(CARDS)}`,
       'return {',
@@ -251,8 +266,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '  pictures: checked.pictures,',
       '  unpaired: checked.unpaired.map((ref) => ref.key),',
       '}',
-    ].join('\n')
-    return CheckedSchema.parse(await runProgram({journey, program}))
+    ]
   }
 
   const PairingSchema = z.looseObject({
@@ -268,23 +282,25 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     departures: z.number().int().nonnegative(),
   })
 
-  async function readPairingBack(input: {readonly journey: Journey; readonly pin: boolean}) {
-    const asked = {
-      region: {model: 'fom', key: FRAME},
-      page: input.journey.page,
-      limit: EVERY_ROW,
-      pin: input.pin,
-    }
-    const program = [
+  function pairingBody(journey: Journey, pin: boolean): readonly string[] {
+    const asked = {region: {model: 'fom', key: FRAME}, page: journey.page, limit: EVERY_ROW, pin}
+    return [
       `const checked = await external_design_check(${JSON.stringify(asked)})`,
       'return {pairing: checked.pairing, departures: checked.departures.length}',
-    ].join('\n')
-    return RepairedSchema.parse(await runProgram({journey: input.journey, program}))
+    ]
   }
 
-  async function readEdges(journey: Journey, names: Record<string, unknown> = {route: journey.page.route}) {
+  async function readPairingBack(input: {readonly journey: Journey; readonly pin: boolean}) {
+    const [repaired] = await readTogether(input.journey, [pairingBody(input.journey, input.pin)])
+    return RepairedSchema.parse(repaired)
+  }
+
+  function edgesBody(
+    journey: Journey,
+    names: Record<string, unknown> = {route: journey.page.route},
+  ): readonly string[] {
     const asked = {from: 'edges', ...names, limit: EVERY_ROW}
-    const program = [
+    return [
       `const edges = await external_design_query(${JSON.stringify(asked)})`,
       'return {',
       '  total: edges.total,',
@@ -293,16 +309,14 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '  leftKeys: edges.results.map((row) => row.leftKey),',
       '  pagePerDesign: Object.fromEntries(edges.results.map((row) => [row.leftKey, row.rightKey])),',
       '}',
-    ].join('\n')
-    return EdgesSchema.parse(await runProgram({journey, program}))
+    ]
   }
 
-  async function readComponents(journey: Journey) {
-    const program = [
+  function componentsBody(): readonly string[] {
+    return [
       'const catalog = await external_design_components({})',
       'return {components: catalog.components.length, total: catalog.total, unresolved: catalog.unresolved.length}',
-    ].join('\n')
-    return CatalogSchema.parse(await runProgram({journey, program}))
+    ]
   }
 
   function readCauses(input: {readonly checked: Checked; readonly kind: string}): Departed[] {
@@ -353,23 +367,27 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       producer: z.object({kind: z.string(), designSource: z.string()}),
     })
 
-    async function inspectCheck(journey: Journey) {
+    const InspectedSchema = z.object({
+      served: GotSchema.shape.served,
+      pairing: z.string(),
+      region: ShotSchema,
+      crop: ShotSchema,
+    })
+
+    function inspectBody(journey: Journey): readonly string[] {
       const asked = {region: {model: 'fom', key: FRAME}, page: journey.page, limit: EVERY_ROW}
       const query = {from: 'assets', route: journey.page.route, limit: EVERY_ROW}
-      const program = [
+      return [
         `const checked = await external_design_check(${JSON.stringify(asked)})`,
         `const {results} = await external_design_query(${JSON.stringify(query)})`,
         'const design = key => results.find(row => row.role === "design" && row.picturedNode === key)',
         `return {served: checked.served, pairing: checked.pairing.read, region: design(null), crop: design("${BADGE}")}`,
-      ].join('\n')
-      return z
-        .object({
-          served: GotSchema.shape.served,
-          pairing: z.string(),
-          region: ShotSchema,
-          crop: ShotSchema,
-        })
-        .parse(await runProgram({journey, program}))
+      ]
+    }
+
+    async function inspectCheck(journey: Journey) {
+      const [inspected] = await readTogether(journey, [inspectBody(journey)])
+      return InspectedSchema.parse(inspected)
     }
 
     test('a pairing settled from an older cached document keeps its own status', async ({createEngine}) => {
@@ -380,8 +398,9 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         const root = journey.engine.root.split(/[\\/]/u).at(-1)
         if (!root) throw new Error('no engine root')
         await commands.setOlderReader(root)
-        expect((await readGet(journey)).served).toMatchObject([{read: 'stored', readerStatus: 'older'}])
-        const checked = await inspectCheck(journey)
+        const [stored, inspected] = await readTogether(journey, [getBody(journey), inspectBody(journey)])
+        expect(GotSchema.parse(stored).served).toMatchObject([{read: 'stored', readerStatus: 'older'}])
+        const checked = InspectedSchema.parse(inspected)
         expect(checked.served).toMatchObject([{read: 'stored', readerStatus: 'older'}])
         const query = {from: 'runs', route: journey.page.route, revision: checked.crop.revision}
         const program = `const {results} = await external_design_query(${JSON.stringify(query)}); return results[0].codeDirty`
@@ -409,8 +428,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
             figmaDesktopServerUrl: origin + '/desktop',
           },
         })
-        await readGet(journey)
-        const rest = await inspectCheck(journey)
+        const [, inspected] = await readTogether(journey, [getBody(journey), inspectBody(journey)])
+        const rest = InspectedSchema.parse(inspected)
         const rendered = {kind: 'rendered', designSource: 'the Figma REST API'}
         expect(rest.served).toMatchObject([{designSource: 'the Figma REST API'}])
         expect(rest.crop.producer).toEqual(rendered)
@@ -438,7 +457,18 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     }) => {
       const journey = await openPricing({createEngine, build: buildCompletePricing})
 
-      const got = await readGet(journey)
+      const query = {from: 'assets', route: journey.page.route, limit: EVERY_ROW}
+      const assetsBody: readonly string[] = [
+        `const {results} = await external_design_query(${JSON.stringify(query)})`,
+        `return results.filter(row => row.picturedNode === null || row.picturedNode === "${BADGE}")`,
+      ]
+      const [gotten, inspected, assets] = await readTogether(journey, [
+        getBody(journey),
+        checkBody(journey),
+        assetsBody,
+      ])
+
+      const got = GotSchema.parse(gotten)
       expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE, read: 'fresh'}])
       expect(got.design).toEqual({file: DESIGN_FILE, node: FRAME})
       expect(got.measured).not.toEqual([])
@@ -449,7 +479,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(got.unreadDesignSources.filter((designSource) => designSource !== FIXTURE_DESIGN_SOURCE)).toEqual([])
       expect(got.unreached).toEqual([{designSource: SOURCE_PAIRING, reason: expect.any(String)}])
 
-      const checked = await readCheck(journey)
+      const checked = CheckedSchema.parse(inspected)
       expect(checked.evaluated).toEqual([{width: DESIGN_WIDTH, unevaluable: []}])
       expect(checked.departures).toEqual([])
       expect(checked.declinedGaps[BADGE]).toBeUndefined()
@@ -464,14 +494,6 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         NOTHING,
       )
 
-      const query = {from: 'assets', route: journey.page.route, limit: EVERY_ROW}
-      const assets = await runProgram({
-        journey,
-        program: [
-          `const {results} = await external_design_query(${JSON.stringify(query)})`,
-          `return results.filter(row => row.picturedNode === null || row.picturedNode === "${BADGE}")`,
-        ].join('\n'),
-      })
       const page = {kind: 'page', implementation: 'snapdom'}
       const design = {kind: 'painted', designSource: FIXTURE_DESIGN_SOURCE}
       const difference = {
@@ -490,29 +512,40 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         )
       }
 
-      const edges = await readEdges(journey)
+      const [byRoute, byPage, byNeither, catalogued] = await readTogether(journey, [
+        edgesBody(journey),
+        edgesBody(journey, {page: journey.page}),
+        edgesBody(journey, {}),
+        componentsBody(),
+      ])
+
+      const edges = EdgesSchema.parse(byRoute)
       expect(edges.total).toBeGreaterThan(NOTHING)
       expect(edges.unpairedLeft).toEqual([])
       for (const key of [FRAME, BADGE, BADGE_TEXT, HEADLINE, ...CARDS]) expect(edges.leftKeys).toContain(key)
 
       expect(
-        await readEdges(journey, {page: journey.page}),
+        EdgesSchema.parse(byPage),
         'the edges of a route are read by the page reference the calls that pair it take, so an agent holding a tab and a route asks the question that says why a seat went the way it did without rewriting its arguments',
       ).toEqual(edges)
 
       expect(
-        await readEdges(journey, {}),
+        EdgesSchema.parse(byNeither),
         'and a call from inside that page names neither and reads the route that page is on',
       ).toEqual(edges)
 
-      const catalog = await readComponents(journey)
+      const catalog = CatalogSchema.parse(catalogued)
       expect(catalog.components).toBe(NOTHING)
       expect(catalog.total).toBe(NOTHING)
       expect(catalog.unresolved).toBe(NOTHING)
 
       const narrow = `https://www.figma.com/design/${DESIGN_FILE}/Pricing?node-id=2-1`
-      const both = await readGet(journey, [DESIGN, narrow])
-      const again = await readCheck(journey, true)
+      const [gotBoth, checkedAgain] = await readTogether(journey, [
+        getBody(journey, [DESIGN, narrow]),
+        checkBody(journey, true),
+      ])
+      const both = GotSchema.parse(gotBoth)
+      const again = CheckedSchema.parse(checkedAgain)
       expect(both.measured).toContain(DESIGN_WIDTH)
       expect(both.measured).toContain(NARROW_WIDTH)
       expect(
@@ -522,10 +555,11 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(again.measured).toEqual(both.measured)
       expect(again.evaluated).toEqual(checked.evaluated)
 
-      const single = await readGet(journey)
+      const [gotSingle, checkedPinned] = await readTogether(journey, [getBody(journey), checkBody(journey, true)])
+      const single = GotSchema.parse(gotSingle)
       expect(single.regions).toEqual([FRAME])
       expect(single.measured).toEqual(again.measured)
-      const pinned = await readCheck(journey, true)
+      const pinned = CheckedSchema.parse(checkedPinned)
       expect(pinned.measured).toEqual(again.measured)
       expect(pinned.evaluated).toEqual(again.evaluated)
     })
@@ -536,27 +570,32 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildIncompletePricing})
+      const [gotten, inspected, paired, catalogued] = await readTogether(journey, [
+        getBody(journey),
+        checkBody(journey),
+        edgesBody(journey),
+        componentsBody(),
+      ])
 
-      const got = await readGet(journey)
+      const got = GotSchema.parse(gotten)
       expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE}])
       expect(got.unpaired).toContain(BADGE)
       expect(got.unpaired).toContain(BADGE_TEXT)
       expect(got.unpaired).not.toContain(HEADLINE)
 
-      const checked = await readCheck(journey)
+      const checked = CheckedSchema.parse(inspected)
       expect(checked.declinedGaps[HEADER]).toBe('fewer than two children are paired with the page')
       const atTheBadge = checked.departures.filter(
         (group) => group.keys.includes(BADGE) || group.keys.includes(BADGE_TEXT),
       )
       expect(atTheBadge).toEqual([])
 
-      const edges = await readEdges(journey)
+      const edges = EdgesSchema.parse(paired)
       expect(edges.unpairedLeft).toContain(BADGE)
       expect(edges.emptyReasons).toEqual([])
       expect(edges.pagePerDesign[HEADLINE]).toEqual(expect.any(String))
 
-      const catalog = await readComponents(journey)
-      expect(catalog.total).toBe(NOTHING)
+      expect(CatalogSchema.parse(catalogued).total).toBe(NOTHING)
     })
   })
 
@@ -565,13 +604,19 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildRadiusPricing})
+      const [gotten, inspected, paired, catalogued] = await readTogether(journey, [
+        getBody(journey),
+        checkBody(journey),
+        edgesBody(journey),
+        componentsBody(),
+      ])
 
-      const got = await readGet(journey)
+      const got = GotSchema.parse(gotten)
       expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE}])
       expect(got.unpaired).toEqual([])
       expect(got.radiusHints).toBe(NOTHING)
 
-      const checked = await readCheck(journey)
+      const checked = CheckedSchema.parse(inspected)
       expect(readCauses({checked, kind: 'radius'})).toEqual([])
       expect(checked.compared).toBe(true)
       expect(checked.pixelsDesign).toEqual(expect.any(String))
@@ -579,12 +624,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         NOTHING,
       )
       expect(checked.cardPairs).toBeGreaterThan(NOTHING)
-
-      const edges = await readEdges(journey)
-      expect(edges.unpairedLeft).toEqual([])
-
-      const catalog = await readComponents(journey)
-      expect(catalog.total).toBe(NOTHING)
+      expect(EdgesSchema.parse(paired).unpairedLeft).toEqual([])
+      expect(CatalogSchema.parse(catalogued).total).toBe(NOTHING)
     })
   })
 
@@ -593,13 +634,19 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildCornerPricing})
+      const [gotten, inspected, paired, catalogued] = await readTogether(journey, [
+        getBody(journey),
+        checkBody(journey),
+        edgesBody(journey),
+        componentsBody(),
+      ])
 
-      const got = await readGet(journey)
+      const got = GotSchema.parse(gotten)
       expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE}])
       expect(got.unpaired).toEqual([])
       expect(got.radiusHints).toBe(ONE_CAUSE)
 
-      const checked = await readCheck(journey)
+      const checked = CheckedSchema.parse(inspected)
       const rounded = readCauses({checked, kind: 'radius'})
       expect(rounded).toHaveLength(ONE_CAUSE)
       expect(rounded[0]?.keys).toEqual([BADGE])
@@ -618,11 +665,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         NOTHING,
       )
 
-      const edges = await readEdges(journey)
-      expect(edges.pagePerDesign[BADGE]).toEqual(expect.any(String))
-
-      const catalog = await readComponents(journey)
-      expect(catalog.total).toBe(NOTHING)
+      expect(EdgesSchema.parse(paired).pagePerDesign[BADGE]).toEqual(expect.any(String))
+      expect(CatalogSchema.parse(catalogued).total).toBe(NOTHING)
     })
   })
 
@@ -631,12 +675,18 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildTypePricing})
+      const [gotten, inspected, paired, catalogued] = await readTogether(journey, [
+        getBody(journey),
+        checkBody(journey),
+        edgesBody(journey),
+        componentsBody(),
+      ])
 
-      const got = await readGet(journey)
+      const got = GotSchema.parse(gotten)
       expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE}])
       expect(got.typeHints).toEqual([{design: HEADLINE, states: DESIGN_FACE, asks: PAGE_FACE}])
 
-      const checked = await readCheck(journey)
+      const checked = CheckedSchema.parse(inspected)
       const typed = readCauses({checked, kind: 'type'})
       expect(typed).toHaveLength(1)
       expect(typed[0]?.keys).toEqual([HEADLINE])
@@ -648,12 +698,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(await differingPixels({held: checked.pictures, digest: readDifference(typed[0])})).toBe(NOTHING)
       expect(typed[0]?.saw).toBe('excluded')
       expect(typed[0]?.evidence).toMatchObject({saw: 'excluded', excluded: 32832, pixels: 0})
-
-      const edges = await readEdges(journey)
-      expect(edges.pagePerDesign[HEADLINE]).toEqual(expect.any(String))
-
-      const catalog = await readComponents(journey)
-      expect(catalog.total).toBe(NOTHING)
+      expect(EdgesSchema.parse(paired).pagePerDesign[HEADLINE]).toEqual(expect.any(String))
+      expect(CatalogSchema.parse(catalogued).total).toBe(NOTHING)
     })
   })
 
@@ -662,8 +708,14 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildColourPricing})
+      const [gotten, inspected, paired, catalogued] = await readTogether(journey, [
+        getBody(journey),
+        checkBody(journey),
+        edgesBody(journey),
+        componentsBody(),
+      ])
 
-      const got = await readGet(journey)
+      const got = GotSchema.parse(gotten)
       expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE}])
       expect(got.places.filter((place) => place.source !== null)).toEqual([])
       expect(got.places.filter((place) => place.unread === null)).toEqual([])
@@ -672,7 +724,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(got.painted[0]?.refused.states).toBe(DESIGN_FILL)
       expect(got.painted[0]?.refused.renders).toBe(PAGE_FILL)
 
-      const checked = await readCheck(journey)
+      const checked = CheckedSchema.parse(inspected)
       const atTheBadge = checked.departures.filter((group) => group.keys.includes(BADGE))
       expect(atTheBadge).toHaveLength(1)
       expect(atTheBadge[0]?.keys).toEqual([BADGE])
@@ -685,11 +737,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         NOTHING,
       )
 
-      const edges = await readEdges(journey)
-      expect(edges.pagePerDesign[BADGE]).toEqual(expect.any(String))
-
-      const catalog = await readComponents(journey)
-      expect(catalog.total).toBe(NOTHING)
+      expect(EdgesSchema.parse(paired).pagePerDesign[BADGE]).toEqual(expect.any(String))
+      expect(CatalogSchema.parse(catalogued).total).toBe(NOTHING)
     })
   })
 
@@ -704,9 +753,10 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildCompletePricing})
-      expect((await readGet(journey)).unpaired).not.toContain(BADGE)
+      const [gotten, stood] = await readTogether(journey, [getBody(journey), pairingBody(journey, false)])
+      expect(GotSchema.parse(gotten).unpaired).not.toContain(BADGE)
 
-      const before = await readPairingBack({journey, pin: false})
+      const before = RepairedSchema.parse(stood)
       expect(['stored', 'unvouched']).toContain(before.pairing.read)
       const settled = z.string().parse(before.pairing.revision)
 
@@ -717,11 +767,15 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const remade = z.string().parse(repaired.pairing.revision)
 
       dropFromThePage('.dx-headline')
-      const pinned = await readPairingBack({journey, pin: true})
+      const [refused, repairedAgain] = await readTogether(journey, [
+        pairingBody(journey, true),
+        pairingBody(journey, false),
+      ])
+      const pinned = RepairedSchema.parse(refused)
       expect(pinned.pairing).toMatchObject({read: 'unpaired'})
       expect(z.string().parse(pinned.pairing.reason)).toContain('pin')
 
-      const after = await readPairingBack({journey, pin: false})
+      const after = RepairedSchema.parse(repairedAgain)
       expect(after.pairing).toMatchObject({read: 'repaired', from: remade})
     })
   })
@@ -752,14 +806,15 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       buildCompletePricing()
 
-      const built = await readPairingBack({journey, pin: false})
+      const [repaired, read] = await readTogether(journey, [pairingBody(journey, false), checkBody(journey)])
+      const built = RepairedSchema.parse(repaired)
       expect(
         built.pairing,
         'the pairing seated nothing, so it has no pair the page could have moved under and the page it was settled against is what the check compares: it renders nodes that run never saw, so the check pairs the region again itself',
       ).toMatchObject({read: 'repaired', moved: 'unseen'})
       expect(built.pairing.revision).not.toBe(z.string().parse(built.pairing.from))
 
-      const seated = await readCheck(journey)
+      const seated = CheckedSchema.parse(read)
       expect(
         seated.unpaired,
         'the pairing the repair made is read back as it stands, and it seats the region that the pairing settled against the unbuilt route never had a page node for',

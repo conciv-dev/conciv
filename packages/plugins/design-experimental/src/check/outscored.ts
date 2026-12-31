@@ -7,7 +7,7 @@ const OUTSCORES_BY = 1.2
 
 const FITS_THE_BOX = 'geometry'
 
-const SAYS_WHICH_ELEMENT: readonly string[] = ['text', 'label']
+const SAYS_WHICH_ELEMENT: readonly string[] = ['text', 'label', 'color']
 
 export type Outscored = {
   readonly design: Ref

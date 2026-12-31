@@ -11,6 +11,7 @@ import type {Candidacy} from '../services/candidates.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import {standsForANodeOfItsOwn} from '../model/inventory.js'
+import {type Outscored, readOutscored} from '../check/outscored.js'
 import {address, readPlaced, readSide, type Sided} from './sides.js'
 import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
@@ -51,6 +52,10 @@ const NOTHING_UNCARRIED = 0
 const NOTHING_INVERTED = 0
 
 const INVERTED_SHOWN = 5
+
+const NOTHING_OUTSCORED = 0
+
+const OUTSCORED_SHOWN = 5
 
 const NOTHING_CROWDED = 0
 
@@ -136,6 +141,17 @@ const scoreCandidates = (input: {
 type Inverted = {readonly edge: Edge; readonly says: string}
 
 type Crowded = {readonly edge: Edge; readonly margin: number}
+
+type Outscoring = {readonly edge: Edge; readonly outscored: Outscored}
+
+const outscoredPairs = (edges: readonly Edge[]): readonly Outscoring[] =>
+  edges.flatMap((edge): readonly Outscoring[] => {
+    const outscored = readOutscored(edge)
+    return outscored === null ? [] : [{edge, outscored}]
+  })
+
+const sayOutscored = (one: Outscoring): string =>
+  `${one.edge.left.key} pairs to ${one.edge.right.key}, which agrees with the box it states at ${one.outscored.seated.toFixed(3)} where ${one.outscored.candidate.key} agrees at ${one.outscored.fits.toFixed(3)}, and neither the words it draws nor the name it carries won it that seat`
 
 const sayUnwitnessed = (one: Unwitnessed): string =>
   `${one.edge.left.key} pairs to ${one.edge.right.key} with nothing outside its own chain scored against it, and that element renders no text where the design node states: ${one.states}`
@@ -404,15 +420,28 @@ export const measuredPairing: Matcher = (input) =>
     const doubted = crowded.flatMap((one): readonly Crowded[] =>
       doubtedAt.has(address(one.edge.left)) ? [{...one, edge: {...one.edge, relation: DOUBTED}}] : [],
     )
+    const outscored = outscoredPairs(stood.filter((edge) => !astrayAt.has(address(edge.left))))
+    const outscoredAt = new Set(outscored.map((one) => address(one.edge.left)))
     const assigned: Pairings = {
-      edges: stood.filter((edge) => !astrayAt.has(address(edge.left))),
+      edges: stood.filter((edge) => !astrayAt.has(address(edge.left)) && !outscoredAt.has(address(edge.left))),
       refused: [
         ...grounded.value.refused,
         ...inverted.map((one) => refusedPair(one.edge, 'inverted')),
         ...beaten.map(refusedCrowded),
         ...astray.map((one) => refusedPair(one.edge, 'astray')),
+        ...outscored.map((one) => refusedPair(one.edge, 'contested')),
       ],
     }
+    if (outscored.length > NOTHING_OUTSCORED)
+      yield* Log.info(
+        'design refused a seat another candidate agrees with the stated box far better than the seated element does, where nothing the design node draws or is named carried the seat',
+        {
+          kind: input.kind,
+          outscored: outscored.length,
+          assigned: stood.length,
+          examples: outscored.slice(NOTHING_OUTSCORED, OUTSCORED_SHOWN).map(sayOutscored),
+        },
+      )
     if (astray.length > NOTHING_ASTRAY)
       yield* Log.info(
         'design refused a pair because the page node it chose is no part of the page object its own parent settled on',
@@ -450,7 +479,10 @@ export const measuredPairing: Matcher = (input) =>
     const unbuilt = unbuiltLeftovers({refused: assigned.refused, left: input.left, right: input.right})
     const unbuiltAt = new Set(unbuilt.map((one) => address(one.node)))
     const standsOut = (refusal: {readonly node: Ref}) =>
-      unbuiltAt.has(address(refusal.node)) || beatenAt.has(address(refusal.node)) || astrayAt.has(address(refusal.node))
+      unbuiltAt.has(address(refusal.node)) ||
+      beatenAt.has(address(refusal.node)) ||
+      astrayAt.has(address(refusal.node)) ||
+      outscoredAt.has(address(refusal.node))
     if (unbuilt.length > NOTHING_UNBUILT)
       yield* Log.info('design left a node out of the edge cover because none of its text appears on the page', {
         kind: input.kind,
