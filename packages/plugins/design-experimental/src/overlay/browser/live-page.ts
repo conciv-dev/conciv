@@ -1,5 +1,6 @@
 import {onCleanup} from 'solid-js'
 import type {Box} from '../overlay-rpc.js'
+import type {Escapes} from '../../page/escapes.js'
 import {readCssom} from '../../page/cssom-reader.js'
 import {createThrottler} from '@tanstack/solid-pacer'
 import {CONCIV_UI, type PageElement} from '../../page/walk.js'
@@ -13,7 +14,11 @@ export type LiveRects = ReadonlyMap<string, Box>
 
 export type LiveReading = {readonly rects: LiveRects; readonly view: {readonly w: number; readonly h: number}}
 
-export type PageFollowing = {readonly root: HTMLElement; readonly wrote: (reading: LiveReading) => void}
+export type PageFollowing = {
+  readonly root: HTMLElement
+  readonly wrote: (reading: LiveReading) => void
+  readonly escapes: Escapes
+}
 
 export type WonDeclaration = {
   readonly property: string
@@ -97,18 +102,19 @@ const ofTheWidget = (record: MutationRecord): boolean => {
 }
 
 export const followLivePage = (following: PageFollowing): void => {
+  const {escapes} = following
   const observed = new Set<Element>()
   let frame = NOTHING
   let was: LiveReading | null = null
 
-  const settle = (): void => {
+  const settle = escapes.around((): void => {
     frame = NOTHING
     const rects = readLiveRects(following.root)
     const view = {w: window.innerWidth, h: window.innerHeight}
     if (was !== null && was.view.w === view.w && was.view.h === view.h && sameRects(rects, was.rects)) return
     was = {rects, view}
     following.wrote(was)
-  }
+  })
 
   const atTheNextFrame = (): void => {
     if (frame === NOTHING) frame = requestAnimationFrame(settle)
@@ -116,7 +122,7 @@ export const followLivePage = (following: PageFollowing): void => {
 
   const paced = createThrottler(atTheNextFrame, {wait: SETTLE_WINDOW_MS, leading: true, trailing: true})
 
-  const noticed = (): void => void paced.maybeExecute()
+  const noticed = escapes.around((): unknown => paced.maybeExecute())
 
   const {observe, unobserve} = makeResizeObserver(noticed)
 
@@ -137,11 +143,11 @@ export const followLivePage = (following: PageFollowing): void => {
   createMutationObserver(
     () => following.root,
     PAGE_CHANGES,
-    (records) => {
+    escapes.around((records: readonly MutationRecord[]): void => {
       if (records.every(ofTheWidget)) return
       watch()
       noticed()
-    },
+    }),
   )
 
   makeEventListener(window, 'scroll', atTheNextFrame, {capture: true, passive: true})

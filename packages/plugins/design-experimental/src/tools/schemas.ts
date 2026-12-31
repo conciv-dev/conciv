@@ -592,17 +592,25 @@ const LookedOutsideSchema = z.discriminatedUnion('left', [
   }),
 ])
 
+const everyDifferingPixelIsOwnedOrUnattributed = (compared: {differing: number; unattributed: number}) =>
+  compared.unattributed <= compared.differing
+
 const LookedComparedSchema = z
   .strictObject({
     region: LookedBoxSchema,
     outside: LookedOutsideSchema,
     scale: z.number().positive(),
     differing: z.number().int().nonnegative(),
+    unattributed: z.number().int().nonnegative(),
     text: LookedTextSchema,
   })
   .refine(
     textLeftOutIsNoMoreThanWhatWasCompared,
     'the pixels a comparison left out of itself are pixels it covered, and the differing ones among them are a part of them',
+  )
+  .refine(
+    everyDifferingPixelIsOwnedOrUnattributed,
+    'the differing pixels no pair owns are a part of the differing pixels the comparison weighed, so a reader can take one from the other and have the pixels the pairs account for',
   )
 
 export type LookedCompared = z.infer<typeof LookedComparedSchema>

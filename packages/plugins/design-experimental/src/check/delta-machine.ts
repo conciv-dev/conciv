@@ -126,6 +126,8 @@ const readsTheElementsBox = (hint: Hint): boolean => BOX_READINGS.includes(hint.
 
 const A_PART_OF_ITS_PARTNER: EdgeRelation = 'part-of'
 
+const NO_MORE_THAN_RELATED: EdgeRelation = 'related'
+
 const A_COVER_JOIN_CARRIES_A_VERDICT_FROM = 0.5
 
 const SETTLED: Standing['state'] = 'matched'
@@ -190,6 +192,7 @@ const standsOn = (input: {
   if (input.pair.confidence < scoredFrom) return 'unconfident'
   if (input.shared > SHARES_IT_WITH_NOBODY) return 'covered'
   if (readsAnotherElement({pair: input.pair, boxes: input.doubt.boxes})) return 'covered'
+  if (input.pair.relation === NO_MORE_THAN_RELATED) return 'tentative'
   const settled = input.doubt.settled.has(standsAt(edgeStanding(input.pair)))
   if (!settled && tookAnotherSizeOfThing(input.doubt.boxes)) return 'tentative'
   if (!readsTheElementsBox(input.hint)) return 'confident'

@@ -48,6 +48,8 @@ const ONE_FRAME = 1
 
 const NO_FRAME_SETTLED = 0
 
+const NOTHING_READ_BEFORE = 0
+
 type Answering = {
   readonly design: DesignRef
   readonly band: WidthBand
@@ -105,7 +107,7 @@ overclaimed is the one answer about the designs rather than about the page: one 
 
 declared is what the page itself says about which design node an element was built from, and whether the evidence agrees. The plugin writes that claim: once a pairing settles a design node onto an element whose source place is unambiguous, confident at or above the floor a check verdict rests on, and matched rather than tentative, the next stamp pass adds data-conciv-fom beside data-conciv-site on that element’s own opening in the code the dev server serves, so the id is earned from a pairing that was made rather than asserted by hand and is rewritten after a refactor instead of rotting. That is a transform of the module as it is served and never a write to the file on disk: neither attribute is in the route you authored, so grepping your source for one says nothing about whether the pass ran, and the open page is where both are read. A claim is never a thumb on the scale: it is fed back into the next pairing as a seed of no weight, which guarantees the pair is kept as a candidate and scored on its merits however far the element has moved, and nothing more, so the solve is free to disagree. Each entry says which of five it is, and a design node the pass refused to claim is one of them rather than a silence: unclaimed names in failed which of the preconditions that node failed, in place the source opening it would have been written on, and in why the step that would close it. references/absences.md states those five, every value failed takes, what an empty list means and what a claim does not name.
 
-limit is how many entries of each list this answer carries, four by default, and unsent is one row per list it cut, naming it in field, what it holds in held, what it left out in left, and in reach that raising limit reaches the rest. What each row states, which lists are cut and which are never cut, are in references/absences.md.
+limit is how many entries of each list this answer carries, four by default, except on the first read of a route, where accounted and unpaired carry up to the highest limit this call takes: that inventory is the work list, no source of design_query answers it, and a caller reading a route for the first time holds no number to state a limit from. A limit the call states governs every list, the inventory included. unsent is one row per list it cut, naming it in field, what it holds in held, what it left out in left, and in reach that raising limit reaches the rest. What each row states, which lists are cut and which are never cut, are in references/absences.md.
 
 measured lists the sampled widths returned to this call. sampling explains when get and check select the same widths. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve, including measured widths no frame governs. unanswered names only frames whose page pairing did not answer, with the band and reason. pending lists outstanding widths or nodes. When a page pairing times out, pending includes every design node in that frame. Read unread separately for facts missing from the design source.`
 
@@ -131,9 +133,10 @@ export const designGetTool = (input: {
       const [primary] = designs
       if (primary === undefined) return yield* Effect.fail(designErrors.NAMED_NO_FRAME())
       const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})
-      const known = designs.length === ONE_FRAME ? yield* input.targets.recall(page.route) : []
+      const known = yield* input.targets.recall(page.route)
+      const kin = designs.length === ONE_FRAME ? known : []
       const named = (ref: DesignRef) => ref.file === primary.file && ref.node === primary.node
-      const siblings = known.some(named) ? known.filter((ref) => !named(ref)) : []
+      const siblings = kin.some(named) ? kin.filter((ref) => !named(ref)) : []
       const documents = yield* documentsOfTheCall({
         documents: input.documents,
         session: context.sessionId,
@@ -247,7 +250,11 @@ export const designGetTool = (input: {
       return {
         output: yield* parsedAnswer({
           schema: GetOutputSchema,
-          answer: narrowedReadToAPage({answer: output, limit: args.limit}),
+          answer: narrowedReadToAPage({
+            answer: output,
+            limit: args.limit,
+            firstRead: known.length === NOTHING_READ_BEFORE,
+          }),
           tool: GET_TOOL,
           wrote: settled.value.revision,
         }),

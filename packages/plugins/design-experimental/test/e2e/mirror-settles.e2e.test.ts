@@ -95,3 +95,55 @@ describe('a mirror is read once its own layout has settled', () => {
     }
   })
 })
+
+describe('a mirror is taken of the page without running anything the page defines', () => {
+  const TAG = 'conciv-mirror-probe'
+
+  const WIDE_FRAME = 1400
+
+  const HEIGHT = 900
+
+  const NOTHING_BUILT = 0
+
+  const WHAT_A_CLONE_WOULD_RUN =
+    'cloning a document into one that has a browsing context upgrades every custom element in it, running a constructor written for another call, so a page of web components would run each of them again on every reading of it'
+
+  it('leaves a custom element standing in the page unconstructed, and still mirrors the page around it', async () => {
+    const built: string[] = []
+    if (customElements.get(TAG) === undefined)
+      customElements.define(
+        TAG,
+        class extends HTMLElement {
+          constructor() {
+            super()
+            built.push(TAG)
+          }
+        },
+      )
+    const standing = document.createElement(TAG)
+    document.body.append(standing)
+    built.length = NOTHING_BUILT
+
+    const controller = new AbortController()
+    const slot = createMirrorSlot()
+    try {
+      const loaded = await openMirror({
+        slot,
+        route: '/mirror-without-upgrades',
+        width: WIDE_FRAME,
+        height: HEIGHT,
+        signal: controller.signal,
+      })
+      if ('reason' in loaded) throw new Error(loaded.reason)
+
+      expect(built, WHAT_A_CLONE_WOULD_RUN).toEqual([])
+      expect(
+        loaded.root.querySelector(TAG),
+        'and the element it never ran is still part of the page it mirrored',
+      ).not.toBeNull()
+    } finally {
+      releaseMirror(slot)
+      standing.remove()
+    }
+  })
+})

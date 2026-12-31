@@ -28,7 +28,6 @@ export { GenerateTextInput }
 export { GenerateUsage }
 export { Hooks }
 export { Info }
-export { INSTALL }
 export { InstructionEntryInfo }
 export { Integration }
 export { IntegrationApi }
@@ -53,6 +52,7 @@ export { PermissionReplyInput }
 export { PermissionRequest }
 export { plugin_d_exports as Plugin }
 export { PluginOptions }
+export { PREAMBLE }
 export { PromptAgentAttachment }
 export { PromptFileSource }
 export { PromptInput }

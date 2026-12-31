@@ -11,7 +11,7 @@ export default {
           return id === 'virtual:stamper' || id === 'stamped-package' ? `\0${id}` : null
         },
         load(id) {
-          if (id === 'conciv:install') return 'globalThis.__stamperInstalled = true\n'
+          if (id === 'conciv:preamble') return 'globalThis.__stamperPreamble = true\n'
           return id === '\0virtual:stamper' || id === '\0stamped-package'
             ? "export const virtualGreeting = 'from the stamper'\n"
             : null

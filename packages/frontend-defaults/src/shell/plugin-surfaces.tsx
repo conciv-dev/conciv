@@ -24,8 +24,16 @@ const AUTOFOCUS = '[autofocus], [data-autofocus]'
 
 const viewRoute = getRouteApi('/panel/_authed/$sessionId/$view')
 
-export function createPluginTabs(input: {view: Accessor<string | null>; open: (view: string) => void}) {
+function createShownRegion() {
   const attachment = usePluginAttachment()
+  const host = usePluginHost()
+  const known = usePluginsKnown()
+
+  return () => (host.ready() && known() === 'known' ? attachment.shownRegion() : undefined)
+}
+
+export function createPluginTabs(input: {view: Accessor<string | null>; open: (view: string) => void}) {
+  const shownRegion = createShownRegion()
   const router = useRouter()
   const pendingView = () =>
     router
@@ -64,7 +72,7 @@ export function createPluginTabs(input: {view: Accessor<string | null>; open: (v
   const mobile = createMobileViews()
 
   const views = () => {
-    const region = attachment.shownRegion()
+    const region = shownRegion()
 
     if (!region) return []
 
@@ -288,7 +296,7 @@ export function PluginTabContent() {
   const params = viewRoute.useParams()
   const attachment = usePluginAttachment()
   const host = usePluginHost()
-  const known = usePluginsKnown()
+  const shownRegion = createShownRegion()
   const providers = createMemo(() => paneProviders(host))
   const phone = usePageHost().phone
   const mobile = createMobileViews()
@@ -296,7 +304,7 @@ export function PluginTabContent() {
   const log = useLog()
 
   return (
-    <Show when={host.ready() && known() === 'known' ? attachment.shownRegion() : undefined}>
+    <Show when={shownRegion()}>
       {(region) => (
         <Show when={attachment.current()}>
           {(view) => (

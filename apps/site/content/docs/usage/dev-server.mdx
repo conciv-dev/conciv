@@ -51,6 +51,9 @@ Show me what /src/main.ts looks like after the transform. Is the env variable in
 With the TanStack plugin added, the agent also reads the dev server's build errors. Learn more in
 [TanStack](/docs/usage/tanstack).
 
+The turn below needs no plugin: the agent reads the error from the browser console, then asks the dev server which
+import resolves.
+
 <Playground page="vite-react" script="dev-server/build-errors" />
 
 ## Open a file or restart the server

@@ -18,8 +18,8 @@ import type {CallerSession} from '../services/session.js'
 import type {AssetName, ImageRef} from '../model/image.js'
 import {type PageShot, PageShots} from '../services/page-shots.js'
 import type {DomNode, FomNode, Tolerances} from '../model/nodes.js'
-import {comparePixels, type Outside, type Uncompared} from '../raster/compare.js'
 import {CHANNELS, createRaster, type Pixels, writePng} from '../raster/raster.js'
+import {comparePixels, type Difference, type Outside, type Uncompared} from '../raster/compare.js'
 import type {
   DesignRef,
   Looked,
@@ -284,6 +284,24 @@ const sayWhatWasNotCompared = (input: {
       page: outside.page,
       design: outside.design,
     }),
+  }
+}
+
+export const whatWasCompared = (input: {
+  readonly difference: Difference | null
+  readonly looking: Looking
+  readonly scale: number
+}): LookedCompared | null => {
+  const {difference} = input
+  const [weighed] = input.looking.weighed
+  if (difference === null || weighed === undefined) return null
+  return {
+    region: difference.region,
+    outside: sayWhatWasNotCompared({compared: difference.compared, outside: difference.outside}),
+    scale: input.scale,
+    differing: weighed.differing,
+    unattributed: weighed.unattributed,
+    text: leftOutOfTheComparison(input.looking),
   }
 }
 
@@ -608,16 +626,7 @@ const comparedLooked = (input: {
     return {
       page: digests?.page.digest ?? null,
       design: digests?.design.digest ?? null,
-      compared:
-        difference === null
-          ? null
-          : {
-              region: difference.region,
-              outside: sayWhatWasNotCompared({compared: difference.compared, outside: difference.outside}),
-              scale: designScale,
-              differing: difference.differing,
-              text: leftOutOfTheComparison(looking),
-            },
+      compared: whatWasCompared({difference, looking, scale: designScale}),
       differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
       unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
       sides: [],

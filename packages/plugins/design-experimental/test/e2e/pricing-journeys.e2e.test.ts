@@ -28,7 +28,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const DESIGN_WIDTH = 390
   const NARROW_WIDTH = 375
   const NOTHING_BEYOND_THE_ROOT = 'the page read nothing of this model beyond its root, so there was nothing to pair'
-  const REFUSED_ON_AN_UNBUILT_PAGE: readonly string[] = ['1:33', 'I1:35;1:6', 'I1:35;1:5', 'I1:39;1:6']
+  const AMONG_THE_REFUSED_ON_AN_UNBUILT_PAGE: readonly string[] = ['1:33', 'I1:35;1:6', 'I1:35;1:5', 'I1:39;1:6']
+  const REFUSED_ON_AN_UNBUILT_PAGE = 135
   const PAGE_PLUGIN = '@internal/plugin-page'
   const NOTHING = 0
   const ALPHA_OF_A_PIXEL = 3
@@ -738,8 +739,16 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       ).toContain(NOTHING_BEYOND_THE_ROOT)
       expect(
         empty.unpaired,
-        'what a page with no node under its root refuses is what the solve could write a standing for, and the region is not among them because nothing was refused against anything',
-      ).toEqual(REFUSED_ON_AN_UNBUILT_PAGE)
+        'what a page with no node under its root refuses is what the solve could write a standing for',
+      ).toEqual(expect.arrayContaining([...AMONG_THE_REFUSED_ON_AN_UNBUILT_PAGE]))
+      expect(
+        empty.unpaired,
+        'and the region is among them, because a page with no node under its root has nothing for any design node to seat on and the region is a node of its own design like the rest',
+      ).toContain(FRAME)
+      expect(
+        empty.unpaired,
+        'a read of a route this plugin has read nothing of carries the refusals whole, and this design states this many of them, so a count that moves is a fixture edit to re-pin rather than one for the suite to absorb',
+      ).toHaveLength(REFUSED_ON_AN_UNBUILT_PAGE)
 
       buildCompletePricing()
 

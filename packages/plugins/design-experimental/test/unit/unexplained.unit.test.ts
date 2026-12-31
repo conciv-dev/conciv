@@ -28,6 +28,10 @@ describe('a region that differs and no statement explains is a finding of its ow
     expectedByChance: CERTAIN,
   })
 
+  const DIFFERING_AT_A_PAIR = 120
+
+  const DIFFERING_NO_NODE_OWNS = 80
+
   const cropped = (input: {readonly key: string; readonly dx: number; readonly dy: number}): LookedPair => ({
     level: 'shot',
     target: page(input.key),
@@ -40,7 +44,7 @@ describe('a region that differs and no statement explains is a finding of its ow
       grew: {grew: 'nothing', reason: 'the design states nothing outside this box'},
     },
     pixels: 800,
-    differing: 120,
+    differing: DIFFERING_AT_A_PAIR,
     excluded: NONE,
     pictures: {pictured: 'crops', page: 'a', design: 'b', difference: 'c', alike: false},
     registered:
@@ -84,23 +88,27 @@ describe('a region that differs and no statement explains is a finding of its ow
     readonly differences: readonly LookedDifference[]
     readonly unattributed?: readonly LookedDifference[]
     readonly pairs: readonly LookedPair[]
-  }): Looked => ({
-    page: 'p',
-    design: 'd',
-    compared: {
-      region: {x: NONE, y: NONE, w: 100, h: 100},
-      outside: {left: 'nothing'},
-      scale: 1,
-      differing: 400,
-      text: {left: 'out', pixels: NONE, differing: NONE, reason: 'the design states no text here'},
-    },
-    differences: [...input.differences],
-    unattributed: [...(input.unattributed ?? [])],
-    pairs: [...input.pairs],
-    sides: [],
-    unweighed: [],
-    unread: [],
-  })
+  }): Looked => {
+    const unowned = (input.unattributed ?? []).length * DIFFERING_NO_NODE_OWNS
+    return {
+      page: 'p',
+      design: 'd',
+      compared: {
+        region: {x: NONE, y: NONE, w: 100, h: 100},
+        outside: {left: 'nothing'},
+        scale: 1,
+        differing: input.pairs.length * DIFFERING_AT_A_PAIR + unowned,
+        unattributed: unowned,
+        text: {left: 'out', pixels: NONE, differing: NONE, reason: 'the design states no text here'},
+      },
+      differences: [...input.differences],
+      unattributed: [...(input.unattributed ?? [])],
+      pairs: [...input.pairs],
+      sides: [],
+      unweighed: [],
+      unread: [],
+    }
+  }
 
   it('says of each region whether nothing states anything about it, whether what was stated was honoured, whether some of it was honoured and the rest reached no verdict, or whether no node owns it at all, and reports none that a violated statement already explains', () => {
     const unnamed: LookedDifference = {level: 'shot', target: null, design: null, box: BOX, expectedByChance: CERTAIN}
@@ -253,6 +261,8 @@ describe('a finding at a node that merely shifted names what moved it, and says 
     grew: {grew: 'nothing', reason: 'the design states nothing outside this box'},
   } as const
 
+  const DIFFERING_AT_A_PAIR = 100
+
   const held = (input: {readonly key: string; readonly dy: number}): LookedPair => ({
     level: 'shot',
     target: page(input.key),
@@ -260,7 +270,7 @@ describe('a finding at a node that merely shifted names what moved it, and says 
     box: BOX,
     cut,
     pixels: 800,
-    differing: 100,
+    differing: DIFFERING_AT_A_PAIR,
     excluded: NONE,
     pictures: {pictured: 'crops', page: 'a', design: 'b', difference: 'c', alike: false},
     registered:
@@ -276,7 +286,8 @@ describe('a finding at a node that merely shifted names what moved it, and says 
       region: {x: NONE, y: NONE, w: 100, h: 100},
       outside: {left: 'nothing'},
       scale: 1,
-      differing: 400,
+      differing: pairs.length * DIFFERING_AT_A_PAIR,
+      unattributed: NONE,
       text: {left: 'out', pixels: NONE, differing: NONE, reason: 'the design states no text here'},
     },
     differences: [],

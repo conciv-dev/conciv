@@ -136,7 +136,7 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
   TAB_LOOKUP_FAILED: {
     status: 502,
     message: ({tab, named}: {tab: string; named: string}) =>
-      `could not tell whether tab ${tab} is open: no engine the hub reached has it, and these could not be asked: ${named}`,
+      `could not tell whether tab ${tab} is open: no engine the hub reached has it, and these could not be asked: ${named}. The call was not sent to any engine, so nothing it carried was received and nothing acted on it.`,
     why: 'No engine the hub reached has the tab, and at least one engine could not be asked, so the tab may be open there.',
     fix: 'Check that dev server, then call list_tabs again.',
   },

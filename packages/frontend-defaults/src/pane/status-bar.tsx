@@ -1,5 +1,6 @@
 import {opensElsewhere} from '../lib/modified-click.js'
 import type {IconName} from '@conciv/frontend-plugin-api'
+import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {Icon, type SessionStatus, type SessionStatusKind} from '@conciv/ui-kit-chat'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {ScrollArea, TabsPrimitive as Tabs, Tooltip, TruncatedText} from '@conciv/ui-kit-system'
@@ -71,12 +72,35 @@ const VIEW_HINT_DIGIT = `${CAP} font-mono text-xs leading-none`
 const VIEW_INDICATOR =
   'chat-view-indicator top-0 h-0.5 bg-primary w-$width left-$left [--transition-duration:200ms] [--transition-timing-function:var(--ease-expo)] motion-reduce:[--transition-duration:0ms]'
 
-const REVEAL: ScrollIntoViewOptions = {block: 'nearest', inline: 'nearest'}
+const STRIP = '[data-scope="scroll-area"][data-part="viewport"]'
+
+function scrollInset(value: string): number {
+  return parseFloat(value) || 0
+}
+
+function stripScale(strip: HTMLElement, visualWidth: number): number {
+  const ratio = visualWidth / strip.offsetWidth
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : 1
+}
+
+function hiddenPastStripEdge(element: HTMLElement, strip: HTMLElement): number {
+  const inset = getComputedStyle(strip)
+  const tab = element.getBoundingClientRect()
+  const view = strip.getBoundingClientRect()
+  const scale = stripScale(strip, view.width)
+  const left = (view.left - tab.left) / scale + scrollInset(inset.scrollPaddingLeft)
+  const right = (tab.right - view.right) / scale + scrollInset(inset.scrollPaddingRight)
+  return left > 0 ? -left : Math.max(right, 0)
+}
 
 function revealWhenShown(element: HTMLElement, shown: () => boolean): void {
-  createEffect(() => {
-    if (shown()) element.scrollIntoView(REVEAL)
-  })
+  const reveal = () => {
+    if (!shown()) return
+    const strip = element.closest<HTMLElement>(STRIP)
+    if (strip) strip.scrollBy({left: hiddenPastStripEdge(element, strip)})
+  }
+  createEffect(reveal)
+  createResizeObserver(() => element.parentElement, reveal)
 }
 
 function chipStatus(status: SessionStatus): ChipStatus | undefined {

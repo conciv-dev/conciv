@@ -23,7 +23,7 @@ export default {
           name: 'page_locate',
           step: 'Finds the heading in code',
           input: {selector: 'h1'},
-          result: {name: 'App', file: 'src/App.tsx', line: 19},
+          result: {component: 'App', stack: ['App'], source: {file: 'src/App.tsx', line: 19, column: 7}},
         },
         {
           kind: 'tool',

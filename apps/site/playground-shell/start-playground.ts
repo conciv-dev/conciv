@@ -82,6 +82,41 @@ function servedPlugins(script: PlaygroundScript): readonly Served[] {
   })
 }
 
+const QUICK_HEIGHT_KEY = 'conciv-qt-height'
+
+const QUICK_HEIGHT_SHARE = 0.8
+
+function readQuickHeight(): string | null {
+  try {
+    return localStorage.getItem(QUICK_HEIGHT_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeQuickHeight(value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(QUICK_HEIGHT_KEY)
+    else localStorage.setItem(QUICK_HEIGHT_KEY, value)
+  } catch {
+    return
+  }
+}
+
+function seedQuickHeight(script: PlaygroundScript, host: HTMLElement): VoidFunction {
+  const seeded = String(Math.round(host.clientHeight * QUICK_HEIGHT_SHARE))
+  if (script.screen !== 'quick' || seeded === '0') return () => undefined
+  const reader = readQuickHeight()
+  writeQuickHeight(seeded)
+  const restored = new AbortController()
+  const restore = (): void => {
+    restored.abort()
+    if (readQuickHeight() === seeded) writeQuickHeight(reader)
+  }
+  window.addEventListener('pagehide', restore, {signal: restored.signal})
+  return restore
+}
+
 function placeHost(host: HTMLElement): ShadowRoot {
   host.setAttribute('data-conciv-root', '')
   return host.shadowRoot ?? host.attachShadow({mode: 'open'})
@@ -104,10 +139,10 @@ export const startPlayground: StartPlayground = (options) => {
   const driveStarted = Promise.withResolvers<void>()
   const builtins = shellBuiltins(driveStarted.resolve)
   const served = servedPlugins(script)
+  const restoreQuickHeight = seedQuickHeight(script, options.host)
   const root = placeHost(options.host)
   const engine = createPlaygroundEngine({
     script,
-    reducedMotion: options.reducedMotion,
     editPage: options.editPage,
     onProgress: options.onProgress ?? (() => undefined),
     bundles: [...(builtins.serverBuiltins ?? []).map(builtinBundle), ...served.map((plugin) => plugin.bundle)],
@@ -133,23 +168,25 @@ export const startPlayground: StartPlayground = (options) => {
     .then(() => engine.ready)
     .then(() => settled(root))
     .then(() => options.onReady?.())
-    .catch(reportError)
+    .catch((error: unknown) => options.onFailure?.(error))
+    .finally(restoreQuickHeight)
   const hostRouter = window.__TSR_ROUTER__
   const dispose = render(() => createComponent(ConcivApp, {platform}), container)
   window.__TSR_ROUTER__ = hostRouter
   return {
     stop: () => {
-      engine.dispose()
+      restoreQuickHeight()
       dispose()
       root.replaceChildren()
+      engine.dispose()
       window.__TSR_ROUTER__ = hostRouter
     },
     hold: engine.hold,
     resume: engine.resume,
     setSpeed: engine.setSpeed,
-    start: (speed) => {
+    start: (speed, from) => {
       engine.setSpeed(speed)
-      engine.play().catch(reportError)
+      engine.play(from).catch((error: unknown) => options.onFailure?.(error))
     },
   }
 }

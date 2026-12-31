@@ -12,11 +12,10 @@ import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import {standsForANodeOfItsOwn} from '../model/inventory.js'
 import {address, readPlaced, readSide, type Sided} from './sides.js'
-import {type Ballot, COVER_JOINED, type Edge} from '../model/edge.js'
 import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import {anchorsItsPair, type Ballot, COVER_JOINED, type Edge, type EdgeRelation} from '../model/edge.js'
 import {explainedWrappers, keepExplained, parentCredit, readExplained, readNesting} from './wrappers.js'
-import {carriableCosts, countUncarried, type CoverInput, readCarriable, unbuiltLeftovers} from './cover.js'
 import {
   NOTHING_SETTLED,
   readAstray,
@@ -27,6 +26,15 @@ import {
   readSettled,
   sitsUnder,
 } from './settled.js'
+import {
+  carriableCosts,
+  countUncarried,
+  type CoverInput,
+  readCarriable,
+  unbuiltLeftovers,
+  type Unwitnessed,
+  unwitnessedPairs,
+} from './cover.js'
 
 const NO_EVIDENCE = 0
 
@@ -48,6 +56,14 @@ const NOTHING_CROWDED = 0
 
 const CROWDED_SHOWN = 5
 
+const NOTHING_UNWITNESSED = 0
+
+const UNWITNESSED_SHOWN = 5
+
+const NO_SEPARATION = 0
+
+const DOUBTED: EdgeRelation = 'related'
+
 const NOTHING_ASTRAY = 0
 
 const ASTRAY_SHOWN = 5
@@ -57,6 +73,18 @@ const NO_BALLOTS = 0
 const NOTHING_UNJOINED = 0
 
 const UNJOINED_SHOWN = 5
+
+const ONE_GROUNDING = 1
+
+const GROUNDINGS = 2
+
+const SEATED_APART = ' '
+
+const seatedOn = (solved: Pairings): string =>
+  solved.edges
+    .map((edge) => `${edge.left.key}|${edge.right.key}`)
+    .toSorted()
+    .join(SEATED_APART)
 
 const refusedForStatingNoArea = (input: {
   readonly left: Tree<AnyNode>
@@ -109,8 +137,11 @@ type Inverted = {readonly edge: Edge; readonly says: string}
 
 type Crowded = {readonly edge: Edge; readonly margin: number}
 
+const sayUnwitnessed = (one: Unwitnessed): string =>
+  `${one.edge.left.key} pairs to ${one.edge.right.key} with nothing outside its own chain scored against it, and that element renders no text where the design node states: ${one.states}`
+
 const sayCrowded = (one: Crowded): string =>
-  `${one.edge.left.key} would pair to ${one.edge.right.key} at a margin of ${one.margin} over its nearest candidate from a different page object`
+  `${one.edge.left.key} pairs to ${one.edge.right.key} at a margin of ${one.margin} over its nearest candidate from a different page object`
 
 const castBallots = (reason: Edge['reason']): readonly Ballot[] =>
   reason.by === 'vote' || reason.by === 'residue' ? reason.ballots : []
@@ -141,12 +172,19 @@ const crowdedPairs = (input: {
       : [{edge, margin: edge.margin}],
   )
 
+export const seatOfEachDesignNode = (edges: readonly Edge[]): Map<string, Ref> => {
+  const seats = new Map<string, Ref>()
+  for (const edge of edges) if (anchorsItsPair(edge) && !seats.has(edge.left.key)) seats.set(edge.left.key, edge.right)
+  for (const edge of edges) if (!seats.has(edge.left.key)) seats.set(edge.left.key, edge.right)
+  return seats
+}
+
 const readAbsorbs = (input: {
   readonly dropped: ReadonlySet<string>
   readonly parents: ReadonlyMap<string, string>
   readonly edges: readonly Edge[]
 }): Absorbs => {
-  const partnered = new Map(input.edges.map((edge) => [edge.left.key, edge.right]))
+  const partnered = seatOfEachDesignNode(input.edges)
   return (node) => {
     if (!input.dropped.has(node.key)) return null
     const parent = input.parents.get(node.key)
@@ -192,7 +230,7 @@ const logUnjoined = (input: {
 }
 
 const readLeads = (solved: Pairings): ReadonlyMap<string, Ref> => {
-  const leads = new Map<string, Ref>(solved.edges.map((edge) => [edge.left.key, edge.right]))
+  const leads = seatOfEachDesignNode(solved.edges)
   for (const refusal of solved.refused) {
     const best = bestBallot(refusal.tried)
     if (best !== undefined && !leads.has(refusal.node.key)) leads.set(refusal.node.key, best.candidate)
@@ -286,6 +324,7 @@ export const measuredPairing: Matcher = (input) =>
       right: input.right,
       seeds: input.seeds,
       keep: input.keep,
+      bin: input.rules.lengthPx,
     })
     const kept = countKept({leftRefs, candidacy})
     yield* Log.debug('design pairing listed its candidates', {
@@ -319,19 +358,32 @@ export const measuredPairing: Matcher = (input) =>
     const solve = (settled: Settled, above: ReadonlyMap<string, Ref>, claimed: ReadonlySet<string>) =>
       input.pairing.solver({costs: matrix(settled, above, claimed), refuse, deadline: input.deadline})
     const blind = yield* solve(NOTHING_SETTLED, new Map(), new Set())
-    const settled = readSettled({...lineage, ...blind.value})
     yield* Log.debug('design pairing solved blind', {
       blindEdges: blind.value.edges.length,
       blindRefused: blind.value.refused.length,
       blindComplete: blind.complete,
     })
-    const above = readAbove({parents: lineage.left.parents, solved: blind.value})
-    const claimed = new Set(blind.value.edges.map((edge) => edge.right.key))
-    const grounded = yield* solve(settled, above, claimed)
+    const grounding = (solved: Pairings) => ({
+      settled: readSettled({...lineage, ...solved}),
+      above: readAbove({parents: lineage.left.parents, solved}),
+      claimed: new Set(solved.edges.map((edge) => edge.right.key)),
+    })
+    let ground = grounding(blind.value)
+    let grounded = yield* solve(ground.settled, ground.above, ground.claimed)
+    let seated = seatedOn(blind.value)
+    let groundings = ONE_GROUNDING
+    while (groundings < GROUNDINGS && seatedOn(grounded.value) !== seated) {
+      seated = seatedOn(grounded.value)
+      ground = grounding(grounded.value)
+      grounded = yield* solve(ground.settled, ground.above, ground.claimed)
+      groundings += ONE_GROUNDING
+    }
+    const {settled, above, claimed} = ground
     yield* Log.debug('design pairing solved against what settled', {
       groundedEdges: grounded.value.edges.length,
       groundedRefused: grounded.value.refused.length,
       groundedComplete: grounded.complete,
+      groundings,
     })
     const costs = matrix(settled, above, claimed)
     const inverts = readInverts({...lineage, edges: grounded.value.edges})
@@ -341,18 +393,23 @@ export const measuredPairing: Matcher = (input) =>
     })
     const invertedAt = new Set(inverted.map((one) => address(one.edge.left)))
     const crowded = crowdedPairs({edges: grounded.value.edges, apart: invertedAt, band: input.band})
-    const crowdedAt = new Set(crowded.map((one) => address(one.edge.left)))
-    const separated = grounded.value.edges.filter(
-      (edge) => !invertedAt.has(address(edge.left)) && !crowdedAt.has(address(edge.left)),
-    )
-    const astray = readAstray({...lineage, edges: separated})
+    const beaten = crowded.filter((one) => one.margin < NO_SEPARATION)
+    const beatenAt = new Set(beaten.map((one) => address(one.edge.left)))
+    const doubtedAt = new Set(crowded.flatMap((one) => (one.margin < NO_SEPARATION ? [] : [address(one.edge.left)])))
+    const leftOut = (edge: Edge) =>
+      invertedAt.has(address(edge.left)) || beatenAt.has(address(edge.left)) || doubtedAt.has(address(edge.left))
+    const stood = grounded.value.edges.filter((edge) => !leftOut(edge))
+    const astray = readAstray({...lineage, edges: stood})
     const astrayAt = new Set(astray.map((one) => address(one.edge.left)))
+    const doubted = crowded.flatMap((one): readonly Crowded[] =>
+      doubtedAt.has(address(one.edge.left)) ? [{...one, edge: {...one.edge, relation: DOUBTED}}] : [],
+    )
     const assigned: Pairings = {
-      edges: separated.filter((edge) => !astrayAt.has(address(edge.left))),
+      edges: stood.filter((edge) => !astrayAt.has(address(edge.left))),
       refused: [
         ...grounded.value.refused,
         ...inverted.map((one) => refusedPair(one.edge, 'inverted')),
-        ...crowded.map(refusedCrowded),
+        ...beaten.map(refusedCrowded),
         ...astray.map((one) => refusedPair(one.edge, 'astray')),
       ],
     }
@@ -362,16 +419,18 @@ export const measuredPairing: Matcher = (input) =>
         {
           kind: input.kind,
           astray: astray.length,
-          assigned: separated.length,
+          assigned: stood.length,
           examples: astray.slice(NOTHING_ASTRAY, ASTRAY_SHOWN).map((one) => one.says),
         },
       )
     if (crowded.length > NOTHING_CROWDED)
       yield* Log.info(
-        'design refused a pair because its nearest candidate from a different page object did not separate from the one it chose',
+        'design read a pair its nearest candidate from a different page object did not separate from: it doubts the seat where nothing outscored it, and refuses it where a candidate on another page object did',
         {
           kind: input.kind,
           crowded: crowded.length,
+          doubted: doubtedAt.size,
+          refused: beaten.length,
           assigned: grounded.value.edges.length,
           separatedByMargin: input.band.margin,
           examples: crowded.slice(NOTHING_CROWDED, CROWDED_SHOWN).map(sayCrowded),
@@ -391,9 +450,7 @@ export const measuredPairing: Matcher = (input) =>
     const unbuilt = unbuiltLeftovers({refused: assigned.refused, left: input.left, right: input.right})
     const unbuiltAt = new Set(unbuilt.map((one) => address(one.node)))
     const standsOut = (refusal: {readonly node: Ref}) =>
-      unbuiltAt.has(address(refusal.node)) ||
-      crowdedAt.has(address(refusal.node)) ||
-      astrayAt.has(address(refusal.node))
+      unbuiltAt.has(address(refusal.node)) || beatenAt.has(address(refusal.node)) || astrayAt.has(address(refusal.node))
     if (unbuilt.length > NOTHING_UNBUILT)
       yield* Log.info('design left a node out of the edge cover because none of its text appears on the page', {
         kind: input.kind,
@@ -472,10 +529,24 @@ export const measuredPairing: Matcher = (input) =>
       band: input.band,
     })
     const joined = input.pairing.covers.reduce((solved, cover) => cover(stage(solved)), offered)
+    const anchoredByCover = new Set(joined.edges.flatMap((edge) => (anchorsItsPair(edge) ? [address(edge.right)] : [])))
+    const yielded = doubted.filter((one) => anchoredByCover.has(address(one.edge.right)))
+    const held = doubted.filter((one) => !anchoredByCover.has(address(one.edge.right)))
+    if (yielded.length > NOTHING_CROWDED)
+      yield* Log.info(
+        'design gave the element a seat it doubts had taken to a pair it stands behind, and left the doubted node refused',
+        {
+          kind: input.kind,
+          yielded: yielded.length,
+          doubted: doubted.length,
+          examples: yielded.slice(NOTHING_CROWDED, CROWDED_SHOWN).map(sayCrowded),
+        },
+      )
     const covered: Pairings = {
-      edges: joined.edges,
+      edges: [...joined.edges, ...held.map((one) => one.edge)],
       refused: [
         ...joined.refused.map(readContests(joined.edges, {differs, margin: input.band.margin})),
+        ...yielded.map(refusedCrowded),
         ...assigned.refused
           .filter(standsOut)
           .map((refusal): Refusal => (unbuiltAt.has(address(refusal.node)) ? {...refusal, why: 'unbuilt'} : refusal)),
@@ -493,11 +564,27 @@ export const measuredPairing: Matcher = (input) =>
           (edge) => edge.cover?.level === COVER_JOINED && invertedAt.has(address(edge.left)),
         ).length,
       })
-    yield* logUnjoined({kind: input.kind, covered, costs, carried, refuse})
+    const unwitnessed = unwitnessedPairs({edges: covered.edges, left: input.left, right: input.right})
+    const unwitnessedAt = new Set(unwitnessed.map((one) => address(one.edge.left)))
+    const witnessed: Pairings = {
+      edges: covered.edges.filter((edge) => !unwitnessedAt.has(address(edge.left))),
+      refused: [...covered.refused, ...unwitnessed.map((one) => refusedPair(one.edge, 'unbuilt'))],
+    }
+    if (unwitnessed.length > NOTHING_UNWITNESSED)
+      yield* Log.info(
+        'design refused a seat no element outside its own chain was ever scored against and the element renders no text at all, while the design node it took states text',
+        {
+          kind: input.kind,
+          unwitnessed: unwitnessed.length,
+          covered: covered.edges.length,
+          examples: unwitnessed.slice(NOTHING_UNWITNESSED, UNWITNESSED_SHOWN).map(sayUnwitnessed),
+        },
+      )
+    yield* logUnjoined({kind: input.kind, covered: witnessed, costs, carried, refuse})
     const settledMapping = yield* input.pairing.stabiliser({
       kind: input.kind,
-      fresh: covered.edges,
-      refused: covered.refused,
+      fresh: witnessed.edges,
+      refused: witnessed.refused,
       previous: input.previous,
       band: input.band,
       revision: input.revision,

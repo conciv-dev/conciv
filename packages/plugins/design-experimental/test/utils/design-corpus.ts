@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import type {Tree} from '../../src/model/tree.js'
+import type {Standing} from '../../src/model/mapping.js'
 import type {Typography} from '../../src/model/typography.js'
 import type {DomNode, FomKind, FomNode} from '../../src/model/nodes.js'
 
@@ -209,7 +210,11 @@ export const readKinship = (input: {
   return one !== undefined && one !== null && one === other ? 'sibling' : 'unrelated'
 }
 
-export type CorpusAnswer = 'correct' | 'wrong' | 'abstained' | 'unlabelledPaired' | 'unlabelledAbstained'
+export type CorpusSeating = {readonly element: string; readonly standing: Standing['state']}
+
+const COMMITTED: Standing['state'] = 'matched'
+
+export type CorpusAnswer = 'correct' | 'wrong' | 'doubted' | 'abstained' | 'unlabelledPaired' | 'unlabelledAbstained'
 
 export type CorpusSeat = {
   readonly design: string
@@ -217,6 +222,7 @@ export type CorpusSeat = {
   readonly name: string
   readonly truth: string | null
   readonly seated: string | null
+  readonly standing: Standing['state'] | null
   readonly answer: CorpusAnswer
   readonly kinship: Kinship | null
   readonly seatedCarriesAnotherLabel: boolean
@@ -240,6 +246,8 @@ export type CorpusScore = {
   readonly withTruth: number
   readonly correct: number
   readonly wrong: number
+  readonly doubted: number
+  readonly doubtedAgreesWithTheLabel: number
   readonly abstained: number
   readonly pairedWithoutTruth: number
   readonly rate: number
@@ -249,16 +257,17 @@ export type CorpusScore = {
   readonly agreesWithTheBoxBetterThanTheLabel: number
 }
 
-const readAnswer = (input: {readonly truth: string | null; readonly seated: string | null}): CorpusAnswer => {
-  if (input.truth === null) return input.seated === null ? 'unlabelledAbstained' : 'unlabelledPaired'
-  if (input.seated === null) return 'abstained'
-  return input.seated === input.truth ? 'correct' : 'wrong'
+const readAnswer = (input: {readonly truth: string | null; readonly seat: CorpusSeating | null}): CorpusAnswer => {
+  if (input.truth === null) return input.seat === null ? 'unlabelledAbstained' : 'unlabelledPaired'
+  if (input.seat === null) return 'abstained'
+  if (input.seat.standing !== COMMITTED) return 'doubted'
+  return input.seat.element === input.truth ? 'correct' : 'wrong'
 }
 
 export const scoreCorpus = (input: {
   readonly nodes: readonly CorpusNode[]
   readonly rows: readonly CorpusRow[]
-  readonly seats: ReadonlyMap<string, string>
+  readonly seats: ReadonlyMap<string, CorpusSeating>
 }): CorpusScore => {
   const truth = readTruth(input.rows)
   const parents = readParents(input.rows)
@@ -281,12 +290,21 @@ export const scoreCorpus = (input: {
   }
   const scored = input.nodes.filter((node) => hasArea(node.box))
   const rows = scored.map((node): CorpusSeat => {
-    const seated = input.seats.get(node.id) ?? null
+    const seat = input.seats.get(node.id) ?? null
     const stated = truth.get(node.id) ?? null
-    const answer = readAnswer({truth: stated, seated})
+    const answer = readAnswer({truth: stated, seat})
     const read =
-      answer === 'wrong' && seated !== null && stated !== null ? mistake(node, seated, stated) : nothingMistaken
-    return {design: node.id, type: node.type, name: node.name, truth: stated, seated, answer, ...read}
+      answer === 'wrong' && seat !== null && stated !== null ? mistake(node, seat.element, stated) : nothingMistaken
+    return {
+      design: node.id,
+      type: node.type,
+      name: node.name,
+      truth: stated,
+      seated: seat === null ? null : seat.element,
+      standing: seat === null ? null : seat.standing,
+      answer,
+      ...read,
+    }
   })
   const count = (answer: CorpusAnswer): number => rows.filter((row) => row.answer === answer).length
   const withTruth = rows.filter((row) => row.truth !== null).length
@@ -299,6 +317,8 @@ export const scoreCorpus = (input: {
     withTruth,
     correct,
     wrong: count('wrong'),
+    doubted: count('doubted'),
+    doubtedAgreesWithTheLabel: rows.filter((row) => row.answer === 'doubted' && row.seated === row.truth).length,
     abstained: count('abstained'),
     pairedWithoutTruth: count('unlabelledPaired'),
     rate: withTruth === 0 ? 0 : correct / withTruth,

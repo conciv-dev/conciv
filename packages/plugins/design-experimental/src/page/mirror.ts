@@ -260,8 +260,10 @@ const copyFields = (input: {readonly from: ParentNode; readonly to: ParentNode})
   }
 }
 
+const withoutABrowsingContext = (): Document => document.implementation.createHTMLDocument(UNSET)
+
 const laidOut = (): {readonly html: string; readonly scripts: number; readonly stylesheets: number} => {
-  const clone = document.documentElement.cloneNode(true)
+  const clone = withoutABrowsingContext().importNode(document.documentElement, true)
   const adopted = carryAdopted()
   if (!(clone instanceof HTMLElement)) return {html: UNSET, scripts: NONE, stylesheets: adopted.unread}
   copyFields({from: document.documentElement, to: clone})
@@ -315,19 +317,26 @@ const openFrame = async (input: {
   frame.setAttribute('style', FRAME_STYLE)
   frame.setAttribute('sandbox', FRAME_SANDBOX)
   sizeFrame({frame, width: input.width, height: input.height})
+  const waiting = new AbortController()
+  const once = {once: true, signal: waiting.signal}
   const loaded = new Promise<boolean>((resolve) => {
     const settle = (value: boolean) => () => {
       resolve(value)
     }
-    frame.addEventListener('load', settle(true), {once: true})
-    frame.addEventListener('error', settle(false), {once: true})
-    input.signal.addEventListener('abort', settle(false), {once: true})
-    setTimeout(settle(false), LOAD_MS)
+    const timer = setTimeout(settle(false), LOAD_MS)
+    waiting.signal.addEventListener('abort', () => {
+      clearTimeout(timer)
+    })
+    frame.addEventListener('load', settle(true), once)
+    frame.addEventListener('error', settle(false), once)
+    input.signal.addEventListener('abort', settle(false), once)
   })
   frame.srcdoc = page.html
   host.append(frame)
   document.body.append(host)
-  if (!(await loaded)) {
+  const arrived = await loaded
+  waiting.abort()
+  if (!arrived) {
     host.remove()
     return {reason: UNLOADED}
   }

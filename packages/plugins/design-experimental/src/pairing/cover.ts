@@ -6,9 +6,17 @@ import type {AnyNode} from '../model/nodes.js'
 import {type Band, seenAt} from '../model/mapping.js'
 import {readChildren, readPlacement} from './placement.js'
 import {type Lineage, readInverts, sitsUnder} from './settled.js'
-import {readConfidence, readEdgeKind, readMargin, readSeparation, readVoted} from './solver.js'
-import {COVER_ANCHOR, COVER_JOINED, type Edge, type EdgeRelation, type Score} from '../model/edge.js'
+import {readConfidence, readEdgeKind, readMargin, readRivalry, readSeparation, readVoted} from './solver.js'
 import type {Absorbs, CostMatrix, Differs, Inverts, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import {
+  anchorsItsPair,
+  COVER_ANCHOR,
+  COVER_JOINED,
+  type Edge,
+  type EdgeRelation,
+  type Score,
+  type Separation,
+} from '../model/edge.js'
 
 export type Carry = {readonly node: Ref; readonly partner: Ref}
 
@@ -57,12 +65,17 @@ const readSecond = (input: {
   readonly scored: readonly Scored[]
   readonly chosen: Ref
   readonly differs: Differs
-}): number => {
-  const [second = NOTHING] = input.scored
+}): {readonly second: number; readonly separation: Separation} => {
+  const [second] = input.scored
     .filter((one) => input.differs(one.partner, input.chosen))
     .map((one) => one.score.total)
     .toSorted((one, other) => other - one)
-  return second
+  const kin = input.scored.some(
+    (one) => one.partner.key !== input.chosen.key && !input.differs(one.partner, input.chosen),
+  )
+  return second === undefined
+    ? {second: NOTHING, separation: readRivalry({rivalled: false, kin})}
+    : {second, separation: readRivalry({rivalled: true, kin})}
 }
 
 const joinedEdge = (input: {
@@ -74,29 +87,30 @@ const joinedEdge = (input: {
   readonly tried: Refusal['tried'] | undefined
   readonly scored: readonly Scored[]
   readonly differs: Differs
-}): Edge => ({
-  kind: input.join.anchor.kind,
-  left: input.left,
-  right: input.right,
-  relation: input.relation,
-  reason: {by: 'carried', from: input.carried},
-  confidence: readConfidence(input.join.chosen.score.total),
-  eccentricity:
-    input.tried === undefined
-      ? undefined
-      : readSeparation({
-          ballots: input.tried,
-          right: input.right,
-          total: input.join.chosen.score.total,
-          differs: input.differs,
-        }).eccentricity,
-  margin: readMargin({
-    best: input.join.chosen.score.total,
-    second: readSecond({scored: input.scored, chosen: input.join.chosen.partner, differs: input.differs}),
-  }),
-  moved: null,
-  cover: {id: input.join.id, level: COVER_JOINED},
-})
+}): Edge => {
+  const against = readSecond({scored: input.scored, chosen: input.join.chosen.partner, differs: input.differs})
+  return {
+    kind: input.join.anchor.kind,
+    left: input.left,
+    right: input.right,
+    relation: input.relation,
+    reason: {by: 'carried', from: input.carried},
+    confidence: readConfidence(input.join.chosen.score.total),
+    eccentricity:
+      input.tried === undefined
+        ? undefined
+        : readSeparation({
+            ballots: input.tried,
+            right: input.right,
+            total: input.join.chosen.score.total,
+            differs: input.differs,
+          }).eccentricity,
+    margin: readMargin({best: input.join.chosen.score.total, second: against.second}),
+    separation: against.separation,
+    moved: null,
+    cover: {id: input.join.id, level: COVER_JOINED},
+  }
+}
 
 const anchored = (edge: Edge, relation: EdgeRelation, id: string): Edge => ({
   ...edge,
@@ -164,19 +178,30 @@ const readMutual = (input: {
   readonly band: Band | undefined
 }): Mutual | null => {
   const {refusal, costs, refuse, leftover} = input
-  const free = (partner: Ref) => leftover.right(partner) && leftover.keeps({node: refusal.node, partner})
+  const takesInstead = (node: Ref, within: (other: Ref) => boolean) =>
+    costs
+      .of(node)
+      .some(
+        (other) => leftover.right(other) && within(other) && (costs.at(node, other)?.total ?? NOTHING) > refuse(other),
+      )
+  const wantedByAnAncestor = (partner: Ref) =>
+    scoredAgainst({node: partner, lefts: true, among: leftover.left, costs}).some(
+      (other) =>
+        leftover.encloses(other.partner, refusal.node) &&
+        other.score.total > refuse(partner) &&
+        !takesInstead(other.partner, (over) => leftover.above(over, partner)),
+    )
+  const stepsDown = (partner: Ref) =>
+    takesInstead(
+      refusal.node,
+      (under) => leftover.above(partner, under) && leftover.keeps({node: refusal.node, partner: under}),
+    ) && wantedByAnAncestor(partner)
+  const free = (partner: Ref) =>
+    leftover.right(partner) && leftover.keeps({node: refusal.node, partner}) && !stepsDown(partner)
   const chosen = readBest(scoredAgainst({node: refusal.node, lefts: false, among: free, costs}))
   if (chosen === null || chosen.score.total <= refuse(chosen.partner)) return null
   const stepsAside = (over: Ref) =>
-    leftover.encloses(over, refusal.node) &&
-    costs
-      .of(over)
-      .some(
-        (other) =>
-          leftover.right(other) &&
-          leftover.above(other, chosen.partner) &&
-          (costs.at(over, other)?.total ?? NOTHING) > refuse(other),
-      )
+    leftover.encloses(over, refusal.node) && takesInstead(over, (other) => leftover.above(other, chosen.partner))
   const eligible = (node: Ref) =>
     leftover.left(node) &&
     !stepsAside(node) &&
@@ -445,6 +470,27 @@ const textUnder = (node: AnyNode): readonly string[] => {
   return [...(text === NOTHING_STATED ? [] : [text]), ...readChildren(node).flatMap(textUnder)]
 }
 
+export type Unwitnessed = {readonly edge: Edge; readonly states: string}
+
+export const unwitnessedPairs = (input: {
+  readonly edges: readonly Edge[]
+  readonly left: Tree<AnyNode>
+  readonly right: Tree<AnyNode>
+}): readonly Unwitnessed[] => {
+  const read = new Set<string>()
+  return input.edges.flatMap((edge): readonly Unwitnessed[] => {
+    if (edge.separation === undefined || edge.separation === 'rivalled' || !anchorsItsPair(edge)) return []
+    if (read.has(seenAt(edge.left))) return []
+    read.add(seenAt(edge.left))
+    const node = input.left.byKey[edge.left.key]
+    const seat = input.right.byKey[edge.right.key]
+    if (node === undefined || seat === undefined) return []
+    const states = textUnder(node)
+    if (states.length === NOTHING || textUnder(seat).length > NOTHING) return []
+    return [{edge, states: states.join(APART)}]
+  })
+}
+
 export const unbuiltLeftovers = (input: {
   readonly refused: readonly Refusal[]
   readonly left: Tree<AnyNode>
@@ -540,7 +586,7 @@ export const carriableCosts = (input: {readonly costs: CostMatrix; readonly carr
 
 export const edgeCoverStage = {
   name: 'minimum-weight-edge-cover',
-  does: 'a design node that stands for a node of its own, and whose expansion is one part, holds the element that part took, with the part joined under it, so a node and its own expansion never bid against each other for one element. It then completes the assignment with mutual best matches that beat both refusal prices and separate from other page objects on the original ballots. It takes them in rounds, each round deciding against the page objects still free and the design nodes still unseated, so a node whose best candidate another node mutually won is asked again about what is left rather than carried onto that winner, and a design node whose own ancestor wants the same page object steps into it when that ancestor has a free page object above it to take instead, which keeps a design frame and the frame inside it on the two elements that draw them. Leftovers can join an existing pair by containment. An inverted design node with no such join can share its parent’s partner at zero margin. A unique mutual winner still free on both sides can count a newly paired parent toward the design refusal price.',
+  does: 'a design node that stands for a node of its own, and whose expansion is one part, holds the element that part took, with the part joined under it, so a node and its own expansion never bid against each other for one element. It then completes the assignment with mutual best matches that beat both refusal prices and separate from other page objects on the original ballots. It takes them in rounds, each round deciding against the page objects still free and the design nodes still unseated, so a node whose best candidate another node mutually won is asked again about what is left rather than carried onto that winner, and a design node whose own ancestor wants the same page object steps into it when that ancestor has a free page object above it to take instead, which keeps a design frame and the frame inside it on the two elements that draw them, and leaves that page object to the ancestor instead when the ancestor has nothing above it to take and the node itself has a free page object under it, so a frame root is not outbid for the element it draws by its own child. Leftovers can join an existing pair by containment. An inverted design node with no such join can share its parent’s partner at zero margin. A unique mutual winner still free on both sides can count a newly paired parent toward the design refusal price.',
   cites:
     'Padó and Lapata, Optimal Constituent Alignment with Edge Covers for Semantic Projection, ACL 2006:1161-1168; DeNero and Klein, The Complexity of Phrase Alignment Problems, ACL 2008:25-28; Molnar, A Heuristic Process for GUI Widget Matching, arXiv:1702.06968 (2017), the singleton heuristic counting matched widgets when it establishes uniqueness',
   use: coverResidue,
