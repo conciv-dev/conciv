@@ -25,6 +25,7 @@ import {createEventSignal, makeEventListener} from '@solid-primitives/event-list
 import {type Accessor, createMemo, For, type JSX, type ParentProps, Show} from 'solid-js'
 import {
   Button,
+  cn,
   Combobox,
   createListCollection,
   Editable,
@@ -72,7 +73,7 @@ const BAR_ACTION = `focus-ring rounded-lg ${TITLEBAR_BAR_ICON} shrink-0`
 const BAR_ACTION_ICON = 'block'
 const SITE_HOLD = 'site'
 const CONTENT = `hidden data-open:flex flex-col max-h-[min(var(--available-height,100vh),var(--container-sm))] overflow-y-auto data-open:anim-combo ${LIST_PANEL}`
-const ITEM = `${LIST_PANEL_ITEM} gap-3 data-highlighted:bg-active data-highlighted:color-base`
+const ITEM = cn(LIST_PANEL_ITEM, 'gap-3 data-highlighted:bg-active data-highlighted:color-base')
 const ITEM_HINT = 'flex-1 min-w-0 truncate text-sm color-faint'
 const ITEM_LABEL = 'shrink-0 text-sm color-base'
 

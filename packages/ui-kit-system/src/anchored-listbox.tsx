@@ -1,3 +1,4 @@
+import {cn} from './utils/cn.js'
 import {Popover} from './popover.js'
 import * as zagListbox from '@zag-js/listbox'
 import {useMachine} from './agent/use-machine.js'
@@ -40,7 +41,10 @@ export type AnchoredListboxHandle = {
 const CONTENT =
   'flex flex-col max-h-[min(var(--available-height,100vh),var(--container-3xs))] max-w-xs overflow-y-auto overscroll-contain outline-none'
 const LISTBOX = 'flex flex-col min-h-0'
-const ITEM = `${LIST_PANEL_ITEM} flex-col items-stretch justify-center gap-0.5 min-h-11 data-active:bg-active data-active:color-base`
+const ITEM = cn(
+  LIST_PANEL_ITEM,
+  'flex-col items-stretch justify-center gap-0.5 min-h-11 data-active:bg-active data-active:color-base',
+)
 const HIDDEN_INPUT = 'sr-only'
 
 function Root(props: {
