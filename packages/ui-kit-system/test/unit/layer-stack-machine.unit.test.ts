@@ -48,8 +48,12 @@ test('an active Escape owner wins over a later layer until it closes', () => {
   expect(escapeTarget(canceled)).toBe(2)
 })
 
-test('closed for an id that is gone changes nothing', () => {
-  const state = {issued: 2, entries: []}
+test('unmounting an open layer removes its Escape target and repeated cleanup changes nothing', () => {
+  const open = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => true}, {issued: 0, entries: []})
+  expect(escapeTarget(open)).toBe(1)
+  const state = transitionLayers({type: 'closed', id: 1}, open)
+  expect(state.entries).toHaveLength(0)
+  expect(escapeTarget(state)).toBeUndefined()
   expect(transitionLayers({type: 'closed', id: 1}, state)).toBe(state)
   expect(transitionLayers({type: 'close', id: 1}, state)).toBe(state)
 })

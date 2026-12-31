@@ -3,265 +3,261 @@ import {createStore} from 'solid-js/store'
 import {Tooltip} from '../../src/tooltip.js'
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
-import {createMemo, Show, untrack} from 'solid-js'
+import {type ComponentProps, Show} from 'solid-js'
 import {render, screen} from '@solidjs/testing-library'
 import {Popover, usePopover} from '../../src/popover.js'
 import {createListCollection} from '../../src/select.js'
+import {FloatingPanel} from '../../src/floating-panel.js'
 import {EnvironmentProvider} from '../../src/environment.js'
 import {AnchoredListbox} from '../../src/anchored-listbox.js'
-import type {ChangeDetails} from '../../src/agent/use-machine.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import {LayerStackProvider, useLayerStack} from '../../src/layer-stack.js'
-import {FloatingPanel, useFloatingPanel} from '../../src/floating-panel.js'
 
 describe('Escape ownership', () => {
-  function LaterListener(props: {onEscape: () => void}) {
+  function Filter() {
+    let form: HTMLFormElement | undefined
     createEventListener(
       document,
       'keydown',
       (event) => {
-        if (event.key === 'Escape') props.onEscape()
+        if (event.key === 'Escape') form?.reset()
       },
       {capture: true},
     )
-    return null
-  }
-  function Ask(props: {onAsk: (answer: boolean) => void}) {
-    const stack = useLayerStack()
-    if (!stack) throw new Error('Missing layer stack')
     return (
-      <button type="button" onClick={() => props.onAsk(stack.escape())}>
-        ask
-      </button>
+      <form ref={(element) => (form = element)}>
+        <input aria-label="Filter" />
+      </form>
     )
   }
 
-  test('a layer leaves no entry when it unmounts without closing, and escape finds nothing after', async () => {
-    function Entering(props: {dismiss: () => void; open: boolean}) {
-      const isOpen = createMemo(() => props.open)
-      useLayerStack()?.enter(
-        untrack(() => props.dismiss),
-        {ownsEscape: false, isOpen},
-      )
-      return null
-    }
+  function Actions(props: ComponentProps<typeof Menu.Root>) {
+    return (
+      <Menu.Root {...props}>
+        <Menu.Trigger>Actions</Menu.Trigger>
+        <Menu.Context>
+          {(menu) => (
+            <Show when={menu().open}>
+              <Menu.Positioner>
+                <Menu.Content>
+                  <Menu.Item value="copy">Copy</Menu.Item>
+                </Menu.Content>
+              </Menu.Positioner>
+            </Show>
+          )}
+        </Menu.Context>
+      </Menu.Root>
+    )
+  }
 
-    const seen: boolean[] = []
-    const dismissed: string[] = []
-    const [state, setState] = createStore({show: true, inner: true})
+  const filter = () => page.getByRole('textbox', {name: 'Filter'})
+  const actions = () => page.getByRole('button', {name: 'Actions'})
+  const copy = () => page.getByRole('menuitem', {name: 'Copy'})
+
+  async function openActions() {
+    await userEvent.click(actions())
+    await expect.element(copy()).toBeVisible()
+  }
+
+  async function dismissActions() {
+    await userEvent.keyboard('{Escape}')
+    await expect.element(copy()).not.toBeInTheDocument()
+  }
+
+  test('Escape dismisses the menu inside Tools and reaches the filter after Tools unmounts with the menu open', async () => {
     render(() => (
       <LayerStackProvider>
-        <Ask onAsk={(answer) => seen.push(answer)} />
-        <Show when={state.show}>
-          <Entering open dismiss={() => dismissed.push('outer')} />
-          <Entering
-            open={state.inner}
-            dismiss={() => {
-              dismissed.push('inner')
-              setState('inner', false)
-            }}
-          />
-        </Show>
+        <Filter />
+        <Popover.Root unmountOnExit closeOnInteractOutside={false}>
+          <Popover.Trigger>Tools</Popover.Trigger>
+          <Popover.Positioner>
+            <Popover.Content aria-label="Tools">
+              <Popover.Context>
+                {(tools) => <Actions closeOnSelect={false} onSelect={() => tools().setOpen(false)} />}
+              </Popover.Context>
+            </Popover.Content>
+          </Popover.Positioner>
+        </Popover.Root>
       </LayerStackProvider>
     ))
-    const ask = page.getByRole('button', {name: 'ask'})
-    await userEvent.click(ask)
-    setState('inner', true)
-    await userEvent.click(ask)
-    setState('show', false)
-    await userEvent.click(ask)
-    expect(seen).toEqual([true, true, false])
-    expect(dismissed).toEqual(['inner', 'inner'])
+    await userEvent.type(filter(), 'draft')
+    await userEvent.click(page.getByRole('button', {name: 'Tools'}))
+    for (let cycle = 0; cycle < 2; cycle++) {
+      await openActions()
+      await dismissActions()
+      await expect.element(page.getByRole('dialog', {name: 'Tools'})).toBeVisible()
+    }
+    await openActions()
+    await userEvent.click(copy())
+    await expect.element(page.getByRole('dialog', {name: 'Tools'})).not.toBeInTheDocument()
+    await expect.element(actions()).not.toBeInTheDocument()
+    await expect.element(copy()).not.toBeInTheDocument()
+    await expect.element(filter()).toHaveValue('draft')
+    await userEvent.keyboard('{Escape}')
+    await expect.element(filter()).toHaveValue('')
   })
 
-  test('a resize takes Escape before an open menu, which leaves nothing behind on unmount', async () => {
-    function Resize() {
-      const panel = useFloatingPanel({open: true})
-      return (
-        <FloatingPanel.RootProvider value={panel}>
+  test('Escape cancels a resize before closing a menu opened during the drag', async () => {
+    render(() => (
+      <LayerStackProvider>
+        <FloatingPanel.Root defaultOpen>
           <FloatingPanel.ResizeTrigger axis="e" role="separator" aria-label="Resize panel">
             Resize
           </FloatingPanel.ResizeTrigger>
-          <Show when={panel().resizing}>Resizing</Show>
-        </FloatingPanel.RootProvider>
-      )
-    }
-
-    const [state, setState] = createStore({show: true, open: false})
-    const asked: boolean[] = []
-    render(() => (
-      <LayerStackProvider>
-        <Ask onAsk={(answer) => asked.push(answer)} />
-        <Resize />
-        <Show when={state.show}>
-          <Menu.Root
-            onInteractOutside={(event) => event.preventDefault()}
-            open={state.open}
-            onOpenChange={(details) => setState('open', details.open)}
-          >
-            <Menu.Trigger>Actions</Menu.Trigger>
-            <Menu.Positioner>
-              <Menu.Content>
-                <Menu.Item value="copy">Copy</Menu.Item>
-              </Menu.Content>
-            </Menu.Positioner>
-          </Menu.Root>
-        </Show>
+          <FloatingPanel.Context>
+            {(panel) => (
+              <Show when={panel().resizing}>
+                <span>Resizing</span>
+              </Show>
+            )}
+          </FloatingPanel.Context>
+        </FloatingPanel.Root>
+        <Actions />
       </LayerStackProvider>
     ))
-    const ask = page.getByRole('button', {name: 'ask'})
-    await userEvent.click(ask)
-    setState('show', false)
-    await userEvent.pointer([{target: page.getByRole('separator', {name: 'Resize panel'}), keys: '[MouseLeft>]'}])
-    await screen.findByText('Resizing')
-    setState({show: true, open: true})
-    await screen.findByRole('menuitem', {name: 'Copy'})
+    const handle = page.getByRole('separator', {name: 'Resize panel'})
+    await userEvent.pointer([{target: handle, keys: '[MouseLeft>]'}])
+    await expect.element(page.getByText('Resizing')).toBeVisible()
+    screen.getByRole('button', {name: 'Actions'}).click()
+    await expect.element(copy()).toBeVisible()
+    await expect.element(page.getByText('Resizing')).toBeVisible()
     await userEvent.keyboard('{Escape}')
-    expect(screen.queryByText('Resizing')).not.toBeInTheDocument()
-    expect(untrack(() => state.open)).toBe(true)
-    await userEvent.keyboard('{Escape}')
-    expect(untrack(() => state.open)).toBe(false)
+    await expect.element(page.getByText('Resizing')).not.toBeInTheDocument()
+    await expect.element(copy()).toBeVisible()
+    await dismissActions()
     await userEvent.pointer([{keys: '[/MouseLeft]'}])
-    setState('open', true)
-    await userEvent.click(ask)
-    expect(asked).toEqual([false, true])
-    expect(untrack(() => state.open)).toBe(false)
-    setState('open', true)
-    setState('show', false)
-    await userEvent.click(ask)
-    expect(asked).toEqual([false, true, false])
   })
 
-  test('document capture dismisses an open Menu before zag and passes the next Escape through', async () => {
-    const seen: string[] = []
-    const closed: ChangeDetails[] = []
+  test('document capture closes the menu as a keyboard dismissal before zag and the next Escape clears the filter', async () => {
     render(() => (
       <LayerStackProvider>
-        <LaterListener onEscape={() => seen.push('later')} />
-        <Menu.Root
-          onEscapeKeyDown={() => seen.push('zag')}
+        <Filter />
+        <Actions
+          onEscapeKeyDown={(event) => event.preventDefault()}
           onOpenChange={({open}, change) => {
-            seen.push(open ? 'open' : 'closed')
-            if (!open) closed.push(change)
-          }}
-        >
-          <Menu.Trigger>Actions</Menu.Trigger>
-          <Menu.Positioner>
-            <Menu.Content>
-              <Menu.Item value="copy">Copy</Menu.Item>
-            </Menu.Content>
-          </Menu.Positioner>
-        </Menu.Root>
-      </LayerStackProvider>
-    ))
-    await userEvent.click(page.getByRole('button', {name: 'Actions'}))
-    await screen.findByRole('menuitem', {name: 'Copy'})
-    await userEvent.keyboard('{Escape}')
-    expect(seen).toEqual(['open', 'closed'])
-    expect(closed).toMatchObject([{reason: 'escape-key', source: 'keyboard', event: {type: 'keydown', key: 'Escape'}}])
-    await userEvent.keyboard('{Escape}')
-    expect(seen).toEqual(['open', 'closed', 'later'])
-  })
-
-  test('the controlled slash list dismisses once and the next Escape reaches the editor', async () => {
-    const [state, setState] = createStore({show: true})
-    const seen: string[] = []
-    render(() => (
-      <EnvironmentProvider>
-        <input
-          aria-label="Editor"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') seen.push('editor')
+            if (open) return
+            const {reason, source, event} = change
+            if (
+              reason !== 'escape-key' ||
+              source !== 'keyboard' ||
+              !(event instanceof KeyboardEvent) ||
+              event.type !== 'keydown' ||
+              event.key !== 'Escape'
+            )
+              change.cancel()
           }}
         />
-        <Show when={state.show}>
-          <AnchoredListbox.Root
-            anchor={{x: 0, y: 0, width: 10, height: 10}}
-            collection={createListCollection({items: ['Deploy']})}
-            onSelect={(value) => seen.push(value)}
-            onDismiss={() => {
-              seen.push('list')
-              setState('show', false)
-            }}
-          >
-            <AnchoredListbox.Label>Actions</AnchoredListbox.Label>
-            <AnchoredListbox.Content>
-              <AnchoredListbox.Item item="Deploy" name="Deploy">
-                Deploy
-              </AnchoredListbox.Item>
-            </AnchoredListbox.Content>
-          </AnchoredListbox.Root>
-        </Show>
-      </EnvironmentProvider>
+      </LayerStackProvider>
     ))
-    await userEvent.click(page.getByRole('textbox', {name: 'Editor'}))
-    await screen.findByRole('option', {name: 'Deploy'})
+    await userEvent.type(filter(), 'draft')
+    await openActions()
+    await dismissActions()
+    await expect.element(filter()).toHaveValue('draft')
     await userEvent.keyboard('{Escape}')
-    expect(seen).toEqual(['list'])
-    await userEvent.keyboard('{Escape}')
-    expect(seen).toEqual(['list', 'editor'])
+    await expect.element(filter()).toHaveValue('')
   })
 
-  test('a tooltip fading out after Escape lets the next Escape through', async () => {
-    const seen: string[] = []
+  test('Escape dismisses slash commands before clearing the editor', async () => {
+    function Editor() {
+      const [draft, edit] = createStore({text: '', commands: false})
+      return (
+        <>
+          <input
+            aria-label="Editor"
+            value={draft.text}
+            onInput={(event) => edit({text: event.currentTarget.value, commands: event.currentTarget.value === '/'})}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') edit({text: ''})
+            }}
+          />
+          <Show when={draft.commands}>
+            <AnchoredListbox.Root
+              anchor={{x: 0, y: 0, width: 10, height: 10}}
+              collection={createListCollection({items: ['Deploy']})}
+              onSelect={(text) => edit({text, commands: false})}
+              onDismiss={() => edit({commands: false})}
+            >
+              <AnchoredListbox.Label>Actions</AnchoredListbox.Label>
+              <AnchoredListbox.Content>
+                <AnchoredListbox.Item item="Deploy" name="Deploy">
+                  Deploy
+                </AnchoredListbox.Item>
+              </AnchoredListbox.Content>
+            </AnchoredListbox.Root>
+          </Show>
+        </>
+      )
+    }
     render(() => (
       <EnvironmentProvider>
-        <LaterListener onEscape={() => seen.push('Escape')} />
+        <Editor />
+      </EnvironmentProvider>
+    ))
+    const editor = page.getByRole('textbox', {name: 'Editor'})
+    const deploy = page.getByRole('option', {name: 'Deploy'})
+    await userEvent.type(editor, '/')
+    await expect.element(deploy).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(deploy).not.toBeInTheDocument()
+    await expect.element(editor).toHaveValue('/')
+    await expect.element(editor).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(editor).toHaveValue('')
+  })
+
+  test('a fading tooltip lets the next Escape clear the filter', async () => {
+    render(() => (
+      <EnvironmentProvider>
+        <Filter />
         <Tooltip.Root openDelay={0}>
           <Tooltip.Trigger>Copy</Tooltip.Trigger>
           <Tooltip.Content>Copy text</Tooltip.Content>
         </Tooltip.Root>
       </EnvironmentProvider>
     ))
-    await userEvent.hover(page.getByRole('button', {name: 'Copy'}))
-    await screen.findByRole('tooltip')
+    await userEvent.type(filter(), 'draft')
+    const button = page.getByRole('button', {name: 'Copy'})
+    const tooltip = page.getByRole('tooltip', {name: 'Copy text'})
+    await userEvent.hover(button)
+    await expect.element(tooltip).toBeVisible()
+    await expect.element(button).toHaveAccessibleDescription('Copy text')
     await userEvent.keyboard('{Escape}')
-    expect(seen).toEqual([])
+    expect(screen.getByRole('textbox', {name: 'Filter'})).toHaveValue('draft')
+    expect(screen.getByRole('button', {name: 'Copy'})).not.toHaveAccessibleDescription()
     await userEvent.keyboard('{Escape}')
-    expect(seen).toEqual(['Escape'])
+    await expect.element(filter()).toHaveValue('')
+    await expect.element(tooltip).not.toBeInTheDocument()
   })
 
-  test('a menu renders standalone and leaves the stack empty after fifty opens and closes', async () => {
-    const [state, setState] = createStore({show: false})
+  test('a menu leaves no entries after fifty dismissals and also opens without a provider', async () => {
     let stack: ReturnType<typeof useLayerStack>
-    function Actions() {
+    function Toolbar() {
       stack = useLayerStack()
-      return (
-        <Menu.Root open>
-          <Menu.Trigger>Actions</Menu.Trigger>
-          <Menu.Positioner>
-            <Menu.Content>
-              <Menu.Item value="copy">Copy</Menu.Item>
-            </Menu.Content>
-          </Menu.Positioner>
-        </Menu.Root>
-      )
+      return <Actions />
     }
-    const entryCount = () => stack?.state.entries.length
-    render(() => (
+    const toolbar = render(() => (
       <LayerStackProvider>
-        <Show when={state.show}>
-          <Actions />
-        </Show>
+        <Toolbar />
       </LayerStackProvider>
     ))
     for (let cycle = 0; cycle < 50; cycle++) {
-      setState('show', true)
-      expect(entryCount()).toBe(1)
-      setState('show', false)
-      expect(entryCount()).toBe(0)
+      await openActions()
+      expect(stack?.state.entries).toHaveLength(1)
+      await dismissActions()
+      expect(stack?.state.entries).toHaveLength(0)
     }
     expect(stack?.state.issued).toBe(50)
-    render(() => <Actions />)
+    toolbar.unmount()
+    render(() => <Toolbar />)
     expect(stack).toBeUndefined()
-    await screen.findByRole('menuitem', {name: 'Copy'})
+    await openActions()
   })
 
   test('a hundred ordinary keys do not consult or change the open stack', async () => {
     let reads = 0
     let dismissals = 0
     let stack: ReturnType<typeof useLayerStack>
-    function Probe() {
+    function Editor() {
       stack = useLayerStack()
       stack?.enter(
         () => {
@@ -279,7 +275,7 @@ describe('Escape ownership', () => {
     }
     render(() => (
       <LayerStackProvider>
-        <Probe />
+        <Editor />
       </LayerStackProvider>
     ))
     const state = stack?.state
@@ -298,14 +294,14 @@ describe('Escape ownership', () => {
     expect(dismissals).toBe(1)
   })
 
-  test('a popover can clear a search on the first Escape and close on the second', async () => {
+  test('Escape clears a popover search before closing the popover', async () => {
     function Search() {
-      const [state, setState] = createStore({query: 'opus'})
+      let search: HTMLInputElement | undefined
       const api = usePopover({
-        onEscapeKeyDown: (event) => {
-          if (!state.query) return
+        onEscapeKeyDown(event) {
+          if (!search?.value) return
           event.preventDefault()
-          setState('query', '')
+          search.value = ''
         },
       })
       return (
@@ -313,7 +309,7 @@ describe('Escape ownership', () => {
           <Popover.Trigger>Models</Popover.Trigger>
           <Popover.Positioner>
             <Popover.Content aria-label="Models">
-              <input aria-label="Search" value={state.query} />
+              <input ref={(element) => (search = element)} aria-label="Search" />
             </Popover.Content>
           </Popover.Positioner>
         </Popover.RootProvider>
@@ -325,10 +321,14 @@ describe('Escape ownership', () => {
       </LayerStackProvider>
     ))
     await userEvent.click(page.getByRole('button', {name: 'Models'}))
-    await screen.findByRole('textbox', {name: 'Search'})
+    const search = page.getByRole('textbox', {name: 'Search'})
+    const dialog = page.getByRole('dialog', {name: 'Models'})
+    await userEvent.type(search, 'opus')
+    await expect.element(search).toHaveValue('opus')
     await userEvent.keyboard('{Escape}')
-    expect(screen.getByRole('textbox', {name: 'Search'})).toHaveValue('')
+    await expect.element(search).toHaveValue('')
+    await expect.element(dialog).toBeVisible()
     await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', {name: 'Models'})).not.toBeInTheDocument()
+    await expect.element(dialog).not.toBeInTheDocument()
   })
 })
