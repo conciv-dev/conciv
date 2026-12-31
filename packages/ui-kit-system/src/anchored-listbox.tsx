@@ -110,9 +110,8 @@ function Root(props: {
       portalled={false}
       closeOnEscape={false}
       closeOnInteractOutside={false}
-      onEscapeKeyDown={(event) => {
-        event.stopPropagation()
-        props.onDismiss()
+      onOpenChange={({open}) => {
+        if (!open) props.onDismiss()
       }}
       positioning={{
         strategy: 'fixed',

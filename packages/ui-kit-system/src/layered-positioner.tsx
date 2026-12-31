@@ -4,7 +4,12 @@ import {useLayerStack} from './layer-stack.js'
 import type {Accessor, Component, JSX} from 'solid-js'
 
 type Positioned = {class?: string | undefined}
-type LayerApi = {open: boolean; setOpen: (open: boolean) => void; closeOnEscape?: boolean | undefined}
+type LayerApi = {
+  open: boolean
+  exiting?: boolean
+  setOpen: (open: boolean) => void
+  closeOnEscape?: boolean | undefined
+}
 type LayerParts<P extends Positioned> = {
   Positioner: Component<P>
   Context: Component<{children: (api: Accessor<LayerApi>) => JSX.Element}>
@@ -18,7 +23,7 @@ export function placedPositioner<P extends Positioned>({Positioner, Context}: La
           () => {
             if (api().closeOnEscape !== false) api().setOpen(false)
           },
-          () => api().open,
+          () => api().open && !api().exiting,
         )
         return <Positioner {...props} class={cn(base, props.class) || undefined} />
       }}

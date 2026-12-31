@@ -1,13 +1,28 @@
 import {Menu} from '../../src/menu.js'
 import {createStore} from 'solid-js/store'
+import {Tooltip} from '../../src/tooltip.js'
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
 import {createMemo, Show, untrack} from 'solid-js'
 import {render, screen} from '@solidjs/testing-library'
+import {createListCollection} from '../../src/select.js'
+import {EnvironmentProvider} from '../../src/environment.js'
+import {AnchoredListbox} from '../../src/anchored-listbox.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import {LayerStackProvider, useLayerStack} from '../../src/layer-stack.js'
 
 describe('Escape ownership', () => {
+  function LaterListener(props: {onEscape: () => void}) {
+    createEventListener(
+      document,
+      'keydown',
+      (event) => {
+        if (event.key === 'Escape') props.onEscape()
+      },
+      {capture: true},
+    )
+    return null
+  }
   function Ask(props: {onAsk: (answer: boolean) => void}) {
     const stack = useLayerStack()
     if (!stack) throw new Error('Missing layer stack')
@@ -91,20 +106,9 @@ describe('Escape ownership', () => {
 
   test('document capture dismisses an open Menu before zag and passes the next Escape through', async () => {
     const seen: string[] = []
-    function LaterListener() {
-      createEventListener(
-        document,
-        'keydown',
-        (event) => {
-          if (event.key === 'Escape') seen.push('later')
-        },
-        {capture: true},
-      )
-      return null
-    }
     render(() => (
       <LayerStackProvider>
-        <LaterListener />
+        <LaterListener onEscape={() => seen.push('later')} />
         <Menu.Root
           onEscapeKeyDown={() => seen.push('zag')}
           onOpenChange={({open}) => seen.push(open ? 'open' : 'closed')}
@@ -124,5 +128,63 @@ describe('Escape ownership', () => {
     expect(seen).toEqual(['open', 'closed'])
     await userEvent.keyboard('{Escape}')
     expect(seen).toEqual(['open', 'closed', 'later'])
+  })
+
+  test('the controlled slash list dismisses once and the next Escape reaches the editor', async () => {
+    const [state, setState] = createStore({show: true})
+    const seen: string[] = []
+    render(() => (
+      <EnvironmentProvider>
+        <input
+          aria-label="Editor"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') seen.push('editor')
+          }}
+        />
+        <Show when={state.show}>
+          <AnchoredListbox.Root
+            anchor={{x: 0, y: 0, width: 10, height: 10}}
+            collection={createListCollection({items: ['Deploy']})}
+            onSelect={(value) => seen.push(value)}
+            onDismiss={() => {
+              seen.push('list')
+              setState('show', false)
+            }}
+          >
+            <AnchoredListbox.Label>Actions</AnchoredListbox.Label>
+            <AnchoredListbox.Content>
+              <AnchoredListbox.Item item="Deploy" name="Deploy">
+                Deploy
+              </AnchoredListbox.Item>
+            </AnchoredListbox.Content>
+          </AnchoredListbox.Root>
+        </Show>
+      </EnvironmentProvider>
+    ))
+    await userEvent.click(page.getByRole('textbox', {name: 'Editor'}))
+    await screen.findByRole('option', {name: 'Deploy'})
+    await userEvent.keyboard('{Escape}')
+    expect(seen).toEqual(['list'])
+    await userEvent.keyboard('{Escape}')
+    expect(seen).toEqual(['list', 'editor'])
+  })
+
+  test('a tooltip fading out after Escape lets the next Escape through', async () => {
+    const seen: string[] = []
+    render(() => (
+      <EnvironmentProvider>
+        <LaterListener onEscape={() => seen.push('Escape')} />
+        <Tooltip.Root openDelay={0}>
+          <Tooltip.Trigger>Copy</Tooltip.Trigger>
+          <Tooltip.Content>Copy text</Tooltip.Content>
+        </Tooltip.Root>
+      </EnvironmentProvider>
+    ))
+    await userEvent.hover(page.getByRole('button', {name: 'Copy'}))
+    await screen.findByRole('tooltip')
+    await userEvent.keyboard('{Escape}')
+    expect(seen).toEqual([])
+    await userEvent.keyboard('{Escape}')
+    expect(seen).toEqual(['Escape'])
   })
 })

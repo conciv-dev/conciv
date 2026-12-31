@@ -18,6 +18,13 @@ import {
   type Spring,
 } from './motion.js'
 import {
+  createTooltipMachine,
+  type TooltipArming,
+  type TooltipGlide,
+  type TooltipMachine,
+  type TooltipTimings,
+} from './tooltip-machine.js'
+import {
   burnFuse,
   fuseOrientation,
   glideEasing,
@@ -28,14 +35,6 @@ import {
   swapIn,
   swapOut,
 } from './tooltip-motion.js'
-import {
-  createTooltipMachine,
-  type TooltipApi,
-  type TooltipArming,
-  type TooltipGlide,
-  type TooltipMachine,
-  type TooltipTimings,
-} from './tooltip-machine.js'
 import {
   type Accessor,
   createContext,
@@ -208,9 +207,9 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
   )
 }
 
-function keepShownWhileExiting(machine: TooltipMachine): TooltipApi {
+function keepShownWhileExiting(machine: TooltipMachine) {
   const api = machine.api()
-  return machine.exit.playing() ? {...api, open: true} : api
+  return machine.exit.playing() ? {...api, open: true, exiting: true} : api
 }
 
 function readLayerKeys(machine: TooltipMachine): string[] {

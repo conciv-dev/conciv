@@ -75,7 +75,6 @@ type RawZagEvent =
   | {type: 'pointer.move'; value: string}
   | {type: 'pointer.leave'}
   | {type: 'close'; replaces: 'open'}
-  | {type: 'close'; src: 'keydown.escape'}
 
 const CLOSE_DELAY = 80
 const POSITIONING = {strategy: 'fixed', placement: 'top', gutter: 6} as const
@@ -100,7 +99,6 @@ const tooltipPlacedOnlyByTheStateItIsIn = {
 const HIDDEN_FROM_AGENT = {shown: () => false}
 const POINTER_LEAVE: RawZagEvent = {type: 'pointer.leave'}
 const CLOSE_WITHOUT_READING_DISPOSED_API: RawZagEvent = {type: 'close', replaces: 'open'}
-const ESCAPE_CLOSE: RawZagEvent = {type: 'close', src: 'keydown.escape'}
 const INITIAL_STATE: TooltipState = {
   activeKey: null,
   activeTriggerElement: null,
@@ -118,12 +116,6 @@ export function createTooltipMachine(options: TooltipMachineOptions): TooltipMac
     () => core.environment().getDocument(),
     'visibilitychange',
     () => closeOnHiddenPage(machine),
-  )
-  createEventListener(
-    () => core.environment().getDocument(),
-    'keydown',
-    (event) => closeOnEscape(machine, event),
-    {capture: true},
   )
   createEventListener(
     () => core.environment().getWindow().matchMedia(REDUCED_MOTION_QUERY),
@@ -278,12 +270,6 @@ function close(machine: Machine): void {
 
 function closeOnHiddenPage(machine: Machine): void {
   if (machine.environment().getDocument().visibilityState === 'hidden') close(machine)
-}
-
-function closeOnEscape(machine: Machine, event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.isComposing || !machine.zag.api().open) return
-  event.stopPropagation()
-  sendRawZagEvent(machine, ESCAPE_CLOSE)
 }
 
 function exposeMachine(machine: Machine): TooltipMachine {
