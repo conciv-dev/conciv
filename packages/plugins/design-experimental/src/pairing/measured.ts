@@ -74,6 +74,18 @@ const NOTHING_UNJOINED = 0
 
 const UNJOINED_SHOWN = 5
 
+const ONE_GROUNDING = 1
+
+const GROUNDINGS = 2
+
+const SEATED_APART = ' '
+
+const seatedOn = (solved: Pairings): string =>
+  solved.edges
+    .map((edge) => `${edge.left.key}|${edge.right.key}`)
+    .toSorted()
+    .join(SEATED_APART)
+
 const refusedForStatingNoArea = (input: {
   readonly left: Tree<AnyNode>
   readonly placed: readonly Sided[]
@@ -345,19 +357,32 @@ export const measuredPairing: Matcher = (input) =>
     const solve = (settled: Settled, above: ReadonlyMap<string, Ref>, claimed: ReadonlySet<string>) =>
       input.pairing.solver({costs: matrix(settled, above, claimed), refuse, deadline: input.deadline})
     const blind = yield* solve(NOTHING_SETTLED, new Map(), new Set())
-    const settled = readSettled({...lineage, ...blind.value})
     yield* Log.debug('design pairing solved blind', {
       blindEdges: blind.value.edges.length,
       blindRefused: blind.value.refused.length,
       blindComplete: blind.complete,
     })
-    const above = readAbove({parents: lineage.left.parents, solved: blind.value})
-    const claimed = new Set(blind.value.edges.map((edge) => edge.right.key))
-    const grounded = yield* solve(settled, above, claimed)
+    const grounding = (solved: Pairings) => ({
+      settled: readSettled({...lineage, ...solved}),
+      above: readAbove({parents: lineage.left.parents, solved}),
+      claimed: new Set(solved.edges.map((edge) => edge.right.key)),
+    })
+    let ground = grounding(blind.value)
+    let grounded = yield* solve(ground.settled, ground.above, ground.claimed)
+    let seated = seatedOn(blind.value)
+    let groundings = ONE_GROUNDING
+    while (groundings < GROUNDINGS && seatedOn(grounded.value) !== seated) {
+      seated = seatedOn(grounded.value)
+      ground = grounding(grounded.value)
+      grounded = yield* solve(ground.settled, ground.above, ground.claimed)
+      groundings += ONE_GROUNDING
+    }
+    const {settled, above, claimed} = ground
     yield* Log.debug('design pairing solved against what settled', {
       groundedEdges: grounded.value.edges.length,
       groundedRefused: grounded.value.refused.length,
       groundedComplete: grounded.complete,
+      groundings,
     })
     const costs = matrix(settled, above, claimed)
     const inverts = readInverts({...lineage, edges: grounded.value.edges})
