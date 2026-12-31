@@ -10,7 +10,8 @@ import {
 const LABEL_ROW =
   'flex h-8 shrink-0 items-center gap-2 px-4 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase'
 
-const CONTENT_BOX = 'relative min-h-0 flex-1 overflow-hidden border-t'
+const CONTENT_BOX =
+  'relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto border-t [scrollbar-color:var(--color-border)_transparent]'
 
 const NOTE_ROW = 'flex h-10 shrink-0 items-center gap-2 border-t px-4 font-mono text-[11px] text-muted-foreground'
 
@@ -57,7 +58,7 @@ export function PlaygroundPanes({
           aside={site.name}
           note={notes.app}
         >
-          <div className="h-full [zoom:0.8]">{app}</div>
+          <div className="min-h-full [zoom:0.8]">{app}</div>
         </AppPane>
         <section className="relative min-w-0 bg-card">{panel}</section>
       </div>
