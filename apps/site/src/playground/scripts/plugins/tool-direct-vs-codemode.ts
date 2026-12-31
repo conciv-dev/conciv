@@ -6,7 +6,6 @@ export default {
   title: 'A tool called directly, then from code mode',
   notes: {app: 'the page does not change: the tool only reads', panel: 'called directly, then from code mode'},
   screen: 'panel',
-  stats: ['step', 'directCalls', 'codeModeCalls', 'time'],
   plugins: ['project-version'],
   turns: [
     {

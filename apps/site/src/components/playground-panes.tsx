@@ -9,11 +9,12 @@ import {
 } from '@/playground/playground-scripts'
 
 const LABEL_ROW =
-  'flex h-4 items-center gap-2 px-4 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase'
+  'flex h-8 shrink-0 items-center gap-2 px-4 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase'
 
-const CONTENT_BOX = 'relative mx-4 h-95 overflow-hidden rounded-lg border'
+const CONTENT_BOX =
+  'relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto border-t [scrollbar-color:var(--color-border)_transparent]'
 
-const NOTE_ROW = 'flex h-10 items-center gap-2 border-t px-4 font-mono text-[11px] text-muted-foreground'
+const NOTE_ROW = 'flex h-10 shrink-0 items-center gap-2 border-t px-4 font-mono text-[11px] text-muted-foreground'
 
 const PANES = 'grid size-full grid-cols-1 grid-rows-2 gap-px overflow-clip bg-border @2xl:flex @2xl:gap-0'
 
@@ -30,7 +31,7 @@ const PANE_MINIMUM = '25%'
 
 function AppPane({label, aside, note, children}: {label: ReactNode; aside: string; note: string; children: ReactNode}) {
   return (
-    <section className="flex min-w-0 flex-col gap-2.5 bg-card pt-3">
+    <section className="flex min-w-0 flex-col bg-card">
       <div className={LABEL_ROW}>
         {label}
         <span className="ms-auto">{aside}</span>
@@ -72,7 +73,7 @@ export function PlaygroundPanes({
             aside={site.name}
             note={notes.app}
           >
-            <div className="h-[125%] [zoom:0.8]">{app}</div>
+            <div className="min-h-full [zoom:0.8]">{app}</div>
           </AppPane>
         </ResizablePanel>
         <ResizableHandle className={SEAM} />
