@@ -18,6 +18,14 @@ export const DraftItemSchema = z.object({key: z.string(), value: z.json()})
 
 export type DraftItem = z.infer<typeof DraftItemSchema>
 
+export type MessageHandoff = {
+  busy: () => boolean
+  hold: (message: string, live: object) => string
+  prepare: (id: string, message: string, live: object) => boolean
+  finish: (id: string, failed: boolean) => void
+  listen: (restore: (message: string, live?: object) => void) => () => void
+}
+
 export const HubAccessSchema = z.enum(['open', 'project'])
 
 export type HubAccess = z.infer<typeof HubAccessSchema>
