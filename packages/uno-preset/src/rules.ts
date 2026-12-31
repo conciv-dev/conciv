@@ -32,7 +32,6 @@ export const ruleDefinitions: readonly RuleDefinition[] = [
       '--optical-px': `calc(var(--optical-py) + ${LINE_SLACK})`,
       'padding-block': 'var(--optical-py)',
       'padding-inline': 'var(--optical-px)',
-      gap: 'var(--optical-px)',
     }),
     replaces: ['p', ...INLINE_PADDING, ...BLOCK_PADDING],
   }),
