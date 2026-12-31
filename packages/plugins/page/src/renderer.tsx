@@ -43,7 +43,6 @@ export default Plugin.define({
     const root = () => PageOptionsSchema.parse(ctx.options).root
     const highlight = makeHighlight({
       opener: {symbolicate, desktop: ctx.desktop},
-      log: ctx.log,
       toast: (title, variant) => void ctx.toast.show({title, variant}),
       root,
     })

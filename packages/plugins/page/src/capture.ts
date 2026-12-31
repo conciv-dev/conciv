@@ -1,5 +1,4 @@
-import {pageWarning} from './page-warning.js'
-import {memoizeImport} from './import-cache.js'
+import {memoize, once} from 'es-toolkit'
 import {isElement, isImage} from './elements.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
@@ -40,18 +39,25 @@ export type SnapshotLibrary = {
   stringifyStylesheet: typeof stringifyStylesheet
 }
 
-export function makeSnapshotLoader(
-  notify: (message: string) => void,
-  {log, signal}: Pick<BaseContext, 'log' | 'signal'>,
-) {
-  const warn = pageWarning(log, 'element previews unavailable')
+export function memoizeImport<A>(load: () => Promise<A>) {
+  const read = memoize((): Promise<A> =>
+    Promise.try(load).catch((cause: unknown) => {
+      read.cache.clear()
+      throw cause
+    }),
+  )
+  return read
+}
+
+export function makeSnapshotLoader(notify: (message: string) => void, {signal}: Pick<BaseContext, 'signal'>) {
+  const warn = once(() => notify(SNAPSHOT_BLOCKED_MESSAGE))
   let loaded: SnapshotLibrary | null = null
   const load = memoizeImport(async () => {
     try {
       loaded = await import('rrweb-snapshot')
       return loaded
     } catch (cause) {
-      if (!signal.aborted && warn({cause}) === 1) notify(SNAPSHOT_BLOCKED_MESSAGE)
+      if (!signal.aborted) warn()
       throw cause
     }
   })

@@ -3,12 +3,10 @@ import {render} from 'solid-js/web'
 import {isHtml} from './elements.js'
 import {createStore} from 'solid-js/store'
 import {describe, locate} from './react.js'
-import {pageWarning} from './page-warning.js'
 import {addRef, type Refs} from './snapshot.js'
 import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {createKeyHold} from '@tanstack/solid-hotkeys'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {Kbd, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {createMemo, type JSX, onCleanup, Show, untrack} from 'solid-js'
 import {insidePage, type Page, resolvePage, rootFrameLoad} from './page-root.js'
@@ -16,7 +14,6 @@ import {type OpenedSource, openSource, type SourceOpener} from './open-source.js
 import {createEventListener, createEventSignal} from '@solid-primitives/event-listener'
 
 export type HighlightOptions = {
-  log: BaseContext['log']
   opener: Omit<SourceOpener, 'locate'>
   toast: (title: string, variant: 'success' | 'error') => void
   root: () => string | undefined
@@ -73,14 +70,10 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   const [state, setState] = createStore<{hovered: Hovered | null}>({hovered: null})
   const last = {x: -1, y: -1}
   const closing = new AbortController()
-  const log = untrack(() => props.log)
-  const warnRoot = pageWarning(log, 'the inspector could not read the page root')
-  const warnOpen = pageWarning(log, 'the inspector could not open the source')
   const rootPage = (event?: Event): Page | null | undefined => {
     try {
       return event ? rootFrameLoad(props.root(), event) : resolvePage(props.root())
-    } catch (cause) {
-      warnRoot({cause})
+    } catch {
       return undefined
     }
   }
@@ -112,10 +105,7 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     event.stopPropagation()
     const opener = {...props.opener, locate: (element: Element) => locate(element, (ref) => addRef(ref, refs))}
     const result = await openSource(opener, {element: hovered.host, signal: closing.signal}).catch(
-      (cause: unknown): OpenedSource => {
-        if (!closing.signal.aborted) warnOpen({cause})
-        return 'failed'
-      },
+      (): OpenedSource => 'failed',
     )
     if (closing.signal.aborted) return
     const out = OPEN_RESULT[result]

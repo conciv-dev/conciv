@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {memoizeImport} from '../../src/import-cache.js'
+import {memoizeImport} from '../../src/capture.js'
 
 describe('loading a page capture library', () => {
   it('shares the pending import, retries a rejection and keeps the successful import', async () => {

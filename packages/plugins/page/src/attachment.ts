@@ -1,6 +1,5 @@
 import {z} from 'zod'
 import {Mutex} from 'es-toolkit'
-import {pageWarning} from './page-warning.js'
 import type {ConcivClient} from '@conciv/client'
 import type {PageOperations} from './operations.js'
 import type {BrowserTabId} from '@conciv/types/chat-types'
@@ -55,8 +54,6 @@ export function answerCommands(input: Answering): () => void {
   const ended = AbortSignal.any([input.signal, ending.signal])
   const calls = new Map<string, AbortController>()
   const outbound = new Mutex()
-  const warnRead = pageWarning(log, 'page command failed')
-  const warnSend = pageWarning(log, 'page send failed')
 
   const answer = async (requestId: string, controller: AbortController) => {
     const signal = AbortSignal.any([ended, controller.signal])
@@ -73,12 +70,12 @@ export function answerCommands(input: Answering): () => void {
       } catch (cause) {
         if (signal.aborted) return
         if (command.data?.queued?.index === -1) controller.abort()
-        warnSend({tabId, requestId, cause})
+        log.warn({message: 'page send failed', action: 'page', tabId, requestId, error: cause})
       } finally {
         outbound.release()
       }
     } catch (cause) {
-      if (!signal.aborted) warnRead({tabId, requestId, cause})
+      if (!signal.aborted) log.warn({message: 'page command failed', action: 'page', tabId, requestId, error: cause})
     } finally {
       if (calls.get(requestId) === controller) calls.delete(requestId)
     }
@@ -101,7 +98,7 @@ export function answerCommands(input: Answering): () => void {
         void answer(requestId, controller)
       }
     } catch (cause) {
-      if (!ended.aborted) log.warn({message: 'page event subscription failed', action: 'page', tabId, cause})
+      if (!ended.aborted) log.warn({message: 'page event subscription failed', action: 'page', tabId, error: cause})
     } finally {
       ending.abort()
       calls.clear()

@@ -3,8 +3,6 @@ import {EvlogError} from 'evlog'
 import {delay} from 'es-toolkit'
 import type {Tracker} from './react.js'
 import {screenshot} from './screenshot.js'
-import {pageWarning} from './page-warning.js'
-import {memoizeImport} from './import-cache.js'
 import {type PageCommand} from './page-helpers.js'
 import type {Beat, Simulator} from './simulator.js'
 import {dehydrate, navigatePath} from './dehydrate.js'
@@ -20,6 +18,7 @@ import {ok, PAGE_QUEUE_STOPPED, PAGE_QUEUE_STOPPED_MESSAGE, type PageResult} fro
 import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
 import {
   makeSnapshotLoader,
+  memoizeImport,
   type PendingCssText,
   type SnapshotLibrary,
   takeElementCapture,
@@ -748,7 +747,7 @@ const RECENT_COMMANDS = 100
 
 type FrameConsole = {document: Document; entries: ConsoleEntry[]; dispose: () => void}
 
-function captureConsoles(root: () => string | undefined, log: BaseContext['log']) {
+function captureConsoles(root: () => string | undefined) {
   const host = consoleBuffer(window)
   let frame: FrameConsole | undefined
   const capturedConsole = (page: Page) => {
@@ -760,13 +759,12 @@ function captureConsoles(root: () => string | undefined, log: BaseContext['log']
     return frame.entries
   }
 
-  const warn = pageWarning(log, 'page console capture could not attach')
   const follow = (event?: Event) => {
     try {
       const page = event ? rootFrameLoad(root(), event) : resolvePage(root())
       if (page) capturedConsole(page)
-    } catch (cause) {
-      warn({cause})
+    } catch {
+      return
     }
   }
   follow()
@@ -791,12 +789,12 @@ export function makePageOperations(
   const {log} = ctx
   const {effects, simulator, tracker, notify, root, engines, inspectable, introspect} = options
   const refs: Refs = {map: new Map(), n: 0}
-  const capturedConsole = captureConsoles(root, log)
+  const capturedConsole = captureConsoles(root)
   const spans: CommandSpan[] = []
   const toolCallAt = (time: number) =>
     spans.findLast((span) => span.start <= time && (span.end === undefined || time <= span.end))?.toolCallId
   pageCapture({log, toolCallAt, ours: (url) => !inspectable() && isConcivTraffic(url, engines())})
-  const waitForHotUpdate = watchHotUpdates(import.meta.hot, log)
+  const waitForHotUpdate = watchHotUpdates(import.meta.hot)
   const snapshots = makeSnapshotLoader(notify, ctx)
   const snapdom = memoizeImport(() => import('@zumer/snapdom'))
   void snapshots.warm()
@@ -1032,15 +1030,13 @@ async function untilDeadline(signal: AbortSignal, start: (done: () => void) => (
   }
 }
 
-function watchHotUpdates(hot: ImportMeta['hot'], log: BaseContext['log']): HotWait {
+function watchHotUpdates(hot: ImportMeta['hot']): HotWait {
   if (!hot) return async () => ({supported: false, applied: false, waitedMs: 0, error: null})
-  const warn = pageWarning(log, 'the hot update error could not be read')
   const last = from<Settled | null>((publish) => {
     const before = () => publish(null)
     const after = () => publish({at: performance.now(), error: null})
     const failed = (payload: unknown) => {
       const parsed = ErrorPayloadSchema.safeParse(payload)
-      if (!parsed.success) warn({cause: parsed.error})
       publish({at: performance.now(), error: parsed.success ? parsed.data.err.message : 'the hot update failed'})
     }
     hot.on('vite:beforeUpdate', before)
