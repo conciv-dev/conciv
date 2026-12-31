@@ -1,121 +1,161 @@
 import {describe, expect, it} from 'vitest'
-import {createHostState, type HostEndpoint, transitionHost} from '../../src/plugin/host-machine'
+import {widgetPluginErrors} from '@conciv/errors'
+import {createHostState, type HostCommand, type HostEvent, transitionHost} from '../../src/plugin/host-machine'
 
-describe('the watch retry streak logs once', () => {
-  it('logs the first failure of a streak and not the second', () => {
-    const endpoint: HostEndpoint = {url: 'http://127.0.0.1:4096', authorization: undefined}
-    const types = (commands: readonly {readonly type: string}[]) => commands.map((command) => command.type)
-    const cause = new Error('the watch stream ended')
-    const started = transitionHost<string>(createHostState(), {type: 'started', endpoint, quitting: false})
+describe('plugin host', () => {
+  const endpoint = {url: 'http://127.0.0.1:4096', authorization: undefined}
 
-    expect(types(started.commands)).toEqual(['subscribe-credentials', 'start-watch'])
-    const first = transitionHost<string>(started.state, {type: 'watch.ended', attempt: 1, cause, quitting: false})
+  function attempt(
+    commands: readonly HostCommand<string>[],
+    type: 'start-watch' | 'schedule-watch-retry' | 'start-list',
+  ) {
+    const command = commands.find((item) => item.type === type)
+    if (!command || !('attempt' in command)) throw new Error(`Missing ${type}`)
+    return command.attempt
+  }
 
-    expect(first.commands).toContainEqual({type: 'log-watch-retry', attempt: 1, cause})
-    expect(types(first.commands)).toContain('schedule-watch-retry')
-    const due = transitionHost<string>(first.state, {type: 'watch.retry-due', attempt: 2, quitting: false})
+  function startHost() {
+    let state = createHostState()
 
-    expect(types(due.commands)).toEqual(['start-watch'])
-    const second = transitionHost<string>(due.state, {type: 'watch.ended', attempt: 3, cause, quitting: false})
+    function send(event: HostEvent<string>) {
+      const next = transitionHost(state, event)
+      state = next.state
+      return next.commands
+    }
 
-    expect(types(second.commands)).not.toContain('log-watch-retry')
-    expect(types(second.commands)).toContain('schedule-watch-retry')
-  })
-})
+    const started = send({type: 'started', endpoint, quitting: false})
+    expect(started).toStrictEqual([{type: 'subscribe-credentials'}, {type: 'start-watch', attempt: 1, endpoint}])
+    let watch = attempt(started, 'start-watch')
 
-describe('a reconnected watch reports the streak it ended', () => {
-  it('stays quiet after one failure, reports after two, and starts the streak again', () => {
-    const endpoint: HostEndpoint = {url: 'http://127.0.0.1:4096', authorization: undefined}
-    const cause = new Error('the watch stream ended')
-    const started = transitionHost<string>(createHostState(), {type: 'started', endpoint, quitting: false})
-    const first = transitionHost<string>(started.state, {type: 'watch.ended', attempt: 1, cause, quitting: false})
-    const due = transitionHost<string>(first.state, {type: 'watch.retry-due', attempt: 2, quitting: false})
-    const quiet = transitionHost<string>(due.state, {type: 'watch.connected', attempt: 3, quitting: false})
+    function retry(cause: unknown, logged: boolean) {
+      const ended = send({type: 'watch.ended', attempt: watch, cause, quitting: false})
+      expect(ended).toStrictEqual([
+        ...(logged ? [{type: 'log-watch-retry', attempt: watch, cause}] : []),
+        {type: 'schedule-watch-retry', attempt: watch + 1, delayMs: 1_000},
+      ])
+      const scheduled = attempt(ended, 'schedule-watch-retry')
+      const due = send({type: 'watch.retry-due', attempt: scheduled, quitting: false})
+      expect(due).toStrictEqual([{type: 'start-watch', attempt: scheduled + 1, endpoint}])
+      watch = attempt(due, 'start-watch')
+    }
 
-    expect(quiet.commands).toEqual([])
-    const ended = transitionHost<string>(quiet.state, {type: 'watch.ended', attempt: 3, cause, quitting: false})
+    function list() {
+      const expected = state.nextAttempt
+      const commands = send({type: 'relist.requested', watchAttempt: watch, quitting: false})
+      expect(commands).toStrictEqual([{type: 'start-list', attempt: expected, endpoint, timeoutMs: 30_000}])
+      return attempt(commands, 'start-list')
+    }
 
-    expect(ended.commands).toContainEqual({type: 'log-watch-retry', attempt: 3, cause})
-    const retried = transitionHost<string>(ended.state, {type: 'watch.retry-due', attempt: 4, quitting: false})
-    const again = transitionHost<string>(retried.state, {type: 'watch.ended', attempt: 5, cause, quitting: false})
-    const resumed = transitionHost<string>(again.state, {type: 'watch.retry-due', attempt: 6, quitting: false})
-    const reconnected = transitionHost<string>(resumed.state, {type: 'watch.connected', attempt: 7, quitting: false})
+    return {
+      send,
+      retry,
+      watch: () => watch,
+      state: () => state,
+      connect: () => send({type: 'watch.connected', attempt: watch, quitting: false}),
+      fail: (cause: unknown) => send({type: 'list.failed', attempt: list(), cause, quitting: false}),
+      timeout: () => send({type: 'list.timed-out', attempt: list(), quitting: false}),
+      succeed: () => send({type: 'list.succeeded', attempt: list(), listing: 'plugins', quitting: false}),
+    }
+  }
 
-    expect(reconnected.commands).toEqual([{type: 'log-watch-reconnected', retries: 2}])
-    const restarted = transitionHost<string>(reconnected.state, {
-      type: 'watch.ended',
-      attempt: 7,
-      cause,
-      quitting: false,
+  describe('the watch retry streak', () => {
+    it('retries every end and logs each change of cause once', () => {
+      const host = startHost()
+      host.retry(new Error('disconnected'), true)
+      expect(host.state().retries).toBe(1)
+      host.retry(new Error('disconnected'), false)
+      expect(host.state().retries).toBe(2)
+      host.retry(new Error('access denied'), true)
+      expect(host.state().retries).toBe(3)
+      host.retry(undefined, false)
+      expect(host.state().retries).toBe(4)
     })
 
-    expect(restarted.commands).toContainEqual({type: 'log-watch-retry', attempt: 7, cause})
-  })
-})
-
-describe('the listing failure streak logs once and reports on recovery', () => {
-  it('logs the first failure, not the second, and reports the streak when a listing succeeds', () => {
-    const endpoint: HostEndpoint = {url: 'http://127.0.0.1:4096', authorization: undefined}
-    const types = (commands: readonly {readonly type: string}[]) => commands.map((command) => command.type)
-    const cause = new Error('the listing failed')
-    const started = transitionHost<string>(createHostState(), {type: 'started', endpoint, quitting: false})
-    const first = transitionHost<string>(started.state, {type: 'relist.requested', watchAttempt: 1, quitting: false})
-
-    expect(types(first.commands)).toEqual(['start-list'])
-    const failed = transitionHost<string>(first.state, {type: 'list.failed', attempt: 2, cause, quitting: false})
-
-    expect(failed.commands).toEqual([
-      {type: 'log-list-error', cause},
-      {type: 'release-first-listing', failed: true},
-    ])
-    const second = transitionHost<string>(failed.state, {type: 'relist.requested', watchAttempt: 1, quitting: false})
-    const again = transitionHost<string>(second.state, {type: 'list.failed', attempt: 3, cause, quitting: false})
-
-    expect(again.commands).toEqual([{type: 'release-first-listing', failed: true}])
-    const third = transitionHost<string>(again.state, {type: 'relist.requested', watchAttempt: 1, quitting: false})
-    const settled = transitionHost<string>(third.state, {
-      type: 'list.succeeded',
-      attempt: 4,
-      listing: 'the listing',
-      quitting: false,
+    it('recovers quietly after one failure, reports three retries and logs a new failure after recovery', () => {
+      const host = startHost()
+      const cause = new Error('disconnected')
+      host.retry(cause, true)
+      expect(host.connect()).toStrictEqual([])
+      expect(host.state().retries).toBe(0)
+      host.retry(cause, true)
+      host.retry(cause, false)
+      host.retry(cause, false)
+      expect(host.connect()).toStrictEqual([{type: 'log-watch-reconnected', retries: 3}])
+      expect(host.state().retries).toBe(0)
+      host.retry(cause, true)
     })
 
-    expect(settled.commands).toEqual([
-      {type: 'apply-listing', listing: 'the listing'},
+    it('ignores a retired watch ending or connecting during a live retry streak', () => {
+      const host = startHost()
+      const retired = host.watch()
+      const cause = new Error('disconnected')
+      host.retry(cause, true)
+      host.retry(cause, false)
+      const live = host.state()
+      expect(host.send({type: 'watch.ended', attempt: retired, cause, quitting: false})).toStrictEqual([])
+      expect(host.state()).toBe(live)
+      expect(host.send({type: 'watch.connected', attempt: retired, quitting: false})).toStrictEqual([])
+      expect(host.state()).toBe(live)
+      expect(host.connect()).toStrictEqual([{type: 'log-watch-reconnected', retries: 2}])
+    })
+  })
+
+  describe('listing failures', () => {
+    const released = {type: 'release-first-listing', failed: true}
+    const applied = [
+      {type: 'apply-listing', listing: 'plugins'},
       {type: 'release-first-listing', failed: false},
-      {type: 'log-repeated-list-failures', failures: 2},
-    ])
-    const fourth = transitionHost<string>(settled.state, {type: 'relist.requested', watchAttempt: 1, quitting: false})
-    const recovered = transitionHost<string>(fourth.state, {
-      type: 'list.succeeded',
-      attempt: 5,
-      listing: 'the listing',
-      quitting: false,
+    ]
+
+    it('releases every attempt, reports three failures on recovery and starts a new streak', () => {
+      const host = startHost()
+      const cause = new Error('listing failed')
+      const first = [{type: 'log-list-error', cause}, released]
+      expect(host.fail(cause)).toStrictEqual(first)
+      expect(host.state().listFailures).toBe(1)
+      expect(host.succeed()).toStrictEqual(applied)
+      expect(host.state().listFailures).toBe(0)
+
+      expect(host.fail(cause)).toStrictEqual(first)
+      expect(host.fail(cause)).toStrictEqual([released])
+      expect(host.state().listFailures).toBe(2)
+      expect(host.fail(cause)).toStrictEqual([released])
+      expect(host.state().listFailures).toBe(3)
+      expect(host.succeed()).toStrictEqual([...applied, {type: 'log-repeated-list-failures', failures: 3}])
+      expect(host.fail(cause)).toStrictEqual(first)
+      expect(host.fail(cause)).toStrictEqual([released])
+      expect(host.succeed()).toStrictEqual([...applied, {type: 'log-repeated-list-failures', failures: 2}])
     })
 
-    expect(types(recovered.commands)).not.toContain('log-repeated-list-failures')
-  })
-})
+    it('logs a changed error code and a timeout even while the listing keeps failing', () => {
+      const host = startHost()
+      const offline = Object.assign(new Error('request failed'), {code: 'OFFLINE'})
+      const denied = Object.assign(new Error('request failed'), {code: 'DENIED'})
+      expect(host.fail(offline)).toStrictEqual([{type: 'log-list-error', cause: offline}, released])
+      expect(host.fail(denied)).toStrictEqual([{type: 'log-list-error', cause: denied}, released])
+      expect(host.timeout()).toStrictEqual([
+        {type: 'cancel-list'},
+        {type: 'log-list-error', cause: widgetPluginErrors.LIST_TIMED_OUT({milliseconds: 30_000})},
+        released,
+      ])
+      expect(host.timeout()).toStrictEqual([{type: 'cancel-list'}, released])
+      expect(host.succeed()).toStrictEqual([...applied, {type: 'log-repeated-list-failures', failures: 4}])
+    })
 
-describe('stopping reports a listing streak it was holding', () => {
-  it('reports the open streak on stop and nothing when none was open', () => {
-    const endpoint: HostEndpoint = {url: 'http://127.0.0.1:4096', authorization: undefined}
-    const cause = new Error('the listing failed')
-    const started = transitionHost<string>(createHostState(), {type: 'started', endpoint, quitting: false})
-    const first = transitionHost<string>(started.state, {type: 'relist.requested', watchAttempt: 1, quitting: false})
-    const failed = transitionHost<string>(first.state, {type: 'list.failed', attempt: 2, cause, quitting: false})
-    const second = transitionHost<string>(failed.state, {type: 'relist.requested', watchAttempt: 1, quitting: false})
-    const again = transitionHost<string>(second.state, {type: 'list.failed', attempt: 3, cause, quitting: false})
-    const stopped = transitionHost<string>(again.state, {type: 'stopped'})
-
-    expect(stopped.commands).toEqual([
-      {type: 'unsubscribe-credentials'},
-      {type: 'cancel-watch'},
-      {type: 'log-repeated-list-failures', failures: 2},
-    ])
-    const restarted = transitionHost<string>(stopped.state, {type: 'started', endpoint, quitting: false})
-    const quiet = transitionHost<string>(restarted.state, {type: 'stopped'})
-
-    expect(quiet.commands).toEqual([{type: 'unsubscribe-credentials'}, {type: 'cancel-watch'}])
+    it('reports the open streak once on stop and clears it before restarting', () => {
+      const host = startHost()
+      const cause = new Error('listing failed')
+      expect(host.fail(cause)).toStrictEqual([{type: 'log-list-error', cause}, released])
+      expect(host.fail(cause)).toStrictEqual([released])
+      expect(host.fail(cause)).toStrictEqual([released])
+      const stopped = [{type: 'unsubscribe-credentials'}, {type: 'cancel-watch'}]
+      expect(host.send({type: 'stopped'})).toStrictEqual([
+        ...stopped,
+        {type: 'log-repeated-list-failures', failures: 3},
+      ])
+      expect(host.state().listFailures).toBe(0)
+      host.send({type: 'started', endpoint, quitting: false})
+      expect(host.send({type: 'stopped'})).toStrictEqual(stopped)
+    })
   })
 })
