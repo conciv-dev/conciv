@@ -1,0 +1,66 @@
+import {expect, test} from 'vitest'
+import {escapeTarget, topOpen, transitionLayers} from '../../src/layer-stack-machine.js'
+
+test('an open mints a distinct id even for two layers in the same tick', () => {
+  const one = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => true}, {issued: 0, entries: []})
+  const two = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => true}, one)
+  expect(two.entries.map((entry) => entry.id)).toEqual([1, 2])
+  const removed = transitionLayers({type: 'closed', id: 2}, two)
+  const remounted = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => true}, removed)
+  expect(remounted.entries.map((entry) => entry.id)).toEqual([1, 3])
+})
+
+test('escape targets the top open entry and leaves a closing one alone', () => {
+  const one = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => true}, {issued: 0, entries: []})
+  const two = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => true}, one)
+  expect(transitionLayers({type: 'escape'}, two).entries.map((entry) => entry.status)).toEqual(['open', 'closing'])
+  const closing = transitionLayers({type: 'close', id: 2}, two)
+  expect(escapeTarget(closing)).toBe(1)
+  expect(closing.entries.map((entry) => entry.status)).toEqual(['open', 'closing'])
+  const dismissed = transitionLayers({type: 'escape'}, closing)
+  expect(dismissed.entries.map((entry) => entry.status)).toEqual(['closing', 'closing'])
+  expect(dismissed.entries[1]).toBe(closing.entries[1])
+  expect(transitionLayers({type: 'escape'}, dismissed)).toBe(dismissed)
+})
+
+test('a closing entry is retained until closed, then removed', () => {
+  const open = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => true}, {issued: 0, entries: []})
+  const closing = transitionLayers({type: 'close', id: 1}, open)
+  expect(closing.entries).toHaveLength(1)
+  expect(transitionLayers({type: 'close', id: 1}, closing)).toBe(closing)
+  expect(transitionLayers({type: 'closed', id: 1}, closing).entries).toHaveLength(0)
+})
+
+test('escape on an empty stack targets nothing and changes nothing', () => {
+  const empty = {issued: 3, entries: []}
+  expect(escapeTarget(empty)).toBeUndefined()
+  expect(transitionLayers({type: 'escape'}, empty)).toBe(empty)
+})
+
+test('a layer that owns its escape is dismissed by escape like any other', () => {
+  const isOpen = () => true
+  const owning = transitionLayers({type: 'open', ownsEscape: true, isOpen}, {issued: 0, entries: []})
+  expect(topOpen(owning)?.ownsEscape).toBe(true)
+  expect(escapeTarget(owning)).toBe(1)
+  expect(transitionLayers({type: 'escape'}, owning).entries).toEqual([
+    {id: 1, status: 'closing', ownsEscape: true, isOpen},
+  ])
+})
+
+test('closed for an id that is gone changes nothing', () => {
+  const state = {issued: 2, entries: []}
+  expect(transitionLayers({type: 'closed', id: 1}, state)).toBe(state)
+  expect(transitionLayers({type: 'close', id: 1}, state)).toBe(state)
+})
+
+test('topOpen skips a mounted but closed layer and follows its live open state', () => {
+  let open = false
+  const one = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => true}, {issued: 0, entries: []})
+  const two = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => open}, one)
+  expect(topOpen(two)?.id).toBe(1)
+  expect(escapeTarget(two)).toBe(1)
+  open = true
+  expect(escapeTarget(two)).toBe(2)
+  open = false
+  expect(transitionLayers({type: 'escape'}, two).entries.map((entry) => entry.status)).toEqual(['closing', 'open'])
+})
