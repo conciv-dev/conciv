@@ -8,6 +8,7 @@ type LayerApi = {
   open: boolean
   exiting?: boolean
   setOpen: (open: boolean) => void
+  dismissOnEscape?: (event: KeyboardEvent) => void
   closeOnEscape?: boolean | undefined
   onEscapeKeyDown?: ((event: KeyboardEvent) => void) | undefined
 }
@@ -24,7 +25,9 @@ export function placedPositioner<P extends Positioned>({Positioner, Context}: La
           (event) => {
             const layer = api()
             if (event) layer.onEscapeKeyDown?.(event)
-            if (!event?.defaultPrevented && layer.closeOnEscape !== false) layer.setOpen(false)
+            if (event?.defaultPrevented || layer.closeOnEscape === false) return
+            if (event && layer.dismissOnEscape) layer.dismissOnEscape(event)
+            else layer.setOpen(false)
           },
           () => api().open && !api().exiting,
         )

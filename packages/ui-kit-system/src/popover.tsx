@@ -4,8 +4,8 @@ import {LIST_PANEL} from './list-panel.js'
 import {POPUP_IN} from './popup-classes.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {layeredPositioner} from './layered-positioner.js'
-import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
+import {type ChangeDetails, connectLayer, useMachine} from './agent/use-machine.js'
 import {
   Popover as Ark,
   type PopoverOpenChangeDetails,
@@ -35,7 +35,7 @@ type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
 function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, popover.props)
   const service = useMachine({machine: popoverMachine, props: withPositioning(machine), agent: {actions: ['setOpen']}})
-  const api = createMemo(() => popover.connect(service, service.normalize))
+  const api = createMemo(() => connectLayer(popoverMachine, service))
   return <Ark.RootProvider value={api} {...rest} />
 }
 
@@ -44,7 +44,7 @@ export type PopoverMachine = UsePopoverReturn
 export function usePopover(props: UsePopoverProps = {}): PopoverMachine {
   const service = useMachine({machine: popoverMachine, props: withPositioning(props), agent: {actions: ['setOpen']}})
   return createMemo(() => ({
-    ...popover.connect(service, service.normalize),
+    ...connectLayer(popoverMachine, service),
     closeOnEscape: props.closeOnEscape,
     onEscapeKeyDown: props.onEscapeKeyDown,
   }))

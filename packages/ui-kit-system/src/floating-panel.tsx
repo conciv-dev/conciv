@@ -4,7 +4,7 @@ import {describeAnatomy} from './agent/anatomy.js'
 import * as floatingPanel from '@zag-js/floating-panel'
 import {layeredPositioner} from './layered-positioner.js'
 import {type ComponentProps, createMemo, type JSX, splitProps} from 'solid-js'
-import {type ChangeDetails, type CommitDetails, useMachine} from './agent/use-machine.js'
+import {type ChangeDetails, type CommitDetails, connectLayer, useMachine} from './agent/use-machine.js'
 import {
   FloatingPanel as Ark,
   type FloatingPanelOpenChangeDetails,
@@ -49,13 +49,13 @@ type RootProps = Omit<ComponentProps<typeof Ark.Root>, CallbackName> & ChangeCal
 function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}): JSX.Element {
   const [machine, rest] = splitProps(props, floatingPanel.props)
   const service = useMachine({machine: floatingPanelMachine, props: machine, agent: AGENT})
-  const api = createMemo(() => floatingPanel.connect(service, service.normalize))
+  const api = createMemo(() => connectLayer(floatingPanelMachine, service))
   return <Ark.RootProvider value={api} {...rest} />
 }
 
 export function useFloatingPanel(props: FloatingPanelProps = {}): UseFloatingPanelReturn {
   const service = useMachine({machine: floatingPanelMachine, props, agent: AGENT})
-  return createMemo(() => floatingPanel.connect(service, service.normalize))
+  return createMemo(() => connectLayer(floatingPanelMachine, service))
 }
 
 const FocusContent = nativeFocusPart(Ark.Content, 'div')

@@ -6,8 +6,8 @@ import {swapTravel, type SwapTravel} from './tooltip-motion.js'
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import type {UseEnvironmentContext} from '@ark-ui/solid/environment'
 import {createEventListener} from '@solid-primitives/event-listener'
-import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {createDebouncer, type SolidDebouncer} from '@tanstack/solid-pacer'
+import {type ChangeDetails, connectLayer, useMachine} from './agent/use-machine.js'
 import {type PlacementSide, prefersReducedMotion, sideFromPlacement} from './motion.js'
 import type {Tooltip as Ark, UseTooltipProps, UseTooltipReturn} from '@ark-ui/solid/tooltip'
 import {type Accessor, type ComponentProps, createMemo, createSelector, createUniqueId, mergeProps} from 'solid-js'
@@ -149,7 +149,7 @@ function createZag(core: Core, machineOnEvent: Accessor<Machine>): Zag {
       onTriggerValueChange(machineOnEvent(), details),
   })
   const service = useMachine({machine: tooltipPlacedOnlyByTheStateItIsIn, props, agent: HIDDEN_FROM_AGENT})
-  const api = createMemo(() => zagTooltip.connect(service, service.normalize))
+  const api = createMemo(() => connectLayer(tooltipPlacedOnlyByTheStateItIsIn, service))
   return {service, api}
 }
 

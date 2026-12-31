@@ -5,9 +5,9 @@ import {CAP_TEXT, CapText} from './cap-text.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {layeredPositioner} from './layered-positioner.js'
-import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
 import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
+import {type ChangeDetails, connectLayer, useMachine} from './agent/use-machine.js'
 import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
 
 const menuMachine = {...menu, described: describeAnatomy(menu.anatomy.build())}
@@ -33,7 +33,7 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
     },
   })
   const service = useMachine({machine: menuMachine, props: machineProps, agent: {actions: ['setOpen']}})
-  const api = createMemo(() => menu.connect(service, service.normalize))
+  const api = createMemo(() => connectLayer(menuMachine, service))
   return <Ark.RootProvider value={{api: api, service: service}} {...rest} />
 }
 

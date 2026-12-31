@@ -7,8 +7,8 @@ import {describeAnatomy} from './agent/anatomy.js'
 import {placedPositioner} from './layered-positioner.js'
 import {getActiveElement, whenNode} from '@zag-js/dom-query'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
-import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {mergeProps as mergePartProps, normalizeProps} from '@zag-js/solid'
+import {type ChangeDetails, connectLayer, useMachine} from './agent/use-machine.js'
 import {
   type ComponentProps,
   createContext,
@@ -121,13 +121,13 @@ function useStacked<Props extends object>(props: Props) {
 function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}): JSX.Element {
   const [machine, rest] = splitProps(props, drawer.props)
   const service = useMachine({machine: drawer, props: useStacked(machine), agent: AGENT})
-  const api = createMemo(() => drawer.connect(service, service.normalize))
+  const api = createMemo(() => connectLayer(drawer, service))
   return <Ark.RootProvider value={api} {...rest} />
 }
 
 export function useDrawer(props: UseDrawerProps = {}): UseDrawerReturn {
   const service = useMachine({machine: drawer, props: useStacked(props), agent: AGENT})
-  return createMemo(() => drawer.connect(service, service.normalize))
+  return createMemo(() => connectLayer(drawer, service))
 }
 
 function Stack(props: {children?: JSX.Element}): JSX.Element {

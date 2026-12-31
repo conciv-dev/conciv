@@ -741,4 +741,29 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   return windowService
 }
 
-export {useMachine, type ChangeDetails, type CommitDetails}
+function escapeEvent(name: string, domEvent: KeyboardEvent) {
+  switch (name) {
+    case 'combobox':
+      return {type: 'LAYER.ESCAPE', src: 'escape-key', domEvent}
+    case 'color-picker':
+      return {type: 'INTERACT_OUTSIDE', focusVisible: true, domEvent}
+    case 'floating-panel':
+      return {type: 'ESCAPE', domEvent}
+    case 'tooltip':
+      return {type: 'close', src: 'keydown.escape', domEvent}
+    default:
+      return {type: 'CLOSE', src: 'interact-outside', restoreFocus: true, focusVisible: true, domEvent}
+  }
+}
+
+function connectLayer<Schema extends MachineSchema, Api extends object>(
+  machine: AgentPackage<Schema, Api>,
+  service: RecordingService<Schema>,
+) {
+  return {
+    ...machine.connect(service, service.normalize),
+    dismissOnEscape: (event: KeyboardEvent) => service.send(escapeEvent(readAnatomy(machine).name, event)),
+  }
+}
+
+export {connectLayer, useMachine, type ChangeDetails, type CommitDetails}

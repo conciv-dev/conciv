@@ -9,7 +9,7 @@ import * as colorPicker from '@zag-js/color-picker'
 import {layeredPositioner} from './layered-positioner.js'
 import {createMemo, For, type JSX, Show, splitProps} from 'solid-js'
 import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
-import {type ChangeDetails, type CommitDetails, useMachine} from './agent/use-machine.js'
+import {type ChangeDetails, type CommitDetails, connectLayer, useMachine} from './agent/use-machine.js'
 
 const colorPickerMachine = {...colorPicker, described: describeAnatomy(colorPicker.anatomy.build())}
 
@@ -101,7 +101,7 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
     },
     agent: {actions: ['setValue']},
   })
-  const api = createMemo(() => colorPicker.connect(service, service.normalize))
+  const api = createMemo(() => connectLayer(colorPickerMachine, service))
   return (
     <Ark.RootProvider value={api} class={cn(ROOT, local.class)}>
       <Ark.Control class={CONTROL}>

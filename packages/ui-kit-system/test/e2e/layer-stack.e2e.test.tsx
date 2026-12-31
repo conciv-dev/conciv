@@ -9,6 +9,7 @@ import {Popover, usePopover} from '../../src/popover.js'
 import {createListCollection} from '../../src/select.js'
 import {EnvironmentProvider} from '../../src/environment.js'
 import {AnchoredListbox} from '../../src/anchored-listbox.js'
+import type {ChangeDetails} from '../../src/agent/use-machine.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import {LayerStackProvider, useLayerStack} from '../../src/layer-stack.js'
 
@@ -107,12 +108,16 @@ describe('Escape ownership', () => {
 
   test('document capture dismisses an open Menu before zag and passes the next Escape through', async () => {
     const seen: string[] = []
+    const closed: ChangeDetails[] = []
     render(() => (
       <LayerStackProvider>
         <LaterListener onEscape={() => seen.push('later')} />
         <Menu.Root
           onEscapeKeyDown={() => seen.push('zag')}
-          onOpenChange={({open}) => seen.push(open ? 'open' : 'closed')}
+          onOpenChange={({open}, change) => {
+            seen.push(open ? 'open' : 'closed')
+            if (!open) closed.push(change)
+          }}
         >
           <Menu.Trigger>Actions</Menu.Trigger>
           <Menu.Positioner>
@@ -127,6 +132,7 @@ describe('Escape ownership', () => {
     await screen.findByRole('menuitem', {name: 'Copy'})
     await userEvent.keyboard('{Escape}')
     expect(seen).toEqual(['open', 'closed'])
+    expect(closed).toMatchObject([{reason: 'escape-key', source: 'keyboard', event: {type: 'keydown', key: 'Escape'}}])
     await userEvent.keyboard('{Escape}')
     expect(seen).toEqual(['open', 'closed', 'later'])
   })
