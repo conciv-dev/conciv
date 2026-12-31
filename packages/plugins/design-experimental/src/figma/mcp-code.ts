@@ -15,13 +15,16 @@ export const METADATA_CALL: McpTool = 'get_metadata'
 
 export const STRUCTURE_ALONE = 'so the design was read from get_metadata and get_variable_defs alone'
 
-const UNREADABLE = `get_design_context answered with no content at all, ${STRUCTURE_ALONE}`
+const BESIDE_WHAT_PARSED =
+  'so what this design states was read from the get_design_context answers that did parse, beside get_metadata and get_variable_defs, and only a fact the answer named here alone carries went unread'
 
-const sayUnshaped = (shape: string): string =>
-  `get_design_context answered a <${shape}> tree, which this design source reads as structure and not as the code it asks that call for, ${STRUCTURE_ALONE}`
+const sayUnreadable = (readFrom: string): string => `get_design_context answered with no content at all, ${readFrom}`
 
-const sayUnparsed = (detail: string): string =>
-  `get_design_context answered code the parser refused, ${STRUCTURE_ALONE}; the first thing it refused is: ${detail}`
+const sayUnshaped = (shape: string, readFrom: string): string =>
+  `get_design_context answered a <${shape}> tree, which this design source reads as structure and not as the code it asks that call for, ${readFrom}`
+
+const sayUnparsed = (detail: string, readFrom: string): string =>
+  `get_design_context answered code the parser refused, ${readFrom}; the first thing it refused is: ${detail}`
 
 export const unreadBy = (designSource: string, call: McpTool) => ({
   facts: [...CODE_TOOL_FACTS],
@@ -140,11 +143,16 @@ const styledBy = (code: string): Styled => {
   return detail === undefined ? {read: 'nothing'} : {read: 'unparsed', detail}
 }
 
-const nothingItCouldRead = (styled: Exclude<Styled, {read: 'styles'}>, designSource: string): Unread => {
+const nothingItCouldRead = (
+  styled: Exclude<Styled, {read: 'styles'}>,
+  designSource: string,
+  readFrom: string,
+): Unread => {
   const said = unreadBy(designSource, CONTEXT_CALL)
-  if (styled.read === 'nothing') return {...said, how: 'unreadable', reason: UNREADABLE}
-  if (styled.read === 'shape') return {...said, how: 'unshaped', shape: styled.shape, reason: sayUnshaped(styled.shape)}
-  return {...said, how: 'unparsed', detail: styled.detail, reason: sayUnparsed(styled.detail)}
+  if (styled.read === 'nothing') return {...said, how: 'unreadable', reason: sayUnreadable(readFrom)}
+  if (styled.read === 'shape')
+    return {...said, how: 'unshaped', shape: styled.shape, reason: sayUnshaped(styled.shape, readFrom)}
+  return {...said, how: 'unparsed', detail: styled.detail, reason: sayUnparsed(styled.detail, readFrom)}
 }
 
 export type Coded = {
@@ -158,10 +166,12 @@ const mergedStyles = (styled: readonly Readonly<Record<string, McpStyles>>[]): R
   styled.reduce<Record<string, McpStyles>>((held, one) => ({...held, ...one}), {})
 
 export const readCodedStyles = (answers: readonly string[], designSource: string): Coded => {
-  const read = answers.map((code) => styledBy(code))
-  const styled = read.flatMap((one) => (one.read === 'styles' ? [one.styles] : []))
+  const answered = answers.map((code) => styledBy(code))
+  const styled = answered.flatMap((one) => (one.read === 'styles' ? [one.styles] : []))
+  const nothingParsed = styled.length === NOTHING_ANSWERED
+  const readFrom = nothingParsed ? STRUCTURE_ALONE : BESIDE_WHAT_PARSED
   return {
-    styles: styled.length === NOTHING_ANSWERED ? null : mergedStyles(styled),
-    unread: read.flatMap((one) => (one.read === 'styles' ? [] : [nothingItCouldRead(one, designSource)])),
+    styles: nothingParsed ? null : mergedStyles(styled),
+    unread: answered.flatMap((one) => (one.read === 'styles' ? [] : [nothingItCouldRead(one, designSource, readFrom)])),
   }
 }
