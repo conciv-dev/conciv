@@ -44,6 +44,10 @@ export const COVER_ANCHOR = 0
 
 export const COVER_JOINED = 1
 
+export const SeparationSchema = z.enum(['rivalled', 'ambiguous', 'unobserved'])
+
+export type Separation = z.infer<typeof SeparationSchema>
+
 export const ScoreSchema = z.object({total: z.number(), terms: z.record(z.string().min(1), z.number())})
 
 export type Score = z.infer<typeof ScoreSchema>
@@ -99,6 +103,7 @@ export const EdgeSchema = z
     confidence: z.number(),
     margin: z.number(),
     eccentricity: z.number().optional(),
+    separation: SeparationSchema.optional(),
     moved: MovedSchema.nullable(),
     cover: CoverSchema.optional(),
   })
