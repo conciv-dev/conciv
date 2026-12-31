@@ -13,8 +13,8 @@ import type {Scorer, Settled} from '../services/scorer.js'
 import {standsForANodeOfItsOwn} from '../model/inventory.js'
 import {address, readPlaced, readSide, type Sided} from './sides.js'
 import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
-import {anchorsItsPair, type Ballot, COVER_JOINED, type Edge, type EdgeRelation} from '../model/edge.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import {anchorsItsPair, type Ballot, COVER_JOINED, type Edge, type EdgeRelation} from '../model/edge.js'
 import {explainedWrappers, keepExplained, parentCredit, readExplained, readNesting} from './wrappers.js'
 import {carriableCosts, countUncarried, type CoverInput, readCarriable, unbuiltLeftovers} from './cover.js'
 import {
@@ -355,15 +355,18 @@ export const measuredPairing: Matcher = (input) =>
     const beaten = crowded.filter((one) => one.margin < NO_SEPARATION)
     const beatenAt = new Set(beaten.map((one) => address(one.edge.left)))
     const doubtedAt = new Set(crowded.flatMap((one) => (one.margin < NO_SEPARATION ? [] : [address(one.edge.left)])))
-    const separated = grounded.value.edges.flatMap((edge): readonly Edge[] =>
-      invertedAt.has(address(edge.left)) || beatenAt.has(address(edge.left))
-        ? []
-        : [doubtedAt.has(address(edge.left)) ? {...edge, relation: DOUBTED} : edge],
-    )
-    const astray = readAstray({...lineage, edges: separated})
+    const leftOut = (edge: Edge) =>
+      invertedAt.has(address(edge.left)) || beatenAt.has(address(edge.left)) || doubtedAt.has(address(edge.left))
+    const stood = grounded.value.edges.filter((edge) => !leftOut(edge))
+    const astray = readAstray({...lineage, edges: stood})
     const astrayAt = new Set(astray.map((one) => address(one.edge.left)))
+    const separated = grounded.value.edges.flatMap((edge): readonly Edge[] => {
+      if (invertedAt.has(address(edge.left)) || beatenAt.has(address(edge.left))) return []
+      if (doubtedAt.has(address(edge.left))) return [{...edge, relation: DOUBTED}]
+      return astrayAt.has(address(edge.left)) ? [] : [edge]
+    })
     const assigned: Pairings = {
-      edges: separated.filter((edge) => !astrayAt.has(address(edge.left))),
+      edges: separated,
       refused: [
         ...grounded.value.refused,
         ...inverted.map((one) => refusedPair(one.edge, 'inverted')),
@@ -377,7 +380,7 @@ export const measuredPairing: Matcher = (input) =>
         {
           kind: input.kind,
           astray: astray.length,
-          assigned: separated.length,
+          assigned: stood.length,
           examples: astray.slice(NOTHING_ASTRAY, ASTRAY_SHOWN).map((one) => one.says),
         },
       )
