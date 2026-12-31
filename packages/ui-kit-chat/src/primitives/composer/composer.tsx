@@ -2,21 +2,27 @@ import {Dynamic} from 'solid-js/web'
 import {createStore} from 'solid-js/store'
 import {runClick} from '../util/run-click.js'
 import {Primitive} from '../util/primitive.js'
+import {differenceWith, isEqual} from 'es-toolkit'
 import type {DraftItem} from '@conciv/types/chat-types'
 import {causeFrom, chatKitErrors} from '@conciv/errors'
-import {differenceWith, isEqual, uniqBy} from 'es-toolkit'
-import {useComposerHandlers} from './composer-handlers.js'
 import {useSendFromUser} from '../thread/viewport-context.js'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {AttachmentProvider} from '../attachment/attachment.js'
 import type {SendContent} from '@conciv/types/chat-message-types'
 import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
+import {reportUnsent, useComposerHandlers} from './composer-handlers.js'
 import {type QueuedMessage, QueueItemProvider} from '../queue-item/queue-item.js'
 import {type ActionButtonState, createActionButton} from '../util/create-action-button.js'
-import {type DraftStorage, readComposerDraft} from '../../behaviors/composer-draft-storage.js'
 import {type ComposerDraft, ComposerProvider, useComposerContext} from './composer-context.js'
 import {type ComposerDraftWriter, useComposerDraftPersistence} from '../../behaviors/use-composer-draft.js'
+import {
+  type ComposerDraftRecord,
+  type DraftStorage,
+  mergeStaged,
+  mergeUnsentMessage,
+  readComposerDraft,
+} from '../../behaviors/composer-draft-storage.js'
 import {
   createEffect,
   createMemo,
@@ -49,7 +55,7 @@ type FormProps = JSX.HTMLAttributes<HTMLFormElement> & {
 type ComposerState = {
   editing: boolean
   dictating: boolean
-  sendingAttachments: boolean
+  inFlight: ComposerDraft | undefined
   element: HTMLFormElement | undefined
 }
 
@@ -88,12 +94,6 @@ async function sendContent(
   if (handler) await handler(content, draft)
   else await fallback(content)
 }
-
-function sendFailure(error: unknown): unknown {
-  return error ?? chatKitErrors.SEND_FAILED()
-}
-
-type SendOutcome = {failure: unknown; left: boolean}
 
 function isAsyncGenerator(
   value: Promise<PendingAttachment> | AsyncGenerator<PendingAttachment, void>,
@@ -160,7 +160,7 @@ async function removeAdapterAttachment(adapter: AttachmentAdapter | undefined, a
   await requireAttachmentAdapter(adapter).remove(attachment)
 }
 
-function restoredAttachments(attachments: Attachment[], error: unknown): Attachment[] {
+function failedAttachments(attachments: Attachment[], error: unknown): Attachment[] {
   return attachments.map((attachment) =>
     isCompleteAttachment(attachment) ? attachment : failedAttachment(attachment, error),
   )
@@ -187,10 +187,14 @@ function pastedFiles(event: ClipboardEvent): File[] {
 async function addPastedFiles(
   event: ClipboardEvent,
   enabled: boolean | undefined,
-  add: (file: File) => Promise<unknown>,
+  add: (files: readonly File[]) => Promise<void>,
 ): Promise<void> {
   if (!enabled) return
-  await Promise.allSettled(pastedFiles(event).map((file) => add(file)))
+  await add(pastedFiles(event))
+}
+
+function refusedReasons(settled: readonly PromiseSettledResult<unknown>[]): unknown[] {
+  return settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []))
 }
 
 function Root(props: FormProps): JSX.Element {
@@ -200,7 +204,7 @@ function Root(props: FormProps): JSX.Element {
   const [state, setState] = createStore<ComposerState>({
     editing: false,
     dictating: false,
-    sendingAttachments: false,
+    inFlight: undefined,
     element: undefined,
   })
   const [local, rest] = splitProps(props, [
@@ -226,6 +230,14 @@ function Root(props: FormProps): JSX.Element {
   const updateDraft = (change: (current: ComposerDraft) => ComposerDraft) => {
     if (!disposed) chat.updateDraft(change)
   }
+  const recoverDraft = (change: (current: ComposerDraft) => ComposerDraft) => chat.updateDraft(change)
+  const sendingAttachments = () => state.inFlight !== undefined
+  const stillWanted = <TEntry extends {id: string}>(entries: readonly TEntry[]): TEntry[] =>
+    entries.filter((entry) => !removedIds.has(entry.id))
+  const wantedMessage = (message: ComposerDraft): ComposerDraft => ({
+    ...message,
+    attachments: stillWanted(message.attachments),
+  })
   const attachments = () => chat.draft().attachments
   const quote = () => chat.draft().quote
   const items = () => chat.draft().items
@@ -257,6 +269,17 @@ function Root(props: FormProps): JSX.Element {
     }
     removedIds.delete(added.id)
     return added.id
+  }
+  const reportAttachmentFailure = (error: unknown) => (handlers.onAttachmentError ?? reportUnsent)(error)
+  const addFiles = async (files: readonly File[]): Promise<void> => {
+    const refused = refusedReasons(await Promise.allSettled(files.map((file) => addAttachment(file))))
+    const [first] = refused
+    if (refused.length === 0) return
+    if (refused.length === 1) {
+      reportAttachmentFailure(first)
+      return
+    }
+    reportAttachmentFailure(chatKitErrors.FILES_NOT_ATTACHED({count: refused.length}))
   }
   const hasAttachment = (id: string): boolean => attachments().some((entry) => entry.id === id)
   const replaceAttachment = async (id: string, file: File): Promise<string | null> => {
@@ -300,37 +323,28 @@ function Root(props: FormProps): JSX.Element {
     }
     updateDraft((current) => ({...current, attachments: current.attachments.filter((value) => value.id !== id)}))
   }
-  const mergeStaged = (current: ComposerDraft, original: ComposerDraft): ComposerDraft => {
-    const currentIds = new Set(current.attachments.map((value) => value.id))
-    return {
-      ...current,
-      attachments: [...current.attachments, ...original.attachments.filter((value) => !currentIds.has(value.id))],
-      items: uniqBy([...current.items, ...original.items], (item) => item.key),
-    }
-  }
-  const restoreDraft = (original: ComposerDraft) => {
+  const restoreDraft = (stored: ComposerDraft) => {
     updateDraft((current) => {
-      const merged = mergeStaged(current, original)
+      const merged = mergeStaged(current, stored)
       if (current.draft !== '' || current.quote !== null) return merged
-      return {...merged, draft: original.draft, quote: original.quote}
+      return {...merged, draft: stored.draft, quote: stored.quote}
     })
   }
-  const putBackUnsentMessage = (original: ComposerDraft) => {
-    updateDraft((current) => ({
-      ...mergeStaged(current, original),
-      draft: [original.draft, current.draft].filter((value) => value !== '').join('\n'),
-      quote: current.quote ?? original.quote,
+  const putBackTextAndQuote = (unsent: ComposerDraft) => {
+    recoverDraft((current) => ({
+      ...current,
+      draft: [unsent.draft, current.draft].filter((value) => value !== '').join('\n'),
+      quote: current.quote ?? unsent.quote,
     }))
   }
-  const clearSent = (sent: ComposerDraft) => {
+  const removeSentStaged = (sent: ComposerDraft) => {
     updateDraft((current) => ({
-      draft: '',
-      attachments: [],
-      quote: null,
+      ...current,
+      attachments: differenceWith(current.attachments, sent.attachments, (left, right) => left.id === right.id),
       items: differenceWith(current.items, sent.items, isEqual),
     }))
   }
-  const clearDraft = () => clearSent(snapshotDraft())
+  const clearDraft = () => updateDraft(() => ({draft: '', attachments: [], quote: null, items: []}))
   const addItem = (item: DraftItem) => {
     updateDraft((current) =>
       current.items.some((value) => value.key === item.key) ? current : {...current, items: [...current.items, item]},
@@ -350,52 +364,55 @@ function Root(props: FormProps): JSX.Element {
     const restored = storage ? readComposerDraft(storage, draftKey()) : null
     if (restored) updateDraft(() => restored)
   })
+  const draftRecord = (): ComposerDraftRecord => {
+    const sent = state.inFlight
+    return {draft: snapshotDraft(), inFlight: sent ? wantedMessage(sent) : null}
+  }
   const flushDraft = useComposerDraftPersistence({
     storage: () => local.draftStorage,
     writer: () => local.draftWriter,
     key: draftKey,
-    draft: snapshotDraft,
+    record: draftRecord,
+    onDropped: (names) => reportAttachmentFailure(chatKitErrors.DRAFT_ATTACHMENT_NOT_KEPT({names: names.join(', ')})),
   })
-  const markSendFailed = (error: unknown) => {
-    updateDraft((current) => ({...current, attachments: restoredAttachments(current.attachments, error)}))
-  }
-  const completedContent = async (
-    original: ComposerDraft,
-  ): Promise<{content: string | SendContent} | {failure: unknown}> => {
+  const completeSentAttachments = async (sent: ComposerDraft): Promise<CompleteAttachment[]> => {
     try {
-      const complete = await completeAll(attachmentAdapter(), original.attachments)
-      return {content: buildContent(original.draft.trim(), complete)}
+      return await completeAll(attachmentAdapter(), sent.attachments)
     } catch (error) {
-      markSendFailed(error)
-      return {failure: error}
+      recoverDraft((current) => ({...current, attachments: failedAttachments(current.attachments, error)}))
+      putBackTextAndQuote(sent)
+      throw error
     } finally {
-      setState('sendingAttachments', false)
+      setState('inFlight', undefined)
     }
   }
-  const runSend = async (content: string | SendContent, original: ComposerDraft): Promise<SendOutcome> => {
+  const deliverContent = async (content: string | SendContent, sent: ComposerDraft): Promise<unknown> => {
     const before = chat.error()
     try {
-      await sendContent(handlers.onSend, (value) => chat.sendMessage(value), content, original)
+      await sendContent(handlers.onSend, (value) => chat.sendMessage(value), content, sent)
     } catch (error) {
-      return {failure: sendFailure(error), left: false}
+      recoverDraft((current) => mergeUnsentMessage(current, sent))
+      return error ?? chatKitErrors.SEND_FAILED()
     }
     const after = chat.error()
-    return {failure: after === before ? undefined : after, left: true}
+    return after === before ? undefined : after
   }
   const deliverDraft = async (): Promise<unknown> => {
-    const original = snapshotDraft()
-    setState('sendingAttachments', true)
-    const prepared = await completedContent(original)
-    if ('failure' in prepared) return prepared.failure
-    clearSent(deliversItems() ? original : {...original, items: []})
-    const outcome = await runSend(prepared.content, original)
-    if (!outcome.failure) return undefined
-    if (!outcome.left) putBackUnsentMessage(original)
-    handlers.onSendError?.(outcome.failure)
-    return outcome.failure
+    const sent = snapshotDraft()
+    setState('inFlight', sent)
+    updateDraft((current) => ({...current, draft: '', quote: null}))
+    try {
+      const uploaded = stillWanted(await completeSentAttachments(sent))
+      removeSentStaged({...sent, items: deliversItems() ? sent.items : []})
+      const failure = await deliverContent(buildContent(sent.draft.trim(), uploaded), wantedMessage(sent))
+      if (failure !== undefined) handlers.onSendError?.(failure)
+      return failure
+    } catch (error) {
+      return error
+    }
   }
   const send = async (): Promise<void> => {
-    if (!canSubmit(composer.canSend(), staged(), state.sendingAttachments || composer.isStopping())) return
+    if (!canSubmit(composer.canSend(), staged(), sendingAttachments() || composer.isStopping())) return
     const failure = await sendFromUser(deliverDraft)
     if (failure !== undefined) throw chatKitErrors.SEND_FAILED(causeFrom(failure))
   }
@@ -410,10 +427,11 @@ function Root(props: FormProps): JSX.Element {
         attachments,
         attachmentAdapter,
         addAttachment,
+        addFiles,
         hasAttachment,
         replaceAttachment,
         removeAttachment,
-        sendingAttachments: () => state.sendingAttachments,
+        sendingAttachments,
         snapshotDraft,
         restoreDraft,
         clearDraft,
@@ -504,7 +522,7 @@ function Input(props: InputProps): JSX.Element {
   }
   const onPaste = (event: ClipboardEvent & {currentTarget: HTMLTextAreaElement; target: Element}) => {
     if (typeof local.onPaste === 'function') local.onPaste(event)
-    void addPastedFiles(event, local.addAttachmentOnPaste, context.addAttachment)
+    void addPastedFiles(event, local.addAttachmentOnPaste, context.addFiles)
   }
   return (
     <TextArea
@@ -630,7 +648,7 @@ function AddAttachment(props: AddAttachmentProps): JSX.Element {
   const onPick = async (event: Event & {currentTarget: HTMLInputElement}) => {
     const inputElement = event.currentTarget
     const files = Array.from(inputElement.files ?? [])
-    await Promise.allSettled(files.map((file) => context.addAttachment(file)))
+    await context.addFiles(files)
     inputElement.value = ''
   }
   return (
@@ -678,7 +696,7 @@ function AttachmentDropzone(props: DropzoneProps): JSX.Element {
     setDragging(false)
     if (local.disabled) return
     const files = Array.from(event.dataTransfer?.files ?? [])
-    await Promise.allSettled(files.map((file) => context.addAttachment(file)))
+    await context.addFiles(files)
   }
   return (
     <Primitive.div

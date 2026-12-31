@@ -103,7 +103,7 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
     if (!props.addAttachmentOnPaste) return false
     const files = Array.from(event.clipboardData?.files ?? [])
     if (files.length === 0) return false
-    void Promise.allSettled(files.map((file) => context.addAttachment(file)))
+    void context.addFiles(files)
     return true
   }
   const removeLastAttachment = (): boolean => {
