@@ -1,91 +1,106 @@
-import {Effect} from 'effect'
 import {once} from 'node:events'
-import {it} from '@effect/vitest'
-import {Socket} from 'effect/socket'
-import {describe, expect} from 'vitest'
-import {TestClock} from 'effect/testing'
+import {createRoot} from 'solid-js'
+import {createServer} from 'node:http'
+import type {Duplex} from 'node:stream'
+import {describe, expect, it, vi} from 'vitest'
 import {type WebSocket, WebSocketServer} from 'ws'
-import {createServer, type IncomingMessage} from 'node:http'
-import type {AddressInfo, Socket as NetSocket} from 'node:net'
-import {makeEngineConnection} from '../../src/connection/engine-connection.js'
-import {defaultEngineConnectionTimings} from '../../src/connection/engine-connection-machine.js'
+import {defaultEngineConnectionTimings, makeBrowserEngineConnection, makeEngineRpcClient} from '../../src/index.js'
 
 describe('the trust check on a socket that is slow to open', () => {
-  type Upgrade = {readonly request: IncomingMessage; readonly socket: NetSocket; readonly head: Buffer}
-
-  const engineThatNeverAnswers = Effect.acquireRelease(
-    Effect.promise(async () => {
-      const waiting: PromiseWithResolvers<Upgrade>[] = []
-      const arrived: Upgrade[] = []
-      const sockets: NetSocket[] = []
-      const upgrades = new WebSocketServer({noServer: true})
-      const server = createServer((request, response) => {
-        if (request.method !== 'GET' || request.url !== '/health') return response.writeHead(404).end()
-        response
-          .writeHead(200, {'content-type': 'application/json'})
-          .end(JSON.stringify({ok: true, harness: 'claude', engine: {stale: false}, id: 'engine-stand-in'}))
-      })
-      server.on('upgrade', (request: IncomingMessage, socket: NetSocket, head: Buffer) => {
-        sockets.push(socket)
-        const upgrade = {request, socket, head}
-        const next = waiting.shift()
-        if (next === undefined) arrived.push(upgrade)
-        else next.resolve(upgrade)
-      })
-      server.listen(0, '127.0.0.1')
-      await once(server, 'listening')
-      const address: AddressInfo | string | null = server.address()
-      if (address === null || typeof address === 'string') throw new Error('the engine server has no port')
-      const nextUpgrade = (): Promise<Upgrade> => {
-        const ready = arrived.shift()
-        if (ready !== undefined) return Promise.resolve(ready)
-        const next = Promise.withResolvers<Upgrade>()
-        waiting.push(next)
-        return next.promise
-      }
-      const acceptUntilTrustAsked = ({request, socket, head}: Upgrade): Promise<WebSocket> => {
-        const asked = Promise.withResolvers<WebSocket>()
-        upgrades.handleUpgrade(request, socket, head, (ws) => {
-          ws.on('message', (data) => {
-            if (data.toString().includes('"/auth/trust"')) asked.resolve(ws)
-          })
+  it('recovers from a slow upgrade and a dropped socket, then cancels pending calls and never reconnects after disposal', async () => {
+    const requests: (string | undefined)[] = []
+    const server = createServer((request, response) => {
+      requests.push(request.url)
+      response.end(JSON.stringify({ok: true}))
+    })
+    const upgrades = new WebSocketServer({noServer: true})
+    const sockets: Duplex[] = []
+    const first = Promise.withResolvers<void>()
+    const askedAgain = Promise.withResolvers<WebSocket>()
+    const reconnected = Promise.withResolvers<WebSocket>()
+    server.on('upgrade', (request, socket, head) => {
+      sockets.push(socket)
+      if (sockets.length === 1) return first.resolve()
+      const trust = sockets.length === 2 ? askedAgain : reconnected
+      upgrades.handleUpgrade(request, socket, head, (ws) => {
+        ws.on('message', (data) => {
+          if (data.toString().includes('"/auth/trust"')) trust.resolve(ws)
         })
-        return asked.promise
-      }
-      return {origin: `http://127.0.0.1:${address.port}`, nextUpgrade, acceptUntilTrustAsked, server, sockets}
-    }),
-    ({server, sockets}) =>
-      Effect.promise(async () => {
-        for (const socket of sockets) socket.destroy()
-        server.closeAllConnections()
-        server.close()
-        await once(server, 'close')
-      }),
-  )
+      })
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('the engine server has no port')
+    const {authTimeoutMs, openTimeoutMs, reconnectMinDelayMs, reconnectMaxDelayMs, idleTimeoutMs} =
+      defaultEngineConnectionTimings
+    const apiBase = `http://127.0.0.1:${address.port}`
+    let tokenRequests = 0
+    const tokenSource = async () => {
+      tokenRequests += 1
+      return ''
+    }
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
+    const {connection, unmount} = createRoot((dispose) => ({
+      connection: makeBrowserEngineConnection(apiBase, {tokenSource}),
+      unmount: dispose,
+    }))
+    try {
+      const asked = connection.trust.requestTrust()
+      await vi.advanceTimersByTimeAsync(1)
+      await first.promise
+      await vi.advanceTimersByTimeAsync(authTimeoutMs + 1)
+      expect(connection.trust.status()).toBe('checking')
 
-  it.effect(
-    'waits as checking while the socket connects, turns unreachable when a stuck connect is given up after 5 s and tries again, and asks again on the next open',
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const engine = yield* engineThatNeverAnswers
-          const connection = yield* makeEngineConnection(engine.origin, {timings: defaultEngineConnectionTimings}).pipe(
-            Effect.provide(Socket.layerWebSocketConstructorGlobal),
-          )
-          const asked = connection.trust.requestTrust()
+      await vi.advanceTimersByTimeAsync(openTimeoutMs - authTimeoutMs)
+      expect(await asked).toBe(false)
+      expect(connection.trust.status()).toBe('unreachable')
 
-          yield* Effect.promise(engine.nextUpgrade)
-          yield* TestClock.adjust(defaultEngineConnectionTimings.authTimeoutMs + 1)
-          expect(connection.trust.status()).toBe('checking')
+      await vi.advanceTimersByTimeAsync(reconnectMinDelayMs + 1)
+      const connected = await askedAgain.promise
+      expect(connection.trust.status()).toBe('unreachable')
+      const interrupted = connection.trust.requestTrust()
+      connected.terminate()
+      expect(await interrupted).toBe(false)
 
-          yield* TestClock.adjust(5_000 - defaultEngineConnectionTimings.authTimeoutMs)
-          expect(yield* Effect.promise(() => asked)).toBe(false)
-          expect(connection.trust.status()).toBe('unreachable')
+      await vi.advanceTimersByTimeAsync(reconnectMaxDelayMs)
+      const socket = await reconnected.promise
+      expect(sockets).toHaveLength(3)
+      expect(requests).toEqual(['/health', '/health'])
+      expect(tokenRequests).toBe(3)
+      const closed = once(socket, 'close')
+      const rpc = makeEngineRpcClient(() => connection)
+      const reading = rpc.event.subscribe()
+      await once(socket, 'message')
+      const listing = rpc.tabs.list({})
+      await once(socket, 'message')
+      const checking = connection.trust.requestTrust()
+      const stopped = expect(reading).rejects.toMatchObject({code: 'client.ENGINE_UNREACHABLE'})
+      const cancelled = expect(listing).rejects.toMatchObject({code: 'client.ENGINE_UNREACHABLE'})
+      unmount()
+      await Promise.all([stopped, cancelled])
+      expect(await checking).toBe(false)
+      expect(await closed).toMatchObject([1000, expect.anything()])
+      connection.reset()
+      await expect(rpc.tabs.list({})).rejects.toMatchObject({code: 'client.ENGINE_UNREACHABLE'})
 
-          yield* TestClock.adjust(defaultEngineConnectionTimings.reconnectMinDelayMs)
-          yield* Effect.promise(() => engine.nextUpgrade().then(engine.acceptUntilTrustAsked))
-          expect(connection.trust.status()).toBe('unreachable')
-        }),
-      ),
-  )
+      const reopening = makeBrowserEngineConnection(apiBase, {tokenSource})
+      const pending = reopening.trust.requestTrust()
+      await vi.advanceTimersByTimeAsync(0)
+      reopening.dispose()
+      expect(await pending).toBe(false)
+      await vi.advanceTimersByTimeAsync(idleTimeoutMs + openTimeoutMs + reconnectMaxDelayMs)
+      expect(tokenRequests).toBe(3)
+      expect(requests).toEqual(['/health', '/health'])
+      expect(sockets).toHaveLength(3)
+    } finally {
+      unmount()
+      vi.useRealTimers()
+      for (const socket of sockets) socket.destroy()
+      upgrades.close()
+      server.closeAllConnections()
+      server.close()
+      await once(server, 'close')
+    }
+  })
 })

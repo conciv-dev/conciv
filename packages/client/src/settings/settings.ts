@@ -1,9 +1,7 @@
 import {z} from 'zod'
-import {Effect} from 'effect'
 import {createDefu} from 'defu'
-import {Log} from '@internal/log'
-import {clientErrors} from '@conciv/errors'
 import {PREFERENCES} from '@conciv/types/preferences'
+import {causeFrom, clientErrors} from '@conciv/errors'
 import type {EngineClient} from '../connection/rpc-client.js'
 import type {SettingsScope, SettingsSnapshot} from '@conciv/protocol'
 import type {PreferenceKey, Preferences, PreferenceValue} from '@conciv/types/preferences'
@@ -95,10 +93,8 @@ function mirroredState(
     return snapshot
   }
   const inOrder = <Result>(run: () => Promise<Result>): Promise<Result> => {
-    const result = mirror.queue.then(run)
-    mirror.queue = result.catch((error: unknown) =>
-      Effect.runFork(Log.debug('a settings call failed; its caller has the error', {action: 'settings', cause: error})),
-    )
+    const result = mirror.queue.then(run, run)
+    mirror.queue = result
     return result
   }
   const state: SettingsState = {
@@ -126,12 +122,10 @@ function mirroredState(
   const forget = (error?: unknown): void => {
     mirror.following = undefined
     if (error !== undefined && signal?.aborted !== true)
-      Effect.runFork(
-        Log.error('following the settings failed', {
-          action: 'settings',
-          scope: target.scope,
-          namespace: target.namespace,
-          cause: error,
+      globalThis.reportError?.(
+        clientErrors.FAILED({
+          message: 'following the settings failed',
+          ...causeFrom(error, {action: 'settings', scope: target.scope, namespace: target.namespace}),
         }),
       )
   }

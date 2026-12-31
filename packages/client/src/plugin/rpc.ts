@@ -1,7 +1,5 @@
 import {z} from 'zod'
-import {Effect} from 'effect'
-import {Log} from '@internal/log'
-import {clientErrors} from '@conciv/errors'
+import {causeFrom, clientErrors} from '@conciv/errors'
 import type {ConcivEvent, RpcEvent} from './events.js'
 import type * as Rpc from '@conciv/protocol/schema/rpc'
 import {makeRoute, type RouteFetch} from '../connection/plugin-route.js'
@@ -194,24 +192,20 @@ export function makeRpc(
                 try {
                   await handler(event)
                 } catch (error) {
-                  Effect.runFork(
-                    Log.error('an rpc event handler failed', {
-                      action: 'plugin',
-                      plugin: definition.id,
-                      event: name,
-                      cause: error,
+                  globalThis.reportError?.(
+                    clientErrors.FAILED({
+                      message: 'an rpc event handler failed',
+                      ...causeFrom(error, {action: 'plugin', plugin: definition.id, event: name}),
                     }),
                   )
                 }
               }
             }
             void deliver().catch((error: unknown) =>
-              Effect.runFork(
-                Log.error('the rpc event subscription failed', {
-                  action: 'plugin',
-                  plugin: definition.id,
-                  event: name,
-                  cause: error,
+              globalThis.reportError?.(
+                clientErrors.FAILED({
+                  message: 'the rpc event subscription failed',
+                  ...causeFrom(error, {action: 'plugin', plugin: definition.id, event: name}),
                 }),
               ),
             )

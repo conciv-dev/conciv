@@ -1,5 +1,4 @@
-import {Socket} from 'effect/socket'
-import {Effect, Exit, Scope} from 'effect'
+import {createRoot, getOwner, onCleanup} from 'solid-js'
 import {defaultEngineConnectionTimings, type EngineConnectionTimings} from './engine-connection-machine.js'
 import {
   type EngineConnection,
@@ -46,17 +45,14 @@ export function makeBrowserEngineConnection(
   apiBase: string,
   options: BrowserEngineConnectionOptions = {},
 ): BrowserEngineConnection {
-  const scope = Scope.makeUnsafe()
-  const connection = Effect.runSync(
-    makeEngineConnection(normalizeApiBase(apiBase), {
+  const key = normalizeApiBase(apiBase)
+  const connection = createRoot((dispose) => ({
+    ...makeEngineConnection(key, {
       ...options,
       timings: {...defaultEngineConnectionTimings, ...options.timings},
-    }).pipe(Scope.provide(scope), Effect.provide(Socket.layerWebSocketConstructorGlobal)),
-  )
-  return {
-    ...connection,
-    dispose: () => {
-      Effect.runFork(Scope.close(scope, Exit.void))
-    },
-  }
+    }),
+    dispose,
+  }))
+  if (getOwner()) onCleanup(connection.dispose)
+  return connection
 }

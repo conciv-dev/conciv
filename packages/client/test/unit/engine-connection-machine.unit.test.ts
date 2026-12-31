@@ -66,7 +66,6 @@ describe('the connection machine', () => {
     expect(firstClose.effects).toEqual([
       {type: 'schedule-retry', attempt: 2, delayMs: 100},
       {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
     ])
 
     const secondProbing = transitionConnection(firstClose.state, {type: 'retry-due', attempt: 2})
@@ -92,7 +91,6 @@ describe('the connection machine', () => {
     expect(closedAfterUptime.effects).toEqual([
       {type: 'schedule-retry', attempt: 4, delayMs: 100},
       {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
     ])
 
     const hiddenWhileWaiting = transitionPage(
@@ -110,11 +108,7 @@ describe('the connection machine', () => {
     const probingAgain = transitionPage(shown.state, {type: 'retry-due', attempt: 6})
     const connectingAgain = transitionPage(probingAgain.state, {type: 'health-answered', attempt: 6})
     const hiddenWhileConnecting = transitionPage(connectingAgain.state, {type: 'page-hidden'})
-    expect(hiddenWhileConnecting.effects).toEqual([
-      {type: 'close-socket'},
-      {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
-    ])
+    expect(hiddenWhileConnecting.effects).toEqual([{type: 'close-socket'}])
     expect(transitionPage(hiddenWhileConnecting.state, {type: 'socket-opened', attempt: 6}).effects).toEqual([])
 
     const toHiddenOpen: PageEvent[] = [
@@ -131,13 +125,15 @@ describe('the connection machine', () => {
     expect(hiddenOpen.connection).toMatchObject({socket: 'open', attempt: 8})
 
     const droppedWhileHidden = transitionPage(hiddenOpen, {type: 'socket-closed', attempt: 8, code: 1006})
-    expect(droppedWhileHidden.effects).toEqual([
-      {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
-    ])
+    expect(droppedWhileHidden.effects).toEqual([{type: 'publish', signal: {type: 'reachable', reachable: false}}])
     expect(transitionPage(droppedWhileHidden.state, {type: 'page-visible'}).effects).toEqual([
       {type: 'schedule-retry', attempt: 10, delayMs: 0},
     ])
+    const disposed = transitionPage(hiddenOpen, {type: 'disposed'})
+    expect(disposed.state.connection).toMatchObject({socket: 'disposed', trust: 'unreachable'})
+    expect(disposed.effects).toContainEqual({type: 'close-socket'})
+    expect(transitionPage(disposed.state, {type: 'page-visible'}).effects).toEqual([])
+    expect(transitionPage(disposed.state, {type: 'socket-closed', attempt: 8, code: 1006}).effects).toEqual([])
   })
 
   it('Retry from unreachable starts the wait over, drops an attempt that hangs and checks trust again, which a trusted answer settles and a late timeout leaves alone', () => {
@@ -169,7 +165,6 @@ describe('the connection machine', () => {
     expect(closed.effects).toEqual([
       {type: 'schedule-retry', attempt: 5, delayMs: 100},
       {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
     ])
 
     const hangingCheck = transitionConnection(closed.state, {type: 'retry-due', attempt: 5})
@@ -193,7 +188,6 @@ describe('the connection machine', () => {
       {type: 'close-socket'},
       {type: 'schedule-retry', attempt: 7, delayMs: 0},
       {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
     ])
 
     const toReconnecting: ConnectionEvent[] = [
@@ -239,7 +233,6 @@ describe('the connection machine', () => {
     expect(closed.effects).toEqual([
       {type: 'forget-token', token: 'token-a'},
       {type: 'publish', signal: {type: 'status', status: 'revoked', previous: 'trusted'}},
-      {type: 'close-peer'},
     ])
     expect(closed.state).toMatchObject({socket: 'closed', trust: 'revoked', token: undefined})
 
@@ -247,10 +240,7 @@ describe('the connection machine', () => {
       {connection: trusted, visible: true},
       {type: 'socket-closed', attempt: 1, code: 1001},
     )
-    expect(goingAway.effects).toEqual([
-      {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
-    ])
+    expect(goingAway.effects).toEqual([{type: 'publish', signal: {type: 'reachable', reachable: false}}])
     expect(goingAway.state.connection).toMatchObject({socket: 'waiting', trust: 'trusted', attempt: 2})
     expect(transitionPage(goingAway.state, {type: 'socket-needed'}).effects).toEqual([])
     expect(transitionPage(goingAway.state, {type: 'reset-requested'}).effects).toEqual([
@@ -280,7 +270,6 @@ describe('the connection machine', () => {
       {type: 'close-socket'},
       {type: 'schedule-retry', attempt: 2, delayMs: 0},
       {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
     ])
     expect(transitionConnection(stalled.state, {type: 'stalled'})).toEqual({state: stalled.state, effects: []})
 
@@ -317,7 +306,6 @@ describe('the connection machine', () => {
       {type: 'close-socket'},
       {type: 'schedule-retry', attempt, delayMs},
       {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
     ]
     const first = transitionConnection(opened(stalled.state, 2), {type: 'stream-ended'})
     expect(first.effects).toEqual(ended(3, 100))

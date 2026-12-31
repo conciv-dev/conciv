@@ -1,4 +1,7 @@
-import {Match} from 'effect'
+import {ORPCError} from '@orpc/client'
+import {engineErrors} from '@conciv/errors'
+import {contractCode} from '@conciv/protocol'
+import type {RetryLinkPluginAttemptOptions, RetryLinkPluginContext} from '@orpc/client/plugins'
 
 export type TrustStatus = 'checking' | 'trusted' | 'untrusted' | 'revoked' | 'unreachable'
 
@@ -67,7 +70,6 @@ export type ConnectionEffect =
   | {readonly type: 'check-health'; readonly attempt: number}
   | {readonly type: 'open-socket'; readonly attempt: number}
   | {readonly type: 'close-socket'}
-  | {readonly type: 'close-peer'}
   | {readonly type: 'send-trust-frame'; readonly token: string | undefined}
   | {readonly type: 'schedule-uptime'; readonly attempt: number}
   | {readonly type: 'publish'; readonly signal: ConnectionSignal}
@@ -80,6 +82,26 @@ export type ConnectionTransition = {readonly state: ConnectionState; readonly ef
 
 export const REVOKED_SOCKET_CLOSE_CODE = 1008
 const GOING_AWAY_SOCKET_CLOSE_CODE = 1001
+
+type RetryAttempt = RetryLinkPluginAttemptOptions<RetryLinkPluginContext>
+
+export function unauthorized(error: unknown): boolean {
+  return error instanceof ORPCError && error.code === contractCode(engineErrors.UNAUTHORIZED)
+}
+
+export function retriable(options: RetryAttempt): boolean {
+  return options.signal?.aborted !== true && !(options.error instanceof ORPCError)
+}
+
+export function callRetryDelayMs(options: RetryAttempt, timings: EngineConnectionTimings): number {
+  return options.error instanceof ORPCError && !unauthorized(options.error)
+    ? Math.min(timings.connectionLossRetryDelayMs * 2 ** (options.attempt - 1), timings.engineErrorRetryMaxDelayMs)
+    : timings.connectionLossRetryDelayMs
+}
+
+export function reachability(state: ConnectionState): boolean | undefined {
+  return state.attempt > 0 ? state.socket === 'open' : undefined
+}
 
 export function reconnectDelay(retries: number, timings: EngineConnectionTimings): number {
   if (retries <= 0) return 0
@@ -133,12 +155,16 @@ function dropAndReconnect(state: ConnectionState): ConnectionTransition {
       {type: 'close-socket'},
       ...next.effects,
       {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
     ],
   }
 }
 
-function endAndReconnect(state: ConnectionState): ConnectionTransition {
+function stalled(state: ConnectionState): ConnectionTransition {
+  return state.socket === 'open' ? dropAndReconnect({...state, healthFirst: true}) : unchanged(state)
+}
+
+function streamEnded(state: ConnectionState): ConnectionTransition {
+  if (state.socket !== 'open') return unchanged(state)
   const next = connect({...state, healthFirst: true})
   return {
     state: next.state,
@@ -146,7 +172,6 @@ function endAndReconnect(state: ConnectionState): ConnectionTransition {
       {type: 'close-socket'},
       ...next.effects,
       {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
     ],
   }
 }
@@ -172,7 +197,8 @@ function trustWith(state: ConnectionState, token: string | undefined): Connectio
   return {state: next.state, effects: [...store, ...next.effects]}
 }
 
-function open(state: ConnectionState): ConnectionTransition {
+function socketOpened(state: ConnectionState, attempt: number): ConnectionTransition {
+  if (!current(state, attempt, 'connecting')) return unchanged(state)
   const ask: ConnectionEffect[] = state.trust === 'unreachable' ? [{type: 'ask-trust'}] : []
   return {
     state: {...state, socket: 'open', healthFirst: false},
@@ -185,16 +211,16 @@ function open(state: ConnectionState): ConnectionTransition {
   }
 }
 
-function close(state: ConnectionState, code: number): ConnectionTransition {
+function socketClosed(state: ConnectionState, attempt: number, code: number): ConnectionTransition {
+  if (!current(state, attempt, 'connecting', 'open')) return unchanged(state)
   if (code === REVOKED_SOCKET_CLOSE_CODE) {
-    const revoked = distrust({...state, socket: 'closed', healthFirst: true}, state.token)
-    return {state: revoked.state, effects: [...revoked.effects, {type: 'close-peer'}]}
+    return distrust({...state, socket: 'closed', healthFirst: true}, state.token)
   }
   const next = connect({...state, healthFirst: true})
   const retry = code === GOING_AWAY_SOCKET_CLOSE_CODE ? [] : next.effects
   return {
     state: next.state,
-    effects: [...retry, {type: 'publish', signal: {type: 'reachable', reachable: false}}, {type: 'close-peer'}],
+    effects: [...retry, {type: 'publish', signal: {type: 'reachable', reachable: false}}],
   }
 }
 
@@ -233,36 +259,70 @@ function dispose(state: ConnectionState): ConnectionTransition {
   const gone = withTrust(state, 'unreachable')
   return {
     state: {...gone.state, socket: 'disposed'},
-    effects: [...gone.effects, {type: 'close-socket'}, {type: 'close-peer'}],
+    effects: [...gone.effects, {type: 'close-socket'}],
+  }
+}
+
+function uptimeReached(state: ConnectionState, attempt: number): ConnectionTransition {
+  return unchanged(current(state, attempt, 'open') ? {...state, retries: 0} : state)
+}
+
+function transitionAttempt(
+  state: ConnectionState,
+  event: Extract<ConnectionEvent, {attempt: number}>,
+): ConnectionTransition {
+  switch (event.type) {
+    case 'retry-due':
+      return retryDue(state, event.attempt)
+    case 'health-answered':
+      return current(state, event.attempt, 'probing') ? openSocket(state, event.attempt) : unchanged(state)
+    case 'health-unanswered':
+      return current(state, event.attempt, 'probing') ? connect(state) : unchanged(state)
+    case 'socket-opened':
+      return socketOpened(state, event.attempt)
+    case 'socket-closed':
+      return socketClosed(state, event.attempt, event.code)
+    case 'uptime-reached':
+      return uptimeReached(state, event.attempt)
+  }
+}
+
+type TrustEvent = Extract<
+  ConnectionEvent,
+  {type: 'trusted' | 'trust-refused' | 'unauthorized' | 'trust-unanswered' | 'token-stored'}
+>
+
+function transitionTrust(state: ConnectionState, event: TrustEvent): ConnectionTransition {
+  switch (event.type) {
+    case 'trusted':
+      return trustWith(state, event.token)
+    case 'trust-refused':
+      return refuse(state, event.token)
+    case 'unauthorized':
+      return distrust(state, event.token)
+    case 'trust-unanswered':
+      return state.trust === 'checking' ? withTrust(state, 'unreachable') : unchanged(state)
+    case 'token-stored':
+      return checkStoredToken(state)
   }
 }
 
 export function transitionConnection(state: ConnectionState, event: ConnectionEvent): ConnectionTransition {
   if (state.socket === 'disposed') return unchanged(state)
-  return Match.value(event).pipe(
-    Match.discriminatorsExhaustive('type')({
-      'socket-needed': () => (state.socket === 'closed' ? reconnect(state) : unchanged(state)),
-      'reset-requested': () => resetSocket(state),
-      stalled: () => (state.socket === 'open' ? dropAndReconnect({...state, healthFirst: true}) : unchanged(state)),
-      'stream-ended': () => (state.socket === 'open' ? endAndReconnect(state) : unchanged(state)),
-      'retry-due': (due) => retryDue(state, due.attempt),
-      'health-answered': (answered) =>
-        current(state, answered.attempt, 'probing') ? openSocket(state, answered.attempt) : unchanged(state),
-      'health-unanswered': (unanswered) =>
-        current(state, unanswered.attempt, 'probing') ? connect(state) : unchanged(state),
-      'socket-opened': (opened) => (current(state, opened.attempt, 'connecting') ? open(state) : unchanged(state)),
-      'socket-closed': (closed) =>
-        current(state, closed.attempt, 'connecting', 'open') ? close(state, closed.code) : unchanged(state),
-      'uptime-reached': (reached) =>
-        unchanged(current(state, reached.attempt, 'open') ? {...state, retries: 0} : state),
-      trusted: (trusted) => trustWith(state, trusted.token),
-      'trust-refused': (refused) => refuse(state, refused.token),
-      unauthorized: (unauthorized) => distrust(state, unauthorized.token),
-      'trust-unanswered': () => (state.trust === 'checking' ? withTrust(state, 'unreachable') : unchanged(state)),
-      'token-stored': () => checkStoredToken(state),
-      disposed: () => dispose(state),
-    }),
-  )
+  if ('attempt' in event) return transitionAttempt(state, event)
+  switch (event.type) {
+    case 'socket-needed':
+      return state.socket === 'closed' ? reconnect(state) : unchanged(state)
+    case 'reset-requested':
+      return resetSocket(state)
+    case 'stalled':
+      return stalled(state)
+    case 'stream-ended':
+      return streamEnded(state)
+    case 'disposed':
+      return dispose(state)
+  }
+  return transitionTrust(state, event)
 }
 
 export type PageEvent = ConnectionEvent | {readonly type: 'page-hidden'} | {readonly type: 'page-visible'}
@@ -271,17 +331,25 @@ type PageConnection = {readonly connection: ConnectionState; readonly visible: b
 
 type PageTransition = {readonly state: PageConnection; readonly effects: readonly ConnectionEffect[]}
 
-function onPage(visible: boolean, transition: ConnectionTransition): PageTransition {
-  const effects = visible ? transition.effects : transition.effects.filter((effect) => effect.type !== 'schedule-retry')
+function onPage(page: PageConnection, transition: ConnectionTransition): PageTransition {
+  const {visible} = page
+  const reachable = reachability(transition.state)
+  const effects = transition.effects.filter((effect) => {
+    if (effect.type === 'schedule-retry') return visible
+    return effect.type !== 'publish' || effect.signal.type !== 'reachable'
+  })
+  if (reachable !== undefined && reachable !== reachability(page.connection))
+    effects.push({type: 'publish', signal: {type: 'reachable', reachable}})
   return {state: {connection: transition.state, visible}, effects}
 }
 
 export function transitionPage(state: PageConnection, event: PageEvent): PageTransition {
-  if (event.type === 'page-hidden')
-    return onPage(false, transitionConnection(state.connection, {type: 'reset-requested'}))
   if (event.type === 'page-visible' && state.visible) return {state, effects: []}
-  if (event.type === 'page-visible')
-    return onPage(true, transitionConnection(state.connection, {type: 'reset-requested'}))
+  if (event.type === 'page-visible' || event.type === 'page-hidden')
+    return onPage(
+      {...state, visible: event.type === 'page-visible'},
+      transitionConnection(state.connection, {type: 'reset-requested'}),
+    )
   if (event.type === 'retry-due' && !state.visible) return {state, effects: []}
-  return onPage(state.visible, transitionConnection(state.connection, event))
+  return onPage(state, transitionConnection(state.connection, event))
 }
