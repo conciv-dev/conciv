@@ -2,8 +2,9 @@ import {Menu} from '../../src/menu.js'
 import {createStore} from 'solid-js/store'
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
-import {render} from '@solidjs/testing-library'
 import {createMemo, Show, untrack} from 'solid-js'
+import {render, screen} from '@solidjs/testing-library'
+import {createEventListener} from '@solid-primitives/event-listener'
 import {LayerStackProvider, useLayerStack} from '../../src/layer-stack.js'
 
 describe('Escape ownership', () => {
@@ -86,5 +87,42 @@ describe('Escape ownership', () => {
     setState('show', false)
     await userEvent.click(ask)
     expect(asked).toEqual([false, true, false])
+  })
+
+  test('document capture dismisses an open Menu before zag and passes the next Escape through', async () => {
+    const seen: string[] = []
+    function LaterListener() {
+      createEventListener(
+        document,
+        'keydown',
+        (event) => {
+          if (event.key === 'Escape') seen.push('later')
+        },
+        {capture: true},
+      )
+      return null
+    }
+    render(() => (
+      <LayerStackProvider>
+        <LaterListener />
+        <Menu.Root
+          onEscapeKeyDown={() => seen.push('zag')}
+          onOpenChange={({open}) => seen.push(open ? 'open' : 'closed')}
+        >
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Positioner>
+            <Menu.Content>
+              <Menu.Item value="copy">Copy</Menu.Item>
+            </Menu.Content>
+          </Menu.Positioner>
+        </Menu.Root>
+      </LayerStackProvider>
+    ))
+    await userEvent.click(page.getByRole('button', {name: 'Actions'}))
+    await screen.findByRole('menuitem', {name: 'Copy'})
+    await userEvent.keyboard('{Escape}')
+    expect(seen).toEqual(['open', 'closed'])
+    await userEvent.keyboard('{Escape}')
+    expect(seen).toEqual(['open', 'closed', 'later'])
   })
 })

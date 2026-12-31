@@ -317,12 +317,15 @@ describe('the chat agent hears what changed and what it ran', () => {
     expect(aboutSending).toContain('ask them to make the change themselves')
     expect(aboutSending).not.toContain('Send it again')
 
+    const composer = page.getByRole('textbox', {name: 'Message the conciv agent'}).last()
+    await userEvent.click(composer)
     expect(await engine.session.tool('agent_act').call({tabId, steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
       expect.objectContaining({ok: true}),
     )
     await expect.element(page.getByRole('dialog', {name: 'Session options'})).toBeVisible()
     await userEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('dialog', {name: 'Session options'})).not.toBeInTheDocument()
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
   })
 
   test('after the person stops a run and the agent opens and closes the session options, the composer offers to send again and their next message reaches the engine', async ({

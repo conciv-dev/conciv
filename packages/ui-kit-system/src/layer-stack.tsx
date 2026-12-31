@@ -1,4 +1,6 @@
 import {createStore, reconcile, unwrap} from 'solid-js/store'
+import {useEnvironmentContext} from '@ark-ui/solid/environment'
+import {createEventListener} from '@solid-primitives/event-listener'
 import {createContext, onCleanup, type ParentProps, useContext} from 'solid-js'
 import {escapeTarget, type LayerStackEvent, type LayerStackState, transitionLayers} from './layer-stack-machine.js'
 
@@ -43,6 +45,22 @@ function LayerStackProvider(props: ParentProps) {
       return true
     },
   }
+
+  const environment = useEnvironmentContext()
+  createEventListener(
+    environment().getDocument(),
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape' || event.isComposing) return
+      const target = event.composedPath()[0] ?? event.target
+      if (target && 'closest' in target && typeof target.closest === 'function' && target.closest('[data-owns-escape]'))
+        return
+      if (!stack.escape()) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    },
+    {capture: true},
+  )
 
   return <LayerStackContext.Provider value={stack}>{props.children}</LayerStackContext.Provider>
 }
