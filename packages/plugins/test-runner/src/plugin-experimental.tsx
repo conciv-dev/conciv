@@ -1,15 +1,12 @@
+import {followRunView} from './follow.js'
 import {TestsPanel} from './tests-panel.js'
 import pluginCss from './.generated/css.js'
 import {testRunnerErrors} from './errors/errors.js'
-import {Effect, Layer, ManagedRuntime} from 'effect'
+import {selectSummary, selectTests} from './run-state.js'
 import type {Summary, TestError, TestRow} from './events.js'
-import {followRunView, type TestRunnerRuntime} from './follow.js'
-import {type InternalUi, OpaqueUi} from '@internal/frontend-app-api'
-import {initialRunView, type RunView, selectSummary, selectTests} from './run-state.js'
-import {createMemo, createUniqueId, For, type JSX, Match, onCleanup, Show, Switch} from 'solid-js'
+import {createMemo, createUniqueId, For, type JSX, Match, Show, Switch} from 'solid-js'
 import {
   type Context,
-  Log,
   Panel,
   type PanelTab,
   Plugin,
@@ -17,7 +14,9 @@ import {
   type SessionScreen,
   Style,
   type ToolComponent,
+  type ToolProps,
   ToolRegistry,
+  type Ui,
 } from '@conciv/frontend-plugin-api'
 import {
   countLabel,
@@ -36,8 +35,27 @@ import {
   testFiles,
 } from './view.js'
 
+type CardUi = Ui & {
+  BasicTool(
+    props: ToolProps & {
+      icon: 'flask-conical'
+      title: string
+      expandable: boolean
+      openWhileRunning: boolean
+      children: JSX.Element
+    },
+  ): JSX.Element
+  StatusDot(props: {tone: 'running'}): JSX.Element
+}
+
+function hasCardUi(ui: Ui): ui is CardUi {
+  return (
+    'BasicTool' in ui && typeof ui.BasicTool === 'function' && 'StatusDot' in ui && typeof ui.StatusDot === 'function'
+  )
+}
+
 type Actions = {
-  readonly ui: InternalUi
+  readonly ui: CardUi
   readonly canOpen: boolean
   readonly onOpen: (error: TestError) => void
   readonly onFix: (error: TestError) => void
@@ -64,7 +82,7 @@ const TEST_RUNNER_TITLES: Record<string, {running: string; done: string}> = {
 }
 
 function Disclosure(props: {
-  ui: InternalUi
+  ui: Ui
   level: keyof typeof LEVEL
   open?: boolean
   name?: string
@@ -223,14 +241,8 @@ function RunCard(props: Actions & RunCardView): JSX.Element {
   )
 }
 
-type Client = Context['client']
-
-function LiveRunCard(props: Actions & {runtime: TestRunnerRuntime; client: () => Client | undefined}): JSX.Element {
-  const follow = createMemo(() => {
-    const client = props.client()
-    return client ? followRunView(props.runtime, client) : undefined
-  })
-  const run = (): RunView => follow()?.() ?? initialRunView
+function LiveRunCard(props: Actions & {client: Context['client'] | undefined}): JSX.Element {
+  const run = followRunView(createMemo(() => props.client))
   const unavailable = () => {
     const view = run()
     return view.status === 'unavailable' ? view : undefined
@@ -280,30 +292,25 @@ function parseOutput(output: string | undefined): unknown {
   }
 }
 
-function openFailure(ctx: Context, runtime: TestRunnerRuntime, error: TestError): void {
+async function openFailure(ctx: Context, error: TestError): Promise<void> {
   const desktop = ctx.desktop
   if (!desktop) return
   const position = error.line === undefined ? undefined : {line: error.line}
-  runtime.runFork(
-    Effect.tryPromise(() => desktop.launch(error.file, position)).pipe(
-      Effect.catch((cause) =>
-        Log.error('[test-runner] the failing test did not open', {cause}).pipe(
-          Effect.andThen(
-            Effect.sync(() => ctx.toast.show({title: 'The test file could not open in your editor', variant: 'error'})),
-          ),
-        ),
-      ),
-    ),
-  )
+  try {
+    await desktop.launch(error.file, position)
+  } catch (cause) {
+    if (ctx.signal.aborted) return
+    ctx.log.error({message: '[test-runner] the failing test did not open', error: cause})
+    ctx.toast.show({title: 'The test file could not open in your editor', variant: 'error'})
+  }
 }
 
-function testRunCard(ctx: Context, runtime: TestRunnerRuntime, ui: InternalUi): ToolComponent {
+function testRunCard(ctx: Context, ui: CardUi): ToolComponent {
   const session = () => ctx.sessions.current()
-  const client = () => session()?.server.client
   const actions: Actions = {
     ui,
     canOpen: ctx.desktop !== undefined,
-    onOpen: (error) => openFailure(ctx, runtime, error),
+    onOpen: (error) => void openFailure(ctx, error),
     onFix: (error) =>
       ctx.screen.current()?.composer.insert(fixPrompt(error, relativePath(error.file, session()?.directory ?? ''))),
   }
@@ -327,7 +334,7 @@ function testRunCard(ctx: Context, runtime: TestRunnerRuntime, ui: InternalUi): 
         expandable={streams() || finished() !== undefined}
         openWhileRunning
       >
-        <Show when={finished()} fallback={<LiveRunCard {...actions} runtime={runtime} client={client} />}>
+        <Show when={finished()} fallback={<LiveRunCard {...actions} client={session()?.server.client} />}>
           {(result) => <RunCard {...actions} summary={result().summary} tests={result().tests} running={false} />}
         </Show>
       </ui.BasicTool>
@@ -338,8 +345,6 @@ function testRunCard(ctx: Context, runtime: TestRunnerRuntime, ui: InternalUi): 
 const runner: Plugin.Definition = Plugin.define({
   setup(ctx) {
     ctx.add(Style, pluginCss)
-    const runtime = ManagedRuntime.make(Layer.empty)
-    onCleanup(() => void runtime.dispose())
     const tab: PanelTab = {
       id: 'tests',
       title: 'Tests',
@@ -362,21 +367,22 @@ const runner: Plugin.Definition = Plugin.define({
       region: 'pane',
       list: () => [tab],
       render: (props) => {
-        const run = followRunView(runtime, ctx.client)
+        const run = followRunView(() => ctx.client)
         return (
           <TestsPanel
             ui={ctx.ui}
             run={run()}
             directory={props.session.directory}
             canOpen={ctx.desktop !== undefined}
-            onOpen={(error) => openFailure(ctx, runtime, error)}
+            onOpen={(error) => void openFailure(ctx, error)}
             onFix={(error) => fixFailure(error, props.screen, props.session, props.session.directory)}
           />
         )
       },
     })
 
-    const render = testRunCard(ctx, runtime, OpaqueUi.toInternal(ctx.ui))
+    if (!hasCardUi(ctx.ui)) throw new Error('The test runner needs the host tool card and status dot')
+    const render = testRunCard(ctx, ctx.ui)
     ctx.add(ToolRegistry, {name: 'test_runner_run', render})
     ctx.add(ToolRegistry, {name: 'test_runner_status', render})
   },
