@@ -387,9 +387,10 @@ export function followRootFibers(log: BaseContext['log']): () => Fiber[] {
   }, renderedKnownRoots())
   if (!hook.ok) return rootFibers
   return () => {
-    const rendered = roots()
-    if (rendered.size === 0 && knownRootFibers().length === 0) return scannedRootFibers()
-    return Array.from(rendered, (root) => root.current)
+    const found = new Map<unknown, Fiber>()
+    for (const root of roots()) found.set(root, root.current)
+    for (const fiber of scannedRootFibers()) found.set(fiber.stateNode ?? fiber, fiber)
+    return Array.from(found.values())
   }
 }
 

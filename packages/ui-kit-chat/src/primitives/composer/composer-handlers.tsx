@@ -3,8 +3,10 @@ import {type Accessor, createContext, useContext} from 'solid-js'
 import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 
 export type ComposerHandlers = {
+  draftReady?: Promise<unknown>
   onSend?: (content: string | SendContent, draft: ComposerDraft) => void | Promise<unknown>
   onSendError?: (error: unknown) => void
+  onAttachmentError?: (error: unknown) => void
   onCancel?: () => void
   onSteer?: () => void | Promise<unknown>
   onSteerError?: (error: unknown, item: QueuedMessage) => void

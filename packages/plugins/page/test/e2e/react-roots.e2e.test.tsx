@@ -1,28 +1,43 @@
+import {log} from 'evlog'
 import {page} from 'vitest/browser'
-import {rootFibers} from '../../src/react.js'
 import {describe, expect, it, onTestFinished} from 'vitest'
+import {followRootFibers, rootFibers} from '../../src/react.js'
 
 describe('a page that renders React in more than one root', () => {
-  it('finds every root, not only the one whose element comes first', async () => {
+  type RootFiber = {stateNode?: {containerInfo?: unknown}}
+
+  const mountRoot = async (name: string): Promise<HTMLElement> => {
     const {createElement} = await import('react')
     const {createRoot} = await import('react-dom/client')
-    const mount = (name: string): void => {
-      const host = document.createElement('div')
-      document.body.append(host)
-      const root = createRoot(host)
-      onTestFinished(() => {
-        root.unmount()
-        host.remove()
-      })
-      root.render(createElement(() => createElement('h2', null, name)))
-    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const mounted = createRoot(host)
+    onTestFinished(() => {
+      mounted.unmount()
+      host.remove()
+    })
+    mounted.render(createElement(() => createElement('h2', null, name)))
+    await expect.element(page.getByRole('heading', {name})).toBeVisible()
+    return host
+  }
 
+  it('finds every root, not only the one whose element comes first', async () => {
     const before = rootFibers().length
-    mount('First root')
-    mount('Second root')
-    await expect.element(page.getByRole('heading', {name: 'First root'})).toBeVisible()
-    await expect.element(page.getByRole('heading', {name: 'Second root'})).toBeVisible()
+
+    await mountRoot('First root')
+    await mountRoot('Second root')
 
     expect(rootFibers().length).toBe(before + 2)
+  })
+
+  it('keeps a root that rendered before the panel began to watch for renders', async () => {
+    const early = await mountRoot('Early root')
+
+    const follow = followRootFibers(log)
+    const late = await mountRoot('Late root')
+
+    const containers = follow().map((fiber) => (fiber as RootFiber).stateNode?.containerInfo)
+    expect(containers).toContain(early)
+    expect(containers).toContain(late)
   })
 })

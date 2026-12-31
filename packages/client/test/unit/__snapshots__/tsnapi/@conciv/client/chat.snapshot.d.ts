@@ -5,6 +5,7 @@
 export type Chat = UseChatReturn;
 export type ChatSession = Omit<Chat, 'stop' | 'error'> & {
   error: Accessor<Error | undefined>;
+  handoff: MessageHandoff;
   withdrawn: Accessor<boolean>;
   stop: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -38,6 +39,9 @@ export type ChatSessionHydration = {
   messages: ChatMessage[];
   messageHarness: Record<string, string>;
   lastRun: RunLifecycle | null;
+  activeRun?: {
+    runId: string;
+  } | null;
   page?: {
     truncated: false;
   } | {

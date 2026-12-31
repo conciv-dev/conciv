@@ -45,6 +45,18 @@ export const chatKitErrors = /* @__PURE__ */ defineErrorCatalog('chat-kit', {
       `File type ${type} is not accepted. Accepted types: ${accept}`,
     fix: 'Attach a file of one of the accepted types.',
   },
+  FILES_NOT_ATTACHED: {
+    status: 415,
+    message: ({count}: {count: number}) => `${count} files could not be attached`,
+    why: 'Each of them was refused, and only the count is reported so one paste raises one notice.',
+    fix: 'Attach them one at a time to see why each was refused.',
+  },
+  DRAFT_ATTACHMENT_NOT_KEPT: {
+    status: 413,
+    message: ({names}: {names: string}) => `The saved draft could not keep ${names}`,
+    why: 'The saved draft lives in a store too small to hold it alongside the rest of the draft.',
+    fix: 'Send the message now: a reload would lose the attachment.',
+  },
   ATTACHMENT_NOT_FOUND: {
     status: 404,
     message: 'Attachment not found',

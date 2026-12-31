@@ -80,6 +80,7 @@ type PaneMessaging = {
   retryable: () => boolean
   onSend: (content: string | SendContent) => Promise<void>
   onSendError: (failure: unknown) => void
+  onAttachmentError: (failure: unknown) => void
   onSteer: () => void
   onSteerError: (failure: unknown, item: QueuedMessage) => void
   resendAllowed: () => boolean
@@ -173,6 +174,11 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
     )
   }
 
+  const onAttachmentError = (failure: unknown): void => {
+    const message = failureMessage(failure)
+    deps.notices.notify(message, {tone: 'warn', key: message, description: errorFix(failure)})
+  }
+
   const liveSessions = useLiveSessions()
   const onSteerError = (failure: unknown, item: QueuedMessage): void => {
     liveSessions.returnSteered(deps.sessionId, deps.chat, item)
@@ -187,6 +193,7 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
     retryable,
     onSend,
     onSendError,
+    onAttachmentError,
     onSteer,
     onSteerError,
     resendAllowed,

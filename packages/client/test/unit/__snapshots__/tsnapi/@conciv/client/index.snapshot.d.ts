@@ -49,6 +49,7 @@ export type ChatConnectionOptions = {
 };
 export type ChatSession = Omit<Chat, 'stop' | 'error'> & {
   error: Accessor<Error | undefined>;
+  handoff: MessageHandoff;
   withdrawn: Accessor<boolean>;
   stop: () => Promise<void>;
   refresh: () => Promise<void>;

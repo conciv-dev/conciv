@@ -2,6 +2,7 @@ import {z} from 'zod'
 import {compact, uniq} from 'es-toolkit'
 import {PaneAlert} from './pane-alert.js'
 import {QueueStrip} from './queue-strip.js'
+import {chatKitErrors} from '@conciv/errors'
 import {usePlatform} from '../app/platform.js'
 import {PaneComposer} from './pane-composer.js'
 import {CHAT_INSET_END} from './inset-classes.js'
@@ -340,7 +341,7 @@ const HARNESS_LABEL = 'self-start ps-chat-gutter text-xs leading-loose font-mono
 const LOAD_FAILED = 'Couldn’t load this conversation'
 
 type ComposerApi = {
-  addAttachment: (file: File) => Promise<string | null>
+  addFiles: (files: readonly File[]) => Promise<void>
   addItem: (item: DraftItem) => void
 }
 
@@ -355,8 +356,8 @@ function ComposerWiring(props: {onReady: (api: ComposerApi) => void}): JSX.Eleme
   const pane = usePane()
   const context = useComposerContext()
   onMount(() => {
-    props.onReady({addAttachment: context.addAttachment, addItem: context.addItem})
-    for (const file of pane.attachments.drain()) void context.addAttachment(file)
+    props.onReady({addFiles: context.addFiles, addItem: context.addItem})
+    void context.addFiles(pane.attachments.drain())
   })
   return <></>
 }
@@ -494,7 +495,9 @@ function OpenedChatPane(props: {
 
   const markers = useQuery(() => utils.markers.list.queryOptions({input: {sessionId}}))
   const catalog = useToolCatalog()
-  const draftStorage = makeDraftStorage(paneDrafts, liveSessions.keepDraft, sessionId)
+  const draftStorage = makeDraftStorage(paneDrafts, liveSessions.keepDraft, sessionId, (names) =>
+    messaging.onAttachmentError(chatKitErrors.DRAFT_ATTACHMENT_NOT_KEPT({names: names.join(', ')})),
+  )
   const messaging = usePaneMessaging({
     sessionId,
     draft: draftStorage,
@@ -545,7 +548,7 @@ function OpenedChatPane(props: {
       pane.attachments.enqueue(file)
       return
     }
-    void api.addAttachment(file)
+    void api.addFiles([file])
     inputHandle()?.focus()
   }
   const imageInput = () => harness()?.imageInput
@@ -789,8 +792,10 @@ function OpenedChatPane(props: {
       <ToolProvider value={toolCtx}>
         <ComposerHandlersProvider
           value={{
+            draftReady: restored.promise,
             onSend: sendOrRunCommand,
             onSendError: messaging.onSendError,
+            onAttachmentError: messaging.onAttachmentError,
             onSteer: messaging.onSteer,
             onSteerError: messaging.onSteerError,
             onCancel: () => {

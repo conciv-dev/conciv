@@ -17,6 +17,7 @@ export var codeModeErrorEvent /* const */
 export var CodeModeProgramSchema /* const */
 export var codeModeResultEvent /* const */
 export var idleFailedEvent /* const */
+export var messageReceivedEvent /* const */
 export var outsideCallEvent /* const */
 export var OutsideCallSchema /* const */
 export var runLifecycleEvent /* const */
