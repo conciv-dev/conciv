@@ -1,6 +1,7 @@
 import {render} from 'solid-js/web'
 import {createStore} from 'solid-js/store'
 import {openInItems} from './overlay-open-in.js'
+import {createEscapes} from '../../page/escapes.js'
 import {followLivePage, type LiveRects} from './live-page.js'
 import {readBoxesScene, type SceneHeld} from './overlay-boxes-scene.js'
 import {revisedByRoute, revisionOnThisRoute} from './overlay-revised.js'
@@ -220,6 +221,7 @@ function PictureShown(props: {
 }
 
 export const installDesignBoxes = (ctx: Context, figmaIcon: IconName): void => {
+  const escapes = createEscapes({log: ctx.log, action: BOXES_PANEL})
   const [shown, showing] = ctx.storage.memory(BOXES_SHOWN, {initial: {on: true}})
   const [held, write] = createStore<BoxesHeld>({
     scene: {status: 'idle'},
@@ -276,10 +278,12 @@ export const installDesignBoxes = (ctx: Context, figmaIcon: IconName): void => {
       return holding({status: 'failed', node, name, reason: NO_REVISION}, at)
     const {design: ref, revision, route} = read
     holding({status: 'loading', node, name}, at)
-    void readNodePicture({ctx, design: ref, revision, node, frames: box.frames, route}).then((answered) => {
-      if (ctx.signal.aborted || held.picture.node !== node) return
-      holding(pictureHeld({answered, node, name}), at)
-    })
+    escapes.dropped(() =>
+      readNodePicture({ctx, design: ref, revision, node, frames: box.frames, route}).then((answered) => {
+        if (ctx.signal.aborted || held.picture.node !== node) return
+        holding(pictureHeld({answered, node, name}), at)
+      }),
+    )
   }
 
   const said = (): string => {
@@ -296,7 +300,7 @@ export const installDesignBoxes = (ctx: Context, figmaIcon: IconName): void => {
     () => (shown.on ? {route: onThisRoute(), wrote: landed()?.at ?? null} : undefined),
     (asked) => {
       closed()
-      void readBoxesScene({ctx, route: asked.route, wrote: (read) => write(read)})
+      escapes.dropped(() => readBoxesScene({ctx, route: asked.route, wrote: (read) => write(read)}))
     },
     {equals: (previous, next) => previous.route === next.route && previous.wrote === next.wrote, otherwise: closed},
   )
@@ -328,7 +332,7 @@ export const installDesignBoxes = (ctx: Context, figmaIcon: IconName): void => {
         () => <DesignBoxes boxes={() => drawn().boxes} named={named} picked={picked} />,
         layer.element,
       )
-      followLivePage({root: document.body, wrote: (reading) => write({rects: reading.rects})})
+      followLivePage({root: document.body, wrote: (reading) => write({rects: reading.rects}), escapes})
       onCleanup(() => {
         dispose()
         layer.dispose()
