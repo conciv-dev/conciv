@@ -324,6 +324,38 @@ describe('the chat agent hears what changed and what it ran', () => {
     await userEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('dialog', {name: 'Session options'})).not.toBeInTheDocument()
   })
+
+  test('after the person stops a run and the agent opens and closes the session options, the composer offers to send again and their next message reaches the engine', async ({
+    createEngine,
+  }) => {
+    const engine = await startEngine(createEngine)
+    const tabId = await showWidget(engine)
+    await engine.reply(
+      TestLLM.toolCall('s0', 'execute_typescript', {
+        typescriptCode: "return await external_agent_act({steps: [{ref: 'Ship the release', action: 'press'}]})",
+      }),
+    )
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Ship it')
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('group', {name: 'Permission request'})).toMatchTextContent(shipSentence)
+    await userEvent.click(screen.getByRole('button', {name: 'Stop generating'}))
+    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+
+    expect(
+      await engine.session.tool('agent_act').call({tabId, steps: [{ref: 'Session options', action: 'press'}]}),
+    ).toEqual(expect.objectContaining({ok: true}))
+    await expect.element(page.getByRole('dialog', {name: 'Session options'})).toBeVisible()
+    await userEvent.click(page.getByRole('textbox', {name: 'Message the conciv agent'}).last())
+    await expect.element(page.getByRole('dialog', {name: 'Session options'})).not.toBeInTheDocument()
+
+    await expect.element(page.getByRole('button', {name: 'Send message'}).last()).toBeVisible()
+    const asked = (await engine.requests()).length
+    await engine.reply(TestLLM.text('Heard you'))
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Did this reach you')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByText('Heard you')).toBeVisible()
+    expect((await engine.requests()).length).toBe(asked + 1)
+  })
 })
 
 describe('the agent writes in the composer', () => {
