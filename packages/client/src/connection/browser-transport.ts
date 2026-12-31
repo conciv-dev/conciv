@@ -1,4 +1,4 @@
-import {createRoot, getOwner, onCleanup} from 'solid-js'
+import {createRoot} from 'solid-js'
 import {defaultEngineConnectionTimings, type EngineConnectionTimings} from './engine-connection-machine.js'
 import {
   type EngineConnection,
@@ -46,13 +46,14 @@ export function makeBrowserEngineConnection(
   options: BrowserEngineConnectionOptions = {},
 ): BrowserEngineConnection {
   const key = normalizeApiBase(apiBase)
-  const connection = createRoot((dispose) => ({
-    ...makeEngineConnection(key, {
-      ...options,
-      timings: {...defaultEngineConnectionTimings, ...options.timings},
+  return createRoot(
+    (dispose) => ({
+      ...makeEngineConnection(key, {
+        ...options,
+        timings: {...defaultEngineConnectionTimings, ...options.timings},
+      }),
+      dispose,
     }),
-    dispose,
-  }))
-  if (getOwner()) onCleanup(connection.dispose)
-  return connection
+    null,
+  )
 }

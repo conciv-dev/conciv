@@ -1,13 +1,13 @@
 import {once} from 'node:events'
-import {createRoot} from 'solid-js'
 import {createServer} from 'node:http'
 import type {Duplex} from 'node:stream'
+import {createRoot, onCleanup} from 'solid-js'
 import {describe, expect, it, vi} from 'vitest'
 import {type WebSocket, WebSocketServer} from 'ws'
 import {defaultEngineConnectionTimings, makeBrowserEngineConnection, makeEngineRpcClient} from '../../src/index.js'
 
 describe('the trust check on a socket that is slow to open', () => {
-  it('recovers from a slow upgrade and a dropped socket, then cancels pending calls and never reconnects after disposal', async () => {
+  it('survives leaving the route that bound it, recovers from a slow upgrade and a dropped socket, then cancels calls and never reconnects after widget disposal', async () => {
     const requests: (string | undefined)[] = []
     const server = createServer((request, response) => {
       requests.push(request.url)
@@ -41,12 +41,18 @@ describe('the trust check on a socket that is slow to open', () => {
       return ''
     }
     vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
-    const {connection, unmount} = createRoot((dispose) => ({
-      connection: makeBrowserEngineConnection(apiBase, {tokenSource}),
-      unmount: dispose,
-    }))
+    const {connection, leaveRoute, unmount} = createRoot((disposeWidget) => {
+      const route = createRoot((disposeRoute) => ({
+        connection: makeBrowserEngineConnection(apiBase, {tokenSource}),
+        leaveRoute: disposeRoute,
+      }))
+      onCleanup(route.connection.dispose)
+      return {...route, unmount: disposeWidget}
+    })
     try {
       const asked = connection.trust.requestTrust()
+      leaveRoute()
+      expect(connection.trust.status()).toBe('checking')
       await vi.advanceTimersByTimeAsync(1)
       await first.promise
       await vi.advanceTimersByTimeAsync(authTimeoutMs + 1)
