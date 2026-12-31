@@ -21,7 +21,6 @@ import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {type BoundNames, pickFrame, pickPage, pickStyleNames, readFomTree} from './fom-reader.js'
 import {connectFigmaMcp, DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from './mcp-server.js'
-import {DOCUMENT_SOURCES, freshlyRead, type Instead, keepServed, keepUnreached, type Tree} from '../model/tree.js'
 import {type FigmaNode, type FigmaNodesDocument, FigmaNodesDocumentSchema, NO_VARIABLE_NAMES} from './figma-schema.js'
 import {
   figmaMcpPayloadSource,
@@ -30,6 +29,15 @@ import {
   THE_THREE_CALLS,
   THE_TOOLS_THAT_TAKE_IT,
 } from './mcp-payload.js'
+import {
+  DOCUMENT_SOURCES,
+  freshlyRead,
+  type Instead,
+  keepServed,
+  keepUnreached,
+  type Tree,
+  type Unreached,
+} from '../model/tree.js'
 import {
   cachedFigmaApiLayer,
   FIGMA_API,
@@ -237,6 +245,13 @@ const fileDesignSource = (input: {readonly path: string; readonly project: strin
   }
 }
 
+const neitherPictured = (local: Unreached, rest: Unreached): Exported => ({
+  unreached: {
+    designSource: `${local.designSource}, then ${rest.designSource}`,
+    reason: `${local.reason}; and then ${rest.reason}`,
+  },
+})
+
 const pictured =
   (local: DesignSource, rest: DesignSource, designSource: string): DesignSource['shoot'] =>
   (input) =>
@@ -249,7 +264,9 @@ const pictured =
             reason: exported.unreached.reason,
           }).pipe(
             Effect.flatMap(() => rest.shoot(input)),
-            Effect.map((served): Exported => ('shot' in served ? served : exported)),
+            Effect.map((served): Exported =>
+              'shot' in served ? served : neitherPictured(exported.unreached, served.unreached),
+            ),
           ),
     )
 
