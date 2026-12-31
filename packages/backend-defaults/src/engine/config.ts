@@ -1,6 +1,6 @@
 import {CHAT_SYSTEM_PROMPT} from './lib/chat-system-prompt.js'
-import {defaultConfigProvider} from './lib/default-config-provider.js'
 import {Config, type ConfigProvider, Effect, Option} from 'effect'
+import {defaultConfigProvider} from './lib/default-config-provider.js'
 import {engineRuntimeErrors, observabilityErrors, persistenceErrors} from '@conciv/errors'
 import {
   type ConcivConfig,

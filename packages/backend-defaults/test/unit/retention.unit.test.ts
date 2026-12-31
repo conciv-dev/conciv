@@ -1,6 +1,6 @@
+import {Effect} from 'effect'
 import {it} from '@effect/vitest'
 import type {WideEvent} from 'evlog'
-import {Effect} from 'effect'
 import {describe, expect} from 'vitest'
 import {TestClock} from 'effect/testing'
 import {engineLogLayer, makeRunId} from '@internal/log/server'
