@@ -103,7 +103,7 @@ export const readDeclared = (input: {
 }): readonly Declared[] => {
   const frames = input.frames.map(sidedBy)
   const stamped = new Set(input.stamps.map((stamp) => stamp.key))
-  const siteOf = new Map(input.stamps.map((stamp) => [stamp.key, stamp.site] as const))
+  const readSite = new Map(input.stamps.map((stamp) => [stamp.key, stamp.site] as const))
   const arrived = new Set(input.claims.map((claim) => claim.fom))
   const claimed = input.claims.flatMap((claim): readonly Declared[] => {
     const stating = frames.filter((frame) => states(frame, claim.fom))
@@ -129,7 +129,7 @@ export const readDeclared = (input: {
               frame: frame.design,
               design: one.design,
               node: one.node,
-              place: one.place === null ? null : (siteOf.get(one.place) ?? one.place),
+              place: one.place === null ? null : (readSite.get(one.place) ?? one.place),
               failed: one.failed,
               why: WHY_IT_WAS_NOT_MADE[one.failed],
             },

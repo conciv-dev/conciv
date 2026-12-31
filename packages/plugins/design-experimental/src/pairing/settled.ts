@@ -3,8 +3,8 @@ import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {readChildren} from './placement.js'
 import type {AnyNode} from '../model/nodes.js'
-import {type Ballot, castBallots, type Edge} from '../model/edge.js'
 import type {Settled} from '../services/scorer.js'
+import {type Ballot, castBallots, type Edge} from '../model/edge.js'
 import type {Differs, Inverts, Pairings} from '../services/solver.js'
 
 export type Lineage = {
