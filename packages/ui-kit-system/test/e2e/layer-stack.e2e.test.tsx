@@ -264,7 +264,7 @@ describe('Escape ownership', () => {
   test('Escape dismisses a hint, clears the filter, then closes a preview with copy feedback above the picker', async () => {
     function Picker() {
       const [preview, setPreview] = createStore({open: false})
-      let list: HTMLDivElement | undefined
+      let input: HTMLInputElement | undefined
       return (
         <Combobox.Root
           collection={createListCollection({items: ['Checkout']})}
@@ -272,18 +272,17 @@ describe('Escape ownership', () => {
           onHighlightChange={({highlightedValue}) => setPreview('open', highlightedValue !== null)}
         >
           <Combobox.Control>
-            <Combobox.Input aria-label="Search sessions" />
+            <Combobox.Input aria-label="Search sessions" ref={(element) => (input = element)} />
           </Combobox.Control>
           <Combobox.Positioner>
-            <Combobox.Content ref={(element) => (list = element)}>
+            <Combobox.Content>
               <Combobox.Item item="Checkout">Checkout</Combobox.Item>
             </Combobox.Content>
           </Combobox.Positioner>
           <Popover.Root
             open={preview.open}
             onOpenChange={({open}) => setPreview('open', open)}
-            positioning={{placement: 'right-start', getAnchorElement: () => list ?? null}}
-            autoFocus={false}
+            positioning={{placement: 'right-start', getAnchorElement: () => input ?? null}}
             portalled={false}
             lazyMount
             unmountOnExit
@@ -328,9 +327,10 @@ describe('Escape ownership', () => {
     const preview = page.getByRole('dialog', {name: 'Preview'})
     await expect.element(preview).toBeVisible()
     const command = page.getByRole('button', {name: 'Copy command'})
-    await userEvent.hover(command)
+    await expect.element(command).toBeVisible()
+    await expect.element(command).toHaveFocus()
     await expect.element(page.getByRole('tooltip', {name: 'Copy command'})).toBeVisible()
-    await userEvent.click(command)
+    await userEvent.keyboard('{Enter}')
     await expect.element(page.getByRole('tooltip', {name: 'Copied'})).toBeVisible()
     await userEvent.keyboard('{Escape}')
     await expect.element(preview).not.toBeInTheDocument()
