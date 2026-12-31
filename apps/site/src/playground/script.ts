@@ -6,7 +6,7 @@ export type PageState = {
 
 export type PageEdit = Partial<PageState>
 
-export type PermissionAnswer = 'Allow once' | 'Allow always' | 'Deny'
+type PermissionAnswer = 'Allow once' | 'Allow always' | 'Deny'
 
 export type Ask = {
   readonly title: string
@@ -32,7 +32,7 @@ export type ToolReply = {
   readonly events?: readonly PluginEvent[]
 }
 
-export type TextReply = {readonly kind: 'text'; readonly text: string}
+type TextReply = {readonly kind: 'text'; readonly text: string}
 
 export type Reply = TextReply | {readonly kind: 'thinking'; readonly text: string} | ToolReply
 

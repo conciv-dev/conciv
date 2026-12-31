@@ -381,7 +381,7 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
   )
 }
 
-export type PageSessionStep = {
+type PageSessionStep = {
   verb: string
   target: string
   onElement: boolean

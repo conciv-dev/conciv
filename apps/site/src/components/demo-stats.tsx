@@ -1,8 +1,8 @@
 import {cn} from 'cn'
 
-export type StatTone = 'step' | 'count' | 'pass' | 'plain'
+type StatTone = 'step' | 'count' | 'pass' | 'plain'
 
-export type StatValue = {readonly text: string; readonly tone: StatTone; readonly total?: number}
+type StatValue = {readonly text: string; readonly tone: StatTone; readonly total?: number}
 
 const STAT_LABEL = 'text-[9px] tracking-widest text-muted-foreground uppercase'
 

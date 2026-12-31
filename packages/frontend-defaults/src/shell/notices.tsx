@@ -39,7 +39,7 @@ type NoticeOptions = {
 
 type NoticeHandle = {dismiss: () => void}
 
-export type Notify = (message: string, options?: NoticeOptions) => NoticeHandle
+type Notify = (message: string, options?: NoticeOptions) => NoticeHandle
 
 export type NoticeStore = {
   notify: Notify
