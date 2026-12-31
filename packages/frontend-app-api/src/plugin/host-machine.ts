@@ -1,4 +1,6 @@
+import {isEqual, omit} from 'es-toolkit'
 import {widgetPluginErrors} from '@conciv/errors'
+
 export const WATCH_RETRY_MS = 1_000
 
 export const LIST_TIMEOUT_MS = 30_000
@@ -20,7 +22,9 @@ type HostList =
 type HostShared = {
   readonly nextAttempt: number
   readonly retries: number
+  readonly watchCause?: unknown
   readonly listFailures: number
+  readonly listCause?: unknown
 }
 
 type HostState =
@@ -72,6 +76,21 @@ type HostTransition<Listing> = {
 
 type Following = Extract<HostState, {status: 'following'}>
 
+function failureDetails(error: Error) {
+  return omit(Object.getOwnPropertyDescriptors(error), ['stack'])
+}
+
+export function sameFailure(previous: unknown, cause: unknown): boolean {
+  if (Object.is(previous, cause)) return true
+  if (!(previous instanceof Error && cause instanceof Error)) return false
+  return (
+    previous.name === cause.name &&
+    previous.message === cause.message &&
+    Object.is(previous.cause, cause.cause) &&
+    isEqual(failureDetails(previous), failureDetails(cause))
+  )
+}
+
 export function createHostState(): HostState {
   return {status: 'stopped', nextAttempt: 1, retries: 0, listFailures: 0}
 }
@@ -101,6 +120,7 @@ export function transitionHost<Listing>(state: HostState, event: HostEvent<Listi
           status: 'stopped',
           nextAttempt: state.nextAttempt,
           retries: state.retries,
+          watchCause: state.watchCause,
           listFailures: 0,
         },
         commands: [
@@ -140,23 +160,23 @@ function advanceList<Listing>(state: Following, event: ListEvent<Listing>): Host
 
   if (event.type === 'list.succeeded') return listSucceeded(state, event)
 
-  if (event.type === 'list.failed') return listFailed(state, event)
-
-  return listTimedOut(state, event)
+  return listFailed(state, event)
 }
 
 function watchEnded<Listing>(state: Following, event: EventOf<never, 'watch.ended'>): HostTransition<Listing> {
   if (state.watch.status !== 'streaming' || state.watch.attempt !== event.attempt) return unchanged(state)
-  const retries = state.retries + 1
+  const next = {...state, retries: state.retries + 1, watchCause: event.cause}
 
   const logged: HostCommand<Listing>[] =
-    state.retries === 0 ? [{type: 'log-watch-retry', attempt: event.attempt, cause: event.cause}] : []
+    event.cause !== undefined && !sameFailure(state.watchCause, event.cause)
+      ? [{type: 'log-watch-retry', attempt: event.attempt, cause: event.cause}]
+      : []
 
-  if (event.quitting) return {state: {...state, retries, watch: IDLE_WATCH}, commands: logged}
+  if (event.quitting) return {state: {...next, watch: IDLE_WATCH}, commands: logged}
   const attempt = state.nextAttempt
 
   return {
-    state: {...state, retries, nextAttempt: attempt + 1, watch: {status: 'retrying', attempt}},
+    state: {...next, nextAttempt: attempt + 1, watch: {status: 'retrying', attempt}},
     commands: [...logged, {type: 'schedule-watch-retry', attempt, delayMs: WATCH_RETRY_MS}],
   }
 }
@@ -165,7 +185,7 @@ function watchConnected<Listing>(state: Following, event: EventOf<never, 'watch.
   if (!isCurrentHostWatch(state, event.attempt) || state.retries === 0) return unchanged(state)
 
   return {
-    state: {...state, retries: 0},
+    state: {...state, retries: 0, watchCause: undefined},
     commands: state.retries > 1 ? [{type: 'log-watch-reconnected', retries: state.retries}] : [],
   }
 }
@@ -202,7 +222,7 @@ function listSucceeded<Listing>(state: Following, event: EventOf<Listing, 'list.
   if (event.quitting) return settleList(state, [], true)
 
   return settleList(
-    {...state, listFailures: 0},
+    {...state, listFailures: 0, listCause: undefined},
     [
       {type: 'apply-listing', listing: event.listing},
       {type: 'release-first-listing', failed: false},
@@ -212,23 +232,18 @@ function listSucceeded<Listing>(state: Following, event: EventOf<Listing, 'list.
   )
 }
 
-function listFailed<Listing>(state: Following, event: EventOf<never, 'list.failed'>): HostTransition<Listing> {
+function listFailed<Listing>(
+  state: Following,
+  event: EventOf<never, 'list.failed' | 'list.timed-out'>,
+): HostTransition<Listing> {
   if (!currentList(state, event.attempt)) return unchanged(state)
-
-  return settleList({...state, listFailures: state.listFailures + 1}, failedList(state, event.cause), event.quitting)
-}
-
-function listTimedOut<Listing>(state: Following, event: EventOf<never, 'list.timed-out'>): HostTransition<Listing> {
-  if (!currentList(state, event.attempt)) return unchanged(state)
-
-  return settleList(
-    {...state, listFailures: state.listFailures + 1},
-    [
-      {type: 'cancel-list'},
-      ...failedList<Listing>(state, widgetPluginErrors.LIST_TIMED_OUT({milliseconds: LIST_TIMEOUT_MS})),
-    ],
-    event.quitting,
-  )
+  const cause =
+    event.type === 'list.failed' ? event.cause : widgetPluginErrors.LIST_TIMED_OUT({milliseconds: LIST_TIMEOUT_MS})
+  const commands: HostCommand<Listing>[] = []
+  if (event.type === 'list.timed-out') commands.push({type: 'cancel-list'})
+  if (state.listFailures === 0 || !sameFailure(state.listCause, cause)) commands.push({type: 'log-list-error', cause})
+  commands.push({type: 'release-first-listing', failed: true})
+  return settleList({...state, listFailures: state.listFailures + 1, listCause: cause}, commands, event.quitting)
 }
 
 export function isCurrentHostWatch(state: HostState, attempt: number) {
@@ -298,12 +313,6 @@ function settleList<Listing>(
     return list(state, state.endpoint, commands)
 
   return {state: {...state, list: IDLE_LIST}, commands}
-}
-
-function failedList<Listing>(state: Following, cause: unknown): HostCommand<Listing>[] {
-  const logged: HostCommand<Listing>[] = state.listFailures === 0 ? [{type: 'log-list-error', cause}] : []
-
-  return [...logged, {type: 'release-first-listing', failed: true}]
 }
 
 function repeatedListFailures<Listing>(failures: number): HostCommand<Listing>[] {

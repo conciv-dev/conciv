@@ -1,7 +1,6 @@
 import {z} from 'zod'
 import {minDelay} from '@conciv/client'
 import {createManager} from './manager'
-import {createScope, type Scope} from './scope'
 import type {ConcivClient} from '@conciv/client'
 import type {EngineConnection} from '@conciv/client'
 import type {PluginExperimentalSource} from './plugins'
@@ -9,7 +8,7 @@ import {type Accessor, observable, untrack} from 'solid-js'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
 import {delay, isEqual, noop, once, uniqBy} from 'es-toolkit'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import {type Entry, useLog} from '@conciv/frontend-plugin-api/host'
+import {type Entry, Scope, useLog} from '@conciv/frontend-plugin-api/host'
 import type {BridgePluginExperimental, BridgePluginExperimentals, InstalledSource} from './startup'
 import {type EnableState, type Installed, pluginEnabled, pluginIdAvailable, shipsPluginExperimental} from './installed'
 import {
@@ -18,6 +17,7 @@ import {
   type HostEndpoint,
   type HostEvent,
   isCurrentHostWatch,
+  sameFailure,
   transitionHost,
 } from './host-machine'
 
@@ -97,9 +97,9 @@ export function createBundleSource(input: {
   const firstListing = Promise.withResolvers<void>()
   const loaded = Promise.withResolvers<readonly EnableState[]>()
   const events: HostEvent<Listing>[] = []
-  const failures = new Map<string, number>()
+  const failures = new Map<string, {cause: unknown; count: number}>()
   const machine = {state: createHostState()}
-  const scope = createScope('plugin-host', {timeoutMs: SCOPE_CLOSE_MS, log})
+  const scope = Scope.make('plugin-host', {timeout: SCOPE_CLOSE_MS})
   const forks = new Map<Fork, Scope>()
 
   const current: {rows: readonly EnableState[] | undefined; inventory: Inventory} = {
@@ -147,25 +147,24 @@ export function createBundleSource(input: {
   }
 
   function recordFailure(error: unknown, pluginId: string) {
-    const count = failures.get(pluginId) ?? 0
-    failures.set(pluginId, count + 1)
-    if (count > 0) return
+    const previous = failures.get(pluginId)
+    if (previous && sameFailure(previous.cause, error)) {
+      previous.count++
+      return
+    }
+    finishFailures(pluginId)
+    failures.set(pluginId, {cause: error, count: 1})
     log.error({message: '[plugin] plugin bundle read failed', pluginId, error})
   }
 
   function finishFailures(pluginId: string) {
-    const count = failures.get(pluginId)
+    const count = failures.get(pluginId)?.count
     failures.delete(pluginId)
     if (count && count > 1) log.warn({message: '[plugin] repeated plugin read failures', pluginId, count})
   }
 
   function schedule(event: HostEvent<Listing>, delayMs: number, signal: AbortSignal) {
-    void delay(delayMs, {signal}).then(
-      () => dispatch(event),
-      (error: unknown) => {
-        if (!signal.aborted) log.error({message: '[plugin] plugin host timer failed', event: event.type, error})
-      },
-    )
+    void delay(delayMs, {signal}).then(() => dispatch(event), noop)
   }
 
   function perform(command: HostCommand<Listing>) {
@@ -182,16 +181,19 @@ export function createBundleSource(input: {
         stop('reachability')
         return
       case 'start-watch': {
-        const watch = fork('watch')
-        const {signal} = watch
-        const unsubscribeEnableState = enableStore.on((next) => {
-          if (signal.aborted) return
-          const before = current.rows === undefined ? [] : installed()
-          current.rows = next
-          if (!isEqual(before, installed())) changed()
-          loaded.resolve(next)
-        }, loaded.reject)
-        watch.addFinalizer(unsubscribeEnableState)
+        const {signal} = fork('watch')
+        void enableStore
+          .follow(signal, (next) => {
+            const before = current.rows === undefined ? [] : installed()
+            current.rows = next
+            if (!isEqual(before, installed())) changed()
+            loaded.resolve(next)
+          })
+          .catch((error: unknown) => {
+            if (signal.aborted) return
+            log.error({message: 'following the plugin enable state failed', action: 'plugins', error})
+            loaded.reject(error)
+          })
         void watchPlugins(command.attempt, signal)
         return
       }
@@ -220,13 +222,13 @@ export function createBundleSource(input: {
         log.error({message: '[plugin] plugin listing failed', error: command.cause})
         return
       case 'log-repeated-list-failures':
-        log.warn({message: '[plugin] repeated plugin read failures', count: command.failures})
+        log.warn({message: '[plugin] repeated plugin listing failures', count: command.failures})
         return
       case 'log-watch-retry':
-        log.warn({message: '[plugin] plugin watch ended, retrying', attempt: command.attempt, error: command.cause})
+        log.debug({message: '[plugin] plugin watch failed', attempt: command.attempt, error: command.cause})
         return
       case 'log-watch-reconnected':
-        log.info({message: '[plugin] plugin watch reconnected', retries: command.retries})
+        log.debug({message: '[plugin] plugin watch reconnected', retries: command.retries})
         return
     }
   }
@@ -303,7 +305,6 @@ export function createBundleSource(input: {
       if (plugin.options === undefined) continue
       const options = BuiltinOptionsSchema.safeParse(plugin.options)
       if (options.success) builtinOptions.set(plugin.id, options.data)
-      else log.warn({message: '[plugin] ignored invalid built-in options', pluginId: plugin.id, error: options.error})
     }
     const reserved = ReservedSchema.safeParse(
       shipped.flatMap((plugin) => (pluginIdAvailable(plugin.id, input.builtins) ? [] : [plugin.id])),
@@ -441,7 +442,6 @@ export function createBundleSource(input: {
     try {
       await enableStore.setEnabled(pluginId, value)
     } catch (error) {
-      log.error({message: '[plugin] reverted the plugin enable state', pluginId, error})
       current.rows = previous
       changed()
       throw error
