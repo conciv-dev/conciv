@@ -4,12 +4,12 @@
 // #region Other
 export { Agent }
 export { Credential }
-export { INSTALL }
 export { Integration }
 export { Location }
 export { Mcp }
 export { Model }
 export { plugin_exports as Plugin }
+export { PREAMBLE }
 export { Rpc }
 export { Skill }
 export { Tool }

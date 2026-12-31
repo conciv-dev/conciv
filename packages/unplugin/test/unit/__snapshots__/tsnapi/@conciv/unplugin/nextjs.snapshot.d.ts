@@ -11,9 +11,10 @@ export declare const CONCIV_DEFAULT_PORT: number;
 // #endregion
 
 // #region Referenced (internal)
-type WithConcivResult<T> = Omit<T, "env" | "serverExternalPackages" | "turbopack" | "webpack"> & {
+type WithConcivResult<T> = Omit<T, "env" | "serverExternalPackages" | "instrumentationClientInject" | "turbopack" | "webpack"> & {
   env: Record<string, string | undefined>;
   serverExternalPackages: string[];
+  instrumentationClientInject?: string[];
   turbopack?: TurbopackConfig;
   webpack?: WebpackHook;
 };

@@ -3,11 +3,12 @@ import getPort from 'get-port'
 import {existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import type * as Boot from './boot.js'
-import {join, resolve} from 'node:path'
+import {createRequire} from 'node:module'
 import {readFile} from 'node:fs/promises'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {readHostLogs, startHostLog} from './host-log.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
+import {dirname, join, relative, resolve, sep} from 'node:path'
 import {type ConcivConfig, ConcivConfigSchema} from '@conciv/types/config-types'
 
 export const CONCIV_DEFAULT_PORT = 24170
@@ -17,22 +18,35 @@ const WIDGET_PORT_KEY = 'NEXT_PUBLIC_CONCIV_PORT'
 
 const WIDGET_LOG_REDACT_KEY = 'NEXT_PUBLIC_CONCIV_LOG_REDACT'
 
-type TurbopackConfig = {resolveAlias?: Record<string, unknown>; [key: string]: unknown}
+type TurbopackConfig = {
+  resolveAlias?: Record<string, unknown>
+  rules?: Record<string, unknown>
+  [key: string]: unknown
+}
 type WebpackEntry = () => Promise<Record<string, unknown>>
-type WebpackConfig = {entry?: WebpackEntry; resolve?: {alias?: Record<string, string | false>}}
+type WebpackConfig = {
+  entry?: WebpackEntry
+  resolve?: {alias?: Record<string, string | false>}
+  module?: {rules?: unknown[]}
+}
 type WebpackContext = {nextRuntime?: string; dev?: boolean; dir?: string; config?: {pageExtensions?: string[]}}
 type WebpackHook = (config: WebpackConfig, context: WebpackContext) => WebpackConfig
 
 type ConfigWithEnv = {
   env?: Record<string, string | undefined>
   serverExternalPackages?: string[]
+  instrumentationClientInject?: string[]
   turbopack?: TurbopackConfig
   webpack?: WebpackHook
 }
 
-type WithConcivResult<T> = Omit<T, 'env' | 'serverExternalPackages' | 'turbopack' | 'webpack'> & {
+type WithConcivResult<T> = Omit<
+  T,
+  'env' | 'serverExternalPackages' | 'instrumentationClientInject' | 'turbopack' | 'webpack'
+> & {
   env: Record<string, string | undefined>
   serverExternalPackages: string[]
+  instrumentationClientInject?: string[]
   turbopack?: TurbopackConfig
   webpack?: WebpackHook
 }
@@ -40,6 +54,37 @@ type WithConcivResult<T> = Omit<T, 'env' | 'serverExternalPackages' | 'turbopack
 const ENGINE_EXTERNALS = ['@conciv/it', '@conciv/unplugin', '@conciv/backend', '@conciv/home', '@conciv/harness']
 const EDGE_REGISTER_ENTRIES = ['@conciv/it/plugin/nextjs', '@conciv/unplugin/nextjs']
 const BOOT_FILE = './core/boot.js'
+const PREAMBLE_SPECIFIER = '@conciv/unplugin/nextjs/preambles'
+
+function preambleModules() {
+  const resolveModule = createRequire(import.meta.url).resolve
+  const client = resolveModule(PREAMBLE_SPECIFIER)
+  const loader = join(dirname(resolveModule('@conciv/unplugin/package.json')), 'dist/nextjs/preamble-loader.cjs')
+  const path = relative(process.cwd(), client).split(sep).join('/')
+  const ruleKey = path.replaceAll(/[\\[\]{}*?]/g, '\\$&')
+  return {client, alias: `./${path}`, ruleKey, loader}
+}
+
+function turbopackWithPreambles(
+  base: TurbopackConfig | undefined,
+  preambles: ReturnType<typeof preambleModules> | undefined,
+): TurbopackConfig {
+  if (!preambles) return {...base}
+  const rules = base?.rules ?? {}
+  const existing = rules[preambles.ruleKey]
+  const rule = {loaders: [preambles.loader]}
+  return {
+    ...base,
+    resolveAlias: {...base?.resolveAlias, [PREAMBLE_SPECIFIER]: preambles.alias},
+    rules: {...rules, [preambles.ruleKey]: existing === undefined ? rule : [existing, rule].flat()},
+  }
+}
+
+function addWebpackPreambleRule(config: WebpackConfig, preambles: ReturnType<typeof preambleModules>): void {
+  const module = (config.module ??= {})
+  const rules = (module.rules ??= [])
+  rules.push({test: (file: string) => file === preambles.client, loader: preambles.loader})
+}
 
 function findInstrumentationFile(dir: string, pageExtensions: string[]): string | undefined {
   const hasRootRoutes = existsSync(join(dir, 'app')) || existsSync(join(dir, 'pages'))
@@ -100,9 +145,10 @@ export async function withConciv<T extends object>(
   const baseExternals = base.serverExternalPackages ?? []
   const serverExternalPackages = [...new Set([...baseExternals, ...ENGINE_EXTERNALS])]
   if (options.enabled === false) return {...nextConfig, env: baseEnv, serverExternalPackages}
+  const widgetOff = options.widget === false
+  const preambles = widgetOff || process.env.NODE_ENV === 'production' ? undefined : preambleModules()
   const port = loadedEnginePort() ?? (await chooseEnginePort(options.port, options.stateRoot ?? process.cwd()))
   const resolved: ConcivConfig = {...options, port}
-  const widgetOff = options.widget === false
   const logs = readHostLogs(options, process.cwd())
   const widgetEnv = widgetOff
     ? {}
@@ -126,13 +172,18 @@ export async function withConciv<T extends object>(
     resolveConfig.alias = alias
     config.resolve = resolveConfig
     compileInstrumentationFirst(config, context)
+    if (preambles && context.dev && !context.nextRuntime) {
+      alias[PREAMBLE_SPECIFIER] = preambles.client
+      addWebpackPreambleRule(config, preambles)
+    }
     return userWebpack ? userWebpack(config, context) : config
   }
   return {
     ...nextConfig,
     env: {...userEnv, ...concivEnv},
     serverExternalPackages,
-    turbopack: {...base.turbopack},
+    ...(preambles && {instrumentationClientInject: [...(base.instrumentationClientInject ?? []), PREAMBLE_SPECIFIER]}),
+    turbopack: turbopackWithPreambles(base.turbopack, preambles),
     webpack,
   }
 }
