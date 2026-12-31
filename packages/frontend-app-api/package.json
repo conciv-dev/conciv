@@ -55,7 +55,6 @@
     "@conciv/ui-kit-system": "workspace:^",
     "@conciv/ui-kit-tap": "workspace:^",
     "@internal/frontend-utils": "workspace:*",
-    "@internal/log": "workspace:*",
     "@orpc/client": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/media": "catalog:",
