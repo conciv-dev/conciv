@@ -1,6 +1,6 @@
 import {cn} from './utils/cn.js'
 import {LayerPortal} from './layer-portal.js'
-import {useLayerStack} from './layer-stack.js'
+import {useDocumentLayerStack} from './layer-stack.js'
 import type {Accessor, Component, JSX} from 'solid-js'
 
 type Positioned = {class?: string | undefined}
@@ -22,7 +22,7 @@ export function placedPositioner<P extends Positioned>({Positioner, Context}: La
   return (props) => (
     <Context>
       {(api) => {
-        useLayerStack()?.enter(
+        useDocumentLayerStack().enter(
           (event) => {
             const layer = api()
             if (event) layer.onEscapeKeyDown?.(event)

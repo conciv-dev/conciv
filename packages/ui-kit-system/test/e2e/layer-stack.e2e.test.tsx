@@ -350,7 +350,7 @@ describe('Escape ownership', () => {
     await expect.element(option).not.toBeInTheDocument()
   })
 
-  test('a menu leaves no entries after fifty dismissals and also opens without a provider', async () => {
+  test('a menu leaves no entries after fifty dismissals and shares Escape with a standalone menu', async () => {
     let stack: ReturnType<typeof useLayerStack>
     function Toolbar() {
       stack = useLayerStack()
@@ -372,6 +372,28 @@ describe('Escape ownership', () => {
     render(() => <Toolbar />)
     expect(stack).toBeUndefined()
     await openActions()
+    await dismissActions()
+    render(() => (
+      <LayerStackProvider>
+        <Menu.Root unmountOnExit onInteractOutside={(event) => event.preventDefault()}>
+          <Menu.Trigger>Files</Menu.Trigger>
+          <Menu.Positioner>
+            <Menu.Content>
+              <Menu.Item value="save">Save</Menu.Item>
+            </Menu.Content>
+          </Menu.Positioner>
+        </Menu.Root>
+      </LayerStackProvider>
+    ))
+    const save = page.getByRole('menuitem', {name: 'Save'})
+    await userEvent.click(page.getByRole('button', {name: 'Files'}))
+    await expect.element(save).toBeVisible()
+    await openActions()
+    await expect.element(save).toBeVisible()
+    await dismissActions()
+    await expect.element(save).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(save).not.toBeInTheDocument()
   })
 
   test('a hundred ordinary keys do not consult or change the open stack', async () => {

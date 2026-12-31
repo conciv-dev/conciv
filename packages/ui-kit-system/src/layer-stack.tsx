@@ -21,7 +21,7 @@ type LayerStack = {
 
 const documentLayers = Symbol('conciv.layers')
 type LayerDocument = Document & {
-  [documentLayers]?: {stack: LayerStack; providers: number; dispose: () => void}
+  [documentLayers]?: {stack: LayerStack; users: number; dispose: () => void}
 }
 
 const {context: LayerStackContext, provider: LayerStackProvider} = createSimpleContext({
@@ -34,24 +34,28 @@ function useLayerStack() {
   return useContext(LayerStackContext)?.value
 }
 
+export function useDocumentLayerStack() {
+  return useLayerStack() ?? shareLayerStack()
+}
+
 export function useEscapeOwner(active: () => boolean, dismiss: Dismiss): void {
-  const stack = useLayerStack()
+  const stack = useDocumentLayerStack()
   const isOpen = createMemo(active)
   createRenderEffect(() => {
-    if (isOpen()) stack?.enter(dismiss, {ownsEscape: true, isOpen})
+    if (isOpen()) stack.enter(dismiss, {ownsEscape: true, isOpen})
   })
 }
 
 function shareLayerStack() {
   const doc: LayerDocument = useEnvironmentContext()().getDocument()
   const shared = (doc[documentLayers] ??= createRoot(
-    (dispose) => ({stack: createLayerStack(doc), providers: 0, dispose}),
+    (dispose) => ({stack: createLayerStack(doc), users: 0, dispose}),
     null,
   ))
-  shared.providers++
+  shared.users++
   onCleanup(() => {
-    shared.providers--
-    if (shared.providers > 0) return
+    shared.users--
+    if (shared.users > 0) return
     delete doc[documentLayers]
     shared.dispose()
   })
