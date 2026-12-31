@@ -1,6 +1,6 @@
 import {opensElsewhere} from '../lib/modified-click.js'
 import type {IconName} from '@conciv/frontend-plugin-api'
-import {makeEventListener} from '@solid-primitives/event-listener'
+import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {Icon, type SessionStatus, type SessionStatusKind} from '@conciv/ui-kit-chat'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {ScrollArea, TabsPrimitive as Tabs, Tooltip, TruncatedText} from '@conciv/ui-kit-system'
@@ -100,7 +100,7 @@ function revealWhenShown(element: HTMLElement, shown: () => boolean): void {
     if (strip) strip.scrollBy({left: hiddenPastStripEdge(element, strip)})
   }
   createEffect(reveal)
-  makeEventListener(element.ownerDocument.fonts, 'loadingdone', reveal)
+  createResizeObserver(() => element.parentElement, reveal)
 }
 
 function chipStatus(status: SessionStatus): ChipStatus | undefined {
