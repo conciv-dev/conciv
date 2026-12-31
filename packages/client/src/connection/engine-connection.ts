@@ -91,6 +91,7 @@ export type EngineTrust = {
 export type EngineConnection = {
   readonly link: ClientLink<RpcClientContext>
   readonly fetchRoute?: RouteFetch
+  readonly lifetime?: AbortSignal
   readonly trust: EngineTrust
   readonly reset: () => void
   readonly subscribeReachability: (listener: ReachabilityListener) => () => void
@@ -698,6 +699,7 @@ export function makeEngineConnection(key: string, setup: EngineConnectionSetup):
       const token = current().token ?? (await connectToken(signal))
       return fetch(engineTarget(key, path, token), {...init, signal})
     },
+    lifetime: lifetime.signal,
     trust,
     reset: () => dispatch({type: 'reset-requested'}),
     subscribeReachability: (listener) => {
