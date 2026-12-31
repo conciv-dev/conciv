@@ -505,8 +505,10 @@ export function makeEngineConnection(key: string, setup: EngineConnectionSetup):
         request.signal,
       )
       request.signal?.throwIfAborted()
-      if (current().socket !== 'open' || !transport) throw engineUnreachable(SOCKET_NOT_OPEN_MESSAGE)
-      return transport.send(request, path, options)
+      const bound = opening
+      if (current().socket !== 'open' || !transport || !bound) throw engineUnreachable(SOCKET_NOT_OPEN_MESSAGE)
+      const signal = request.signal ? AbortSignal.any([bound.signal, request.signal]) : bound.signal
+      return transport.send({...request, signal}, path, options)
     },
   }
 
