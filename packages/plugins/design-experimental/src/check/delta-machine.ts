@@ -160,6 +160,14 @@ const readsAnotherElement = (input: {readonly pair: Edge; readonly boxes: Boxes 
   input.boxes !== null &&
   !theSameBox(input.boxes)
 
+const holdsOnBothAxes = (input: {readonly outer: Box; readonly inner: Box}): boolean =>
+  input.outer.w - input.inner.w > lengthPx && input.outer.h - input.inner.h > lengthPx
+
+const tookAnotherSizeOfThing = (boxes: Boxes | null): boolean =>
+  boxes !== null &&
+  (holdsOnBothAxes({outer: boxes.page, inner: boxes.design}) ||
+    holdsOnBothAxes({outer: boxes.design, inner: boxes.page}))
+
 const SHARES_IT_WITH_NOBODY = 1
 
 const sharesItsCover = (input: {
@@ -182,7 +190,8 @@ const standsOn = (input: {
   if (input.pair.confidence < scoredFrom) return 'unconfident'
   if (input.shared > SHARES_IT_WITH_NOBODY) return 'covered'
   if (readsAnotherElement({pair: input.pair, boxes: input.doubt.boxes})) return 'covered'
-  if (!input.doubt.settled.has(standsAt(edgeStanding(input.pair)))) return 'tentative'
+  const settled = input.doubt.settled.has(standsAt(edgeStanding(input.pair)))
+  if (!settled && tookAnotherSizeOfThing(input.doubt.boxes)) return 'tentative'
   if (!readsTheElementsBox(input.hint)) return 'confident'
   return anchorsItsPair(input.pair) ? 'confident' : 'unconfident'
 }

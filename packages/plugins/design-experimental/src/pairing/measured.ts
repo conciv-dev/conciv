@@ -13,7 +13,7 @@ import type {Scorer, Settled} from '../services/scorer.js'
 import {standsForANodeOfItsOwn} from '../model/inventory.js'
 import {address, readPlaced, readSide, type Sided} from './sides.js'
 import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
-import {anchorsItsPair, type Ballot, COVER_JOINED, type Edge} from '../model/edge.js'
+import {anchorsItsPair, type Ballot, COVER_JOINED, type Edge, type EdgeRelation} from '../model/edge.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {explainedWrappers, keepExplained, parentCredit, readExplained, readNesting} from './wrappers.js'
 import {carriableCosts, countUncarried, type CoverInput, readCarriable, unbuiltLeftovers} from './cover.js'
@@ -47,6 +47,10 @@ const INVERTED_SHOWN = 5
 const NOTHING_CROWDED = 0
 
 const CROWDED_SHOWN = 5
+
+const NO_SEPARATION = 0
+
+const DOUBTED: EdgeRelation = 'related'
 
 const NOTHING_ASTRAY = 0
 
@@ -110,7 +114,7 @@ type Inverted = {readonly edge: Edge; readonly says: string}
 type Crowded = {readonly edge: Edge; readonly margin: number}
 
 const sayCrowded = (one: Crowded): string =>
-  `${one.edge.left.key} pairs to ${one.edge.right.key} at a margin of ${one.margin} over its nearest candidate from a different page object, so the seat stands but nothing separates it from that candidate`
+  `${one.edge.left.key} pairs to ${one.edge.right.key} at a margin of ${one.margin} over its nearest candidate from a different page object`
 
 const castBallots = (reason: Edge['reason']): readonly Ballot[] =>
   reason.by === 'vote' || reason.by === 'residue' ? reason.ballots : []
@@ -121,6 +125,11 @@ const refusedPair = (edge: Edge, why: RefusedWhy): Refusal => ({
   tried: castBallots(edge.reason).map((ballot) => ({...ballot, chosen: false})),
   unseparated: null,
   why,
+})
+
+const refusedCrowded = (one: Crowded): Refusal => ({
+  ...refusedPair(one.edge, 'crowded'),
+  unseparated: {failed: ['margin'], confidence: one.edge.confidence, margin: one.edge.margin},
 })
 
 const crowdedPairs = (input: {
@@ -343,7 +352,14 @@ export const measuredPairing: Matcher = (input) =>
     })
     const invertedAt = new Set(inverted.map((one) => address(one.edge.left)))
     const crowded = crowdedPairs({edges: grounded.value.edges, apart: invertedAt, band: input.band})
-    const separated = grounded.value.edges.filter((edge) => !invertedAt.has(address(edge.left)))
+    const beaten = crowded.filter((one) => one.margin < NO_SEPARATION)
+    const beatenAt = new Set(beaten.map((one) => address(one.edge.left)))
+    const doubtedAt = new Set(crowded.flatMap((one) => (one.margin < NO_SEPARATION ? [] : [address(one.edge.left)])))
+    const separated = grounded.value.edges.flatMap((edge): readonly Edge[] =>
+      invertedAt.has(address(edge.left)) || beatenAt.has(address(edge.left))
+        ? []
+        : [doubtedAt.has(address(edge.left)) ? {...edge, relation: DOUBTED} : edge],
+    )
     const astray = readAstray({...lineage, edges: separated})
     const astrayAt = new Set(astray.map((one) => address(one.edge.left)))
     const assigned: Pairings = {
@@ -351,6 +367,7 @@ export const measuredPairing: Matcher = (input) =>
       refused: [
         ...grounded.value.refused,
         ...inverted.map((one) => refusedPair(one.edge, 'inverted')),
+        ...beaten.map(refusedCrowded),
         ...astray.map((one) => refusedPair(one.edge, 'astray')),
       ],
     }
@@ -366,10 +383,12 @@ export const measuredPairing: Matcher = (input) =>
       )
     if (crowded.length > NOTHING_CROWDED)
       yield* Log.info(
-        'design kept a pair its nearest candidate from a different page object did not separate from, as a seat it doubts rather than a refusal, so a reader can see it and decline to act on it',
+        'design read a pair its nearest candidate from a different page object did not separate from: it doubts the seat where nothing outscored it, and refuses it where a candidate on another page object did',
         {
           kind: input.kind,
           crowded: crowded.length,
+          doubted: doubtedAt.size,
+          refused: beaten.length,
           assigned: grounded.value.edges.length,
           separatedByMargin: input.band.margin,
           examples: crowded.slice(NOTHING_CROWDED, CROWDED_SHOWN).map(sayCrowded),
@@ -389,7 +408,7 @@ export const measuredPairing: Matcher = (input) =>
     const unbuilt = unbuiltLeftovers({refused: assigned.refused, left: input.left, right: input.right})
     const unbuiltAt = new Set(unbuilt.map((one) => address(one.node)))
     const standsOut = (refusal: {readonly node: Ref}) =>
-      unbuiltAt.has(address(refusal.node)) || astrayAt.has(address(refusal.node))
+      unbuiltAt.has(address(refusal.node)) || beatenAt.has(address(refusal.node)) || astrayAt.has(address(refusal.node))
     if (unbuilt.length > NOTHING_UNBUILT)
       yield* Log.info('design left a node out of the edge cover because none of its text appears on the page', {
         kind: input.kind,
