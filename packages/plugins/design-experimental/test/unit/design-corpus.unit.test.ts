@@ -3,12 +3,14 @@ import {describe, expect, it} from 'vitest'
 import {existsSync, readFileSync} from 'node:fs'
 import {composedPairing} from '../utils/pairing.js'
 import {anchorsItsPair} from '../../src/model/edge.js'
+import {edgeStanding} from '../../src/model/mapping.js'
 import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {
   CorpusDesignSchema,
   CorpusPageSchema,
   type CorpusScore,
+  type CorpusSeating,
   readDesignTree,
   readKinship,
   readPageRows,
@@ -126,11 +128,13 @@ describe('the shipped pairing is scored against the design corpus', () => {
         })
       }),
     )
-    const seats = new Map<string, string>()
+    const seats = new Map<string, CorpusSeating>()
     for (const edge of solved.value.edges)
       if (edge.kind === 'fom-dom' && anchorsItsPair(edge)) {
         expect(seats.has(edge.left.key), `${one.page} anchors ${edge.left.key} on a second element`).toBe(false)
-        seats.set(edge.left.key, edge.right.key)
+        const standing = solved.value.at(edgeStanding(edge))
+        if (standing === null) throw new Error(`${one.page} states no standing for the seat of ${edge.left.key}`)
+        seats.set(edge.left.key, {element: edge.right.key, standing: standing.state})
       }
     return scoreCorpus({nodes, rows, seats})
   }
@@ -165,12 +169,46 @@ describe('the shipped pairing is scored against the design corpus', () => {
     expect(readKinship({parents, seated: '1', truth: '0'})).toBe('descendant')
     expect(readKinship({parents, seated: '2', truth: '1'})).toBe('sibling')
 
-    const scored = scoreCorpus({nodes: NODES, rows: ROWS, seats: new Map([['t', '0']])})
+    const scored = scoreCorpus({
+      nodes: NODES,
+      rows: ROWS,
+      seats: new Map<string, CorpusSeating>([['t', {element: '0', standing: 'matched'}]]),
+    })
     expect(
       {nodes: scored.nodes, withTruth: scored.withTruth, wrong: scored.wrong, abstained: scored.abstained},
       'the zero-area node is out of the population, the root abstained and the text seated on its own ancestor',
     ).toEqual({nodes: 2, withTruth: 2, wrong: 1, abstained: 1})
     expect(scored.kinship).toEqual({ancestor: 1, descendant: 0, sibling: 0, unrelated: 0})
+  })
+
+  it('counts a doubted seat apart from a committed one, and still calls a committed misseat wrong', () => {
+    const doubted = scoreCorpus({
+      nodes: NODES,
+      rows: ROWS,
+      seats: new Map<string, CorpusSeating>([['t', {element: '1', standing: 'tentative'}]]),
+    })
+    expect(
+      {
+        correct: doubted.correct,
+        wrong: doubted.wrong,
+        doubted: doubted.doubted,
+        doubtedAgreesWithTheLabel: doubted.doubtedAgreesWithTheLabel,
+        abstained: doubted.abstained,
+        rate: doubted.rate,
+      },
+      'a pairing that tells the caller not to rely on this seat has committed nothing about it',
+    ).toEqual({correct: 0, wrong: 0, doubted: 1, doubtedAgreesWithTheLabel: 1, abstained: 1, rate: 0})
+
+    const committed = scoreCorpus({
+      nodes: NODES,
+      rows: ROWS,
+      seats: new Map<string, CorpusSeating>([['t', {element: '0', standing: 'matched'}]]),
+    })
+    expect(
+      {correct: committed.correct, wrong: committed.wrong, doubted: committed.doubted},
+      'a seat the pairing settled on the wrong element is a misseat a reader would act on',
+    ).toEqual({correct: 0, wrong: 1, doubted: 0})
+    expect(committed.kinship).toEqual({ancestor: 1, descendant: 0, sibling: 0, unrelated: 0})
   })
 
   whenCorpus(
@@ -186,6 +224,8 @@ describe('the shipped pairing is scored against the design corpus', () => {
           withTruth: scored.withTruth,
           correct: scored.correct,
           wrong: scored.wrong,
+          doubted: scored.doubted,
+          doubtedAgreesWithTheLabel: scored.doubtedAgreesWithTheLabel,
           abstained: scored.abstained,
           pairedWithoutTruth: scored.pairedWithoutTruth,
           rate: Number(scored.rate.toFixed(3)),
