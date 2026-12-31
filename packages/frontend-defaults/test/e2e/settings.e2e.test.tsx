@@ -80,7 +80,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and a Log level another client saves for all projects shows here and the engine stores the debug lines of the widget only from then on, a widget line is stored again after a reconnect, Redact logs turns on for all projects, a plugin load failure the widget logs through Effect is stored, the Log level the user picks for all projects applies to the engine and the widget, one picked for this project overrides it, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and a Log level another client saves for all projects shows here and the engine stores the debug lines of the widget only from then on, a widget line is stored again after a reconnect, Redact logs turns on for all projects, a plugin load failure is stored with its widget and plugin ID, the Log level the user picks for all projects applies to the engine and the widget, one picked for this project overrides it, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -170,9 +170,17 @@ describe('settings for this project and for all projects', () => {
       .poll(
         async () =>
           (await afterReconnect.logs.query({text: 'plugin bundle read failed', where: 'source == "client"', limit: 1}))
-            .events,
+            .events[0],
       )
-      .toHaveLength(1)
+      .toMatchObject({
+        level: 'error',
+        service: 'conciv-widget',
+        data: {
+          pluginId: expect.stringContaining('notes for '),
+          widget: 'conciv',
+          browserTab: expect.stringMatching(/^tab_/),
+        },
+      })
 
     await user.click(screen.getByRole('combobox', {name: 'Log level'}))
     await user.click(await screen.findByRole('option', {name: 'Info'}))
@@ -304,7 +312,7 @@ describe('plugins in settings', () => {
     expect(await screen.findByText('Next train at noon')).toBeVisible()
   })
 
-  test('a plugin added to the project while the Plugins section is open joins the list', async () => {
+  test('a new plugin joins the open list and an existing plugin stays usable when its bundle cannot be read again', async () => {
     const user = userEvent.setup()
     const releaseTrainBundle = localBundle('release-train', releaseTrain, {server: true})
     const engine = shellEngine(createFakeEngine({bundles: [releaseTrainBundle]}))
@@ -314,10 +322,12 @@ describe('plugins in settings', () => {
     expect(await screen.findByRole('switch', {name: 'release-train'})).toBeVisible()
     expect(screen.queryByText('desk-notes')).not.toBeInTheDocument()
 
-    engine.setBundles([releaseTrainBundle, localBundle('desk-notes', terminal)])
+    engine.setBundles([{info: releaseTrainBundle.info}, localBundle('desk-notes', terminal)])
 
-    expect(await screen.findByText('desk-notes')).toBeVisible()
-    expect(screen.getByRole('switch', {name: 'release-train'})).toBeVisible()
+    await expect.element(page.getByRole('switch', {name: 'desk-notes'})).toBeVisible()
+    await expect.element(page.getByRole('switch', {name: 'release-train'})).toBeChecked()
+    await pressSettings(user, 'page')
+    await expect.element(page.getByText('Next train at noon')).toBeVisible()
   })
 
   test('a plugin page joins the sections and its section shows in General, an unknown plugin page opens General with Chat the selected session tab when the view they were opened from is gone, a plugin under a built-in ID is not loaded, a plugin the page passes under a built-in ID is not loaded and the later of two page plugins with one ID is skipped while the widget mounts, and a plugin the engine failed to set up shows the option it refused', async () => {
