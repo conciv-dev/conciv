@@ -260,8 +260,10 @@ const copyFields = (input: {readonly from: ParentNode; readonly to: ParentNode})
   }
 }
 
+const withoutABrowsingContext = (): Document => document.implementation.createHTMLDocument(UNSET)
+
 const laidOut = (): {readonly html: string; readonly scripts: number; readonly stylesheets: number} => {
-  const clone = document.documentElement.cloneNode(true)
+  const clone = withoutABrowsingContext().importNode(document.documentElement, true)
   const adopted = carryAdopted()
   if (!(clone instanceof HTMLElement)) return {html: UNSET, scripts: NONE, stylesheets: adopted.unread}
   copyFields({from: document.documentElement, to: clone})
