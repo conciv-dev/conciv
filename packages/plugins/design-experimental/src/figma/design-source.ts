@@ -252,6 +252,21 @@ const neitherPictured = (local: Unreached, rest: Unreached): Exported => ({
   },
 })
 
+const neitherServed = (input: {
+  readonly ref: DesignRef
+  readonly designSource: string
+  readonly local: string
+  readonly behind: string
+}): DesignError =>
+  designErrors.SOURCE_UNREACHABLE({
+    ref: `${refName(input.ref)}: ${input.designSource} said ${input.local}; and then the design source behind it said ${input.behind}`,
+  })
+
+const unanswered = (designSource: string, cause: DesignError): DesignSource => ({
+  read: () => Effect.fail(cause),
+  shoot: (input) => unreachedShot({designSource, ref: input.ref, scale: input.scale, reason: cause.message}),
+})
+
 const pictured =
   (local: DesignSource, rest: DesignSource, designSource: string): DesignSource['shoot'] =>
   (input) =>
@@ -286,7 +301,11 @@ const localFirst = (local: DesignSource, rest: DesignSource, designSource: strin
           Effect.catch((cause) =>
             rest.read(input).pipe(
               Effect.map((tree) => keepUnreached(tree, [{designSource, reason: cause.message}])),
-              Effect.catch(() => Effect.fail(cause)),
+              Effect.catch((behind) =>
+                Effect.fail(
+                  neitherServed({ref: input.ref, designSource, local: cause.message, behind: behind.message}),
+                ),
+              ),
             ),
           ),
         ),
@@ -379,7 +398,7 @@ const chosenDesignSource = (input: {
         server,
         cause: local.failure,
       })
-      return rest
+      return localFirst(unanswered(FIGMA_DESKTOP_DESIGN_SOURCE, local.failure), rest, FIGMA_DESKTOP_DESIGN_SOURCE)
     }
     yield* Log.info('the Figma desktop server answered, it is the design source for the open document', {
       server,
