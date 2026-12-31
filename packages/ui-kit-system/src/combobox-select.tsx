@@ -20,7 +20,7 @@ const TRIGGER =
   'flex items-center justify-center shrink-0 pad-optical-1.5 bg-transparent border-none color-faint cursor-pointer hover:color-base disabled:cursor-not-allowed'
 const CONTENT = `not-data-open:hidden data-open:flex ${POPUP_IN} flex-col gap-0.5 z-dropdown min-w-$reference-width max-h-[min(var(--available-height,100vh),calc(var(--spacing)*56))] overflow-y-auto rounded-lg bg-base color-base border border-base shadow-lg p-1 text-sm optical-inset-2 font-sans focus-visible:outline-none`
 const ITEM =
-  'flex items-center justify-between gap-[var(--optical-px)] pad-optical-2 rounded-md text-sm color-base cursor-pointer select-none data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+  'flex items-center justify-between gap-optical pad-optical-2 rounded-md text-sm color-base cursor-pointer select-none data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const META = 'text-cap-box font-mono text-xs color-faint'
 const EMPTY = 'py-2 px-optical-inset text-sm color-faint'
 

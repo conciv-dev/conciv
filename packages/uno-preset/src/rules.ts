@@ -35,6 +35,8 @@ export const ruleDefinitions: readonly RuleDefinition[] = [
     }),
     replaces: ['p', ...INLINE_PADDING, ...BLOCK_PADDING],
   }),
+  defineRule({name: 'gap-optical', css: {gap: 'var(--optical-px)'}, replaces: ['gap']}),
+  defineRule({name: 'gap-x-optical', css: {'column-gap': 'var(--optical-px)'}, replaces: ['gap-x']}),
   defineRule({
     name: 'optical-inset',
     value: STEP,
