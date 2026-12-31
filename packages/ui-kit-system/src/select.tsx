@@ -5,8 +5,8 @@ import {CAP_TEXT, CapText} from './cap-text.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {layeredPositioner} from './layered-positioner.js'
-import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
+import {type ChangeDetails, connectLayer, useMachine} from './agent/use-machine.js'
 import {
   Select as Ark,
   type CollectionItem,
@@ -45,7 +45,7 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
     props: machineProps,
     agent: {actions: ['setOpen', 'setValue', 'clearValue'], closed: true},
   })
-  const api = createMemo(() => select.connect(service, service.normalize))
+  const api = createMemo(() => connectLayer(selectMachine, service))
   return <Ark.RootProvider value={api} {...rest} />
 }
 
@@ -56,7 +56,7 @@ function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
   return <NativeTrigger {...rest} class={cn(TRIGGER, local.class)} />
 }
 
-const Positioner = layeredPositioner(Ark.Positioner)
+const Positioner = layeredPositioner(Ark)
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])

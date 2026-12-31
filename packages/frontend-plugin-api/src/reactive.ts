@@ -16,7 +16,7 @@ import {
   useContext,
 } from 'solid-js'
 
-export {createSimpleContext} from './reactive/simple-context.js'
+export {createSimpleContext} from '@internal/frontend-utils'
 
 type Falsy = undefined | null | false
 

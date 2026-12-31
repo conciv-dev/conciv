@@ -118,6 +118,7 @@ export { TruncatedText }
 export { TruncatedTextProps }
 export { useDrawer }
 export { useEnvironmentContext }
+export { useEscapeOwner }
 export { useFloatingPanel }
 export { useFormatHotkey }
 export { useHotkeys }
