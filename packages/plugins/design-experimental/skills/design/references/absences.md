@@ -470,6 +470,16 @@ it holds, `places`, `accounted`, `declared` and `unpaired`. `intervals.hints`,
 `intervals.unexpressible` and `intervals.unevaluable` count over the intervals the answer holds, not
 over the ones it cut, whose entries are counted by the `intervals` row above them.
 
+The first read of a route is the one exception to the default. `accounted` and `unpaired` are the
+inventory of what the page owes, no source of `external_design_query` answers either of them, and a
+caller reading a route for the first time holds nothing that says how many rows the inventory has — the
+total is in the answer it has not had yet. So that read carries both of them up to the highest `limit`
+this call takes, and `unsent` names them only where the design owes more rows than that, with
+`unreachable` as it would for any list no `limit` carries whole. Every later read of that route answers
+four entries long again, because the caller holds the inventory from the first and the total in its own
+first row. A `limit` the call states governs those two as it governs every other list, so stating one on
+a first read cuts the inventory to it.
+
 The fields `measured`, `sampling`, `transportCut`, `unserved`, `unanswered`, `pending`,
 `unreached`, `unread`, `served` and `regions` come back whole at every `limit`, because they are what a
 reader judges the answer's wholeness by and a page of them would make the answer lie about how much of

@@ -154,6 +154,10 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   stood behind — and the number to count a page's faults in is `departures`.
 - Every list comes back four entries long, and `unsent` says which lists were cut and by how much.
   Raise `limit` for more of one, narrowed by `region` so the raise lands on the list you want.
+  The first read of a route is the exception: `accounted` and `unpaired` come back whole there, up to the
+  highest `limit` this call takes, because that inventory is the work list and nothing you hold before the
+  answer tells you how long it is. A `limit` you state governs those two as it governs the rest, so state
+  one on a first read only when you want the inventory cut to it.
 
 ## Which am I doing
 
@@ -300,7 +304,9 @@ every node unpaired. Look in `pending` and `unreached` for partial work.
   calling it twice over on an unchanged page buys nothing: after an empty answer, build something.
   It samples the page again either way, so it is no cheaper the second time. Keep the answer
   rather than calling again to page through its fields: `intervals[].hints` and `accounted` are read at
-  the moment of the call and stored nowhere, so no `from` of `external_design_query` answers either. What a check
+  the moment of the call and stored nowhere, so no `from` of `external_design_query` answers either. That is
+  why the first read of a route carries `accounted` and `unpaired` whole rather than four entries long: the
+  inventory is there to be kept, not paged for. What a check
   concluded is stored and is re-readable without calling it again — `from: 'findings'` with that
   `revision` answers one row per `readings[].seen` entry, and `from: 'unexplained'` one row per region.
 - Reading this plugin's source to learn what a field means. Every absence carries its reason in words.
