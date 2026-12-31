@@ -1,6 +1,9 @@
+import {createEscapes} from '../../page/escapes.js'
 import type {NodePlaces} from '../overlay-place-machine.js'
 import {figmaEditorUrl, sayPlace} from '../../model/place.js'
 import type {Context, IconName, UiMenuItem} from '@conciv/frontend-plugin-api'
+
+const OPEN_IN_ACTION = 'design-open-in'
 
 const SOURCE_ICON: IconName = 'code'
 
@@ -46,6 +49,7 @@ export const openInItems = (input: {
   readonly route: string
 }): readonly UiMenuItem[] => {
   const {ctx, figmaIcon, places} = input
+  const escapes = createEscapes({log: ctx.log, action: OPEN_IN_ACTION})
   const design = places.inDesign
   const source = places.inSource
   const screen = ctx.screen.current()
@@ -55,7 +59,8 @@ export const openInItems = (input: {
       : {
           label: FIGMA_LABEL,
           icon: figmaIcon,
-          onSelect: () => ctx.system.openExternal(figmaEditorUrl({file: design.fileKey, node: design.nodeId})),
+          onSelect: () =>
+            escapes.dropped(() => ctx.system.openExternal(figmaEditorUrl({file: design.fileKey, node: design.nodeId}))),
         },
     source === null
       ? refused(SOURCE_LABEL, SOURCE_ICON, NO_SOURCE)
@@ -64,14 +69,15 @@ export const openInItems = (input: {
         : {
             label: SOURCE_LABEL,
             icon: SOURCE_ICON,
-            onSelect: () => void ctx.desktop?.launch(source.file, {line: source.line, column: source.column}),
+            onSelect: () =>
+              escapes.dropped(() => ctx.desktop?.launch(source.file, {line: source.line, column: source.column})),
           },
     screen === undefined
       ? refused(AGENT_LABEL, AGENT_ICON, NO_SCREEN)
       : {
           label: AGENT_LABEL,
           icon: AGENT_ICON,
-          onSelect: () => screen.composer.insert(sayForTheAgent({places, route: input.route})),
+          onSelect: () => escapes.dropped(() => screen.composer.insert(sayForTheAgent({places, route: input.route}))),
         },
   ]
 }

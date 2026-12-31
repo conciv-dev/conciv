@@ -1,5 +1,6 @@
 import {createRoot} from 'solid-js'
 import {describe, expect, it} from 'vitest'
+import {createEscapes} from '../../src/page/escapes.js'
 import {followLivePage, type LiveReading} from '../../src/overlay/browser/live-page.js'
 
 describe('the design overlay follows the page it draws on, not only the window around it', () => {
@@ -39,9 +40,10 @@ describe('the design overlay follows the page it draws on, not only the window a
     const below = stamped(BELOW)
     page.append(above, below)
 
+    const escapes = createEscapes({log: {error: () => undefined}, action: 'design-boxes'})
     const readings: LiveReading[] = []
     const dispose = createRoot((disposeRoot) => {
-      followLivePage({root: document.body, wrote: (reading) => readings.push(reading)})
+      followLivePage({root: document.body, wrote: (reading) => readings.push(reading), escapes})
       return disposeRoot
     })
     document.body.append(page)
