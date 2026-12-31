@@ -54,9 +54,9 @@ The neutral colors are shortcuts over the skin's variables: `bg-base`, `bg-secon
   `shadow-chat-*` shadows and `layers`, the z ladder below; `children-over-inline-styles` puts `!important` on its
   children's position, inset, size, transform, opacity, visibility, border, radius and shadow, to beat zag's inline
   styles in the PiP window.
-- `rules.ts`: optical spacing (`pad-optical-<n>`, which sets padding only, so a row that wants its children spaced
-  by the same value writes `gap-[var(--optical-px)]` beside it, `optical-inset-<n>`, `px-optical-inset`,
-  `text-cap-box`), the icon steps (`icon-xs`, `icon-sm`, `icon-md`, `icon-lg`, `icon-xl`, each setting only
+- `rules.ts`: optical spacing (`pad-optical-<n>`, which sets padding only, `gap-optical` and `gap-x-optical`, which
+  a row that wants its children spaced by the same optical value writes beside it, `optical-inset-<n>`,
+  `px-optical-inset`, `text-cap-box`), the icon steps (`icon-xs`, `icon-sm`, `icon-md`, `icon-lg`, `icon-xl`, each setting only
   `--icon-size`), the panel inset (`px-chat-inset`, `ps-chat-inset`) and `ps-chat-gutter`. Each is made by
   `defineRule` (`define-rule.ts`): its name once, its CSS (an object, or a function of the value and the escaped
   selector), and `replaces`, the tailwind-merge group ids of the utilities it overrides.

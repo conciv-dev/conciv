@@ -55,8 +55,7 @@ const CORNER_ACTIONS =
 const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
 const ACTION_BUTTON = 'shrink-0'
 const CORNER_BUTTON = `${ACTION_BUTTON} size-full`
-const HEADER_ROW_FOLD =
-  'peer box-border flex items-center gap-[var(--optical-px)] min-w-0 pad-optical-1.5 text-xs leading-4'
+const HEADER_ROW_FOLD = 'peer box-border flex items-center gap-optical min-w-0 pad-optical-1.5 text-xs leading-4'
 const HEADER_ROW_FOLDABLE = `${HEADER_ROW_FOLD} border-b border-base in-data-closed:border-transparent`
 export const HEADER_ROW = `${HEADER_ROW_FOLD} border-b border-base`
 export const HEADER_TEXT_BOX = 'text-cap-box flex-1 min-w-0 text-xs leading-4'

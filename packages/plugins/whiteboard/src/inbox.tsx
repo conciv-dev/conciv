@@ -9,7 +9,7 @@ const PANEL =
   'flex-1 min-h-0 w-sm max-w-full pointer-events-auto flex flex-col bg-base color-base border border-base rounded-xl shadow-lg overflow-hidden anim-presence-in'
 const TOGGLE = 'pointer-events-auto shadow-lg'
 const FEED_ITEM =
-  'w-full h-auto justify-start text-start text-sm leading-normal pad-optical-2.5 gap-[var(--optical-px)] rounded-none'
+  'w-full h-auto justify-start text-start text-sm leading-normal pad-optical-2.5 gap-optical rounded-none'
 
 const TextPart = z.object({text: z.string()})
 const MentionPart = z.object({label: z.string()})
@@ -106,7 +106,7 @@ export function Inbox(): JSX.Element {
   return (
     <Show when={model.inboxOpen()}>
       <aside class={PANEL} aria-label="Comments inbox">
-        <header class="pad-optical-4.25 text-sm border-b border-base flex gap-[var(--optical-px)] items-center justify-between">
+        <header class="pad-optical-4.25 gap-optical text-sm border-b border-base flex items-center justify-between">
           <span class="text-cap-box color-base font-medium">Comments</span>
           <span class="flex size-1lh items-center justify-center">
             <ui.Tooltip value="Close inbox" placement="bottom">
