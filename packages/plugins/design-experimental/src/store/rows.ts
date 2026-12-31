@@ -3,6 +3,7 @@ import type {BallotRow, EdgeRow} from '../model/row.js'
 import {objectId, type ObjectTarget} from './objects.js'
 import {
   type Ballot,
+  castBallots,
   type Edge,
   type EdgeKind,
   edgeModels,
@@ -36,19 +37,11 @@ export type EdgeWrite = EdgeRow & {readonly ballots: readonly Ballot[]}
 
 const NO_BALLOTS: readonly Ballot[] = []
 
+const NO_BALLOT = 0
+
 const nodeAt = (at: StandingAt): string => `${at.kind}|${at.left.model}:${at.left.key}`
 
-const BALLOTS_OF_REASON: Readonly<Record<EdgeReason['by'], boolean>> = {
-  stamp: false,
-  cascade: false,
-  vote: true,
-  name: false,
-  carried: false,
-  declared: false,
-  residue: true,
-}
-
-const carriesBallots = (edge: Edge | null): boolean => edge !== null && BALLOTS_OF_REASON[edge.reason.by]
+const carriesBallots = (edge: Edge | null): boolean => edge !== null && castBallots(edge.reason).length > NO_BALLOT
 
 const votedFor = (standing: Standing, edge: Edge | null): boolean =>
   (standing.state === 'matched' || standing.state === 'tentative') && carriesBallots(edge)
@@ -70,7 +63,7 @@ const readBallots = (input: {
   if (input.standing.state === 'lost') return NO_BALLOTS
   const {edge} = input
   if (edge === null) return NO_BALLOTS
-  return edge.reason.by === 'vote' || edge.reason.by === 'residue' ? edge.reason.ballots : NO_BALLOTS
+  return castBallots(edge.reason)
 }
 
 const DETAIL_OF_REASON: Readonly<Record<EdgeReason['by'], boolean>> = {
@@ -225,7 +218,8 @@ export const carriedFingerprints = (input: {
 
 const readReason = (row: EdgeRow, ballots: readonly Ballot[]) => {
   if (row.reason === undefined) return null
-  if (row.reason === 'vote' || row.reason === 'residue') return {by: row.reason, ballots: [...ballots]}
+  if (row.reason === 'vote' || row.reason === 'residue' || row.reason === 'declared')
+    return {by: row.reason, ballots: [...ballots]}
   return {by: row.reason, ...row.reasonDetail}
 }
 

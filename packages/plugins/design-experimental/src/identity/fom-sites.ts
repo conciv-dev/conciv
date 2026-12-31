@@ -3,7 +3,7 @@ import {MEASURED_BAND} from '../pairing/tolerances.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import {anchorsItsPair, type Edge, SOLVED_KIND} from '../model/edge.js'
 
-const SITE_KIND: Edge['kind'] = 'com-src'
+const OPENING_KIND: Edge['kind'] = 'com-src'
 
 const AMBIGUOUS = null
 
@@ -53,9 +53,9 @@ const refusedByBand = (edge: Edge, mapping: Mapping): FomRefusal | null =>
 
 const standsWhereItIsWritten = (edge: Edge, mapping: Mapping): boolean => refusedByBand(edge, mapping) === null
 
-const renderedBySite = (mapping: Mapping): ReadonlyMap<string, string> => {
+const renderedByOpening = (mapping: Mapping): ReadonlyMap<string, string> => {
   const held: Held = new Map()
-  for (const edge of mapping.edges) if (edge.kind === SITE_KIND) hold(held, edge.right.key, edge.left.key)
+  for (const edge of mapping.edges) if (edge.kind === OPENING_KIND) hold(held, edge.right.key, edge.left.key)
   return alone(held)
 }
 
@@ -68,20 +68,20 @@ const designByNode = (mapping: Mapping): ReadonlyMap<string, string> => {
 
 const placeOfNode = (mapping: Mapping): ReadonlyMap<string, string> => {
   const held = new Map<string, string>()
-  for (const edge of mapping.edges) if (edge.kind === SITE_KIND) held.set(edge.left.key, edge.right.key)
+  for (const edge of mapping.edges) if (edge.kind === OPENING_KIND) held.set(edge.left.key, edge.right.key)
   return held
 }
 
 const foldInto = (held: Held, mapping: Mapping): void => {
   const design = designByNode(mapping)
-  for (const [site, node] of renderedBySite(mapping)) {
+  for (const [opening, node] of renderedByOpening(mapping)) {
     const named = design.get(node)
-    if (named !== undefined) hold(held, site, named)
+    if (named !== undefined) hold(held, opening, named)
   }
 }
 
 const placedAlone = (mapping: Mapping): ReadonlyMap<string, string> =>
-  new Map([...renderedBySite(mapping)].map(([site, node]) => [node, site] as const))
+  new Map([...renderedByOpening(mapping)].map(([opening, node]) => [node, opening] as const))
 
 const readRefusals = (mapping: Mapping, planned: ReadonlyMap<string, string>): readonly FomRefused[] => {
   const places = placeOfNode(mapping)
@@ -90,14 +90,14 @@ const readRefusals = (mapping: Mapping, planned: ReadonlyMap<string, string>): r
     if (edge.kind !== SOLVED_KIND) return []
     const node = edge.right.key
     const place = places.get(node) ?? null
-    const site = placed.get(node)
+    const opening = placed.get(node)
     const failed = !standsWhereItIsWritten(edge, mapping)
       ? refusedByBand(edge, mapping)
       : place === null
         ? 'no-source-place'
-        : site === undefined
+        : opening === undefined
           ? 'place-shared'
-          : planned.get(site) === edge.left.key
+          : planned.get(opening) === edge.left.key
             ? null
             : 'node-shared'
     return failed === null ? [] : [{design: edge.left.key, node, place, failed}]
@@ -123,5 +123,5 @@ export const planAgainst = (input: {
   }
 }
 
-export const fomsBySite = (mappings: readonly (Mapping | null)[]): ReadonlyMap<string, string> =>
+export const fomsByOpening = (mappings: readonly (Mapping | null)[]): ReadonlyMap<string, string> =>
   planFoms(mappings).planned

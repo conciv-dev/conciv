@@ -73,7 +73,7 @@ export const seenStyles = (tree: Tree<CssomNode>): readonly SeenNode[] =>
   Object.keys(tree.byKey).map((key) => anchor('cssom', key))
 
 export const seenSource = (tree: Tree<SrcNode>): readonly SeenNode[] =>
-  Object.keys(tree.byKey).map((key) => anchor('src', key))
+  Object.entries(tree.byKey).map(([key, node]) => ({...anchor('src', key), name: node.site}))
 
 export const seenComponents = (placed: readonly PlacedStamp[]): readonly SeenNode[] =>
   placed.map((one): SeenNode => ({

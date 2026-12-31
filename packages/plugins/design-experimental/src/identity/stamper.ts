@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {parseSync} from 'oxc-parser'
-import {fomsBySite} from './fom-sites.js'
+import {fomsByOpening} from './fom-sites.js'
 import {carryKeys} from './key-machine.js'
 import {Effect, FileSystem, Layer} from 'effect'
 import {settledMappings} from './settled-plan.js'
@@ -176,7 +176,7 @@ const planStamps = (input: {
         key: stampKey(node, key),
         site,
         list: listReading(node, input.code),
-        fom: stampFom(node, input.foms.get(site) ?? null),
+        fom: stampFom(node, input.foms.get(key) ?? null),
       },
     ]
   })
@@ -224,7 +224,7 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
               reminted: carried.reminted.length,
               examples: carried.reminted.slice(0, EXAMPLES),
             })
-          const foms = fomsBySite(yield* settledMappings(store))
+          const foms = fomsByOpening(yield* settledMappings(store))
           const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code, foms})
           if (stamps.length === NOTHING) return null
           const kept = declinedKeys(stamps)

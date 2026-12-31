@@ -102,7 +102,8 @@ export const readDeclared = (input: {
   readonly stamps: readonly PageStamp[]
 }): readonly Declared[] => {
   const frames = input.frames.map(sidedBy)
-  const stamped = new Set(input.stamps.map((stamp) => stamp.site))
+  const stamped = new Set(input.stamps.map((stamp) => stamp.key))
+  const siteOf = new Map(input.stamps.map((stamp) => [stamp.key, stamp.site] as const))
   const arrived = new Set(input.claims.map((claim) => claim.fom))
   const claimed = input.claims.flatMap((claim): readonly Declared[] => {
     const stating = frames.filter((frame) => states(frame, claim.fom))
@@ -112,10 +113,10 @@ export const readDeclared = (input: {
   })
   const unrendered = frames.flatMap((frame) =>
     [...frame.planned].flatMap((entry): readonly Declared[] => {
-      const [site, node] = entry
-      return stamped.has(site) || arrived.has(node)
+      const [opening, node] = entry
+      return stamped.has(opening) || arrived.has(node)
         ? []
-        : [{says: 'unrendered', frame: frame.design, design: node, site, reason: SWALLOWED}]
+        : [{says: 'unrendered', frame: frame.design, design: node, site: opening, reason: SWALLOWED}]
     }),
   )
   const unclaimed = frames.flatMap((frame) =>
@@ -128,7 +129,7 @@ export const readDeclared = (input: {
               frame: frame.design,
               design: one.design,
               node: one.node,
-              place: one.place,
+              place: one.place === null ? null : (siteOf.get(one.place) ?? one.place),
               failed: one.failed,
               why: WHY_IT_WAS_NOT_MADE[one.failed],
             },
