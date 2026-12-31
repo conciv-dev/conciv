@@ -1,7 +1,7 @@
 # external_design_query without drowning
 
-`external_design_query` reads what the pairing concluded, as rows, which every answer carries in `results`. Every number here was measured against the
-playground on `/about-us`.
+`external_design_query` returns rows in `results` for every `from`. Every number here was measured
+against the playground on `/about-us`.
 
 ## Three things that will cost you a context window
 
@@ -60,8 +60,9 @@ which question each one answers and what it cost when it was measured.
 
 ## external_design_components
 
-The `kit` tier lists before the `app` tier, so a small `limit` returns `react` and `lucide-react`
-imports and cuts the project's own components off the end.
+`external_design_components` returns catalog rows in `components`. The `kit` tier comes before the
+`app` tier, so a small `limit` can return `react` and `lucide-react` imports and leave out the
+project's own components.
 
 `seeds` says whether the order is personalized toward the routes. Measured on the playground with
 `@conciv/plugin-tanstack` loaded: `mode: 'personalized'`, `source: 'declared'`, `routes:
