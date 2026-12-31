@@ -37,16 +37,28 @@ describe('a seat the page declared says so, and a declaration it cannot support 
 )
 `
 
-  const MARKUP =
-    '<div data-conciv-key="cardKey" data-conciv-site="plans.tsx:3:5"></div>' +
-    `<p data-conciv-key="declaredKey" data-conciv-site="plans.tsx:4:5" data-conciv-fom="${PLAN}">Growth</p>` +
-    '<p data-conciv-key="rivalKey" data-conciv-site="plans.tsx:5:5">Starter</p>'
+  const tagged = (input: {
+    readonly tag: string
+    readonly key: string
+    readonly site: string
+    readonly fom?: string
+    readonly words?: string
+  }): HTMLElement => {
+    const made = document.createElement(input.tag)
+    made.setAttribute('data-conciv-key', input.key)
+    made.setAttribute('data-conciv-site', input.site)
+    if (input.fom !== undefined) made.setAttribute('data-conciv-fom', input.fom)
+    if (input.words !== undefined) made.textContent = input.words
+    return made
+  }
 
   const served = (): HTMLElement => {
-    const root = document.createElement('main')
-    root.setAttribute('data-conciv-key', 'mainKey')
-    root.setAttribute('data-conciv-site', 'plans.tsx:2:3')
-    root.innerHTML = MARKUP
+    const root = tagged({tag: 'main', key: 'mainKey', site: 'plans.tsx:2:3'})
+    root.append(
+      tagged({tag: 'div', key: 'cardKey', site: 'plans.tsx:3:5'}),
+      tagged({tag: 'p', key: 'declaredKey', site: 'plans.tsx:4:5', fom: PLAN, words: 'Growth'}),
+      tagged({tag: 'p', key: 'rivalKey', site: 'plans.tsx:5:5', words: 'Starter'}),
+    )
     return root
   }
 
