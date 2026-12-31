@@ -57,7 +57,7 @@ export function PlaygroundPanes({
           aside={site.name}
           note={notes.app}
         >
-          <div className="h-[125%] [zoom:0.8]">{app}</div>
+          <div className="h-full [zoom:0.8]">{app}</div>
         </AppPane>
         <section className="relative min-w-0 bg-card">{panel}</section>
       </div>
