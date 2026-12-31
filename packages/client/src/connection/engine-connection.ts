@@ -102,6 +102,7 @@ const NORMAL_CLOSE_CODE = 1000
 const ABNORMAL_CLOSE_CODE = 1006
 const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
 const CONNECTION_CLOSED_MESSAGE = 'The engine connection closed before the call was answered.'
+const SOCKET_RETIRED_MESSAGE = 'The engine socket was retired before the call was answered.'
 const EVENT_STREAM_ENDED_MESSAGE = 'The engine ended the event stream.'
 const EVENT_STREAM_PATH = 'event.subscribe'
 const RETRY_PLUGIN = '~retry'
@@ -118,6 +119,10 @@ export function engineUnreachable(message: string): EngineUnreachable {
 
 export function isEngineUnreachable(value: unknown): value is EngineUnreachable {
   return EvlogError.isEvlogError(value) && value.code === clientErrors.ENGINE_UNREACHABLE.code
+}
+
+function retireSocket(controller: AbortController | undefined): void {
+  controller?.abort(engineUnreachable(SOCKET_RETIRED_MESSAGE))
 }
 
 function storageRefused(error: unknown): boolean {
@@ -320,7 +325,7 @@ export function makeEngineConnection(key: string, setup: EngineConnectionSetup):
       transport = undefined
     })
     const closed = (code: number) => {
-      controller.abort()
+      retireSocket(controller)
       dispatch({type: 'socket-closed', attempt, code})
     }
     try {
@@ -363,7 +368,7 @@ export function makeEngineConnection(key: string, setup: EngineConnectionSetup):
   }
 
   const checkHealth = async (attempt: number, probe: AbortController) => {
-    const timeout = new Debouncer(() => probe.abort(), {wait: timings.openTimeoutMs})
+    const timeout = new Debouncer(() => retireSocket(probe), {wait: timings.openTimeoutMs})
     timeout.maybeExecute()
     const stop = listenAbort(probe.signal, timeout.cancel)
     try {
@@ -404,7 +409,7 @@ export function makeEngineConnection(key: string, setup: EngineConnectionSetup):
         return
       case 'check-health':
       case 'open-socket':
-        opening?.abort()
+        retireSocket(opening)
         opening = new AbortController()
         transport ??= new WebSocketLinkTransport({
           connect: connectAttempt,
@@ -424,7 +429,7 @@ export function makeEngineConnection(key: string, setup: EngineConnectionSetup):
     if ('attempt' in effect) return performAttempt(effect)
     switch (effect.type) {
       case 'close-socket':
-        opening?.abort()
+        retireSocket(opening)
         return
       case 'send-trust-frame':
         return sendTrustFrame(effect.token)
@@ -687,8 +692,8 @@ export function makeEngineConnection(key: string, setup: EngineConnectionSetup):
     retryTimer.cancel()
     uptimeTimer.cancel()
     idleWatch.cancel()
-    dispatch({type: 'disposed'})
     lifetime.abort(engineUnreachable(CONNECTION_CLOSED_MESSAGE))
+    dispatch({type: 'disposed'})
     transport = undefined
     opening = undefined
     listeners.clear()
