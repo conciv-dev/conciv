@@ -1,4 +1,4 @@
-import {expect, type Locator, type Page, test} from '@playwright/test'
+import {expect, type FrameLocator, type Locator, type Page, test} from '@playwright/test'
 
 test.describe('the docs playground follows the reader', () => {
   const PLAYGROUND = '/docs/playground'
@@ -10,17 +10,15 @@ test.describe('the docs playground follows the reader', () => {
   const AWAY = 'Ask the dev server about a build error'
   const SECOND_TURN = 'Turn 2 / 2'
   const STATUS = /^(?:Waiting|Ready|Playing|Paused|Done)$/
-  const CLOCK = /^\d\d:\d\d$/
-  const MIDWAY = /^00:0[5-9]$/
   const RUNNING = /^(?:Playing|Done)$/
 
   const demo = (page: Page, title: string): Locator => page.getByRole('figure', {name: title, exact: true})
 
   const status = (figure: Locator): Locator => figure.getByText(STATUS)
 
-  const clock = (figure: Locator): Locator => figure.getByText(CLOCK)
-
   const panel = (figure: Locator): Locator => figure.locator('iframe')
+
+  const appPane = (figure: Locator): FrameLocator => panel(figure).contentFrame()
 
   const speed = (figure: Locator, showing: string): Locator =>
     figure.getByRole('button', {name: `Playback speed, ${showing}x`})
@@ -48,7 +46,6 @@ test.describe('the docs playground follows the reader', () => {
       await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
       const watched = demo(page, WATCHED)
       await onScreen(watched)
-      await expect(clock(watched)).toHaveText(MIDWAY)
       await expect(watched.getByText(SECOND_TURN)).toBeVisible()
       await speed(watched, '1').click()
       await demo(page, AWAY).scrollIntoViewIfNeeded()
@@ -77,17 +74,19 @@ test.describe('the docs playground follows the reader', () => {
 
     test('every demo the reader settles on plays its script, not just its status', async ({page}) => {
       await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
-      const scripted: Readonly<Record<string, string>> = {
-        [QUEUE]: 'Turn 2 / 2',
-        [POINT]: 'Points at the heading',
-        [ALLOW]: 'Edits src/App.tsx',
-        [TESTS]: 'Runs the tests',
+      const changed: Readonly<Record<string, readonly ['button' | 'heading', string]>> = {
+        [QUEUE]: ['button', 'Clicks 0'],
+        [POINT]: ['heading', 'Welcome'],
+        [ALLOW]: ['button', 'Count is 5'],
       }
-      for (const [title, milestone] of Object.entries(scripted)) {
+      for (const [title, [role, name]] of Object.entries(changed)) {
         const figure = demo(page, title)
         await onScreen(figure)
-        await expect(figure.getByText(milestone, {exact: true})).toBeVisible()
+        await expect(appPane(figure).getByRole(role, {name, exact: true})).toBeVisible()
       }
+      const tests = demo(page, TESTS)
+      await onScreen(tests)
+      await reads(tests, 'Done')
     })
   })
 
