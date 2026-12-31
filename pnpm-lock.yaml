@@ -3546,9 +3546,6 @@ importers:
       '@conciv/ui-kit-tap':
         specifier: workspace:^
         version: link:../ui-kit-tap
-      '@internal/log':
-        specifier: workspace:*
-        version: link:../log
       '@orpc/client':
         specifier: 'catalog:'
         version: 2.0.0-beta.53
