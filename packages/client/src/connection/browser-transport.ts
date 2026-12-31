@@ -1,4 +1,3 @@
-import {createRoot} from 'solid-js'
 import {defaultEngineConnectionTimings, type EngineConnectionTimings} from './engine-connection-machine.js'
 import {
   type EngineConnection,
@@ -35,7 +34,7 @@ export {
   type TrustListener,
 } from './engine-connection.js'
 
-export type BrowserEngineConnection = EngineConnection & {readonly dispose: () => void}
+export type BrowserEngineConnection = EngineConnection
 
 export type BrowserEngineConnectionOptions = Omit<EngineConnectionSetup, 'timings'> & {
   readonly timings?: Partial<EngineConnectionTimings>
@@ -45,15 +44,8 @@ export function makeBrowserEngineConnection(
   apiBase: string,
   options: BrowserEngineConnectionOptions = {},
 ): BrowserEngineConnection {
-  const key = normalizeApiBase(apiBase)
-  return createRoot(
-    (dispose) => ({
-      ...makeEngineConnection(key, {
-        ...options,
-        timings: {...defaultEngineConnectionTimings, ...options.timings},
-      }),
-      dispose,
-    }),
-    null,
-  )
+  return makeEngineConnection(normalizeApiBase(apiBase), {
+    ...options,
+    timings: {...defaultEngineConnectionTimings, ...options.timings},
+  })
 }

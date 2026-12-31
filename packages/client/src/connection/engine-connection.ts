@@ -1,6 +1,5 @@
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
-import {onCleanup} from 'solid-js'
 import {Debouncer} from '@tanstack/pacer'
 import {focusManager} from '@tanstack/query-core'
 import {causeFrom, clientErrors} from '@conciv/errors'
@@ -90,6 +89,7 @@ export type EngineTrust = {
 
 export type EngineConnection = {
   readonly link: ClientLink<RpcClientContext>
+  readonly dispose: () => void
   readonly fetchRoute?: RouteFetch
   readonly trust: EngineTrust
   readonly reset: () => void
@@ -679,7 +679,8 @@ export function makeEngineConnection(key: string, setup: EngineConnectionSetup):
   const unsubscribe = focusManager.subscribe((focused) => dispatch(pageFocus(focused)))
   if (setup.page !== undefined) dispatch({type: 'socket-needed'})
 
-  onCleanup(() => {
+  const dispose = (): void => {
+    if (lifetime.signal.aborted) return
     unsubscribe()
     retryTimer.cancel()
     uptimeTimer.cancel()
@@ -689,10 +690,11 @@ export function makeEngineConnection(key: string, setup: EngineConnectionSetup):
     transport = undefined
     opening = undefined
     listeners.clear()
-  })
+  }
 
   return {
     link,
+    dispose,
     fetchRoute: async (path, init) => {
       const signal = init.signal ? AbortSignal.any([lifetime.signal, init.signal]) : lifetime.signal
       const token = current().token ?? (await connectToken(signal))

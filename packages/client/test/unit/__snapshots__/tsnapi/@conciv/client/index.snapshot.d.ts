@@ -26,9 +26,7 @@ export interface Servers {
 // #endregion
 
 // #region Types
-export type BrowserEngineConnection = EngineConnection & {
-  readonly dispose: () => void;
-};
+export type BrowserEngineConnection = EngineConnection;
 export type BrowserEngineConnectionOptions = Omit<EngineConnectionSetup, 'timings'> & {
   readonly timings?: Partial<EngineConnectionTimings>;
 };
@@ -132,6 +130,7 @@ export type EffectRpcClient<D extends Rpc.Definition, E = never, Options = RpcCa
 export type EngineClient = RouterContractClient<typeof contract, RpcClientContext>;
 export type EngineConnection = {
   readonly link: ClientLink<RpcClientContext>;
+  readonly dispose: () => void;
   readonly fetchRoute?: RouteFetch;
   readonly trust: EngineTrust;
   readonly reset: () => void;
