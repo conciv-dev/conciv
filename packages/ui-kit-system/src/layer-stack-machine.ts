@@ -11,7 +11,6 @@ type LayerStackEvent =
   | {type: 'open'; ownsEscape: boolean; isOpen: () => boolean}
   | {type: 'close'; id: number}
   | {type: 'closed'; id: number}
-  | {type: 'escape'}
 
 function topOpen(state: LayerStackState): LayerEntry | undefined {
   const open = (entry: LayerEntry) => entry.status === 'open' && entry.isOpen()
@@ -32,7 +31,7 @@ function transitionLayers(event: LayerStackEvent, previous: LayerStackState): La
     return {issued: id, entries: [...entries, {id, status: 'open', ownsEscape: event.ownsEscape, isOpen: event.isOpen}]}
   }
 
-  const target = event.type === 'escape' ? topOpen(previous) : entries.find((entry) => entry.id === event.id)
+  const target = entries.find((entry) => entry.id === event.id)
   if (!target) return previous
   if (event.type === 'closed') return {issued, entries: entries.filter((entry) => entry.id !== target.id)}
   if (target.status === 'closing') return previous
