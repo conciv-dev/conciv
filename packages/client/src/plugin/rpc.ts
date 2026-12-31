@@ -115,12 +115,11 @@ const RpcError = z.object({
 })
 
 export function makeRpc(
-  raw: EngineClient & {readonly fetchRoute?: RouteFetch; readonly lifetime?: () => AbortSignal | undefined},
+  raw: EngineClient & {readonly fetchRoute?: RouteFetch},
   events: {subscribe(options?: RpcCallOptions): AsyncIterable<ConcivEvent>},
   server: () => string,
 ): RpcApi {
   const fetchRoute = 'fetchRoute' in raw ? raw.fetchRoute : undefined
-  const lifetime = 'lifetime' in raw ? raw.lifetime : undefined
   return (definition) => {
     const subscribe = (
       name: string,
@@ -131,12 +130,7 @@ export function makeRpc(
       return {
         [Symbol.asyncIterator]() {
           const controller = new AbortController()
-          const bound = lifetime?.()
-          const signal = AbortSignal.any([
-            controller.signal,
-            ...(options?.signal ? [options.signal] : []),
-            ...(bound ? [bound] : []),
-          ])
+          const signal = options?.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal
           async function* read() {
             try {
               for await (const published of events.subscribe({signal})) {

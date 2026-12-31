@@ -17,10 +17,7 @@ import {
 
 export type EngineClient = RouterContractClient<typeof contract, RpcClientContext>
 
-type RoutedEngineClient = EngineClient & {
-  readonly fetchRoute: RouteFetch
-  readonly lifetime?: () => AbortSignal | undefined
-}
+type RoutedEngineClient = EngineClient & {readonly fetchRoute: RouteFetch}
 
 export function rpcGroups(raw: EngineClient): EngineClient {
   return {
@@ -96,5 +93,5 @@ export function makeEngineRpcClient(
     },
   })
   const fetchRoute: RouteFetch = (path, init) => connection()?.fetchRoute?.(path, init) ?? disconnected()
-  return {...rpcGroups(client), fetchRoute, lifetime: () => connection()?.lifetime}
+  return {...rpcGroups(client), fetchRoute}
 }

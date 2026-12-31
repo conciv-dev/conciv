@@ -133,7 +133,6 @@ export type EngineClient = RouterContractClient<typeof contract, RpcClientContex
 export type EngineConnection = {
   readonly link: ClientLink<RpcClientContext>;
   readonly fetchRoute?: RouteFetch;
-  readonly lifetime?: AbortSignal;
   readonly trust: EngineTrust;
   readonly reset: () => void;
   readonly subscribeReachability: (_: ReachabilityListener) => () => void;
@@ -306,7 +305,6 @@ export declare function makeQueryUtils(_: Omit<EngineClient, 'event'>, _?: Query
 export declare function makeRouterUtils<Router extends AnyNestedClient>(_: Router, _?: QueryUtilsOptions): RouterUtils<Router>;
 export declare function makeRpc(_: EngineClient & {
   readonly fetchRoute?: RouteFetch;
-  readonly lifetime?: () => AbortSignal | undefined;
 }, _: {
   subscribe(_?: RpcCallOptions): AsyncIterable<ConcivEvent>;
 }, _: () => string): RpcApi$1;
@@ -345,7 +343,6 @@ type MethodOutput<D extends Rpc.PortableDefinition, Name extends keyof D['method
 type PluginList = Awaited<ReturnType<RouterContractClient<typeof contract>['plugin']['list']>>;
 type RoutedEngineClient = EngineClient & {
   readonly fetchRoute: RouteFetch;
-  readonly lifetime?: () => AbortSignal | undefined;
 };
 type RouteFetch = (_: string, _: RequestInit) => Promise<Response>;
 type RpcEvent = {
