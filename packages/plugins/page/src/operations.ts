@@ -164,18 +164,14 @@ async function touchingAsync(call: Call, value: () => Promise<unknown>): Promise
 
 async function acting(call: Call, input: Locator, value: () => unknown, beat: Beat = 'click'): Promise<Answer> {
   const {simulator, queued, agentId, signal} = call
-  try {
-    stillQueued(call)
-    simulator.startTask(agentId)
-    simulator.touchTask()
-    if (!queued) return result(await value())
-    const element = paceTarget(input, call)
-    if (element) await simulator.arriveAt({element, agent: agentId, beat, signal})
-    stillQueued(call)
-    return result(await simulator.landQueued({beat, act: value, signal}))
-  } finally {
-    if (queued && queued.index === queued.of - 1) simulator.finishQueue(queued.id)
-  }
+  stillQueued(call)
+  simulator.startTask(agentId)
+  simulator.touchTask()
+  if (!queued) return result(await value())
+  const element = paceTarget(input, call)
+  if (element) await simulator.arriveAt({element, agent: agentId, beat, signal})
+  stillQueued(call)
+  return result(await simulator.landQueued({beat, act: value, signal}))
 }
 
 function queueStoppedError(): EvlogError {
@@ -807,13 +803,12 @@ export function makePageOperations(
     const page = requirePage(root())
     const entries = capturedConsole(page)
     void snapshots.warm()
-    const {action} = command
-    const mode = command.queued === undefined ? captureMode(action) : 'none'
+    const {action, queued} = command
+    const mode = queued === undefined ? captureMode(action) : 'none'
     const slot: TargetSlot = {el: null}
     const shown = inspectable()
     const captures = makeCaptureCollector(action.type, page, shown, snapshots.loaded, log)
     const framework = oneReading(await readingPage(introspect))
-    signal.throwIfAborted()
     const call = callCtx(
       {
         simulator,
@@ -821,7 +816,7 @@ export function makePageOperations(
         agentId: command.agentId,
         page,
         inspectable: shown,
-        queued: command.queued,
+        queued,
         signal,
         waitForHotUpdate,
         snapdom,
@@ -829,7 +824,13 @@ export function makePageOperations(
       },
       {refs, consoleBuf: entries, slot},
     )
-    const answer = await perform(action, capturingCall(call, mode, captures), effects)
+    let answer: Answer
+    try {
+      signal.throwIfAborted()
+      answer = await perform(action, capturingCall(call, mode, captures), effects)
+    } finally {
+      if (queued && queued.index === queued.of - 1) simulator.finishQueue(queued.id)
+    }
     signal.throwIfAborted()
     const record = readPlainRecord(answer.value)
     if (!record || !isJsonSerializable(record)) {
