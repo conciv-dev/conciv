@@ -479,7 +479,10 @@ export const measuredPairing: Matcher = (input) =>
     const unbuilt = unbuiltLeftovers({refused: assigned.refused, left: input.left, right: input.right})
     const unbuiltAt = new Set(unbuilt.map((one) => address(one.node)))
     const standsOut = (refusal: {readonly node: Ref}) =>
-      unbuiltAt.has(address(refusal.node)) || beatenAt.has(address(refusal.node)) || astrayAt.has(address(refusal.node))
+      unbuiltAt.has(address(refusal.node)) ||
+      beatenAt.has(address(refusal.node)) ||
+      astrayAt.has(address(refusal.node)) ||
+      outscoredAt.has(address(refusal.node))
     if (unbuilt.length > NOTHING_UNBUILT)
       yield* Log.info('design left a node out of the edge cover because none of its text appears on the page', {
         kind: input.kind,
