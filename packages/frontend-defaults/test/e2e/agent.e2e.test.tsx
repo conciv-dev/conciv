@@ -205,11 +205,22 @@ describe('the chat agent hears what changed and what it ran', () => {
     await page.getByRole('dialog', {name: 'Model'}).getByRole('option', {name: 'Opus 5.5'}).click()
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
 
+    const listed = z.array(z.object({ref: z.string(), component: z.string(), label: z.string().optional()}))
+    const sessionOptions = async () =>
+      listed
+        .parse(await engine.session.tool('agent_snapshot').call({tabId}))
+        .find(
+          (listedComponent) => listedComponent.component === 'button' && listedComponent.label === 'Session options',
+        )
+    const before = await sessionOptions()
+    expect(before).toEqual(expect.objectContaining({ref: expect.any(String)}))
+
     await engine.reply(
       TestLLM.toolCall('c0', 'execute_typescript', {
         typescriptCode:
           "return await external_agent_act({steps: [{ref: 'Model: Opus 5.5', action: 'press'}, {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']}]})",
       }),
+      TestLLM.toolCall('c1', 'execute_typescript', {typescriptCode: "return [{crate: 'Model T crate'}]"}),
       TestLLM.text('Noted'),
     )
     await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'What did I change?')
@@ -218,28 +229,56 @@ describe('the chat agent hears what changed and what it ran', () => {
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
     const requests = await engine.requests()
 
-    expect(requests).toHaveLength(2)
+    expect(requests).toHaveLength(3)
     expect(requests.map((request) => request.system.join('\n'))).toEqual([
+      expect.stringContaining('You set Model to'),
       expect.stringContaining('You set Model to'),
       expect.stringContaining('You set Model to'),
     ])
     expect(JSON.stringify(requests[0]?.messages.at(-1))).toContain('What did I change?')
     expect(requests[0]?.system.join('\n')).toMatch(/^Agent set Model to engine:sonnet$/m)
     expect(requests.flatMap((request) => request.system).join('\n')).not.toContain('You set Message the conciv agent')
+    expect(JSON.stringify(await engine.session.tool('agent_snapshot').call({tabId}))).not.toContain('Model T crate')
+    expect(await sessionOptions()).toEqual(before)
 
+    const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    await host.sessions.rename({sessionId: engine.session.id, title: 'Shelf audit'})
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
+    expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
+    await userEvent.click(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'}))
+    await page
+      .getByRole('dialog', {name: 'Session options'})
+      .getByRole('button', {
+        name: 'Refresh the conversation',
+      })
+      .click()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
+    expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
     await engine.reply(
-      TestLLM.toolCall('c1', 'execute_typescript', {typescriptCode: "return [{crate: 'Model T crate'}]"}),
-      TestLLM.text('Crate found'),
+      TestLLM.toolCall('c3', 'execute_typescript', {
+        typescriptCode: "return await external_agent_act({steps: [{ref: 'Ship the release', action: 'press'}]})",
+      }),
     )
-    await engine.session.send('Find the crate')
-    await expect.element(page.getByText('Crate found')).toBeVisible()
-    const crateHeard = (await engine.requests())
-      .slice(2)
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Ship it')
+    await userEvent.keyboard('{Enter}')
+    const waiting = await screen.findByRole('group', {name: 'Permission request'})
+    expect(waiting).toMatchTextContent(shipSentence)
+    const heard = (await engine.requests())
+      .slice(requests.length)
       .flatMap((request) => request.system)
       .join('\n')
-    expect(crateHeard).not.toContain('You set Model to')
-    expect(crateHeard).not.toMatch(/^Agent set /m)
-    expect(JSON.stringify(await engine.session.tool('agent_snapshot').call({tabId}))).not.toContain('Model T crate')
+    expect(heard).not.toContain('You set Model to')
+    expect(heard).not.toMatch(/^Agent set /m)
+    expect(JSON.stringify(await engine.session.tool('agent_snapshot').call({tabId}))).not.toMatch(
+      /Allow once|Allow always|Permission request/,
+    )
+    await userEvent.click(screen.getByRole('button', {name: 'Stop generating'}))
+    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    const stoppedTrace = (await screen.findAllByRole('button', {name: /1 exec · 1 act/})).at(-1)
+    if (stoppedTrace?.getAttribute('aria-expanded') === 'false') await userEvent.click(stoppedTrace)
+    expect(await screen.findAllByRole('img', {name: 'cancelled'})).toHaveLength(2)
+    expect(screen.queryByText(/All fibers interrupted|Ai\.TOOL_STOPPED/)).not.toBeInTheDocument()
+
     expect(
       await engine.session.tool('agent_act').call({
         tabId,
@@ -254,71 +293,6 @@ describe('the chat agent hears what changed and what it ran', () => {
     expect(await engine.session.tool('agent_snapshot').call({tabId})).not.toEqual(
       expect.arrayContaining([expect.objectContaining({label: expect.stringMatching(/\bexec\b|trace/i)})]),
     )
-
-    const listed = z.array(z.object({ref: z.string(), component: z.string(), label: z.string().optional()}))
-    const sessionOptions = async () =>
-      listed
-        .parse(await engine.session.tool('agent_snapshot').call({tabId}))
-        .find(
-          (listedComponent) => listedComponent.component === 'button' && listedComponent.label === 'Session options',
-        )
-    const before = await sessionOptions()
-    expect(before).toEqual(expect.objectContaining({ref: expect.any(String)}))
-    await engine.reply(
-      TestLLM.toolCall('c2', 'execute_typescript', {typescriptCode: "return [{shelf: 'Second shelf'}]"}),
-      TestLLM.text('Shelf found'),
-    )
-    await engine.session.send('Find the shelf')
-    await expect.element(page.getByText('Shelf found')).toBeVisible()
-    expect(await sessionOptions()).toEqual(before)
-    const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-    await host.sessions.rename({sessionId: engine.session.id, title: 'Shelf audit'})
-    expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
-    expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
-    await userEvent.click(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'}))
-    await page
-      .getByRole('dialog', {name: 'Session options'})
-      .getByRole('button', {
-        name: 'Refresh the conversation',
-      })
-      .click()
-    expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
-    expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
-    expect(await engine.session.tool('agent_act').call({tabId, steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
-      expect.objectContaining({ok: true}),
-    )
-    await expect.element(page.getByRole('dialog', {name: 'Session options'})).toBeVisible()
-    await userEvent.keyboard('{Escape}')
-    await expect.element(page.getByRole('dialog', {name: 'Session options'})).not.toBeInTheDocument()
-
-    await engine.reply(
-      TestLLM.toolCall('c3', 'execute_typescript', {
-        typescriptCode: "return await external_agent_act({steps: [{ref: 'Ship the release', action: 'press'}]})",
-      }),
-    )
-    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Ship it')
-    await userEvent.keyboard('{Enter}')
-    const waiting = await screen.findByRole('group', {name: 'Permission request'})
-    expect(waiting).toMatchTextContent(shipSentence)
-    expect(JSON.stringify(await engine.session.tool('agent_snapshot').call({tabId}))).not.toMatch(
-      /Allow once|Allow always|Permission request/,
-    )
-    await userEvent.click(screen.getByRole('button', {name: 'Stop generating'}))
-    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
-    const sent = (await engine.requests()).length
-    await engine.reply(TestLLM.text('Told'))
-    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'What happened?')
-    await userEvent.keyboard('{Enter}')
-    await expect.element(page.getByText('Told')).toBeVisible()
-    const told = (await engine.requests())[sent]?.system.join('\n')
-    expect(told).toContain('A widget call was stopped before it finished.')
-    expect(told).toMatch(/agent_act: .*press on \w+ didn't run: the call that asked for it/)
-    expect(told).not.toContain('said no')
-    const stoppedTrace = (await screen.findAllByRole('button', {name: /1 exec · 1 act/})).at(-1)
-    if (stoppedTrace?.getAttribute('aria-expanded') === 'false') await userEvent.click(stoppedTrace)
-    expect(await screen.findAllByRole('img', {name: 'cancelled'})).toHaveLength(2)
-    expect(screen.queryByText(/All fibers interrupted|Ai\.TOOL_STOPPED/)).not.toBeInTheDocument()
-
     await engine.reply(
       TestLLM.toolCall('c4', 'execute_typescript', {
         typescriptCode:
@@ -329,17 +303,26 @@ describe('the chat agent hears what changed and what it ran', () => {
     await userEvent.keyboard('{Enter}')
     const sendingAsk = await screen.findByRole('group', {name: 'Permission request'})
     expect(sendingAsk).toMatchTextContent('Sends this message as you')
+    const told = (await engine.requests()).at(-1)?.system.join('\n')
+    expect(told).toContain('A widget call was stopped before it finished.')
+    expect(told).toMatch(/agent_act: .*press on \w+ didn't run: the call that asked for it/)
+    expect(told).not.toContain('said no')
     await userEvent.click(screen.getByRole('button', {name: 'Stop generating'}))
     await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
-    const beforeTelling = (await engine.requests()).length
     await engine.reply(TestLLM.text('Nothing sent'))
-    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'And now?')
-    await userEvent.keyboard('{Enter}')
+    await engine.session.send('And now?')
     await expect.element(page.getByText('Nothing sent')).toBeVisible()
-    const aboutSending = (await engine.requests())[beforeTelling]?.system.join('\n')
+    const aboutSending = (await engine.requests()).at(-1)?.system.join('\n')
     expect(aboutSending).toMatch(/agent_act: .*submit on \w+ didn't run: the call that asked for it/)
     expect(aboutSending).toContain('ask them to make the change themselves')
     expect(aboutSending).not.toContain('Send it again')
+
+    expect(await engine.session.tool('agent_act').call({tabId, steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
+      expect.objectContaining({ok: true}),
+    )
+    await expect.element(page.getByRole('dialog', {name: 'Session options'})).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('dialog', {name: 'Session options'})).not.toBeInTheDocument()
   })
 })
 
@@ -432,6 +415,12 @@ describe('the agent writes in the composer', () => {
     )
 
     await engine.reply(TestLLM.text('Shipping'))
+    await userEvent.hover(
+      page
+        .getByRole('article', {name: 'Reply to: Shelve the crates'})
+        .getByRole('button', {name: 'More message actions'}),
+    )
+    await expect.element(page.getByRole('tooltip', {name: 'More message actions'})).toBeVisible()
     const submitting = engine.session
       .tool('agent_act')
       .call({tabId, steps: [{ref: 'Message the conciv agent', action: 'submit'}]})
@@ -442,16 +431,8 @@ describe('the agent writes in the composer', () => {
     expect((await engine.requests())[beforeShelving]?.system.join('\n')).toMatch(/^Agent set Model to /m)
     const agentSent = screen.getByRole('article', {name: 'Sent by the agent: Ship it now'})
     expect(within(agentSent).getByText('Sent by the agent')).toBeVisible()
-    await engine.reply(TestLLM.text('Welcome'))
-    await userEvent.hover(
-      page.getByRole('article', {name: 'Reply to: Ship it now'}).getByRole('button', {name: 'More message actions'}),
-    )
-    await expect.element(page.getByRole('tooltip', {name: 'More message actions'})).toBeVisible()
-    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Thanks')
-    await userEvent.keyboard('{Enter}')
-    await expect.element(page.getByText('Welcome')).toBeVisible()
     expect(screen.getAllByRole('article', {name: /^Sent by the agent/})).toHaveLength(1)
-    const ownSent = screen.getByRole('article', {name: 'You: Thanks'})
+    const ownSent = screen.getByRole('article', {name: 'You: Shelve the crates'})
     expect(within(ownSent).queryByText('Sent by the agent')).not.toBeInTheDocument()
 
     await userEvent.click(page.getByRole('button', {name: 'Session options'}).last())
