@@ -172,16 +172,58 @@ export async function mountShell(options: MountShellOptions): Promise<PanelProxy
   return panel
 }
 
-export function holdFonts(): () => Promise<void> {
+export function readStripGeometry(at: string, element: Element, loadingdone: number): Record<string, unknown> {
+  if (!(element instanceof HTMLElement)) throw new Error('the tab to measure has no box')
+  const strip = element.closest<HTMLElement>('[data-scope="scroll-area"][data-part="viewport"]')
+  if (!strip) throw new Error('the tab to measure is not inside a scroll area viewport')
+  const style = getComputedStyle(strip)
+  const padding = {
+    left: parseFloat(style.scrollPaddingLeft) || 0,
+    right: parseFloat(style.scrollPaddingRight) || 0,
+  }
+  const {scrollLeft, scrollWidth, clientWidth, offsetWidth} = strip
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- temporary diagnostic scaffolding: the reveal's own arithmetic is rects over the strip's scale, and this reports it to the CI log so a clipped tab says which term was wrong; it asserts nothing and goes once that is known
+  const tab = {left: element.offsetLeft, width: element.offsetWidth, box: element.getBoundingClientRect()}
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- temporary diagnostic scaffolding: see the reason above
+  const box = strip.getBoundingClientRect()
+  const scale = box.width / offsetWidth
+  const left = (box.left - tab.box.left) / scale + padding.left
+  const right = (tab.box.right - box.right) / scale + padding.right
+  return {
+    at,
+    loadingdone,
+    fontStatus: document.fonts.status,
+    tabsInStrip: strip.querySelectorAll('[role="tab"]').length,
+    strip: {scrollLeft, scrollWidth, clientWidth, offsetWidth, maxScrollLeft: scrollWidth - clientWidth},
+    stripBox: {left: box.left, right: box.right, width: box.width},
+    scale,
+    tab: {offsetLeft: tab.left, offsetWidth: tab.width, left: tab.box.left, right: tab.box.right, width: tab.box.width},
+    scrollPadding: padding,
+    hiddenPastStripEdge: left > 0 ? -left : Math.max(right, 0),
+  }
+}
+
+export function holdFonts(): {readonly arrive: () => Promise<void>; readonly loadingdone: () => number} {
   const held = document.createElement('style')
   held.setAttribute('data-conciv-fonts', '')
   document.head.append(held)
-  onTestFinished(() => document.querySelector('style[data-conciv-fonts]')?.remove())
-  return async () => {
-    held.remove()
-    registerFonts(CHAT_FONTS)
-    await Promise.all(CHAT_FONTS.map((face) => document.fonts.load(`${face.weight} 1rem '${face.family}'`)))
-    await document.fonts.ready
+  let done = 0
+  const count = () => {
+    done += 1
+  }
+  document.fonts.addEventListener('loadingdone', count)
+  onTestFinished(() => {
+    document.fonts.removeEventListener('loadingdone', count)
+    document.querySelector('style[data-conciv-fonts]')?.remove()
+  })
+  return {
+    loadingdone: () => done,
+    arrive: async () => {
+      held.remove()
+      registerFonts(CHAT_FONTS)
+      await Promise.all(CHAT_FONTS.map((face) => document.fonts.load(`${face.weight} 1rem '${face.family}'`)))
+      await document.fonts.ready
+    },
   }
 }
 
