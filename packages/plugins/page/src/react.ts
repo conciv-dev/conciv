@@ -389,7 +389,7 @@ export function followRootFibers(log: BaseContext['log']): () => Fiber[] {
   return () => {
     const found = new Map<unknown, Fiber>()
     for (const root of roots()) found.set(root, root.current)
-    for (const fiber of scannedRootFibers()) found.set(Reflect.get(fiber, 'stateNode') ?? fiber, fiber)
+    for (const fiber of scannedRootFibers()) found.set(fiber.stateNode ?? fiber, fiber)
     return Array.from(found.values())
   }
 }
