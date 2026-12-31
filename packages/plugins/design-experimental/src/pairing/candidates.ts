@@ -4,11 +4,20 @@ import type {Seed} from '../model/seed.js'
 import type {FomKind} from '../model/nodes.js'
 import type {Culled} from '../model/mapping.js'
 import {carriesNothingOfItsOwn} from './wrappers.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {Candidates} from '../services/candidates.js'
 import {address, readPlaced, type Sided} from './sides.js'
 import {measureDice, normaliseText, readBigrams} from './text.js'
-import type {Candidacy, Candidates} from '../services/candidates.js'
 import {type Placement, readChildren, readPlacement} from './placement.js'
-import {measureSiblingOverlap, measureSpread, NO_SHIFT, readDelta} from './geometry.js'
+import {
+  measureSiblingOverlap,
+  measureSpread,
+  NO_SHIFT,
+  readDelta,
+  type Shift,
+  type Vote,
+  votedOffset,
+} from './geometry.js'
 
 const FAMILY_AGREES = 1
 
@@ -40,17 +49,23 @@ const measureFamily = (left: Sided, right: Sided): number => {
     : FAMILY_DOES_NOT_VOTE
 }
 
-const measureNear = (input: {readonly left: Sided; readonly right: Sided; readonly scale: number}): number => {
+const measureNear = (input: {
+  readonly left: Sided
+  readonly right: Sided
+  readonly scale: number
+  readonly shift: Shift
+}): number => {
   const delta = readDelta({left: input.left.placement.box, right: input.right.placement.box})
-  return 1 / (1 + Math.hypot(delta.x, delta.y) / input.scale)
+  return 1 / (1 + Math.hypot(delta.x - input.shift.x, delta.y - input.shift.y) / input.scale)
 }
 
 const measureTerms = (input: {
   readonly left: Sided
   readonly right: Sided
   readonly scale: number
+  readonly shift: Shift
 }): Culled['terms'] => ({
-  near: Math.max(measureNear(input), measureSiblingOverlap(input, NO_SHIFT)),
+  near: Math.max(measureNear(input), measureSiblingOverlap(input, input.shift)),
   dice: measureDice(readsThrough(input.left).words, readsThrough(input.right).words),
   family: measureFamily(input.left, input.right),
 })
@@ -97,9 +112,10 @@ const keepBest = (input: {
   readonly asserted: ReadonlyMap<string, ReadonlySet<string>>
   readonly keep: number
   readonly scale: number
+  readonly shift: Shift
 }): Weighed => {
   const scored = input.against.map((other): Promised => {
-    const terms = measureTerms({left: input.from, right: other, scale: input.scale})
+    const terms = measureTerms({left: input.from, right: other, scale: input.scale, shift: input.shift})
     return {other, terms, promise: readTotal(terms)}
   })
   const ranked = scored.toSorted(bestFirst(readPromise))
@@ -131,14 +147,40 @@ const keepBest = (input: {
   return {kept: [...kept.values()], culled}
 }
 
+const voteOffset = (input: {
+  readonly left: readonly Sided[]
+  readonly right: readonly Sided[]
+  readonly bin: number
+}): Vote => {
+  const deltas = input.left.flatMap((from): readonly Shift[] =>
+    input.right.map((other) => readDelta({left: from.placement.box, right: other.placement.box})),
+  )
+  return votedOffset({deltas, voters: input.left.length, bin: input.bin, from: NO_SHIFT})
+}
+
 export const nearestCandidates: Candidates = (input) =>
-  Effect.sync((): Candidacy => {
+  Effect.gen(function* list() {
     const left = readPlaced(input.left)
     const right = readPlaced(input.right)
     const scale = measureSpread([...left, ...right].map((sided) => sided.placement.box))
+    const vote = voteOffset({left, right, bin: input.bin})
+    const {shift} = vote
+    yield* Log.info('design voted on the offset between the two frames before it listed its candidates', {
+      shifted: vote.took,
+      shiftX: shift.x,
+      shiftY: shift.y,
+      unvoted: vote.unvoted,
+      voted: vote.voted,
+      against: vote.against,
+      voters: vote.voters,
+      deltas: vote.of,
+    })
     const asserted = assertedPartners(input.seeds)
     const weighed = new Map(
-      left.map((from) => [address(from.ref), keepBest({from, against: right, asserted, keep: input.keep, scale})]),
+      left.map((from) => [
+        address(from.ref),
+        keepBest({from, against: right, asserted, keep: input.keep, scale, shift}),
+      ]),
     )
     const forwards = new Map([...weighed].map(([from, one]) => [from, one.kept]))
     const backwards = new Map<string, string[]>()
