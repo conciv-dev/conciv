@@ -17,6 +17,7 @@ import {type OpenTabs, readPageRef} from './page.js'
 import {Clock, Context, Effect, Result} from 'effect'
 import {PageWidths} from '../services/page-widths.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {readQuality} from '../check/pairing-quality.js'
 import {readUnexplained} from '../check/unexplained.js'
 import {type Edge, SOLVED_KIND} from '../model/edge.js'
@@ -420,8 +421,10 @@ const frameOfRegion = (input: RegionInput) =>
 
 const measureRegion = (input: RegionInput) =>
   Effect.gen(function* measure() {
+    const askedAt = yield* Clock.currentTimeMillis
     const {frames, widths, ...selected} = yield* frameOfRegion(input)
     const declared = yield* (yield* Vocabulary).boundaries()
+    const readAt = yield* Clock.currentTimeMillis
     const at = {
       session: input.session,
       page: input.page,
@@ -430,6 +433,7 @@ const measureRegion = (input: RegionInput) =>
       deadline: CHECK_DEADLINE,
     }
     const measured = yield* (yield* Measurer).read({...at, widths})
+    const measuredAt = yield* Clock.currentTimeMillis
     const governing = governFrames({frames, readings: measured.value})
     const frame = governing.governed.find((one) => one.frame.design === selected.design)
     const first = frame?.readings[0]
@@ -438,6 +442,7 @@ const measureRegion = (input: RegionInput) =>
       at,
       frame,
       measured,
+      spent: {designMs: readAt - askedAt, pageMs: measuredAt - readAt},
       complete: measured.complete && first !== undefined,
       built: first?.dom ?? null,
       styles: first?.cssom ?? null,
@@ -579,6 +584,7 @@ export const designCheckTool = (input: {
   output: CheckOutputSchema,
   execute: (args, context) =>
     Effect.gen(function* () {
+      const askedAt = yield* Clock.currentTimeMillis
       const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})
       const designs = yield* input.targets.recall(page.route)
       const documents = yield* documentsOfTheCall({
@@ -588,6 +594,7 @@ export const designCheckTool = (input: {
         document: args.document ?? null,
         recall: args.recall === true,
       })
+      const heldAt = yield* Clock.currentTimeMillis
       const read = yield* measureRegion({
         session: context.sessionId,
         page,
@@ -606,6 +613,7 @@ export const designCheckTool = (input: {
         pin,
         settle: {...read.at, designs: [design], designFrames: read.designFrames},
       })
+      const pairedAt = yield* Clock.currentTimeMillis
       const {related, stored, moved, mapping, held} = side
       const alsoStated = yield* Effect.forEach(
         read.designFrames.filter((one) => framedAs(one.design) !== framedAs(design)),
@@ -618,7 +626,8 @@ export const designCheckTool = (input: {
       const correspondence = related?.edges ?? NO_EDGES
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
-      const dialect = yield* (yield* Vocabulary).spokenAt({nodes: readCssomOfPage(measured.value)})
+      const painted = readCssomOfPage(measured.value)
+      const dialect = yield* (yield* Vocabulary).spokenAt({nodes: painted})
       const unit = held === null ? null : fitUnit(readStatedSpacings(held.tree))
       const withHints = yield* Effect.sync(() =>
         held === null || frame === undefined
@@ -646,6 +655,7 @@ export const designCheckTool = (input: {
                     }),
             })),
       ).pipe(Effect.withSpan('design.hints'))
+      const hintedAt = yield* Clock.currentTimeMillis
       yield* sayUnevaluable(withHints.map((one) => one.at))
       const compared = comparedWidths(withHints.map((one) => one.at))
       const perInterval = yield* Effect.sync(() =>
@@ -672,6 +682,7 @@ export const designCheckTool = (input: {
           }
         }),
       ).pipe(Effect.withSpan('design.deltas'))
+      const deltasAt = yield* Clock.currentTimeMillis
       const deltas = perInterval.flatMap((at) => at.deltas)
       const intervals: readonly IntervalFindings[] = perInterval.map((at) => {
         const violated = readViolations(at.deltas)
@@ -691,6 +702,7 @@ export const designCheckTool = (input: {
         at: read.at,
         read: {design, held, readings: measured.value},
       })
+      const picturedAt = yield* Clock.currentTimeMillis
       const pixels = pictured.looked
       const atThatWidth = perInterval.filter((at) => readAtThePicturedWidth({width: at.width, at: pictured.at}))
       const atOtherWidths = perInterval.filter((at) => !readAtThePicturedWidth({width: at.width, at: pictured.at}))
@@ -777,13 +789,32 @@ export const designCheckTool = (input: {
         unread: [...read.unread],
         served: servedToFrame({frame: read.design, served: read.served ?? undefined}),
       }
-      return {
-        output: yield* parsedAnswer({
-          schema: CheckOutputSchema,
-          answer: narrowedToAPage({answer: output, limit: args.limit}),
-          tool: CHECK_TOOL,
-          wrote: revisionWritten(mapping),
-        }),
-      }
+      const answer = yield* parsedAnswer({
+        schema: CheckOutputSchema,
+        answer: narrowedToAPage({answer: output, limit: args.limit}),
+        tool: CHECK_TOOL,
+        wrote: revisionWritten(mapping),
+      })
+      const answeredAt = yield* Clock.currentTimeMillis
+      yield* Log.info('design checked a region and says what each phase of the call spent', {
+        route: page.route,
+        design: design.node,
+        region: args.region.key,
+        recallMs: heldAt - askedAt,
+        designMs: read.spent.designMs,
+        pageMs: read.spent.pageMs,
+        pairMs: pairedAt - heldAt - read.spent.designMs - read.spent.pageMs,
+        hintsMs: hintedAt - pairedAt,
+        deltasMs: deltasAt - hintedAt,
+        pixelsMs: picturedAt - deltasAt,
+        answerMs: answeredAt - picturedAt,
+        totalMs: answeredAt - askedAt,
+        probes: measured.probes,
+        intervals: perInterval.length,
+        crops: pixels.pairs.length,
+        repaired: repair !== null,
+        cssomNodes: painted.length,
+      })
+      return {output: answer}
     }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure), Effect.withSpan('design.check')),
 })
