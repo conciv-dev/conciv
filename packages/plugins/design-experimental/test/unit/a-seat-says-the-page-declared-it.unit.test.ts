@@ -38,11 +38,17 @@ describe('a seat the page declared says so, and a declaration it cannot support 
 `
 
   const MARKUP =
-    '<main data-conciv-key="mainKey" data-conciv-site="plans.tsx:2:3">' +
     '<div data-conciv-key="cardKey" data-conciv-site="plans.tsx:3:5"></div>' +
     `<p data-conciv-key="declaredKey" data-conciv-site="plans.tsx:4:5" data-conciv-fom="${PLAN}">Growth</p>` +
-    '<p data-conciv-key="rivalKey" data-conciv-site="plans.tsx:5:5">Starter</p>' +
-    '</main>'
+    '<p data-conciv-key="rivalKey" data-conciv-site="plans.tsx:5:5">Starter</p>'
+
+  const served = (): HTMLElement => {
+    const root = document.createElement('main')
+    root.setAttribute('data-conciv-key', 'mainKey')
+    root.setAttribute('data-conciv-site', 'plans.tsx:2:3')
+    root.innerHTML = MARKUP
+    return root
+  }
 
   const readTree = <N extends AnyNode & {readonly key: string; readonly children: readonly N[]}>(top: N): Tree<N> => {
     const byKey: Record<string, N> = {}
@@ -121,8 +127,7 @@ describe('a seat the page declared says so, and a declaration it cannot support 
       'the stamp pass writes no claim of its own here, and leaves the one the author wrote alone',
     ).toEqual(['declined', 'declined', 'kept', 'declined'])
 
-    document.body.innerHTML = MARKUP
-    const read = readStamps({root: document.body})
+    const read = readStamps({root: served()})
 
     expect(read.claims, 'the element that carries the attribute is the one claim the page states').toEqual([
       {node: DECLARED, fom: PLAN},
