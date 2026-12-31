@@ -3,6 +3,7 @@ import {createStore} from 'solid-js/store'
 import {Tooltip} from '../../src/tooltip.js'
 import {Popover} from '../../src/popover.js'
 import {describe, expect, test} from 'vitest'
+import {Combobox} from '../../src/combobox.js'
 import {page, userEvent} from 'vitest/browser'
 import {type ComponentProps, Show} from 'solid-js'
 import {render, screen} from '@solidjs/testing-library'
@@ -11,6 +12,7 @@ import {FloatingPanel} from '../../src/floating-panel.js'
 import {EnvironmentProvider} from '../../src/environment.js'
 import {AnchoredListbox} from '../../src/anchored-listbox.js'
 import {createEventListener} from '@solid-primitives/event-listener'
+import {ClipboardCopyButton} from '../../src/clipboard-copy-button.js'
 import {LayerStackProvider, useLayerStack} from '../../src/layer-stack.js'
 
 describe('Escape ownership', () => {
@@ -259,7 +261,43 @@ describe('Escape ownership', () => {
     await dismissCommands()
   })
 
-  test('a fading tooltip lets the next Escape clear the filter', async () => {
+  test('Escape dismisses a hint, clears the filter, then closes a preview with copy feedback above the picker', async () => {
+    function Picker() {
+      const [preview, setPreview] = createStore({open: false})
+      let list: HTMLDivElement | undefined
+      return (
+        <Combobox.Root
+          collection={createListCollection({items: ['Checkout']})}
+          openOnClick
+          onHighlightChange={({highlightedValue}) => setPreview('open', highlightedValue !== null)}
+        >
+          <Combobox.Control>
+            <Combobox.Input aria-label="Search sessions" />
+          </Combobox.Control>
+          <Combobox.Positioner>
+            <Combobox.Content ref={(element) => (list = element)}>
+              <Combobox.Item item="Checkout">Checkout</Combobox.Item>
+            </Combobox.Content>
+          </Combobox.Positioner>
+          <Popover.Root
+            open={preview.open}
+            onOpenChange={({open}) => setPreview('open', open)}
+            positioning={{placement: 'right-start', getAnchorElement: () => list ?? null}}
+            autoFocus={false}
+            portalled={false}
+            lazyMount
+            unmountOnExit
+          >
+            <Popover.Positioner>
+              <Popover.Content aria-label="Preview">
+                <ClipboardCopyButton text="resume" tooltips={{idle: 'Copy command'}} />
+              </Popover.Content>
+            </Popover.Positioner>
+          </Popover.Root>
+        </Combobox.Root>
+      )
+    }
+
     render(() => (
       <EnvironmentProvider>
         <Filter />
@@ -267,6 +305,7 @@ describe('Escape ownership', () => {
           <Tooltip.Trigger>Copy</Tooltip.Trigger>
           <Tooltip.Content>Copy text</Tooltip.Content>
         </Tooltip.Root>
+        <Picker />
       </EnvironmentProvider>
     ))
     await userEvent.type(filter(), 'draft')
@@ -281,6 +320,23 @@ describe('Escape ownership', () => {
     await userEvent.keyboard('{Escape}')
     await expect.element(filter()).toHaveValue('')
     await expect.element(tooltip).not.toBeInTheDocument()
+
+    await userEvent.click(page.getByRole('combobox', {name: 'Search sessions'}))
+    const option = page.getByRole('option', {name: 'Checkout'})
+    await expect.element(option).toBeVisible()
+    await userEvent.keyboard('{ArrowDown}')
+    const preview = page.getByRole('dialog', {name: 'Preview'})
+    await expect.element(preview).toBeVisible()
+    const command = page.getByRole('button', {name: 'Copy command'})
+    await userEvent.hover(command)
+    await expect.element(page.getByRole('tooltip', {name: 'Copy command'})).toBeVisible()
+    await userEvent.click(command)
+    await expect.element(page.getByRole('tooltip', {name: 'Copied'})).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(preview).not.toBeInTheDocument()
+    await expect.element(option).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(option).not.toBeInTheDocument()
   })
 
   test('a menu leaves no entries after fifty dismissals and also opens without a provider', async () => {

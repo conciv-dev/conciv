@@ -7,6 +7,7 @@ type Positioned = {class?: string | undefined}
 type LayerApi = {
   open: boolean
   exiting?: boolean
+  deferEscape?: boolean
   setOpen: (open: boolean) => void
   dismissOnEscape?: (event: KeyboardEvent) => void
   closeOnEscape?: boolean | undefined
@@ -29,7 +30,11 @@ export function placedPositioner<P extends Positioned>({Positioner, Context}: La
             if (event && layer.dismissOnEscape) layer.dismissOnEscape(event)
             else layer.setOpen(false)
           },
-          {ownsEscape: false, isOpen: () => api().open && !api().exiting},
+          {
+            ownsEscape: false,
+            isOpen: () => api().open && !api().exiting,
+            deferEscape: () => api().deferEscape === true,
+          },
         )
         return <Positioner {...props} class={cn(base, props.class) || undefined} />
       }}

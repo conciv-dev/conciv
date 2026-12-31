@@ -1,24 +1,31 @@
-type LayerEntry = {
-  readonly id: number
-  readonly status: 'open' | 'closing'
+type Layer = {
   readonly ownsEscape: boolean
+  readonly deferEscape?: () => boolean
   readonly isOpen: () => boolean
 }
+
+type LayerEntry = Layer & {readonly id: number; readonly status: 'open' | 'closing'}
 
 type LayerStackState = {readonly issued: number; readonly entries: readonly LayerEntry[]}
 
 type LayerStackEvent =
-  | {type: 'open'; ownsEscape: boolean; isOpen: () => boolean}
+  | ({type: 'open'} & Layer)
   | {type: 'activate'; id: number}
   | {type: 'close'; id: number}
   | {type: 'closed'; id: number}
 
 function topOpen(state: LayerStackState): LayerEntry | undefined {
   const open = (entry: LayerEntry) => entry.status === 'open' && entry.isOpen()
-  return (
-    state.entries.findLast((entry) => entry.ownsEscape && open(entry)) ??
-    state.entries.findLast((entry) => !entry.ownsEscape && open(entry))
-  )
+  const owner = state.entries.findLast((entry) => entry.ownsEscape && open(entry))
+  if (owner) return owner
+  let feedback: LayerEntry | undefined
+  for (let index = state.entries.length - 1; index >= 0; index--) {
+    const entry = state.entries[index]
+    if (!entry || entry.ownsEscape || !open(entry)) continue
+    if (!entry.deferEscape?.()) return entry
+    feedback ??= entry
+  }
+  return feedback
 }
 
 function escapeTarget(state: LayerStackState): number | undefined {
@@ -29,7 +36,8 @@ function transitionLayers(event: LayerStackEvent, previous: LayerStackState): La
   const {issued, entries} = previous
   if (event.type === 'open') {
     const id = issued + 1
-    return {issued: id, entries: [...entries, {id, status: 'open', ownsEscape: event.ownsEscape, isOpen: event.isOpen}]}
+    const {type: _type, ...layer} = event
+    return {issued: id, entries: [...entries, {id, status: 'open', ...layer}]}
   }
 
   const target = entries.find((entry) => entry.id === event.id)
@@ -47,4 +55,4 @@ function transitionLayers(event: LayerStackEvent, previous: LayerStackState): La
   }
 }
 
-export {escapeTarget, topOpen, transitionLayers, type LayerEntry, type LayerStackEvent, type LayerStackState}
+export {escapeTarget, topOpen, transitionLayers, type Layer, type LayerStackEvent, type LayerStackState}

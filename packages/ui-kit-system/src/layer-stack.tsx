@@ -5,7 +5,7 @@ import {createEventListener} from '@solid-primitives/event-listener'
 import {createMemo, createRenderEffect, createRoot, onCleanup, useContext} from 'solid-js'
 import {
   escapeTarget,
-  type LayerEntry,
+  type Layer,
   type LayerStackEvent,
   type LayerStackState,
   transitionLayers,
@@ -15,7 +15,7 @@ type Dismiss = (event?: KeyboardEvent) => void
 
 type LayerStack = {
   readonly state: LayerStackState
-  enter: (dismiss: Dismiss, layer: Pick<LayerEntry, 'ownsEscape' | 'isOpen'>) => void
+  enter: (dismiss: Dismiss, layer: Layer) => void
   escape: (event?: KeyboardEvent) => boolean
 }
 

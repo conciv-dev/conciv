@@ -15,7 +15,7 @@ import {type Accessor, type ComponentProps, createMemo, createSelector, createUn
 export type TooltipRootProps = Pick<
   ComponentProps<typeof Ark.Root>,
   'open' | 'disabled' | 'positioning' | 'openDelay' | 'closeOnClick' | 'closeOnPointerDown' | 'children'
-> & {ids?: {trigger?: string}}
+> & {ids?: {trigger?: string}; feedback?: boolean}
 export type TooltipApi = ReturnType<UseTooltipReturn>
 export type ZagTriggerProps = ReturnType<TooltipApi['getTriggerProps']>
 export type TooltipMember = {key: string; props: TooltipRootProps}
@@ -149,7 +149,10 @@ function createZag(core: Core, machineOnEvent: Accessor<Machine>): Zag {
       onTriggerValueChange(machineOnEvent(), details),
   })
   const service = useMachine({machine: tooltipPlacedOnlyByTheStateItIsIn, props, agent: HIDDEN_FROM_AGENT})
-  const api = createMemo(() => connectLayer(tooltipPlacedOnlyByTheStateItIsIn, service))
+  const api = createMemo(() => ({
+    ...connectLayer(tooltipPlacedOnlyByTheStateItIsIn, service),
+    deferEscape: activeMember(core)?.props.feedback,
+  }))
   return {service, api}
 }
 

@@ -58,13 +58,19 @@ test('unmounting an open layer removes its Escape target and repeated cleanup ch
   expect(transitionLayers({type: 'close', id: 1}, state)).toBe(state)
 })
 
-test('topOpen skips a mounted but closed layer and follows its live open state', () => {
+test('a mounted hint follows its open state and yields to another layer while showing feedback', () => {
   let open = false
+  let feedback = false
   const one = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => true}, {issued: 0, entries: []})
-  const two = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => open}, one)
+  const two = transitionLayers({type: 'open', ownsEscape: false, isOpen: () => open, deferEscape: () => feedback}, one)
   expect(topOpen(two)?.id).toBe(1)
   expect(escapeTarget(two)).toBe(1)
   open = true
+  expect(escapeTarget(two)).toBe(2)
+  feedback = true
+  expect(escapeTarget(two)).toBe(1)
+  expect(escapeTarget(transitionLayers({type: 'close', id: 1}, two))).toBe(2)
+  feedback = false
   expect(escapeTarget(two)).toBe(2)
   open = false
   expect(escapeTarget(two)).toBe(1)
