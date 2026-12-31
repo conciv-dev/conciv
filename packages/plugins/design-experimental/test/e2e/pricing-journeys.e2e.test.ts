@@ -29,6 +29,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const NARROW_WIDTH = 375
   const NOTHING_BEYOND_THE_ROOT = 'the page read nothing of this model beyond its root, so there was nothing to pair'
   const AMONG_THE_REFUSED_ON_AN_UNBUILT_PAGE: readonly string[] = ['1:33', 'I1:35;1:6', 'I1:35;1:5', 'I1:39;1:6']
+  const REFUSED_ON_AN_UNBUILT_PAGE = 135
   const PAGE_PLUGIN = '@internal/plugin-page'
   const NOTHING = 0
   const ALPHA_OF_A_PIXEL = 3
@@ -745,9 +746,9 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         'and the region is not among them because nothing was refused against anything',
       ).not.toContain(FRAME)
       expect(
-        empty.unpaired.length,
-        'a read of a route this plugin has read nothing of carries the refusals whole, not the first four of them',
-      ).toBeGreaterThan(AMONG_THE_REFUSED_ON_AN_UNBUILT_PAGE.length)
+        empty.unpaired,
+        'a read of a route this plugin has read nothing of carries the refusals whole, and this design states this many of them, so a count that moves is a fixture edit to re-pin rather than one for the suite to absorb',
+      ).toHaveLength(REFUSED_ON_AN_UNBUILT_PAGE)
 
       buildCompletePricing()
 
