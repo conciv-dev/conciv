@@ -2,8 +2,6 @@ import {followPlayground, tellPlayground} from './follow-playground'
 import {isTextField, type PlaygroundSpeed} from '@/playground/shell-api'
 import {type PlaygroundProgress, type PlaygroundScript, startProgress} from '@/playground/script'
 
-const CLOCK_TICK = 250
-
 const IN_VIEW = 0.25
 
 const NEAR_VIEW = '-12% 0px 50% 0px'
@@ -22,7 +20,6 @@ export type RunsState = {
   readonly played: boolean
   readonly paused: boolean
   readonly speed: PlaygroundSpeed
-  readonly seconds: number
 }
 
 function shownShare(element: Element): number {
@@ -41,25 +38,18 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     played: false,
     paused: false,
     speed: 1,
-    seconds: 0,
   }
   let lastId = 0
   let visible = false
   let near = false
   let hidden = false
   let still = false
-  let running = false
   let begun = false
   let halted = false
   let readerTyping = false
   let waitingStart: number | undefined
   let dwell: ReturnType<typeof setTimeout> | undefined
   const clicked = {inside: false}
-  const clock: {total: number; since: number | undefined; timer: ReturnType<typeof setInterval> | undefined} = {
-    total: 0,
-    since: undefined,
-    timer: undefined,
-  }
   const elements: Record<number, HTMLIFrameElement | undefined> = {}
   const refs: Record<number, ((element: HTMLIFrameElement | null) => (() => void) | undefined) | undefined> = {}
   const listeners = new Set<() => void>()
@@ -67,23 +57,6 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   const set = (next: Partial<RunsState>): void => {
     state = {...state, ...next}
     listeners.forEach((listener) => listener())
-  }
-  const clockMs = (): number => clock.total + (clock.since === undefined ? 0 : performance.now() - clock.since)
-  const tickClock = (): void => {
-    const seconds = Math.floor(clockMs() / 1000)
-    if (seconds !== state.seconds) set({seconds})
-  }
-  const runClock = (): void => {
-    if (clock.since !== undefined) return
-    clock.since = performance.now()
-    clock.timer = setInterval(tickClock, CLOCK_TICK)
-  }
-  const stopClock = (): void => {
-    if (clock.since === undefined) return
-    clock.total = clockMs()
-    clock.since = undefined
-    clearInterval(clock.timer)
-    tickClock()
   }
   const tell = (instruction: Parameters<typeof tellPlayground>[1]): void => {
     const id = state.frame?.id
@@ -94,21 +67,16 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   const start = (id: number): void => {
     waitingStart = held() ? id : undefined
     if (held()) return
-    running = true
     begun = true
-    runClock()
     set({started: !still, played: true})
     tell({command: 'start', speed: state.speed, from: still ? startValues.steps : 0})
   }
   const clear = (): void => {
-    stopClock()
-    running = false
     begun = false
     waitingStart = undefined
   }
   const rewind = (): void => {
-    clock.total = 0
-    set({progress: startValues, seconds: 0})
+    set({progress: startValues})
   }
   const openFrame = (): void => {
     lastId += 1
@@ -145,7 +113,6 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     if (state.frame?.id !== id) return
     set({progress})
     if (!progress.ended) return
-    stopClock()
     if (still) set({frame: {id, ready: true}, started: true})
   }
   const frameRef = (id: number) => {
@@ -185,11 +152,9 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     halted = held()
     if (halted) {
       tell({command: 'hold'})
-      stopClock()
       return
     }
     tell({command: 'resume'})
-    if (running && !state.progress.ended) runClock()
     if (waitingStart !== undefined) start(waitingStart)
   }
 

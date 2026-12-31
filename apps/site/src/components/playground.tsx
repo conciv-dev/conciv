@@ -1,5 +1,4 @@
 import {cn} from 'cn'
-import {DemoStats} from './demo-stats'
 import {DemoFrame} from './demo-frame'
 import {Button} from '@/components/ui/button'
 import {INITIAL_PAGE} from '@/playground/script'
@@ -8,7 +7,6 @@ import {PlaygroundPanes} from './playground-panes'
 import {PlaygroundStage} from './playground-stage'
 import {useState, useSyncExternalStore} from 'react'
 import {RotateCcw, SquareTerminal} from 'lucide-react'
-import {readPlaygroundStats} from '@/playground/stats'
 import {PlaygroundSpeedButton} from './playground-speed'
 import {App} from '@/playground/pages/vite-react/vite-react-page'
 import {createPlaygroundRuns, type RunsState} from './playground-runs'
@@ -34,7 +32,7 @@ function describeProgress({failure, frame, paused, progress, started}: RunsState
   return paused ? 'Paused' : 'Playing'
 }
 
-function readFrame(script: PlaygroundScriptId, state: RunsState) {
+function readFrame(state: RunsState) {
   const {progress} = state
   return {
     status: describeProgress(state),
@@ -42,7 +40,6 @@ function readFrame(script: PlaygroundScriptId, state: RunsState) {
     playing: state.started && !progress.ended && !state.paused,
     started: state.started,
     counter: {label: 'Turn', current: progress.turn, total: progress.turns},
-    stats: readPlaygroundStats({script: playgroundScripts[script], progress, seconds: state.seconds}),
   }
 }
 
@@ -56,7 +53,7 @@ export function Playground(props: {page: string; script: string}) {
   const {page, script} = readPlayground(props.page, props.script)
   const [runs] = useState(() => createPlaygroundRuns(playgroundScripts[script]))
   const state = useSyncExternalStore(runs.subscribe, runs.read, runs.read)
-  const view = readFrame(script, state)
+  const view = readFrame(state)
   const title = playgroundScripts[script].title
   return (
     <div className="not-prose my-8">
@@ -109,7 +106,6 @@ export function Playground(props: {page: string; script: string}) {
             </Button>
           </div>
         )}
-        <DemoStats stats={view.stats} />
       </DemoFrame>
     </div>
   )

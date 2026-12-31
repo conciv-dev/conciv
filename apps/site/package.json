@@ -112,6 +112,6 @@
     "wrangler": "4.160.0"
   },
   "conciv": {
-    "testBudget": 5
+    "testBudget": 3
   }
 }
