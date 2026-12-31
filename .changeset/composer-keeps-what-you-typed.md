@@ -41,3 +41,16 @@ An attachment waiting on its upload is charged to that budget once, not twice. T
 hold the same image while it uploads, and the saved copy used to encode it for each of them, so a picture well
 inside the budget could be reported as one the draft could not keep even though it was saved and came back. Each
 image is now stored once and named only when it is really dropped.
+
+Two large images in one draft no longer take the engine connection down with them. Each image is small enough on
+its own to cross the socket, and the copy sent to the engine held every one of them, so two 7 MiB screenshots in
+one draft made a frame the engine refuses and the whole widget's connection closed with it, before any send. The
+engine copy now takes the images that fit one frame, the bytes of the one it leaves out stay in this browser's
+draft store, and that file is named in the same notice as an image the saved draft could not keep.
+
+Files handed to a composer that has not opened yet, and an image that comes back when Stop cancels a queued
+message, now report a refusal like any other attachment instead of disappearing.
+
+What you typed survives the pane closing under a running upload. A composer taken off screen while its message is
+on its way used to leave that message's text nowhere once the upload failed; the chat it was typed in now keeps it
+and shows it again when the composer comes back.

@@ -230,6 +230,7 @@ function Root(props: FormProps): JSX.Element {
   const updateDraft = (change: (current: ComposerDraft) => ComposerDraft) => {
     if (!disposed) chat.updateDraft(change)
   }
+  const recoverDraft = (change: (current: ComposerDraft) => ComposerDraft) => chat.updateDraft(change)
   const sendingAttachments = () => state.inFlight !== undefined
   const stillWanted = <TEntry extends {id: string}>(entries: readonly TEntry[]): TEntry[] =>
     entries.filter((entry) => !removedIds.has(entry.id))
@@ -330,7 +331,7 @@ function Root(props: FormProps): JSX.Element {
     })
   }
   const putBackTextAndQuote = (unsent: ComposerDraft) => {
-    updateDraft((current) => ({
+    recoverDraft((current) => ({
       ...current,
       draft: [unsent.draft, current.draft].filter((value) => value !== '').join('\n'),
       quote: current.quote ?? unsent.quote,
@@ -378,7 +379,7 @@ function Root(props: FormProps): JSX.Element {
     try {
       return await completeAll(attachmentAdapter(), sent.attachments)
     } catch (error) {
-      updateDraft((current) => ({...current, attachments: failedAttachments(current.attachments, error)}))
+      recoverDraft((current) => ({...current, attachments: failedAttachments(current.attachments, error)}))
       putBackTextAndQuote(sent)
       throw error
     } finally {
@@ -390,7 +391,7 @@ function Root(props: FormProps): JSX.Element {
     try {
       await sendContent(handlers.onSend, (value) => chat.sendMessage(value), content, sent)
     } catch (error) {
-      updateDraft((current) => mergeUnsentMessage(current, sent))
+      recoverDraft((current) => mergeUnsentMessage(current, sent))
       return error ?? chatKitErrors.SEND_FAILED()
     }
     const after = chat.error()

@@ -608,6 +608,53 @@ export const ADeliveredMessageLeavesNothingToRestore: Story = {
   },
 }
 
+function ClosedPageWithoutStorageApp(): JSX.Element {
+  const upload = Promise.withResolvers<void>()
+  const adapter = heldImageAdapter(upload)
+  const chat = createChat({threadId: 'composer', connection: storyConnection({chunks: createTextChunks('unused')})})
+  const [page, setPage] = createStore<{open: boolean}>({open: true})
+  return (
+    <ChatProvider chat={chat}>
+      <Show when={page.open}>
+        <Composer.Root attachmentAdapter={adapter} class="flex flex-col gap-2">
+          <Composer.Attachments component={AttachmentChip} />
+          <Composer.Input aria-label="Attachment message" />
+          <Composer.AddAttachment>Add image</Composer.AddAttachment>
+          <Composer.Send>Send attachment</Composer.Send>
+        </Composer.Root>
+      </Show>
+      <button type="button" onClick={() => upload.reject(storyErrors.SAMPLE_FAILURE({detail: 'upload unavailable'}))}>
+        Fail the upload
+      </button>
+      <button type="button" onClick={() => setPage('open', false)}>
+        Close the page
+      </button>
+      <button type="button" onClick={() => setPage('open', true)}>
+        Open the page again
+      </button>
+    </ChatProvider>
+  )
+}
+
+export const AnUploadThatFailsWhileTheComposerIsAwayKeepsTheMessage: Story = {
+  render: () => <ClosedPageWithoutStorageApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, imageFile('screen.png'))
+    await userEvent.type(c.getByLabelText('Attachment message'), 'keep this')
+    await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
+
+    await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
+    await userEvent.click(c.getByRole('button', {name: 'Fail the upload'}))
+    await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
+
+    await waitFor(() => expect(c.getByLabelText('Attachment message')).toHaveValue('keep this'))
+    await expect(c.getByText('screen.png').closest('[data-attachment]')).toHaveAttribute('data-status', 'incomplete')
+  },
+}
+
 function overBudgetImage(): File {
   return new File([new Uint8Array(800_000)], 'huge.png', {type: 'image/png'})
 }
