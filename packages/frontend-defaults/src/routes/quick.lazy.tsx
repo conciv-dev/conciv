@@ -85,8 +85,8 @@ function QuickTerminalHeader(props: {
         </span>
         <span class="block text-cap-box">conciv</span>
       </span>
-      <span class="text-xs color-faint leading-4 tracking-widest font-medium font-mono pad-optical-1 border border-strong rounded-pill uppercase">
-        <span class="block text-cap-box">quick terminal</span>
+      <span class="text-xs color-faint leading-4 tracking-widest font-medium font-mono pad-optical-1 border border-strong rounded-pill min-w-0 uppercase">
+        <span class="block min-w-0 truncate text-cap-box">quick terminal</span>
       </span>
       <span class="flex-1" />
       <Show when={props.focusedPane}>
