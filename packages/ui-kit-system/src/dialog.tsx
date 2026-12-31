@@ -35,7 +35,7 @@ type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
 function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}): JSX.Element {
   const [machine, rest] = splitProps(props, dialog.props)
   const service = useMachine({machine: dialogMachine, props: machine, agent: {actions: ['setOpen']}})
-  const api = createMemo(() => ({...connectLayer(dialogMachine, service), closeOnEscape: machine.closeOnEscape}))
+  const api = createMemo(() => connectLayer(dialogMachine, service))
   return <Ark.RootProvider value={api} {...rest} />
 }
 

@@ -1,11 +1,11 @@
 import {Menu} from '../../src/menu.js'
 import {createStore} from 'solid-js/store'
 import {Tooltip} from '../../src/tooltip.js'
+import {Popover} from '../../src/popover.js'
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
 import {type ComponentProps, Show} from 'solid-js'
 import {render, screen} from '@solidjs/testing-library'
-import {Popover, usePopover} from '../../src/popover.js'
 import {createListCollection} from '../../src/select.js'
 import {FloatingPanel} from '../../src/floating-panel.js'
 import {EnvironmentProvider} from '../../src/environment.js'
@@ -143,12 +143,18 @@ describe('Escape ownership', () => {
     await userEvent.pointer([{keys: '[/MouseLeft]'}])
   })
 
-  test('document capture closes the menu as a keyboard dismissal before zag and the next Escape clears the filter', async () => {
+  test('Escape cancels a menu search, dismisses the menu by keyboard, then clears the filter', async () => {
+    let search: HTMLInputElement | undefined
     render(() => (
       <LayerStackProvider>
         <Filter />
+        <input aria-label="Find action" ref={(element) => (search = element)} />
         <Actions
-          onEscapeKeyDown={(event) => event.preventDefault()}
+          onEscapeKeyDown={(event) => {
+            if (!search?.value) return
+            event.preventDefault()
+            search.value = ''
+          }}
           onOpenChange={({open}, change) => {
             if (open) return
             const {reason, source, event} = change
@@ -165,7 +171,13 @@ describe('Escape ownership', () => {
       </LayerStackProvider>
     ))
     await userEvent.type(filter(), 'draft')
+    const find = page.getByRole('textbox', {name: 'Find action'})
+    await userEvent.type(find, 'copy')
     await openActions()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(find).toHaveValue('')
+    await expect.element(copy()).toBeVisible()
+    await expect.element(filter()).toHaveValue('draft')
     await dismissActions()
     await expect.element(filter()).toHaveValue('draft')
     await userEvent.keyboard('{Escape}')
@@ -318,23 +330,20 @@ describe('Escape ownership', () => {
 
   test('Escape clears a popover search before closing the popover', async () => {
     function Search() {
-      let search: HTMLInputElement | undefined
-      const api = usePopover({
-        onEscapeKeyDown(event) {
-          if (!search?.value) return
-          event.preventDefault()
-          search.value = ''
-        },
-      })
+      const [query, edit] = createStore({text: ''})
       return (
-        <Popover.RootProvider value={api}>
+        <Popover.Root closeOnEscape={!query.text} onEscapeKeyDown={() => edit('text', '')}>
           <Popover.Trigger>Models</Popover.Trigger>
           <Popover.Positioner>
             <Popover.Content aria-label="Models">
-              <input ref={(element) => (search = element)} aria-label="Search" />
+              <input
+                aria-label="Search"
+                value={query.text}
+                onInput={(event) => edit('text', event.currentTarget.value)}
+              />
             </Popover.Content>
           </Popover.Positioner>
-        </Popover.RootProvider>
+        </Popover.Root>
       )
     }
     render(() => (

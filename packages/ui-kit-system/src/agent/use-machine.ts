@@ -760,8 +760,17 @@ function connectLayer<Schema extends MachineSchema, Api extends object>(
   machine: AgentPackage<Schema, Api>,
   service: RecordingService<Schema>,
 ) {
+  const option = (name: string): unknown => {
+    const key = machine.props.find((prop) => prop === name)
+    return key === undefined ? undefined : service.prop(key)
+  }
+  const onEscapeKeyDown = option('onEscapeKeyDown')
   return {
     ...machine.connect(service, service.normalize),
+    closeOnEscape: option('closeOnEscape') !== false,
+    onEscapeKeyDown: (event: KeyboardEvent) => {
+      if (typeof onEscapeKeyDown === 'function') onEscapeKeyDown(event)
+    },
     dismissOnEscape: (event: KeyboardEvent) => service.send(escapeEvent(readAnatomy(machine).name, event)),
   }
 }

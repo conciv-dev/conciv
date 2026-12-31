@@ -43,11 +43,7 @@ export type PopoverMachine = UsePopoverReturn
 
 export function usePopover(props: UsePopoverProps = {}): PopoverMachine {
   const service = useMachine({machine: popoverMachine, props: withPositioning(props), agent: {actions: ['setOpen']}})
-  return createMemo(() => ({
-    ...connectLayer(popoverMachine, service),
-    closeOnEscape: props.closeOnEscape,
-    onEscapeKeyDown: props.onEscapeKeyDown,
-  }))
+  return createMemo(() => connectLayer(popoverMachine, service))
 }
 
 const Positioner = layeredPositioner(Ark, POSITIONER)
