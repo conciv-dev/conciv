@@ -324,6 +324,7 @@ export const measuredPairing: Matcher = (input) =>
       right: input.right,
       seeds: input.seeds,
       keep: input.keep,
+      bin: input.rules.lengthPx,
     })
     const kept = countKept({leftRefs, candidacy})
     yield* Log.debug('design pairing listed its candidates', {
