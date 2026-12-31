@@ -1,4 +1,5 @@
 import {clientErrors} from '@conciv/errors'
+import {isEngineUnreachable} from '../connection/engine-unreachable.js'
 
 export type SelectedEvent<A extends {readonly type: string}, Type extends string> = A extends unknown
   ? [Extract<Type, A['type']>] extends [never]
@@ -51,13 +52,13 @@ export function make<A extends {readonly type: string}>(
         connection.subscribers.forEach((subscriber) => subscriber.push(item.value))
       }
     } catch (error) {
-      completion = {status: 'failed', error}
+      completion = isEngineUnreachable(error) ? {status: 'done'} : {status: 'failed', error}
     } finally {
       stop(connection)
       try {
         await iterator?.return?.()
       } catch (error) {
-        if (completion.status === 'done') completion = {status: 'failed', error}
+        if (completion.status === 'done' && !isEngineUnreachable(error)) completion = {status: 'failed', error}
       }
       connection.subscribers.forEach((subscriber) => subscriber.finish(completion))
     }

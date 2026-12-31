@@ -4,6 +4,7 @@ import {Log} from '@internal/log'
 import {clientErrors} from '@conciv/errors'
 import type {ConcivEvent, RpcEvent} from './events.js'
 import type * as Rpc from '@conciv/protocol/schema/rpc'
+import {isEngineUnreachable} from '../connection/engine-unreachable.js'
 import {makeRoute, type RouteFetch} from '../connection/plugin-route.js'
 import {disconnected, type EngineClient} from '../connection/rpc-client.js'
 
@@ -205,7 +206,8 @@ export function makeRpc(
                 }
               }
             }
-            void deliver().catch((error: unknown) =>
+            void deliver().catch((error: unknown) => {
+              if (isEngineUnreachable(error)) return
               Effect.runFork(
                 Log.error('the rpc event subscription failed', {
                   action: 'plugin',
@@ -213,8 +215,8 @@ export function makeRpc(
                   event: name,
                   cause: error,
                 }),
-              ),
-            )
+              )
+            })
             return () => controller.abort()
           },
         },

@@ -6,6 +6,7 @@ import {clientErrors} from '@conciv/errors'
 import {PREFERENCES} from '@conciv/types/preferences'
 import type {EngineClient} from '../connection/rpc-client.js'
 import type {SettingsScope, SettingsSnapshot} from '@conciv/protocol'
+import {isEngineUnreachable} from '../connection/engine-unreachable.js'
 import type {PreferenceKey, Preferences, PreferenceValue} from '@conciv/types/preferences'
 
 export type SettingsStore<T extends object = Record<string, unknown>> = {
@@ -125,7 +126,7 @@ function mirroredState(
   }
   const forget = (error?: unknown): void => {
     mirror.following = undefined
-    if (error !== undefined && signal?.aborted !== true)
+    if (error !== undefined && signal?.aborted !== true && !isEngineUnreachable(error))
       Effect.runFork(
         Log.error('following the settings failed', {
           action: 'settings',
