@@ -187,4 +187,74 @@ describe('Escape ownership', () => {
     await userEvent.keyboard('{Escape}')
     expect(seen).toEqual(['Escape'])
   })
+
+  test('fifty opens and closes leave the stack empty', () => {
+    const [state, setState] = createStore({show: false})
+    let stack: ReturnType<typeof useLayerStack>
+    function Probe() {
+      stack = useLayerStack()
+      return null
+    }
+    const entryCount = () => stack?.state.entries.length
+    render(() => (
+      <LayerStackProvider>
+        <Probe />
+        <Show when={state.show}>
+          <Menu.Root open>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Positioner>
+              <Menu.Content>
+                <Menu.Item value="copy">Copy</Menu.Item>
+              </Menu.Content>
+            </Menu.Positioner>
+          </Menu.Root>
+        </Show>
+      </LayerStackProvider>
+    ))
+    for (let cycle = 0; cycle < 50; cycle++) {
+      setState('show', true)
+      expect(entryCount()).toBe(1)
+      setState('show', false)
+      expect(entryCount()).toBe(0)
+    }
+    expect(stack?.state.issued).toBe(50)
+  })
+
+  test('a hundred ordinary keys do not consult or change the open stack', async () => {
+    let reads = 0
+    let dismissals = 0
+    let stack: ReturnType<typeof useLayerStack>
+    function Probe() {
+      stack = useLayerStack()
+      stack?.enter(
+        () => {
+          dismissals++
+        },
+        () => {
+          reads++
+          return true
+        },
+      )
+      return <input aria-label="Editor" />
+    }
+    render(() => (
+      <LayerStackProvider>
+        <Probe />
+      </LayerStackProvider>
+    ))
+    const state = stack?.state
+    const entry = state?.entries[0]
+    expect(state?.entries).toHaveLength(1)
+    const keys = 'a'.repeat(100)
+    await userEvent.click(page.getByRole('textbox', {name: 'Editor'}))
+    await userEvent.keyboard(keys)
+    expect(screen.getByRole('textbox', {name: 'Editor'})).toHaveValue(keys)
+    expect(reads).toBe(0)
+    expect(dismissals).toBe(0)
+    expect(stack?.state).toBe(state)
+    expect(stack?.state.entries[0]).toBe(entry)
+    await userEvent.keyboard('{Escape}')
+    expect(reads).toBe(1)
+    expect(dismissals).toBe(1)
+  })
 })
