@@ -543,8 +543,13 @@ export function AddressBar(
       onValueChange={(details) => act(details.items.at(0))}
       open={field.open}
       onOpenChange={(details) => {
-        if (!details.open && keepsOpen(details.reason, collection().size)) return
-        setField({open: details.open, typed: details.open ? field.typed : null})
+        if (details.open) {
+          setField('open', true)
+          return
+        }
+        if (keepsOpen(details.reason, collection().size)) return
+        setField({open: false, typed: null})
+        if (details.reason === 'escape-key') requestAnimationFrame(input.blur)
       }}
       allowCustomValue
       openOnClick
