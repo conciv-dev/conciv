@@ -65,8 +65,10 @@ function isThemeHotKey(event: KeyboardEvent): boolean {
 }
 
 function RootComponent() {
+  const {playgroundFrame} = Route.useRouteContext()
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={playgroundFrame ? '[scrollbar-gutter:auto]' : undefined}>
       <head>
         <HeadContent />
       </head>
