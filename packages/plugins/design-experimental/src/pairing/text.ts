@@ -36,11 +36,13 @@ export type TextCandidates = readonly {readonly one: Texted; readonly others: re
 export type TextReading = {
   readonly strategy: TextStrategy
   readonly text: (one: Texted, other: Texted) => number
-  readonly label: (one: Texted, other: Texted) => number
+  readonly label: (one: Texted, other: Texted) => number | null
   readonly measured: ReadonlyMap<string, number>
 }
 
 const NOTHING = 0
+
+const UNSTATED = null
 
 const AGREES = 1
 
@@ -50,7 +52,10 @@ const SAYS_NOTHING = () => NOTHING
 
 const readDiceText = (one: Texted, other: Texted) => measureDice(one.words, other.words)
 
-const readDiceLabel = (one: Texted, other: Texted) => measureDice(one.named, other.words)
+const namesWhatItSays = (one: Texted) => measureDice(one.named, one.words) === AGREES
+
+const readDiceLabel = (one: Texted, other: Texted): number | null =>
+  namesWhatItSays(one) ? UNSTATED : measureDice(one.named, other.words)
 
 const said = (one: Texted) => one.text.length > 0
 
