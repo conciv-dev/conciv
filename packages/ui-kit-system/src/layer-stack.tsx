@@ -53,6 +53,10 @@ function createLayerStack(): LayerStack {
     enter(dismiss, layer) {
       const id = dispatch({type: 'open', ...layer})
       dismissals.set(id, dismiss)
+      const open = createMemo(layer.isOpen)
+      createRenderEffect(() => {
+        if (open()) dispatch({type: 'activate', id})
+      })
       onCleanup(() => {
         dispatch({type: 'close', id})
         dismissals.delete(id)

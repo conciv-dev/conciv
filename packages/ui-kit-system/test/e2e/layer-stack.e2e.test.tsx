@@ -64,10 +64,16 @@ describe('Escape ownership', () => {
     await expect.element(copy()).not.toBeInTheDocument()
   }
 
-  test('Escape dismisses the menu inside Tools and reaches the filter after Tools unmounts with the menu open', async () => {
+  test('Escape follows opening order across siblings and nested menus, then skips unmounted layers', async () => {
     render(() => (
       <LayerStackProvider>
         <Filter />
+        <Popover.Root closeOnInteractOutside={false}>
+          <Popover.Trigger>Details</Popover.Trigger>
+          <Popover.Positioner>
+            <Popover.Content aria-label="Details">File information</Popover.Content>
+          </Popover.Positioner>
+        </Popover.Root>
         <Popover.Root unmountOnExit closeOnInteractOutside={false}>
           <Popover.Trigger>Tools</Popover.Trigger>
           <Popover.Positioner>
@@ -82,14 +88,23 @@ describe('Escape ownership', () => {
     ))
     await userEvent.type(filter(), 'draft')
     await userEvent.click(page.getByRole('button', {name: 'Tools'}))
+    const tools = page.getByRole('dialog', {name: 'Tools'})
+    const details = page.getByRole('dialog', {name: 'Details'})
+    await expect.element(tools).toBeVisible()
+    await userEvent.click(page.getByRole('button', {name: 'Details'}))
+    await expect.element(details).toBeVisible()
+    await expect.element(tools).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(details).not.toBeInTheDocument()
+    await expect.element(tools).toBeVisible()
     for (let cycle = 0; cycle < 2; cycle++) {
       await openActions()
       await dismissActions()
-      await expect.element(page.getByRole('dialog', {name: 'Tools'})).toBeVisible()
+      await expect.element(tools).toBeVisible()
     }
     await openActions()
     await userEvent.click(copy())
-    await expect.element(page.getByRole('dialog', {name: 'Tools'})).not.toBeInTheDocument()
+    await expect.element(tools).not.toBeInTheDocument()
     await expect.element(actions()).not.toBeInTheDocument()
     await expect.element(copy()).not.toBeInTheDocument()
     await expect.element(filter()).toHaveValue('draft')
@@ -283,14 +298,15 @@ describe('Escape ownership', () => {
     expect(state?.entries).toHaveLength(1)
     const keys = 'a'.repeat(100)
     await userEvent.click(page.getByRole('textbox', {name: 'Editor'}))
+    const readsBeforeTyping = reads
     await userEvent.keyboard(keys)
     expect(screen.getByRole('textbox', {name: 'Editor'})).toHaveValue(keys)
-    expect(reads).toBe(0)
+    expect(reads).toBe(readsBeforeTyping)
     expect(dismissals).toBe(0)
     expect(stack?.state).toBe(state)
     expect(stack?.state.entries[0]).toBe(entry)
     await userEvent.keyboard('{Escape}')
-    expect(reads).toBe(1)
+    expect(reads).toBe(readsBeforeTyping + 1)
     expect(dismissals).toBe(1)
   })
 

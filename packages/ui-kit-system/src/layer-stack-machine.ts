@@ -9,6 +9,7 @@ type LayerStackState = {readonly issued: number; readonly entries: readonly Laye
 
 type LayerStackEvent =
   | {type: 'open'; ownsEscape: boolean; isOpen: () => boolean}
+  | {type: 'activate'; id: number}
   | {type: 'close'; id: number}
   | {type: 'closed'; id: number}
 
@@ -35,6 +36,10 @@ function transitionLayers(event: LayerStackEvent, previous: LayerStackState): La
   if (!target) return previous
   if (event.type === 'closed') return {issued, entries: entries.filter((entry) => entry.id !== target.id)}
   if (target.status === 'closing') return previous
+  if (event.type === 'activate') {
+    if (target === entries.at(-1)) return previous
+    return {issued, entries: [...entries.filter((entry) => entry !== target), target]}
+  }
 
   return {
     issued,
