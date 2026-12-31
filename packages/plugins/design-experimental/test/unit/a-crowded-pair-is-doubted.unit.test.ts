@@ -5,6 +5,7 @@ import {testMatchers} from '../utils/matchers.js'
 import {element, framed} from '../utils/nodes.js'
 import {composedPairing} from '../utils/pairing.js'
 import {edgeStanding} from '../../src/model/mapping.js'
+import type {EdgeRelation} from '../../src/model/edge.js'
 import {deltaMachine} from '../../src/check/delta-machine.js'
 import type {CssomNode, Measured} from '../../src/model/nodes.js'
 import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
@@ -103,8 +104,14 @@ describe('a pair nothing separates from a rival', () => {
       cssom: {root: column, byKey: {'0': column, '0/1': styled({}), '0/2': styled({})}},
       stamps: [],
     }
+    const doubted: EdgeRelation = 'related'
+    const saysItIsTheSameNode: EdgeRelation = 'equivalent'
     const read = (margin: number, state: 'matched' | 'tentative') => {
-      const pair = {...pairedTo('card', '0'), margin}
+      const pair = {
+        ...pairedTo('card', '0'),
+        margin,
+        relation: state === 'tentative' ? doubted : saysItIsTheSameNode,
+      }
       return deltaMachine({
         design,
         stated: {byPage: {}},

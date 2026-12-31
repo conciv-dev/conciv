@@ -360,13 +360,11 @@ export const measuredPairing: Matcher = (input) =>
     const stood = grounded.value.edges.filter((edge) => !leftOut(edge))
     const astray = readAstray({...lineage, edges: stood})
     const astrayAt = new Set(astray.map((one) => address(one.edge.left)))
-    const separated = grounded.value.edges.flatMap((edge): readonly Edge[] => {
-      if (invertedAt.has(address(edge.left)) || beatenAt.has(address(edge.left))) return []
-      if (doubtedAt.has(address(edge.left))) return [{...edge, relation: DOUBTED}]
-      return astrayAt.has(address(edge.left)) ? [] : [edge]
-    })
+    const doubted = crowded.flatMap((one): readonly Crowded[] =>
+      doubtedAt.has(address(one.edge.left)) ? [{...one, edge: {...one.edge, relation: DOUBTED}}] : [],
+    )
     const assigned: Pairings = {
-      edges: separated,
+      edges: stood.filter((edge) => !astrayAt.has(address(edge.left))),
       refused: [
         ...grounded.value.refused,
         ...inverted.map((one) => refusedPair(one.edge, 'inverted')),
@@ -490,10 +488,24 @@ export const measuredPairing: Matcher = (input) =>
       band: input.band,
     })
     const joined = input.pairing.covers.reduce((solved, cover) => cover(stage(solved)), offered)
+    const anchoredByCover = new Set(joined.edges.flatMap((edge) => (anchorsItsPair(edge) ? [address(edge.right)] : [])))
+    const yielded = doubted.filter((one) => anchoredByCover.has(address(one.edge.right)))
+    const held = doubted.filter((one) => !anchoredByCover.has(address(one.edge.right)))
+    if (yielded.length > NOTHING_CROWDED)
+      yield* Log.info(
+        'design gave the element a seat it doubts had taken to a pair it stands behind, and left the doubted node refused',
+        {
+          kind: input.kind,
+          yielded: yielded.length,
+          doubted: doubted.length,
+          examples: yielded.slice(NOTHING_CROWDED, CROWDED_SHOWN).map(sayCrowded),
+        },
+      )
     const covered: Pairings = {
-      edges: joined.edges,
+      edges: [...joined.edges, ...held.map((one) => one.edge)],
       refused: [
         ...joined.refused.map(readContests(joined.edges, {differs, margin: input.band.margin})),
+        ...yielded.map(refusedCrowded),
         ...assigned.refused
           .filter(standsOut)
           .map((refusal): Refusal => (unbuiltAt.has(address(refusal.node)) ? {...refusal, why: 'unbuilt'} : refusal)),
