@@ -13,6 +13,7 @@ import type {WebStorage} from '@internal/storage-history'
 import {type Drafts, useDrafts} from '../app/drafts-provider.js'
 import type {SelectionOffsets} from './composer-input-adapter.js'
 import {encodeAttachments} from '@conciv/ui-kit-chat/draft-storage'
+import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
 import {persistStore} from '@internal/frontend-app-api/persistence/persist'
 import {decodeNotes, durableNote, noteValue} from '../composer/note-schema.js'
 import type {BlobReference, DraftStore} from '../runtime/persistence/drafts.js'
@@ -259,6 +260,34 @@ function sendableAttachments(
   return draft.attachments.flatMap((attachment) => byId[attachment.id] ?? [])
 }
 
+function withinSocketBudget(attachments: DraftRow['attachments']): {
+  kept: DraftRow['attachments']
+  dropped: readonly string[]
+} {
+  const kept: DraftRow['attachments'] = []
+  const dropped: string[] = []
+  let budget = WS_RPC_PAYLOAD_BUDGET_BYTES
+  for (const attachment of attachments) {
+    if (attachment.data.length > budget) {
+      dropped.push(attachment.name)
+      continue
+    }
+    budget -= attachment.data.length
+    kept.push(attachment)
+  }
+  return {kept, dropped}
+}
+
+function logNotKept(paneDrafts: PaneDrafts, sessionId: string, dropped: readonly string[]): void {
+  if (dropped.length === 0) return
+  paneDrafts.log.warn({
+    message: 'the engine copy of the draft could not keep every attachment',
+    action: 'drafts',
+    sessionId,
+    names: dropped.join(', '),
+  })
+}
+
 type DraftSendKind = 'feed' | 'retry'
 
 type LocalDraftWriter = {
@@ -281,7 +310,15 @@ function makeLocalDraftWriter(
   sessionId: string,
   selection: () => SelectionOffsets | null,
   sendable: () => boolean,
+  notKept: (names: readonly string[]) => void,
 ): LocalDraftWriter {
+  let told = ''
+  const tellNotKept = (dropped: readonly string[]) => {
+    const names = dropped.join(', ')
+    if (names === told) return
+    told = names
+    if (dropped.length > 0) notKept(dropped)
+  }
   const [document, setDocument] = createStore<{draft: LocalDraft | null; files: PendingDraftAttachment[]}>({
     draft: null,
     files: [],
@@ -355,7 +392,9 @@ function makeLocalDraftWriter(
     const files = [...unwrap(document.files)]
     void encodeAttachments(files).then((encodedFiles) => {
       const row = paneDrafts.cachedDraft(sessionId)
-      then(recorded, sendableAttachments(recorded, files, encodedFiles, row), row)
+      const {kept, dropped} = withinSocketBudget(sendableAttachments(recorded, files, encodedFiles, row))
+      tellNotKept(dropped)
+      then(recorded, kept, row)
     })
   }
   const feed = () => {
@@ -672,12 +711,14 @@ function keepChangedDraft(
       return {updatedAt, keptLocally, saving: UNSENT}
     }
     const keptLocally = drafts ? await keepLocally(drafts, sessionId, withSent(draft, updatedAt)) : false
+    const {kept, dropped} = withinSocketBudget([...encoded, ...added])
+    logNotKept(paneDrafts, sessionId, dropped)
     const saving = paneDrafts.saveDraft({
       sessionId,
       text: draft.text,
       selectionStart: draft.selectionStart,
       selectionEnd: draft.selectionEnd,
-      attachments: [...encoded, ...added],
+      attachments: kept,
       items: draft.items,
       updatedAt,
     })
@@ -928,7 +969,12 @@ export function draftCacheSink(
   }
 }
 
-export function makeDraftStorage(paneDrafts: PaneDrafts, keep: DraftWriteChain, sessionId: string): PaneDraftStorage {
+export function makeDraftStorage(
+  paneDrafts: PaneDrafts,
+  keep: DraftWriteChain,
+  sessionId: string,
+  notKept: (names: readonly string[]) => void,
+): PaneDraftStorage {
   let cache: string | null = null
   let selection: SelectionOffsets | null = null
   let phase: RestorePhase = {kind: 'reading'}
@@ -966,6 +1012,7 @@ export function makeDraftStorage(paneDrafts: PaneDrafts, keep: DraftWriteChain, 
         sessionId,
         () => selection,
         () => mayPersist(),
+        notKept,
       )
     : undefined
   const typedDraft = (): DraftContent | null => (local ? local.typed() : cached())

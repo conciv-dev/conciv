@@ -1,6 +1,7 @@
 import {chatKitErrors} from '@conciv/errors'
 import {keyArray} from '@solid-primitives/keyed'
 import {diffTurns, type Turn} from './grouping.js'
+import type {MessageHandoff} from '@conciv/types/chat-types'
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import {chatBusy, type ChatBusySource} from '@conciv/types/chat-busy'
 import type {ComposerDraft} from '../primitives/composer/composer-context.js'
@@ -25,6 +26,7 @@ export type ViewState = {
 export type TurnItem = {key: string; role: Turn['role']; turn: Accessor<Turn>; index: Accessor<number>}
 
 export type Chat = ChatBusySource & {
+  handoff?: MessageHandoff
   messages: Accessor<readonly ChatMessage[]>
   error: Accessor<Error | undefined>
   queue: Accessor<readonly QueuedMessage[]>

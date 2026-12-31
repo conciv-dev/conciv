@@ -1,3 +1,4 @@
+import {createHandoff} from './handoff.js'
 import {createStore} from 'solid-js/store'
 import {clientErrors} from '@conciv/errors'
 import {chatBusy} from '@conciv/types/chat-busy'
@@ -7,10 +8,11 @@ import {createScheduled, throttle} from '@solid-primitives/scheduled'
 import {type Accessor, createMemo, createSignal, onCleanup} from 'solid-js'
 import {type ApprovalAsk, pendingAsks} from '@conciv/types/permission-rows'
 import type {ChatMessage, ToolCallPart} from '@conciv/types/chat-message-types'
-import {CHAT_HISTORY_PAGE_SIZE, type PermissionReply} from '@conciv/types/chat-types'
 import {StreamReconnectLimitError, type SubscribeConnectionAdapter} from '@tanstack/ai-client'
+import {CHAT_HISTORY_PAGE_SIZE, type MessageHandoff, type PermissionReply} from '@conciv/types/chat-types'
 import {
   isRunPhaseTerminal,
+  messageReceivedEvent,
   type OutsideCall,
   type RunClockSource,
   type RunLifecycle,
@@ -26,6 +28,7 @@ export type ChatSessionHydration = {
   messages: ChatMessage[]
   messageHarness: Record<string, string>
   lastRun: RunLifecycle | null
+  activeRun?: {runId: string} | null
   page?: {truncated: false} | {truncated: true; cursor: string}
 }
 
@@ -54,6 +57,7 @@ export type CreateChatSessionOptions = {
 
 export type ChatSession = Omit<Chat, 'stop' | 'error'> & {
   error: Accessor<Error | undefined>
+  handoff: MessageHandoff
   withdrawn: Accessor<boolean>
   stop: () => Promise<void>
   refresh: () => Promise<void>
@@ -237,12 +241,19 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
         return false
       }),
   })
+  const transfer = createHandoff(options.sessionId, {
+    refresh: connected.refresh,
+    remove: (id) => chat.setMessages(chat.messages().filter((message) => message.id !== id)),
+  })
   const hydrate = connected.hydrate
   const joinRun = connected.joinRun
   const connection: ChatSessionConnection = {
     ...connected,
-    send: (messages, data, abortSignal, runContext) =>
-      connected.send(messages, data, abortSignal, runContext).finally(() => runEnded(runContext.runId)),
+    send: (messages, data, abortSignal, runContext) => {
+      const id = messages.findLast((message) => message.role === 'user')?.id
+      if (id) transfer.send(id, runContext.runId)
+      return connected.send(messages, data, abortSignal, runContext).finally(() => runEnded(runContext.runId))
+    },
     ...(joinRun === undefined
       ? {}
       : {joinRun: (runId, abortSignal) => endingWith(joinRun(runId, abortSignal), () => runEnded(runId))}),
@@ -286,6 +297,7 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     showWindow(window, shown)
     return true
   }
+  let receivedRun: string | undefined
   const chat: Chat = useChat({
     threadId: options.sessionId,
     connection,
@@ -293,6 +305,12 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     history: {pageSize: CHAT_HISTORY_PAGE_SIZE},
     live: true,
     queue: 'queue',
+    onCustomEvent: (name, value) => {
+      const receipt = messageReceivedEvent.read(name, value)
+      if (!receipt) return
+      receivedRun = receipt.runId
+      transfer.received(receipt)
+    },
     onError: (error) => {
       const current = run()
       if (current.phase === 'stop-queued') setRun({phase: 'withdrawn', source: current.source, hidden: error})
@@ -369,6 +387,7 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
   })
   const lastLocalRunId = createMemo<string | null>((previous) => chat.runId() ?? previous, null)
   const neverLeft = (before: RunState, errorBefore: Error | undefined): Error | undefined => {
+    if (receivedRun === lastLocalRunId()) return undefined
     if (run() !== before && withdrawn()) return clientErrors.MESSAGE_WITHDRAWN()
     const refused = chat.error()
     if (refused === undefined || refused === errorBefore || answered(chat.messages())) return undefined
@@ -377,9 +396,19 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     return refused
   }
   const sendMessage: Chat['sendMessage'] = async (...args) => {
+    const id = transfer.ready()
     const before = run()
     const errorBefore = chat.error()
-    await chat.sendMessage(...args)
+    try {
+      await chat.sendMessage(...args)
+    } catch (cause) {
+      if (id) await transfer.settled(id)
+      throw cause
+    }
+    if (id) {
+      if (await transfer.settled(id)) throw chat.error() ?? clientErrors.MESSAGE_WITHDRAWN()
+      return
+    }
     const failure = neverLeft(before, errorBefore)
     if (failure === undefined) return
     chat.setMessages(beforeLastUser(chat.messages()))
@@ -401,6 +430,7 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
   const pendingApprovals = createMemo(() => pendingAsks(messages()))
   return {
     ...chat,
+    handoff: transfer.handoff,
     status,
     sessionGenerating,
     messages,
