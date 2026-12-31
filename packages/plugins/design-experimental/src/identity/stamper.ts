@@ -1,7 +1,6 @@
 import {z} from 'zod'
 import {parseSync} from 'oxc-parser'
 import {carryKeys} from './key-machine.js'
-import {fomsByOpening} from './fom-sites.js'
 import {Effect, FileSystem, Layer} from 'effect'
 import {settledMappings} from './settled-plan.js'
 import {Log} from '@conciv/backend-plugin-api/effect'
@@ -10,6 +9,7 @@ import {MappingStore} from '../services/mapping-store.js'
 import type {JSXOpeningElement, Program} from 'oxc-parser'
 import {ProjectComponents} from '../services/components.js'
 import {type SourceMap, Stamper} from '../services/stamper.js'
+import {fomsByOpening, type PlannedOpening} from './fom-sites.js'
 import {type DesignError, designErrors} from '../errors/errors.js'
 import type {KeyedFile, KeyedOpening, Opening} from '../model/opening.js'
 import {readModuleComponents, type ResolvedFiles} from '../components/read-module.js'
@@ -162,7 +162,7 @@ const planStamps = (input: {
   readonly keys: Readonly<Record<number, string>>
   readonly file: string
   readonly code: string
-  readonly foms: ReadonlyMap<string, string>
+  readonly foms: ReadonlyMap<string, PlannedOpening>
 }): readonly Stamp[] =>
   input.nodes.flatMap((node, index): readonly Stamp[] => {
     const opening = input.openings[index]
@@ -170,13 +170,14 @@ const planStamps = (input: {
     if (opening === undefined || key === undefined) return []
     if (!stampable(node)) return []
     const site = `${input.file}:${String(opening.line)}:${String(opening.column)}`
+    const list = listReading(node, input.code)
     return [
       {
         at: insertAt(node),
         key: stampKey(node, key),
         site,
-        list: listReading(node, input.code),
-        fom: stampFom(node, input.foms.get(key) ?? null),
+        list,
+        fom: stampFom({node, list, planned: input.foms.get(key) ?? null}),
       },
     ]
   })
@@ -252,7 +253,9 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
             yield* Log.info('design wrote the design node a settled pairing names onto the openings that render it', {
               file: named,
               wrote: wrote.length,
-              examples: wrote.slice(0, EXAMPLES).map((one) => `${one.site} renders ${one.node}`),
+              examples: wrote
+                .slice(0, EXAMPLES)
+                .map((one) => `${one.site} renders ${one.node ?? `${String(one.rows)} rows of its own`}`),
             })
           const map: SourceMap = {version: MAP_VERSION, mappings: lineMappings(input.code), names: [], sources: [file]}
           return {code: stampedCode(input.code, stamps), map}

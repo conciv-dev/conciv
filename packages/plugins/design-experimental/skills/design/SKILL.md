@@ -169,6 +169,27 @@ known rather than inferred from geometry afterwards. The claim is addressed by t
 so it survives every edit above it in the file, and it is in the diff a person reviews because it is the
 code.
 
+A list is one opening and many rows, so the id belongs to the row and not to the opening. Give the row a
+`key` of its own that is a plain read of the row's own data rather than its position, and the page keys that
+element by that value, so the row keeps its identity through a reorder, an insertion above it and a row being
+deleted. Then carry the design node the same way, in the data the row comes from:
+
+```tsx
+const ROWS = [{question: 'How is pricing structured?', node: '2682:15388'}]
+
+const Faqs = () =>
+  ROWS.map((one) => (
+    <li key={one.question} data-conciv-fom={one.node}>
+      {one.question}
+    </li>
+  ))
+```
+
+One claim per row is read back off the page and each row seats its own design node, so a map keeps the
+per-row addressability six hand-written openings would have had. The pass writes the same thing itself once
+a pairing has settled those rows, and the one case it still refuses, as `place-shared`, is a row whose `key`
+it cannot read back — a call, or anything else it would have to run to learn the value.
+
 A claim is never authoritative. It enters the score at no weight, which guarantees the pair is kept as a
 candidate and scored on its merits however far the element has moved, and the solve stays free to disagree:
 a wrong id costs one pair and pins nothing under it. What it buys is a record. `declared` says what became

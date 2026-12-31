@@ -10,7 +10,7 @@ import type {AnyNode} from '../../src/model/nodes.js'
 import {readStamps} from '../../src/page/stamp-reader.js'
 import {declaredSeeds} from '../../src/pairing/declared.js'
 import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
-import {parseOpenings, stampFom} from '../../src/identity/stamp-machine.js'
+import {listReading, parseOpenings, stampFom} from '../../src/identity/stamp-machine.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 
 describe('a seat the page declared says so, and a declaration it cannot support says nothing', () => {
@@ -135,7 +135,7 @@ describe('a seat the page declared says so, and a declaration it cannot support 
     const openings = parseOpenings(parseSync('plans.tsx', AUTHORED, {sourceType: 'module', lang: 'tsx'}).program)
 
     expect(
-      openings.map((node) => stampFom(node, null).kind),
+      openings.map((node) => stampFom({node, list: listReading(node, AUTHORED), planned: null}).kind),
       'the stamp pass writes no claim of its own here, and leaves the one the author wrote alone',
     ).toEqual(['declined', 'declined', 'kept', 'declined'])
 

@@ -8,6 +8,26 @@ export const LIST_ATTRIBUTE = 'data-conciv-list'
 
 export const FOM_ATTRIBUTE = 'data-conciv-fom'
 
+export const KEY_STEP = '/'
+
+export const KEY_WITHIN = '@'
+
+export const KEY_REPEAT = '#'
+
+export const listedOpening = (input: {readonly opening: string; readonly list: string | null}): string =>
+  input.list === null ? input.opening : `${input.opening}${KEY_WITHIN}${input.list}`
+
+const NOT_FOUND = -1
+
+export const readListedOpening = (input: {readonly instance: string; readonly opening: string}): string | null => {
+  const alone = `${KEY_STEP}${input.opening}`
+  if (input.instance.endsWith(alone)) return input.opening
+  const at = input.instance.lastIndexOf(`${alone}${KEY_WITHIN}`)
+  if (at === NOT_FOUND) return null
+  const listed = input.instance.slice(at + KEY_STEP.length)
+  return listed.includes(KEY_REPEAT) ? null : listed
+}
+
 const SITE_POSITION = /^(?<file>.+):(?<line>\d+):(?<column>\d+)$/u
 
 export type SitePosition = {readonly file: string; readonly line: number; readonly column: number}
