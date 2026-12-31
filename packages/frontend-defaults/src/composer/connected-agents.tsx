@@ -5,7 +5,7 @@ import {useHubConnections} from './hub-connections.js'
 import {Button, Progress, Tooltip} from '@conciv/ui-kit-system'
 
 const ROW = 'contents'
-const CHIP = 'inline-flex items-center gap-optical pad-optical-1.5 select-none rounded-pill bg-hover color-muted'
+const CHIP = 'inline-flex items-center row-optical-1.5 select-none rounded-pill bg-hover color-muted'
 const AGENT = 'inline-flex items-center gap-$optical-py rounded-pill focus-visible:outline-focus'
 const ICON = 'inline-flex items-center justify-center size-1lh'
 const AGENT_ICON = 'inline-flex items-center justify-center'

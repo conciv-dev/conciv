@@ -285,7 +285,7 @@ function QuickLayer(): JSX.Element {
                       if (focusedIndex() !== index()) focusPane(index())
                     }}
                   >
-                    <div class="text-sm color-faint font-mono pad-optical-2.25 border-b border-base flex shrink-0 items-center gap-optical">
+                    <div class="text-sm color-faint font-mono row-optical-2.25 border-b border-base flex shrink-0 items-center">
                       <Suspense fallback={<SessionPillPending />}>
                         <SessionSelector
                           activeId={() => id}

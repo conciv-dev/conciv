@@ -14,6 +14,15 @@ const INLINE_PADDING = ['px', 'ps', 'pe', 'pr', 'pl'] as const
 
 const BLOCK_PADDING = ['py', 'pbs', 'pbe', 'pt', 'pb'] as const
 
+const PADDING_GROUPS = ['p', ...INLINE_PADDING, ...BLOCK_PADDING] as const
+
+const opticalPadding = (step: string) => ({
+  '--optical-py': `calc(${EM_STEP} * ${step})`,
+  '--optical-px': `calc(var(--optical-py) + ${LINE_SLACK})`,
+  'padding-block': 'var(--optical-py)',
+  'padding-inline': 'var(--optical-px)',
+})
+
 export const ruleDefinitions: readonly RuleDefinition[] = [
   defineRule({name: 'px-chat-inset', css: {'padding-inline': CHAT_INSET}, replaces: INLINE_PADDING}),
   defineRule({name: 'ps-chat-inset', css: {'padding-inline-start': CHAT_INSET}, replaces: ['ps']}),
@@ -24,19 +33,19 @@ export const ruleDefinitions: readonly RuleDefinition[] = [
     replaces: [],
   }),
   defineRule({name: 'ps-chat-gutter', css: {'padding-inline-start': 'var(--chat-trace-gutter)'}, replaces: ['ps']}),
+  defineRule({name: 'pad-optical', value: STEP, css: opticalPadding, replaces: [...PADDING_GROUPS]}),
   defineRule({
-    name: 'pad-optical',
+    name: 'row-optical',
     value: STEP,
-    css: (step) => ({
-      '--optical-py': `calc(${EM_STEP} * ${step})`,
-      '--optical-px': `calc(var(--optical-py) + ${LINE_SLACK})`,
-      'padding-block': 'var(--optical-py)',
-      'padding-inline': 'var(--optical-px)',
-    }),
-    replaces: ['p', ...INLINE_PADDING, ...BLOCK_PADDING],
+    css: (step) => ({...opticalPadding(step), gap: 'var(--optical-px)'}),
+    replaces: [...PADDING_GROUPS, 'gap'],
   }),
-  defineRule({name: 'gap-optical', css: {gap: 'var(--optical-px)'}, replaces: ['gap']}),
-  defineRule({name: 'gap-x-optical', css: {'column-gap': 'var(--optical-px)'}, replaces: ['gap-x']}),
+  defineRule({
+    name: 'row-x-optical',
+    value: STEP,
+    css: (step) => ({...opticalPadding(step), 'column-gap': 'var(--optical-px)'}),
+    replaces: [...PADDING_GROUPS, 'gap-x'],
+  }),
   defineRule({
     name: 'optical-inset',
     value: STEP,

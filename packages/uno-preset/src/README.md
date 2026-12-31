@@ -45,11 +45,11 @@ lists every class; this file maps the source.
   - `pad-optical-<n>`: `--optical-py` is `<n>` steps of `0.25em`, scaled by `--optical-scale` (default 1);
     `--optical-px` adds the slack. Padding-block is `--optical-py` and padding-inline is `--optical-px`; the rule sets
     no `gap`.
-  - `gap-optical` (`gap`) and `gap-x-optical` (`column-gap`) read `--optical-px`, so a row whose children want the
-    same optical spacing as its padding writes one beside its `pad-optical-<n>` and the two cannot disagree: there is
-    no step to repeat. They take no value, as `px-optical-inset` takes none. Without a `pad-optical-<n>` on the same
-    element `--optical-px` is whatever an ancestor set, or nothing, and then `gap` falls back to `normal`. There is no
-    `gap-y-optical`: `--optical-px` is the inline value, and a block-axis gap would want `--optical-py`.
+  - `row-optical-<n>` (`gap`) and `row-x-optical-<n>` (`column-gap`) set the same four declarations as
+    `pad-optical-<n>` and the gap from the `--optical-px` they publish, so one class carries a whole row and its two
+    halves cannot disagree: there is no step to repeat and no second class to forget. A row writes one of these
+    instead of `pad-optical-<n>`, never beside it. There is no `row-y-optical`: `--optical-px` is the inline value,
+    and a block-axis gap would want `--optical-py`.
   - `optical-inset-<n>` sets `--optical-inset`, registered with `@property` as a `<length>`, so rows inherit pixels;
     `px-optical-inset` pads a row's sides with it. Inside a shadow root `@property` is ignored; the widget hoists every
     `@property` of its sheet into `document.head`.
