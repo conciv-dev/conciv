@@ -12,13 +12,18 @@ import {Plugin, Slot} from '@conciv/frontend-plugin-api'
 import {describe, expect, onTestFinished, test} from 'vitest'
 
 describe('a plugin works the layout', () => {
-  test('its tab is open while listed once the widget opens, visible while active in the open widget, and closed while the widget is closed, and a draft it opens starts a new session whose composer holds the prompt, unsent, hiding its tab leaves a minimized widget minimized, and the settings page it opens from a minimized settings screen shows the widget again', async () => {
+  test('only Chat is offered while the engine has not yet said which plugins it has, and then its tab is open while listed once the widget opens, visible while active in the open widget, and closed while the widget is closed, and a draft it opens starts a new session whose composer holds the prompt, unsent, hiding its tab leaves a minimized widget minimized, and the settings page it opens from a minimized settings screen shows the widget again', async () => {
     const user = userEvent.setup()
     const engine = paneEngine()
+    const discovery = engine.hold('plugin.list')
     await mountShell({engine, initialEntries: ['/'], plugins: [ledgerPlugin]})
+    await discovery.started
 
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     expect(await screen.findByText('Ledger: open')).toBeVisible()
+    await expect.element(page.getByRole('tab', {name: 'Chat'})).toBeVisible()
+    expect(screen.queryByRole('tab', {name: 'Ledger'})).not.toBeInTheDocument()
+    discovery.release()
     await user.click(await screen.findByRole('tab', {name: 'Ledger'}))
     expect(await screen.findByText('Ledger: visible')).toBeVisible()
     expect(await screen.findByText('Ledger shown: true')).toBeVisible()

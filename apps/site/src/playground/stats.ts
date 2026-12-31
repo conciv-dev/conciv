@@ -8,7 +8,7 @@ import {
   type UiStep,
 } from './script'
 
-export type StatRun = {
+type StatRun = {
   readonly script: PlaygroundScript
   readonly progress: PlaygroundProgress
   readonly seconds: number
@@ -75,7 +75,7 @@ function reachedUiSteps(run: StatRun): readonly UiStep[] {
 }
 
 function readPointedAt(run: StatRun): string {
-  return reachedUiSteps(run).findLast((step) => step.kind === 'point')?.role ?? '—'
+  return reachedUiSteps(run).findLast((step) => step.kind === 'point')?.label ?? '—'
 }
 
 const STAT_KINDS: Record<PlaygroundStatId, StatKind> = {

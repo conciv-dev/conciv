@@ -594,7 +594,8 @@
     "@conciv/skills",
     "@conciv/solid-diffs",
     "@conciv/ui-kit-chat-tools",
-    "@conciv/ui-kit-tap"
+    "@conciv/ui-kit-tap",
+    "site"
   ],
   "ignoreUnresolvedImports": [
     "collections/*",

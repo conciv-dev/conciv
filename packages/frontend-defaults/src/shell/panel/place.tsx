@@ -23,10 +23,10 @@ const SAFE_AREA_PADDING =
 const PANEL_FILL = `bg-secondary inset-0 w-full h-full rounded-none ${SAFE_AREA_PADDING}`
 const PANEL_SHEET = `bg-secondary border-t border-base shadow-lg rounded-t-xl rounded-b-none ${SAFE_AREA_PADDING}`
 const PANEL_OPEN =
-  'pointer-events-auto visible [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s] opacity-100 transform-none starting:opacity-0'
+  'pointer-events-auto [visibility:inherit] [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s] opacity-100 transform-none starting:opacity-0'
 const PANEL_CLOSING =
   'pointer-events-none invisible [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s_linear_240ms] opacity-0 [transform:translateY(8px)_scale(0.98)]'
-const PANEL_DOCKED_OPEN = 'pointer-events-auto visible'
+const PANEL_DOCKED_OPEN = 'pointer-events-auto [visibility:inherit]'
 const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
 const RULER = `absolute pointer-events-none bg-active color-base data-[lit]:bg-current [transition:width_200ms_var(--ease-out),height_200ms_var(--ease-out),background-color_200ms_var(--ease-out)] motion-reduce:[transition:none]`

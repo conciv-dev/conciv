@@ -1,12 +1,13 @@
 import {cn} from 'cn'
 import {DemoStats} from './demo-stats'
 import {DemoFrame} from './demo-frame'
-import {SquareTerminal} from 'lucide-react'
+import {Button} from '@/components/ui/button'
 import {INITIAL_PAGE} from '@/playground/script'
 import {ClientOnly} from '@tanstack/react-router'
 import {PlaygroundPanes} from './playground-panes'
 import {PlaygroundStage} from './playground-stage'
 import {useState, useSyncExternalStore} from 'react'
+import {RotateCcw, SquareTerminal} from 'lucide-react'
 import {readPlaygroundStats} from '@/playground/stats'
 import {PlaygroundSpeedButton} from './playground-speed'
 import {App} from '@/playground/pages/vite-react/vite-react-page'
@@ -25,7 +26,9 @@ function readPlayground(page: string, script: string): {page: PlaygroundPage; sc
   return {page, script}
 }
 
-function describeProgress({paused, progress, started}: RunsState): string {
+function describeProgress({failure, frame, paused, progress, started}: RunsState): string {
+  if (failure !== undefined) return 'Failed'
+  if (frame === undefined) return 'Waiting'
   if (!started) return 'Ready'
   if (progress.ended) return 'Done'
   return paused ? 'Paused' : 'Playing'
@@ -44,6 +47,8 @@ function readFrame(script: PlaygroundScriptId, state: RunsState) {
 }
 
 const PANEL_WAIT = 'flex h-full items-center justify-center font-mono text-[11px] text-muted-foreground'
+
+const PANEL_START = 'Starting the panel…'
 
 function ignoreCount(): void {}
 
@@ -73,7 +78,7 @@ export function Playground(props: {page: string; script: string}) {
               page={page}
               script={script}
               app={<App page={INITIAL_PAGE} onCount={ignoreCount} />}
-              panel={<p className={PANEL_WAIT}>Starting the panel…</p>}
+              panel={state.failure === undefined && <p className={PANEL_WAIT}>{PANEL_START}</p>}
             />
           </div>
           <ClientOnly>
@@ -92,6 +97,18 @@ export function Playground(props: {page: string; script: string}) {
             )}
           </ClientOnly>
         </PlaygroundStage>
+        {state.failure !== undefined && (
+          <div role="alert" className="flex flex-col items-start gap-3 border-t bg-fd-card p-4 text-sm">
+            <p className="font-medium text-fd-foreground">
+              {state.played ? 'The playground stopped partway through this demo.' : 'The playground did not start.'}
+            </p>
+            <p className="text-fd-muted-foreground">{state.failure}</p>
+            <Button type="button" variant="outline" onClick={runs.retry}>
+              <RotateCcw aria-hidden="true" />
+              Try again
+            </Button>
+          </div>
+        )}
         <DemoStats stats={view.stats} />
       </DemoFrame>
     </div>

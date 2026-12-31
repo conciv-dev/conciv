@@ -1,0 +1,21 @@
+{
+  "name": "conciv-e2e-docs-site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@internal/e2e-utils": "workspace:*",
+    "@internal/tsconfig": "workspace:*",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "site": "workspace:*",
+    "typescript": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 4
+  }
+}

@@ -1,5 +1,7 @@
 import {onTestFinished} from 'vitest'
 import {render} from '@solidjs/testing-library'
+import {registerFonts} from '../../src/lib/shadow.js'
+import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
@@ -77,6 +79,7 @@ type MountShellOptions = {
   readonly drafts?: DraftStore | 'browser'
   readonly loginCode?: string
   readonly host?: 'document' | 'element'
+  readonly hostScale?: number
 }
 
 function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' | 'timings'> {
@@ -123,6 +126,10 @@ function shellContainer(options: MountShellOptions): HTMLElement {
   container.style.inset = '0'
   container.style.pointerEvents = 'none'
   container.style.zIndex = String(WIDGET_LAYER)
+  if (options.hostScale !== undefined) {
+    container.style.transformOrigin = 'top left'
+    container.style.transform = `scale(${options.hostScale})`
+  }
   document.body.append(container)
   return container
 }
@@ -163,6 +170,19 @@ export async function mountShell(options: MountShellOptions): Promise<PanelProxy
   render(() => <ConcivApp platform={platform} />, {container})
   await panel.ready
   return panel
+}
+
+export function holdFonts(): () => Promise<void> {
+  const held = document.createElement('style')
+  held.setAttribute('data-conciv-fonts', '')
+  document.head.append(held)
+  onTestFinished(() => document.querySelector('style[data-conciv-fonts]')?.remove())
+  return async () => {
+    held.remove()
+    registerFonts(CHAT_FONTS)
+    await Promise.all(CHAT_FONTS.map((face) => document.fonts.load(`${face.weight} 1rem '${face.family}'`)))
+    await document.fonts.ready
+  }
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

@@ -5,10 +5,10 @@ import type {PlaygroundScriptId} from './playground-scripts'
 type StartPlaygroundOptions = {
   readonly host: HTMLElement
   readonly script: PlaygroundScriptId
-  readonly reducedMotion: boolean
   readonly editPage: (edit: PageEdit) => void
   readonly onProgress?: (progress: PlaygroundProgress) => void
   readonly onReady?: () => void
+  readonly onFailure?: (error: unknown) => void
   readonly withFocus?: <Value>(signal: AbortSignal, run: () => Promise<Value>) => Promise<Value>
 }
 
@@ -17,7 +17,7 @@ export type Playback = {
   readonly hold: () => void
   readonly resume: () => void
   readonly setSpeed: (speed: PlaygroundSpeed) => void
-  readonly start: (speed: PlaygroundSpeed) => void
+  readonly start: (speed: PlaygroundSpeed, from: number) => void
 }
 
 export type StartPlayground = (options: StartPlaygroundOptions) => Playback
@@ -27,8 +27,6 @@ export const PLAYGROUND_HOST_CLASS = 'pointer-events-none fixed inset-0 z-214748
 const PLAYGROUND_SHELL_URL = '/playground-shell/start-playground.js'
 
 const PLAYGROUND_SOURCE = 'conciv-playground'
-
-const FRAME_IN_VIEW = 0.25
 
 const FOCUS_LOCK = 'conciv-playground-focus'
 
@@ -41,7 +39,8 @@ export const PLAYGROUND_SPEEDS: readonly PlaygroundSpeed[] = [...PlaygroundSpeed
 const PlaygroundInstruction = z.discriminatedUnion('command', [
   z.object({command: z.enum(['hold', 'resume'])}),
   z.object({command: z.literal('reset')}),
-  z.object({command: z.enum(['speed', 'start']), speed: PlaygroundSpeed}),
+  z.object({command: z.literal('speed'), speed: PlaygroundSpeed}),
+  z.object({command: z.literal('start'), speed: PlaygroundSpeed, from: z.int().nonnegative()}),
 ])
 
 type PlaygroundInstruction = z.infer<typeof PlaygroundInstruction>
@@ -62,7 +61,7 @@ const PlaygroundUpdate = z.union([
     }),
   }),
   z.object({ready: z.literal(true)}),
-  z.object({failed: z.literal(true)}),
+  z.object({failed: z.literal(true), error: z.string()}),
 ])
 
 type PlaygroundUpdate = z.infer<typeof PlaygroundUpdate>
@@ -105,54 +104,20 @@ function readerBusy(parent: Document): boolean {
   return TEXT_FIELDS.includes(active.tagName) || active.isContentEditable
 }
 
-function frameInView(frame: Element, signal: AbortSignal): Promise<void> {
-  const realm = frame.ownerDocument.defaultView
-  if (realm === null) return Promise.resolve()
-  return new Promise((resolve) => {
-    const observer = new realm.IntersectionObserver(
-      ([entry]) => {
-        if (entry === undefined || entry.intersectionRatio < FRAME_IN_VIEW) return
-        observer.disconnect()
-        resolve()
-      },
-      {threshold: [0, FRAME_IN_VIEW]},
-    )
-    observer.observe(frame)
-    signal.addEventListener(
-      'abort',
-      () => {
-        observer.disconnect()
-        resolve()
-      },
-      {once: true},
-    )
-  })
-}
-
-export function pageLock(name: string, page: Window): string {
+function pageLock(name: string, page: Window): string {
   return `${name}:${page.performance.timeOrigin}`
-}
-
-function frameShown(frame: Element): boolean {
-  const rect = frame.getBoundingClientRect()
-  const shown = Math.min(rect.bottom, window.parent.innerHeight) - Math.max(rect.top, 0)
-  return rect.height > 0 && shown / rect.height >= FRAME_IN_VIEW
 }
 
 async function mayTakeFocus(signal: AbortSignal): Promise<void> {
   const parent = window.parent === window ? undefined : window.parent.document
-  const frame = window.frameElement
-  if (parent === undefined || frame === null || signal.aborted) return
-  await frameInView(frame, signal)
-  if (signal.aborted || !readerBusy(parent)) return
+  if (parent === undefined || signal.aborted || !readerBusy(parent)) return
   await focusChange(parent, signal)
   return mayTakeFocus(signal)
 }
 
 function focusFree(): boolean {
-  const frame = window.frameElement
-  if (window.parent === window || frame === null) return true
-  return frameShown(frame) && !readerBusy(window.parent.document)
+  if (window.parent === window) return true
+  return !readerBusy(window.parent.document)
 }
 
 function widgetFrames(): Promise<void> {
@@ -187,7 +152,7 @@ async function loadPlayground(): Promise<StartPlayground> {
   return ShellModule.parse(loaded).startPlayground
 }
 
-type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'reducedMotion'> & {
+type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'onFailure'> & {
   readonly onFailure: (error: unknown) => void
   readonly hostInert?: boolean
 }
@@ -203,11 +168,12 @@ export function mountPlayground({onFailure, hostInert = false, ...options}: Moun
   loadPlayground()
     .then((startPlayground) => {
       if (state.closed) return
-      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
       const start = (released: () => void): void => {
         const playback = startPlayground({
           ...options,
-          reducedMotion,
+          onFailure: (error) => {
+            if (!state.closed) onFailure(error)
+          },
           onReady: () => {
             released()
             options.onReady?.()

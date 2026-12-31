@@ -635,6 +635,7 @@ jobs:
           name: e2e-failures-${{ matrix.shard }}
           path: |
             e2e/astro/test-results/
+            e2e/docs-site/test-results/
             e2e/harnesses/test-results/
             e2e/init/test-results/
             e2e/nextjs-component/test-results/

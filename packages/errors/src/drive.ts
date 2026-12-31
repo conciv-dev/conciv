@@ -22,6 +22,12 @@ export const driveErrors = /* @__PURE__ */ defineErrorCatalog('drive', {
     message: ({target}: {target: number}) => `the target element cannot take focus: ${target}`,
     fix: 'Focus an element that is a control or a field.',
   },
+  TARGET_NOT_EDITABLE: {
+    status: 400,
+    message: ({target}: {target: number}) => `the target element does not take typed text: ${target}`,
+    why: 'Only a field or a text box can be typed into.',
+    fix: 'Type into an element the snapshot reports as an editor.',
+  },
   SEMANTIC_TARGET_STALE: {
     status: 404,
     message: ({id}: {id: string}) => `the semantic click target is stale or unavailable: ${id}`,
