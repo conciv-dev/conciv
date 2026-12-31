@@ -49,7 +49,11 @@ describe('a design node whose text the page paints through an attribute', () => 
     return field
   }
 
-  const built = (): {readonly shell: HTMLElement; readonly valued: HTMLElement} => {
+  const built = (): {
+    readonly shell: HTMLElement
+    readonly valued: HTMLElement
+    readonly style: HTMLStyleElement
+  } => {
     const style = document.createElement('style')
     style.textContent = STYLED
     const mark = document.createElementNS(SVG_NAMESPACE, 'svg')
@@ -68,7 +72,7 @@ describe('a design node whose text the page paints through an attribute', () => 
     valued.append(typed)
     document.head.append(style)
     document.body.append(shell, valued)
-    return {shell, valued}
+    return {shell, valued, style}
   }
 
   const boxAt = (read: Tree<DomNode>, key: string): Box => {
@@ -104,43 +108,49 @@ describe('a design node whose text the page paints through an attribute', () => 
   }
 
   it('is read as text where it stands, takes the element that paints it, and leaves every node above it a seat of its own', async () => {
-    const {shell, valued} = built()
-    const read = readDom({root: shell})
+    const {shell, valued, style} = built()
+    try {
+      const read = readDom({root: shell})
 
-    expect(read.byKey[FIELD]?.text, WHAT_AN_EMPTY_FIELD_PAINTS).toBe(SAYS)
-    expect(read.byKey[WRAPPER]?.rendered).toBe(SAYS)
-    expect(read.byKey[SHELL]?.rendered).toBe(SAYS)
-    expect(readDom({root: valued}).byKey[VALUED]?.text, WHAT_A_VALUE_PAINTS).toBeNull()
+      expect(read.byKey[FIELD]?.text, WHAT_AN_EMPTY_FIELD_PAINTS).toBe(SAYS)
+      expect(read.byKey[WRAPPER]?.rendered).toBe(SAYS)
+      expect(read.byKey[SHELL]?.rendered).toBe(SAYS)
+      expect(readDom({root: valued}).byKey[VALUED]?.text, WHAT_A_VALUE_PAINTS).toBeNull()
 
-    const solved = await Effect.runPromise(
-      Effect.gen(function* settle() {
-        const composed = yield* composedPairing()
-        return yield* runPairing({
-          kind: 'fom-dom',
-          left: designed(read),
-          right: read,
-          seeds: [],
-          previous: null,
-          explained: null,
-          carried: null,
-          pairing: composed.pairing,
-          deadline: {ms: 60_000},
-          rules: MEASURED_TOLERANCES,
-          dialect: NO_DIALECT,
-          band: MEASURED_BAND,
-          keep: CANDIDATES_KEPT,
-          revision: '1',
-        })
-      }),
-    )
-    const seats = new Map<string, string>()
-    for (const edge of solved.value.edges) if (!seats.has(edge.left.key)) seats.set(edge.left.key, edge.right.key)
+      const solved = await Effect.runPromise(
+        Effect.gen(function* settle() {
+          const composed = yield* composedPairing()
+          return yield* runPairing({
+            kind: 'fom-dom',
+            left: designed(read),
+            right: read,
+            seeds: [],
+            previous: null,
+            explained: null,
+            carried: null,
+            pairing: composed.pairing,
+            deadline: {ms: 60_000},
+            rules: MEASURED_TOLERANCES,
+            dialect: NO_DIALECT,
+            band: MEASURED_BAND,
+            keep: CANDIDATES_KEPT,
+            revision: '1',
+          })
+        }),
+      )
+      const seats = new Map<string, string>()
+      for (const edge of solved.value.edges) if (!seats.has(edge.left.key)) seats.set(edge.left.key, edge.right.key)
 
-    expect([...seats].toSorted(), EVERY_NODE_ABOVE_IT).toEqual([
-      ['icon', ICON],
-      ['label', FIELD],
-      ['shell', SHELL],
-      ['wrapper', WRAPPER],
-    ])
+      expect([...seats].toSorted(), EVERY_NODE_ABOVE_IT).toEqual([
+        ['icon', ICON],
+        ['label', FIELD],
+        ['shell', SHELL],
+        ['wrapper', WRAPPER],
+      ])
+    } finally {
+      shell.remove()
+      valued.remove()
+      style.remove()
+    }
   })
 })
