@@ -64,9 +64,9 @@ describe('Escape ownership', () => {
     await expect.element(copy()).not.toBeInTheDocument()
   }
 
-  test('Escape follows opening order across siblings and nested menus, then skips unmounted layers', async () => {
-    render(() => (
-      <LayerStackProvider>
+  test('Escape follows opening order across providers, siblings and nested menus, then skips unmounted layers', async () => {
+    const first = render(() => (
+      <EnvironmentProvider>
         <Filter />
         <Popover.Root closeOnInteractOutside={false}>
           <Popover.Trigger>Details</Popover.Trigger>
@@ -84,8 +84,25 @@ describe('Escape ownership', () => {
             </Popover.Content>
           </Popover.Positioner>
         </Popover.Root>
-      </LayerStackProvider>
+      </EnvironmentProvider>
     ))
+    render(() => (
+      <EnvironmentProvider>
+        <Popover.Root closeOnInteractOutside={false}>
+          <Popover.Trigger>History</Popover.Trigger>
+          <Popover.Positioner>
+            <Popover.Content aria-label="History">Recent files</Popover.Content>
+          </Popover.Positioner>
+        </Popover.Root>
+      </EnvironmentProvider>
+    ))
+    const history = page.getByRole('dialog', {name: 'History'})
+    async function dismissHistory() {
+      await userEvent.click(page.getByRole('button', {name: 'History'}))
+      await expect.element(history).toBeVisible()
+      await userEvent.keyboard('{Escape}')
+      await expect.element(history).not.toBeInTheDocument()
+    }
     await userEvent.type(filter(), 'draft')
     await userEvent.click(page.getByRole('button', {name: 'Tools'}))
     const tools = page.getByRole('dialog', {name: 'Tools'})
@@ -96,6 +113,8 @@ describe('Escape ownership', () => {
     await expect.element(tools).toBeVisible()
     await userEvent.keyboard('{Escape}')
     await expect.element(details).not.toBeInTheDocument()
+    await expect.element(tools).toBeVisible()
+    await dismissHistory()
     await expect.element(tools).toBeVisible()
     for (let cycle = 0; cycle < 2; cycle++) {
       await openActions()
@@ -110,6 +129,8 @@ describe('Escape ownership', () => {
     await expect.element(filter()).toHaveValue('draft')
     await userEvent.keyboard('{Escape}')
     await expect.element(filter()).toHaveValue('')
+    first.unmount()
+    await dismissHistory()
   })
 
   test('Escape cancels a resize before closing a menu opened during the drag', async () => {

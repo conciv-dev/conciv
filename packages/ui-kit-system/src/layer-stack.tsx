@@ -2,7 +2,7 @@ import {createSimpleContext} from '@internal/frontend-utils'
 import {createStore, reconcile, unwrap} from 'solid-js/store'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {createEventListener} from '@solid-primitives/event-listener'
-import {createMemo, createRenderEffect, onCleanup, useContext} from 'solid-js'
+import {createMemo, createRenderEffect, createRoot, onCleanup, useContext} from 'solid-js'
 import {
   escapeTarget,
   type LayerEntry,
@@ -19,10 +19,15 @@ type LayerStack = {
   escape: (event?: KeyboardEvent) => boolean
 }
 
+const documentLayers = Symbol('conciv.layers')
+type LayerDocument = Document & {
+  [documentLayers]?: {stack: LayerStack; providers: number; dispose: () => void}
+}
+
 const {context: LayerStackContext, provider: LayerStackProvider} = createSimpleContext({
   name: 'LayerStack',
   gate: false,
-  init: createLayerStack,
+  init: shareLayerStack,
 })
 
 function useLayerStack() {
@@ -37,7 +42,23 @@ export function useEscapeOwner(active: () => boolean, dismiss: Dismiss): void {
   })
 }
 
-function createLayerStack(): LayerStack {
+function shareLayerStack() {
+  const doc: LayerDocument = useEnvironmentContext()().getDocument()
+  const shared = (doc[documentLayers] ??= createRoot(
+    (dispose) => ({stack: createLayerStack(doc), providers: 0, dispose}),
+    null,
+  ))
+  shared.providers++
+  onCleanup(() => {
+    shared.providers--
+    if (shared.providers > 0) return
+    delete doc[documentLayers]
+    shared.dispose()
+  })
+  return shared.stack
+}
+
+function createLayerStack(doc: Document): LayerStack {
   const [state, setState] = createStore<LayerStackState>({issued: 0, entries: []})
   const dismissals = new Map<number, Dismiss>()
 
@@ -71,9 +92,8 @@ function createLayerStack(): LayerStack {
     },
   }
 
-  const environment = useEnvironmentContext()
   createEventListener(
-    environment().getDocument(),
+    doc,
     'keydown',
     (event) => {
       if (event.key !== 'Escape' || event.isComposing) return
