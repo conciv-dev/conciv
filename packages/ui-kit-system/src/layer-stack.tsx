@@ -1,0 +1,50 @@
+import {createStore, reconcile, unwrap} from 'solid-js/store'
+import {createContext, onCleanup, type ParentProps, useContext} from 'solid-js'
+import {escapeTarget, type LayerStackEvent, type LayerStackState, transitionLayers} from './layer-stack-machine.js'
+
+type LayerStack = {
+  readonly state: LayerStackState
+  enter: (dismiss: () => void, isOpen: () => boolean) => void
+  escape: () => boolean
+}
+
+const LayerStackContext = createContext<LayerStack>()
+
+function useLayerStack() {
+  return useContext(LayerStackContext)
+}
+
+function LayerStackProvider(props: ParentProps) {
+  const [state, setState] = createStore<LayerStackState>({issued: 0, entries: []})
+  const dismissals = new Map<number, () => void>()
+
+  function dispatch(event: LayerStackEvent) {
+    const previous = unwrap(state)
+    const next = transitionLayers(event, previous)
+    if (next !== previous) setState(reconcile(next))
+    return next.issued
+  }
+
+  const stack: LayerStack = {
+    state,
+    enter(dismiss, isOpen) {
+      const id = dispatch({type: 'open', ownsEscape: false, isOpen})
+      dismissals.set(id, dismiss)
+      onCleanup(() => {
+        dispatch({type: 'close', id})
+        dismissals.delete(id)
+        dispatch({type: 'closed', id})
+      })
+    },
+    escape() {
+      const id = escapeTarget(unwrap(stack.state))
+      if (id === undefined) return false
+      dismissals.get(id)?.()
+      return true
+    },
+  }
+
+  return <LayerStackContext.Provider value={stack}>{props.children}</LayerStackContext.Provider>
+}
+
+export {LayerStackProvider, useLayerStack}
