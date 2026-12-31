@@ -5,10 +5,9 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
 import {createMemo, For, type JSX, onCleanup, Show} from 'solid-js'
-import {createEventListener} from '@solid-primitives/event-listener'
-import {HoverCard, prefersReducedMotion} from '@conciv/ui-kit-system'
 import type {ComposerPillTone, TitlebarItem} from '@conciv/frontend-plugin-api'
 import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
+import {HoverCard, prefersReducedMotion, useEscapeOwner} from '@conciv/ui-kit-system'
 
 const FOOTPRINT =
   'w-[clamp(0px,calc((100cqi_-_400px)_*_1.15),46px)] [clip-path:inset(-100vh_min(0px,calc((46px_-_100%)_*_100000_-_100vw))_-100vh_-100vw)] leading-[clamp(14px,4cqi,16px)] icon-xl relative z-raised h-7 shrink-0'
@@ -185,15 +184,9 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
 
   const show = (item: TitlebarItem) => setCard({open: true, value: item.id})
 
-  createEventListener(
-    () => group?.ownerDocument,
-    'keydown',
-    (event) => {
-      if (event.key !== 'Escape' || !card.spread) return
-      event.preventDefault()
-      turn(false)
-    },
-    {capture: true},
+  useEscapeOwner(
+    () => card.spread,
+    () => turn(false),
   )
 
   const activate = (item: TitlebarItem) => {

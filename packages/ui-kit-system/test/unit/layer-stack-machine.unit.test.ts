@@ -37,14 +37,15 @@ test('escape on an empty stack targets nothing and changes nothing', () => {
   expect(transitionLayers({type: 'escape'}, empty)).toBe(empty)
 })
 
-test('a layer that owns its escape is dismissed by escape like any other', () => {
+test('an active Escape owner wins over a later layer until it closes', () => {
   const isOpen = () => true
   const owning = transitionLayers({type: 'open', ownsEscape: true, isOpen}, {issued: 0, entries: []})
-  expect(topOpen(owning)?.ownsEscape).toBe(true)
-  expect(escapeTarget(owning)).toBe(1)
-  expect(transitionLayers({type: 'escape'}, owning).entries).toEqual([
-    {id: 1, status: 'closing', ownsEscape: true, isOpen},
-  ])
+  const menu = transitionLayers({type: 'open', ownsEscape: false, isOpen}, owning)
+  expect(topOpen(menu)?.ownsEscape).toBe(true)
+  expect(escapeTarget(menu)).toBe(1)
+  const canceled = transitionLayers({type: 'escape'}, menu)
+  expect(canceled.entries[0]).toEqual({id: 1, status: 'closing', ownsEscape: true, isOpen})
+  expect(escapeTarget(canceled)).toBe(2)
 })
 
 test('closed for an id that is gone changes nothing', () => {

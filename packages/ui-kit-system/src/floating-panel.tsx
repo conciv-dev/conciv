@@ -1,4 +1,5 @@
 import {cn} from './utils/cn.js'
+import {useEscapeOwner} from './layer-stack.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import * as floatingPanel from '@zag-js/floating-panel'
@@ -48,14 +49,18 @@ type RootProps = Omit<ComponentProps<typeof Ark.Root>, CallbackName> & ChangeCal
 
 function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}): JSX.Element {
   const [machine, rest] = splitProps(props, floatingPanel.props)
-  const service = useMachine({machine: floatingPanelMachine, props: machine, agent: AGENT})
-  const api = createMemo(() => connectLayer(floatingPanelMachine, service))
+  const api = useFloatingPanel(machine)
   return <Ark.RootProvider value={api} {...rest} />
 }
 
 export function useFloatingPanel(props: FloatingPanelProps = {}): UseFloatingPanelReturn {
   const service = useMachine({machine: floatingPanelMachine, props, agent: AGENT})
-  return createMemo(() => connectLayer(floatingPanelMachine, service))
+  const api = createMemo(() => connectLayer(floatingPanelMachine, service))
+  useEscapeOwner(
+    () => api().resizing,
+    (event) => service.send({type: 'ESCAPE', domEvent: event}),
+  )
+  return api
 }
 
 const FocusContent = nativeFocusPart(Ark.Content, 'div')

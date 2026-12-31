@@ -29,7 +29,7 @@ export function placedPositioner<P extends Positioned>({Positioner, Context}: La
             if (event && layer.dismissOnEscape) layer.dismissOnEscape(event)
             else layer.setOpen(false)
           },
-          () => api().open && !api().exiting,
+          {ownsEscape: false, isOpen: () => api().open && !api().exiting},
         )
         return <Positioner {...props} class={cn(base, props.class) || undefined} />
       }}

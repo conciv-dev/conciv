@@ -12,6 +12,7 @@ import {AnchoredListbox} from '../../src/anchored-listbox.js'
 import type {ChangeDetails} from '../../src/agent/use-machine.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import {LayerStackProvider, useLayerStack} from '../../src/layer-stack.js'
+import {FloatingPanel, useFloatingPanel} from '../../src/floating-panel.js'
 
 describe('Escape ownership', () => {
   function LaterListener(props: {onEscape: () => void}) {
@@ -37,9 +38,10 @@ describe('Escape ownership', () => {
 
   test('a layer leaves no entry when it unmounts without closing, and escape finds nothing after', async () => {
     function Entering(props: {dismiss: () => void; open: boolean}) {
+      const isOpen = createMemo(() => props.open)
       useLayerStack()?.enter(
         untrack(() => props.dismiss),
-        createMemo(() => props.open),
+        {ownsEscape: false, isOpen},
       )
       return null
     }
@@ -72,12 +74,25 @@ describe('Escape ownership', () => {
     expect(dismissed).toEqual(['inner', 'inner'])
   })
 
-  test('a positioner tracks its open layer and leaves nothing behind on unmount', async () => {
+  test('a resize takes Escape before an open menu, which leaves nothing behind on unmount', async () => {
+    function Resize() {
+      const panel = useFloatingPanel({open: true})
+      return (
+        <FloatingPanel.RootProvider value={panel}>
+          <FloatingPanel.ResizeTrigger axis="e" role="separator" aria-label="Resize panel">
+            Resize
+          </FloatingPanel.ResizeTrigger>
+          <Show when={panel().resizing}>Resizing</Show>
+        </FloatingPanel.RootProvider>
+      )
+    }
+
     const [state, setState] = createStore({show: true, open: false})
     const asked: boolean[] = []
     render(() => (
       <LayerStackProvider>
         <Ask onAsk={(answer) => asked.push(answer)} />
+        <Resize />
         <Show when={state.show}>
           <Menu.Root
             onInteractOutside={(event) => event.preventDefault()}
@@ -96,6 +111,17 @@ describe('Escape ownership', () => {
     ))
     const ask = page.getByRole('button', {name: 'ask'})
     await userEvent.click(ask)
+    setState('show', false)
+    await userEvent.pointer([{target: page.getByRole('separator', {name: 'Resize panel'}), keys: '[MouseLeft>]'}])
+    await screen.findByText('Resizing')
+    setState({show: true, open: true})
+    await screen.findByRole('menuitem', {name: 'Copy'})
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByText('Resizing')).not.toBeInTheDocument()
+    expect(untrack(() => state.open)).toBe(true)
+    await userEvent.keyboard('{Escape}')
+    expect(untrack(() => state.open)).toBe(false)
+    await userEvent.pointer([{keys: '[/MouseLeft]'}])
     setState('open', true)
     await userEvent.click(ask)
     expect(asked).toEqual([false, true])
@@ -237,9 +263,12 @@ describe('Escape ownership', () => {
         () => {
           dismissals++
         },
-        () => {
-          reads++
-          return true
+        {
+          ownsEscape: false,
+          isOpen: () => {
+            reads++
+            return true
+          },
         },
       )
       return <input aria-label="Editor" />

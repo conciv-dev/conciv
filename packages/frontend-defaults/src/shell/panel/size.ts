@@ -69,12 +69,6 @@ const ARROWS = {
   e: {grow: 'ArrowRight', shrink: 'ArrowLeft'},
 }
 
-function dispatchedOnElement(
-  event: KeyboardEvent,
-): event is KeyboardEvent & {currentTarget: HTMLElement; target: Element} {
-  return event.currentTarget instanceof HTMLElement && event.target instanceof Element
-}
-
 export function createPanelSize(options: {
   layout: LauncherLayout
   boxes: Accessor<Boxes>
@@ -268,12 +262,6 @@ export function createPanelSize(options: {
     currentStore(look).save()
   }
 
-  function cancelResize(event: KeyboardEvent): void {
-    const keydown = api().getContentProps().onKeyDown
-    if (typeof keydown !== 'function' || !dispatchedOnElement(event)) return
-    keydown(event)
-  }
-
   const resetSize = (): void => {
     stored.size.set(panelDefault(viewport()))
     stored.size.save()
@@ -295,7 +283,6 @@ export function createPanelSize(options: {
     awayAxis,
     towardAxis,
     resizeByKey,
-    cancelResize,
     resetSize,
     sheetPx,
     resetSheet,

@@ -1,14 +1,20 @@
 import {createStore, reconcile, unwrap} from 'solid-js/store'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {createEventListener} from '@solid-primitives/event-listener'
-import {createContext, onCleanup, type ParentProps, useContext} from 'solid-js'
-import {escapeTarget, type LayerStackEvent, type LayerStackState, transitionLayers} from './layer-stack-machine.js'
+import {createContext, createMemo, createRenderEffect, onCleanup, type ParentProps, useContext} from 'solid-js'
+import {
+  escapeTarget,
+  type LayerEntry,
+  type LayerStackEvent,
+  type LayerStackState,
+  transitionLayers,
+} from './layer-stack-machine.js'
 
 type Dismiss = (event?: KeyboardEvent) => void
 
 type LayerStack = {
   readonly state: LayerStackState
-  enter: (dismiss: Dismiss, isOpen: () => boolean) => void
+  enter: (dismiss: Dismiss, layer: Pick<LayerEntry, 'ownsEscape' | 'isOpen'>) => void
   escape: (event?: KeyboardEvent) => boolean
 }
 
@@ -16,6 +22,14 @@ const LayerStackContext = createContext<LayerStack>()
 
 function useLayerStack() {
   return useContext(LayerStackContext)
+}
+
+export function useEscapeOwner(active: () => boolean, dismiss: Dismiss): void {
+  const stack = useLayerStack()
+  const isOpen = createMemo(active)
+  createRenderEffect(() => {
+    if (isOpen()) stack?.enter(dismiss, {ownsEscape: true, isOpen})
+  })
 }
 
 function LayerStackProvider(props: ParentProps) {
@@ -31,8 +45,8 @@ function LayerStackProvider(props: ParentProps) {
 
   const stack: LayerStack = {
     state,
-    enter(dismiss, isOpen) {
-      const id = dispatch({type: 'open', ownsEscape: false, isOpen})
+    enter(dismiss, layer) {
+      const id = dispatch({type: 'open', ...layer})
       dismissals.set(id, dismiss)
       onCleanup(() => {
         dispatch({type: 'close', id})

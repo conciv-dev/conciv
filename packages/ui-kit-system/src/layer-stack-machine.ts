@@ -14,7 +14,11 @@ type LayerStackEvent =
   | {type: 'escape'}
 
 function topOpen(state: LayerStackState): LayerEntry | undefined {
-  return state.entries.findLast((entry) => entry.status === 'open' && entry.isOpen())
+  const open = (entry: LayerEntry) => entry.status === 'open' && entry.isOpen()
+  return (
+    state.entries.findLast((entry) => entry.ownsEscape && open(entry)) ??
+    state.entries.findLast((entry) => !entry.ownsEscape && open(entry))
+  )
 }
 
 function escapeTarget(state: LayerStackState): number | undefined {
