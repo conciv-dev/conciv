@@ -1,9 +1,10 @@
 import {TestRunner} from './rpc.js'
 import {TestEventSchema} from './events.js'
+import {type Accessor, onCleanup} from 'solid-js'
 import {createStore, reconcile} from 'solid-js/store'
-import {type Accessor, batch, onCleanup} from 'solid-js'
-import {TestRunnerFollowMachine} from './follow-machine.js'
+import {createFollowDispatch} from './follow-dispatch.js'
 import {causeFrom, testRunnerErrors} from './errors/errors.js'
+import type {FollowEffect, FollowEvent} from './follow-machine.js'
 import {initialRunView, type RunView, transitionRunView} from './run-state.js'
 import {type Context, createKeyed, usePlugin} from '@conciv/frontend-plugin-api'
 
@@ -11,20 +12,19 @@ type Client = Context['client']
 
 const TEST_EVENT = 'rpc.test-runner.event'
 
-function decodeEvent(event: {readonly type: string; readonly data?: unknown}): TestRunnerFollowMachine.FollowEvent {
+function decodeEvent(event: {readonly type: string; readonly data?: unknown}): FollowEvent {
   if (event.type === 'server.connected') return {type: 'server-connected'}
   const parsed = TestEventSchema.safeParse(event.data)
   return parsed.success ? {type: 'event', event: parsed.data} : {type: 'event-invalid', error: parsed.error}
 }
 
 export function followRunView(readClient: Accessor<Client | undefined>): Accessor<RunView> {
-  const {log} = usePlugin()
+  const ctx = usePlugin()
   const [store, setStore] = createStore<{view: RunView}>({view: {...initialRunView}})
 
   const follow = (client: Client) => {
-    const machine = {state: TestRunnerFollowMachine.createFollowState()}
-    const queue: TestRunnerFollowMachine.FollowEvent[] = []
     const subscription = new AbortController()
+    const lifetime = AbortSignal.any([ctx.signal, subscription.signal])
     let reading: AbortController | undefined
 
     const readRun = async (attempt: number, signal: AbortSignal) => {
@@ -40,7 +40,8 @@ export function followRunView(readClient: Accessor<Client | undefined>): Accesso
       }
     }
 
-    const perform = (effect: TestRunnerFollowMachine.FollowEffect): void => {
+    const perform = (effect: FollowEffect): void | Promise<void> => {
+      if (lifetime.aborted) return
       if (effect.type === 'apply') {
         setStore('view', (view) => {
           const next = transitionRunView(view, effect.action)
@@ -49,31 +50,21 @@ export function followRunView(readClient: Accessor<Client | undefined>): Accesso
         return
       }
       if (effect.type === 'log')
-        return log.error({
+        return ctx.log.error({
           message: 'following the test run failed',
-          plugin: 'test-runner',
+          action: 'test-runner',
+          plugin: ctx.id,
           detail: effect.message,
           error: effect.error,
         })
       reading?.abort()
       reading = new AbortController()
-      void readRun(effect.attempt, reading.signal)
+      return readRun(effect.attempt, AbortSignal.any([lifetime, reading.signal]))
     }
 
-    const dispatch = (event: TestRunnerFollowMachine.FollowEvent): void => {
-      if (queue.push(event) > 1) return
-      try {
-        for (const pending of queue) {
-          const next = TestRunnerFollowMachine.transitionFollow(machine.state, pending)
-          machine.state = next.state
-          batch(() => next.effects.forEach(perform))
-        }
-      } catch (error) {
-        log.error({message: 'a test run update could not be applied', plugin: 'test-runner', error})
-      } finally {
-        queue.length = 0
-      }
-    }
+    const report = (error: unknown) =>
+      ctx.log.error({message: 'a test run update could not be applied', action: 'test-runner', plugin: ctx.id, error})
+    const dispatch = createFollowDispatch(perform, report)
 
     const dispose = () => {
       if (subscription.signal.aborted) return
@@ -83,11 +74,14 @@ export function followRunView(readClient: Accessor<Client | undefined>): Accesso
     }
 
     const subscribe = async () => {
-      const {signal} = subscription
       try {
-        for await (const event of client.event.subscribe({types: [TEST_EVENT], signal})) dispatch(decodeEvent(event))
+        for await (const event of client.event.subscribe({types: [TEST_EVENT], signal: lifetime})) {
+          if (lifetime.aborted) return
+          dispatch(decodeEvent(event))
+        }
       } catch (cause) {
-        if (!signal.aborted) dispatch({type: 'stream-failed', error: testRunnerErrors.EVENTS_FAILED(causeFrom(cause))})
+        if (!lifetime.aborted)
+          dispatch({type: 'stream-failed', error: testRunnerErrors.EVENTS_FAILED(causeFrom(cause))})
       } finally {
         dispose()
       }
@@ -97,7 +91,7 @@ export function followRunView(readClient: Accessor<Client | undefined>): Accesso
       dispose()
       setStore('view', reconcile(initialRunView))
     })
-    void subscribe()
+    void subscribe().catch(report)
   }
 
   createKeyed(readClient, follow)

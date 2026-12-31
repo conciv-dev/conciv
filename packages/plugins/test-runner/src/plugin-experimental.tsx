@@ -4,6 +4,7 @@ import pluginCss from './.generated/css.js'
 import {testRunnerErrors} from './errors/errors.js'
 import {selectSummary, selectTests} from './run-state.js'
 import type {Summary, TestError, TestRow} from './events.js'
+import {type InternalUi, OpaqueUi} from '@internal/frontend-app-api'
 import {createMemo, createUniqueId, For, type JSX, Match, Show, Switch} from 'solid-js'
 import {
   type Context,
@@ -14,7 +15,6 @@ import {
   type SessionScreen,
   Style,
   type ToolComponent,
-  type ToolProps,
   ToolRegistry,
   type Ui,
 } from '@conciv/frontend-plugin-api'
@@ -35,27 +35,8 @@ import {
   testFiles,
 } from './view.js'
 
-type CardUi = Ui & {
-  BasicTool(
-    props: ToolProps & {
-      icon: 'flask-conical'
-      title: string
-      expandable: boolean
-      openWhileRunning: boolean
-      children: JSX.Element
-    },
-  ): JSX.Element
-  StatusDot(props: {tone: 'running'}): JSX.Element
-}
-
-function hasCardUi(ui: Ui): ui is CardUi {
-  return (
-    'BasicTool' in ui && typeof ui.BasicTool === 'function' && 'StatusDot' in ui && typeof ui.StatusDot === 'function'
-  )
-}
-
 type Actions = {
-  readonly ui: CardUi
+  readonly ui: InternalUi
   readonly canOpen: boolean
   readonly onOpen: (error: TestError) => void
   readonly onFix: (error: TestError) => void
@@ -300,12 +281,17 @@ async function openFailure(ctx: Context, error: TestError): Promise<void> {
     await desktop.launch(error.file, position)
   } catch (cause) {
     if (ctx.signal.aborted) return
-    ctx.log.error({message: '[test-runner] the failing test did not open', error: cause})
+    ctx.log.error({
+      message: '[test-runner] the failing test did not open',
+      action: 'test-runner',
+      plugin: ctx.id,
+      error: cause,
+    })
     ctx.toast.show({title: 'The test file could not open in your editor', variant: 'error'})
   }
 }
 
-function testRunCard(ctx: Context, ui: CardUi): ToolComponent {
+function testRunCard(ctx: Context, ui: InternalUi): ToolComponent {
   const session = () => ctx.sessions.current()
   const actions: Actions = {
     ui,
@@ -381,8 +367,7 @@ const runner: Plugin.Definition = Plugin.define({
       },
     })
 
-    if (!hasCardUi(ctx.ui)) throw new Error('The test runner needs the host tool card and status dot')
-    const render = testRunCard(ctx, ctx.ui)
+    const render = testRunCard(ctx, OpaqueUi.toInternal(ctx.ui))
     ctx.add(ToolRegistry, {name: 'test_runner_run', render})
     ctx.add(ToolRegistry, {name: 'test_runner_status', render})
   },
