@@ -23,7 +23,7 @@ const ALWAYS = `${BUTTON_BASE} hover:border-base`
 const HINT = 'text-cap-box select-none text-xs leading-none font-mono'
 const REQUEST_ITEM = 'list-none min-w-0 relative'
 
-const DECIDED = `${BUTTON_SHAPE} bg-transparent border border-transparent`
+const DECIDED = `${BUTTON_SHAPE} gap-[var(--optical-px)] bg-transparent border border-transparent`
 
 const DECISION_CHIP = {
   approved: {label: 'Allowed', name: 'Permission allowed', class: `${DECIDED} color-muted`},

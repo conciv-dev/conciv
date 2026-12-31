@@ -100,7 +100,7 @@ export const ELEMENT_TARGET_KEYS: readonly string[] = ['selector', 'ref', 'name'
 export const QUIET_TEXT_CLASS = 'text-xs leading-inherit color-faint'
 
 export const LIST_ROW_CLASS =
-  'pad-optical-1.5 flex items-start leading-chat-gutter not-first:border-t not-first:border-base'
+  'pad-optical-1.5 gap-[var(--optical-px)] flex items-start leading-chat-gutter not-first:border-t not-first:border-base'
 
 const COUNT_FORMAT = new Intl.NumberFormat()
 const COUNT_PLURAL = new Intl.PluralRules('en')

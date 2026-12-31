@@ -3,7 +3,7 @@ import {FOCUS} from '../../styled/classes.js'
 import {cn, Collapsible} from '@conciv/ui-kit-system'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 
-const TRIGGER = `group w-full flex items-center pad-optical-0 text-start text-sm color-muted rounded-sm cursor-pointer select-none bg-transparent transition-colors duration-120 ease-out hover:color-base ${FOCUS}`
+const TRIGGER = `group w-full flex items-center gap-[var(--optical-px)] pad-optical-0 text-start text-sm color-muted rounded-sm cursor-pointer select-none bg-transparent transition-colors duration-120 ease-out hover:color-base ${FOCUS}`
 const CHEVRON =
   'shrink-0 color-faint transition-transform duration-150 ease-out group-data-closed:-rotate-90 group-data-open:rotate-0'
 const HEADER_SLOT = 'text-cap-box flex-1 min-w-0'

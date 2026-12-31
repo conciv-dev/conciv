@@ -43,7 +43,9 @@ lists every class; this file maps the source.
 - The optical rules, optical spacing from the font: a line is `1lh` tall and its capitals `1cap`, so `(1lh - 1cap) / 2`
   is the slack above and below the capitals.
   - `pad-optical-<n>`: `--optical-py` is `<n>` steps of `0.25em`, scaled by `--optical-scale` (default 1);
-    `--optical-px` adds the slack. Padding-block is `--optical-py`; padding-inline and the gap are `--optical-px`.
+    `--optical-px` adds the slack. Padding-block is `--optical-py` and padding-inline is `--optical-px`; the rule sets
+    no `gap`, and an element that wants its children spaced by the same optical value writes
+    `gap-[var(--optical-px)]` itself, beside its `pad-optical-<n>`.
   - `optical-inset-<n>` sets `--optical-inset`, registered with `@property` as a `<length>`, so rows inherit pixels;
     `px-optical-inset` pads a row's sides with it. Inside a shadow root `@property` is ignored; the widget hoists every
     `@property` of its sheet into `document.head`.
