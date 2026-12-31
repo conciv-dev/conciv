@@ -29,7 +29,7 @@ export function App({page, onCount}: {page: PageState; onCount: () => void}) {
   return (
     <div
       data-tsd-source="/src/App.tsx:10:5"
-      className="h-full overflow-hidden bg-white text-[18px] leading-[145%] tracking-[0.18px] text-[#6b6375] dark:bg-[#16171d] dark:text-[#9ca3af]"
+      className="min-h-full bg-white text-[18px] leading-[145%] tracking-[0.18px] text-[#6b6375] dark:bg-[#16171d] dark:text-[#9ca3af]"
     >
       <div className="mx-auto flex min-h-full w-[1126px] max-w-full flex-col border-x border-[#e5e4e7] text-center dark:border-[#2e303a]">
         <section className="flex grow flex-col place-content-center place-items-center gap-6 px-5 pt-8 pb-6">

@@ -1,5 +1,8 @@
 import {cn} from 'cn'
-import type {StatTone, StatValue} from '@/playground/stats'
+
+export type StatTone = 'step' | 'count' | 'pass' | 'plain'
+
+export type StatValue = {readonly text: string; readonly tone: StatTone; readonly total?: number}
 
 const STAT_LABEL = 'text-[9px] tracking-widest text-muted-foreground uppercase'
 
