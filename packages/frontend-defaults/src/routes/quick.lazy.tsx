@@ -85,55 +85,56 @@ function QuickTerminalHeader(props: {
         </span>
         <span class="block text-cap-box">conciv</span>
       </span>
-      <span class="text-xs color-faint leading-4 tracking-widest font-medium font-mono pad-optical-1 border border-strong rounded-pill uppercase">
-        <span class="block text-cap-box">quick terminal</span>
+      <span class="text-xs color-faint leading-4 tracking-widest font-medium font-mono pad-optical-1 border border-strong rounded-pill min-w-0 me-auto uppercase">
+        <span class="block min-w-0 truncate text-cap-box">quick terminal</span>
       </span>
-      <span class="flex-1" />
-      <Show when={props.focusedPane}>
-        {(sessionId) => {
-          const popOut = usePopOut(sessionId)
-          return (
-            <Tooltip.Root>
-              <Tooltip.Trigger
-                asChild={(triggerProps) => (
-                  <Link
-                    {...popOut.link()}
-                    {...triggerProps({onClick: popOut.click})}
-                    class={HEADER_LINK}
-                    aria-label="Pop out to a window"
-                  >
-                    <PictureInPicture2 class="block" aria-hidden="true" />
-                  </Link>
-                )}
-              />
-              <Tooltip.Content>Pop out to a window</Tooltip.Content>
-            </Tooltip.Root>
-          )
-        }}
-      </Show>
-      <Tooltip.Root>
-        <Tooltip.Trigger
-          asChild={(triggerProps) => (
-            <Button {...triggerProps({onClick: props.onSplit})} variant="ghost" size="icon" aria-label="Split pane">
-              <Columns2 class="block" aria-hidden="true" />
-            </Button>
-          )}
-        />
-        <Tooltip.Content>
-          Split pane
-          <Show when={props.splitShortcut}>{(shortcut) => <Kbd>{shortcut()}</Kbd>}</Show>
-        </Tooltip.Content>
-      </Tooltip.Root>
-      <Tooltip.Root>
-        <Tooltip.Trigger
-          asChild={(triggerProps) => (
-            <Link {...props.exit} {...triggerProps()} class={HEADER_LINK} aria-label="Close quick terminal">
-              <ChevronUp class="block" aria-hidden="true" />
-            </Link>
-          )}
-        />
-        <Tooltip.Content>Close quick terminal</Tooltip.Content>
-      </Tooltip.Root>
+      <div class="flex shrink-0 items-center">
+        <Show when={props.focusedPane}>
+          {(sessionId) => {
+            const popOut = usePopOut(sessionId)
+            return (
+              <Tooltip.Root>
+                <Tooltip.Trigger
+                  asChild={(triggerProps) => (
+                    <Link
+                      {...popOut.link()}
+                      {...triggerProps({onClick: popOut.click})}
+                      class={HEADER_LINK}
+                      aria-label="Pop out to a window"
+                    >
+                      <PictureInPicture2 class="block" aria-hidden="true" />
+                    </Link>
+                  )}
+                />
+                <Tooltip.Content>Pop out to a window</Tooltip.Content>
+              </Tooltip.Root>
+            )
+          }}
+        </Show>
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            asChild={(triggerProps) => (
+              <Button {...triggerProps({onClick: props.onSplit})} variant="ghost" size="icon" aria-label="Split pane">
+                <Columns2 class="block" aria-hidden="true" />
+              </Button>
+            )}
+          />
+          <Tooltip.Content>
+            Split pane
+            <Show when={props.splitShortcut}>{(shortcut) => <Kbd>{shortcut()}</Kbd>}</Show>
+          </Tooltip.Content>
+        </Tooltip.Root>
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            asChild={(triggerProps) => (
+              <Link {...props.exit} {...triggerProps()} class={HEADER_LINK} aria-label="Close quick terminal">
+                <ChevronUp class="block" aria-hidden="true" />
+              </Link>
+            )}
+          />
+          <Tooltip.Content>Close quick terminal</Tooltip.Content>
+        </Tooltip.Root>
+      </div>
     </header>
   )
 }
