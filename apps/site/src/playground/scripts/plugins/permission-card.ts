@@ -8,17 +8,17 @@ export default {
   plugins: [],
   turns: [
     {
-      prompt: 'Ship the release.',
+      prompt: 'Ship main to production.',
       replies: [
         {
           kind: 'tool',
           name: 'release_ship',
           step: 'Ships the release',
-          input: {version: '1.2.0'},
-          result: {shipped: '1.2.0'},
-          ask: {title: 'release_ship 1.2.0', answer: 'Allow once'},
+          input: {branch: 'main'},
+          result: {shipped: true},
+          ask: {title: 'release_ship main', always: true, answer: 'Allow once'},
         },
-        {kind: 'text', text: 'Shipped **1.2.0**. The tool asked first, and ran only after you allowed it.'},
+        {kind: 'text', text: 'Shipped **main**. The tool asked first, and ran only after you allowed it.'},
       ],
     },
   ],

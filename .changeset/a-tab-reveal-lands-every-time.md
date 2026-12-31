@@ -1,0 +1,5 @@
+---
+'@conciv/app': patch
+---
+
+The session view strip now keeps the selected tab in sight when the tabs change width under it. The reveal measured the tab once, in an effect that runs in the same task as the tab's first render — which is always before a `@font-face` registered at boot can load. When the faces land, every tab is laid out again at the real metrics: where they come out wider the strip's content grows, nothing clamps a scroll position upward, and the tab the widget opened on is left hanging past the strip's edge with nothing to correct it, while a runner whose faces come out narrower never saw it because the browser clamps the scroll down to the smaller maximum for free. The reveal now watches the size of the tab row it sits in and measures again whenever it changes, inside the resize notification, which is delivered with the new layout already in place — unlike the font set's own `loadingdone`, which says the faces finished loading, not that the document has been laid out with them.

@@ -83,9 +83,9 @@ export const bandStabiliser: Stabiliser = (input) =>
         entry.standing.state === 'lost' ? entry.standing.lastPairedRevision : input.previous?.revision
       return [{at: entry.at, standing: {state: 'lost', was, missing, lastPairedRevision}}]
     })
-    const paired = new Set([...edges.map((edge) => address(edge.left)), ...lost.map((entry) => address(entry.at.left))])
+    const seated = new Set(edges.map((edge) => address(edge.left)))
     const orphans: StandingEntry[] = input.refused.flatMap((refusal) =>
-      paired.has(address(refusal.node))
+      seated.has(address(refusal.node))
         ? []
         : [
             {

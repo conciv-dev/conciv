@@ -10,7 +10,7 @@ import {readDiffers, readLineage} from '../../src/pairing/settled.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 
 describe('a second best that comes from another object', () => {
-  it('keeps a pair whose runner-up is the element it already chose, and refuses one two sibling elements both answer', async () => {
+  it('keeps a pair whose runner-up is the element it already chose, and doubts one two sibling elements both answer', async () => {
     const sectionBox = {x: 0, y: 0, w: 400, h: 200}
     const headingBox = {x: 0, y: 0, w: 400, h: 40}
     const cardBox = {x: 0, y: 40, w: 200, h: 160}
@@ -102,17 +102,15 @@ describe('a second best that comes from another object', () => {
     ).toBe('/body/main/card')
 
     const paired = await pairedAgainst(twins)
-    const orphaned = paired.value.standings.find(
-      (entry) => entry.at.left.key === 'card' && entry.standing.state === 'orphan',
-    )
+    const stood = paired.value.standings.find((entry) => entry.at.left.key === 'card')
 
     expect(
-      orphaned?.standing.state === 'orphan' ? orphaned.standing.unseparated?.failed : null,
-      'two sibling cards are two objects, so neither of them separates the card from the other',
-    ).toEqual(['margin'])
+      stood?.standing.state,
+      'two sibling cards are two objects, so neither of them separates the card from the other, and a margin that separates nothing is no evidence the seat is wrong: the pairing keeps it and says it is tentative',
+    ).toBe('tentative')
     expect(
-      paired.value.edges.filter((edge) => edge.left.key === 'card'),
-      'and the cover does not seat the refused card back on either twin as a residue pair',
-    ).toEqual([])
+      paired.value.edges.filter((edge) => edge.left.key === 'card').map((edge) => edge.margin < MEASURED_BAND.margin),
+      'and the one seat it took carries the margin it could not separate on, so a reader can see it and decline to act on it',
+    ).toEqual([true])
   })
 })

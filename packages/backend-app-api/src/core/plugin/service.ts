@@ -14,7 +14,7 @@ export interface Interface {
   readonly transform: (code: string, id: string) => Effect.Effect<TransformedCode | null, EvlogError>
   readonly resolveId: (id: string, importer: string | undefined) => Effect.Effect<string | null, EvlogError>
   readonly load: (id: string) => Effect.Effect<TransformedCode | null, EvlogError>
-  readonly installs: () => Effect.Effect<ReadonlyArray<{readonly plugin: string; readonly source: string}>, EvlogError>
+  readonly preambles: () => Effect.Effect<ReadonlyArray<{readonly plugin: string; readonly source: string}>, EvlogError>
   readonly bundlerChanges: Stream.Stream<void>
   readonly experimental: (id: Plugin.Id) => Effect.Effect<Plugin.ExperimentalBundle | undefined, Plugin.ChunkNotFound>
   readonly experimentalChunk: (

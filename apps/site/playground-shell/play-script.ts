@@ -1,8 +1,8 @@
 import {z} from 'zod'
 import {WidgetDrive} from '@conciv/protocol/simulation'
 import {type ClientLink, createORPCClient} from '@orpc/client'
-import {COMPOSER, createDrive, type Drive} from './widget-drive'
 import {aborted, createHold, createPace, type Pace} from './pace'
+import {COMPOSER, createDrive, type Drive, type Opener} from './widget-drive'
 import type {BrowserEngineConnection, EngineClient, PageSource, RpcClientContext} from '@conciv/client'
 import {
   createFakeEngine,
@@ -39,7 +39,6 @@ export type PlaygroundRpc = {
 
 type PlaygroundEngineOptions = {
   readonly script: PlaygroundScript
-  readonly reducedMotion: boolean
   readonly editPage: (edit: PageEdit) => void
   readonly onProgress: (progress: PlaygroundProgress) => void
   readonly bundles: readonly FakeBundle[]
@@ -54,7 +53,7 @@ type PlaygroundEngine = {
   readonly apiBase: string
   readonly connect: (page: PageSource) => BrowserEngineConnection
   readonly ready: Promise<void>
-  readonly play: () => Promise<void>
+  readonly play: (from: number) => Promise<void>
   readonly hold: () => void
   readonly resume: () => void
   readonly setSpeed: (speed: number) => void
@@ -72,6 +71,8 @@ type Step = {
 const HARNESS_ID = 'playground'
 
 const TOKENS_PER_SECOND = 25
+
+const CATCH_UP_SPEED = 16
 
 const GRABBED = 'Open grabbed element'
 
@@ -175,21 +176,28 @@ function sharedEvents(input: unknown, output: unknown, ready: () => void): unkno
 
 type WithFocus = PlaygroundEngineOptions['withFocus']
 
+function openerBefore(uiSteps: readonly UiStep[], index: number): Opener | undefined {
+  const previous = uiSteps[index - 1]
+  if (previous?.kind !== 'click') return undefined
+  return {role: previous.role, label: previous.label}
+}
+
 async function performStep(
   drive: Drive,
   pace: Pace,
   withFocus: WithFocus,
   step: UiStep,
+  opener: Opener | undefined,
   signal: AbortSignal,
 ): Promise<void> {
   if (step.kind === 'click') {
-    await drive.shown(step.role, step.label, signal)
-    return withFocus(signal, () => drive.click(step.role, step.label, signal))
+    await drive.shown(step.role, step.label, signal, opener)
+    return withFocus(signal, () => drive.click(step.role, step.label, signal, opener))
   }
-  drive.hover(step.role, step.label)
+  await drive.hover(step.role, step.label, signal)
   await pace.beat(signal)
   if (signal.aborted) return
-  await withFocus(signal, async () => drive.press(step.role, step.label))
+  await withFocus(signal, () => drive.press(step.role, step.label, signal))
   await drive.shown('button', GRABBED, signal)
 }
 
@@ -210,6 +218,9 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const reported = {turn: 0, step: start.step, ended: start.ended, pageChanges: 0, count: start.count, queued: 0}
   const report = (turn: number, step: number, ended = false): void => {
     Object.assign(reported, {turn, step, ended})
+    if (ended) tempo.presenting = false
+    caughtUp(step)
+    if (tempo.presenting) return
     options.onProgress({
       ...start,
       turn: turn + 1,
@@ -222,10 +233,10 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   }
   const labels = options.script.labels ?? PLAYGROUND_LABELS
   const hold = createHold()
-  const pace = createPace(options.reducedMotion, hold)
+  const pace = createPace(hold)
   const sharedStream = Promise.withResolvers<void>()
   const ready = Promise.all([options.driveStarted, sharedStream.promise]).then(() => undefined)
-  const drive = createDrive((type, data) => engine.emit(type, data), options.widgetRoot, ready, signal)
+  const drive = createDrive((type, data) => engine.emit(type, data), options.widgetRoot, ready, signal, hold)
   const state: {steps: Step[]; current: Step | undefined; gated: boolean; run: AbortSignal} = {
     steps: [],
     current: undefined,
@@ -241,14 +252,10 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       [WidgetDrive.id, {result: (input: unknown) => drive.answer(input)}],
     ]),
     tools: scriptTools(options.script, () => state.current?.settle?.() ?? {}),
-    ...(options.reducedMotion
-      ? {}
-      : {
-          tokensPerSecond: async () => {
-            await hold.wait(signal)
-            return TOKENS_PER_SECOND * pace.speed()
-          },
-        }),
+    tokensPerSecond: async () => {
+      await hold.wait(signal)
+      return TOKENS_PER_SECOND * pace.speed()
+    },
     handlers: {
       meta: {project: () => ({name: 'vite-project', root: engine.directory, branch: null, instructions: null})},
     },
@@ -369,36 +376,15 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     }
     return {...base, link}
   }
-  const resumeAt = async (uiSteps: readonly UiStep[], index: number): Promise<number> => {
-    const uiStep = uiSteps[index]
-    if (index === 0 || uiStep?.kind !== 'click') return index
-    const shown = await drive.present(uiStep.role, uiStep.label, signal)
-    return shown ? index : resumeAt(uiSteps, index - 1)
-  }
-  const performSteps = async (turn: number, place: UiPlace, from = 0): Promise<void> => {
+  const performSteps = async (turn: number, place: UiPlace): Promise<void> => {
     const uiSteps = turns[turn]?.[place]
-    if (uiSteps === undefined || from >= uiSteps.length) return
-    const unit = new AbortController()
-    const interrupted = new AbortController()
-    window.addEventListener('blur', () => interrupted.abort(), {signal: unit.signal})
-    const run = AbortSignal.any([signal, interrupted.signal])
-    const at = {index: from}
-    try {
-      for (; at.index < uiSteps.length; at.index++) {
-        const uiStep = uiSteps[at.index]
-        report(turn, uiStepAt(turn, place, at.index))
-        await pace.beat(run)
-        if (run.aborted || uiStep === undefined) break
-        await performStep(drive, pace, options.withFocus, uiStep, run)
-      }
-    } catch (error) {
-      if (signal.aborted || !interrupted.signal.aborted) throw error
-    } finally {
-      unit.abort()
+    if (uiSteps === undefined) return
+    for (const [index, uiStep] of uiSteps.entries()) {
+      report(turn, uiStepAt(turn, place, index))
+      await pace.beat(signal)
+      if (signal.aborted) return
+      await performStep(drive, pace, options.withFocus, uiStep, openerBefore(uiSteps, index), signal)
     }
-    if (!interrupted.signal.aborted || signal.aborted || at.index >= uiSteps.length) return
-    await pace.beat(signal)
-    return performSteps(turn, place, await resumeAt(uiSteps, at.index))
   }
   const waitFor = (turnFinished: Promise<void> | undefined): Promise<void> =>
     turnFinished === undefined ? Promise.resolve() : Promise.race([turnFinished, aborted(signal)])
@@ -422,16 +408,31 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     if (turn.after !== undefined) await waitFor(finished[index]?.promise)
     await performSteps(index, 'after')
   }
+  const tempo = {requested: pace.speed(), catchingUp: false, presenting: false, upTo: 0}
+  const setSpeed = (speed: number): void => {
+    tempo.requested = speed
+    if (!tempo.catchingUp) pace.setSpeed(speed)
+  }
+  const caughtUp = (at: number): void => {
+    if (tempo.presenting || !tempo.catchingUp || at < tempo.upTo) return
+    tempo.catchingUp = false
+    pace.setSpeed(tempo.requested)
+  }
   const playTurns = async (): Promise<void> => {
     report(0, start.step)
     for (const [index, turn] of turns.entries()) await playTurn(turn, index)
     await waitFor(finished.at(-1)?.promise)
     if (!signal.aborted) report(turns.length - 1, scriptSteps.length - 1, true)
   }
-  const play = (): Promise<void> =>
-    playTurns().catch((error: unknown) => {
+  const play = (from: number): Promise<void> => {
+    tempo.upTo = Math.min(Math.max(from, 0), scriptSteps.length - 1)
+    tempo.catchingUp = tempo.upTo > 0
+    tempo.presenting = tempo.catchingUp && tempo.upTo === scriptSteps.length - 1
+    if (tempo.catchingUp) pace.setSpeed(CATCH_UP_SPEED)
+    return playTurns().catch((error: unknown) => {
       if (!signal.aborted) throw error
     })
+  }
   return {
     apiBase: engine.apiBase,
     connect: (page) => scripted(engine.connect({page})),
@@ -439,7 +440,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     play,
     hold: hold.hold,
     resume: hold.resume,
-    setSpeed: pace.setSpeed,
+    setSpeed,
     dispose: () => {
       director.abort()
       engine.dispose()

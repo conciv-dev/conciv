@@ -119,7 +119,7 @@ type Engines = {usable: Usable[]; unreachable: Unreachable[]}
 
 type Target = {engine: Usable; failure: null} | {engine: null; failure: EvlogError}
 
-type Lookup = {owner: Usable | null; failure: Unreachable | null}
+type Lookup = {engine: Usable; held: boolean; failure: Unreachable | null}
 
 type CallParams = {name: string; arguments?: Record<string, unknown>}
 
@@ -223,17 +223,25 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return readTabs(engine, named, context).then(
       (answer) => {
         const read = readTabsAnswer(answer)
-        if (read.tabs === null) return {owner: null, failure: {root: engine.row.root, error: read.failure}}
-        return {owner: read.tabs.length > 0 ? engine : null, failure: null}
+        if (read.tabs === null) return {engine, held: false, failure: {root: engine.row.root, error: read.failure}}
+        return {engine, held: read.tabs.length > 0, failure: null}
       },
-      (error: unknown) => ({owner: null, failure: {root: engine.row.root, error: errorText(error)}}),
+      (error: unknown) => ({engine, held: false, failure: {root: engine.row.root, error: errorText(error)}}),
+    )
+  }
+
+  async function lookUpEverywhere(engines: Engines, named: Named, context: ServerContext): Promise<Lookup[]> {
+    const asked = await Promise.all(engines.usable.map((engine) => lookUp(engine, named, context)))
+    if (asked.some((lookup) => lookup.held) || asked.every((lookup) => lookup.failure === null)) return asked
+    return Promise.all(
+      asked.map((lookup) => (lookup.failure === null ? lookup : lookUp(lookup.engine, named, context))),
     )
   }
 
   async function tabOwner(named: Named, tab: string, context: ServerContext): Promise<Target> {
     const engines = await readEngines()
-    const lookups = await Promise.all(engines.usable.map((engine) => lookUp(engine, named, context)))
-    const [owner, other] = lookups.flatMap((lookup) => lookup.owner ?? [])
+    const lookups = await lookUpEverywhere(engines, named, context)
+    const [owner, other] = lookups.flatMap((lookup) => (lookup.held ? [lookup.engine] : []))
     const missed = [...engines.unreachable, ...lookups.flatMap((lookup) => lookup.failure ?? [])]
     if (owner === undefined && missed.length > 0)
       return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named: silently(missed)})}

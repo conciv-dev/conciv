@@ -17,6 +17,7 @@ export type Candidates = (input: {
   readonly right: Tree<AnyNode>
   readonly seeds: readonly Seed[]
   readonly keep: number
+  readonly bin: number
 }) => Effect.Effect<Candidacy, DesignError>
 
 export const Candidates = Context.Service<Candidates>('@conciv/plugin-design-experimental/services/Candidates')

@@ -3,7 +3,15 @@ import type {Answer} from '../model/tree.js'
 import type {Model, Ref} from '../model/ref.js'
 import {linearSumAssignment} from 'linear-sum-assignment'
 import type {CostMatrix, Differs, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
-import {type Ballot, type Edge, type EdgeKind, EdgeKindSchema, edgeModels, type Score} from '../model/edge.js'
+import {
+  type Ballot,
+  type Edge,
+  type EdgeKind,
+  EdgeKindSchema,
+  edgeModels,
+  type Score,
+  type Separation,
+} from '../model/edge.js'
 
 const UNASSIGNED = -1
 
@@ -142,8 +150,12 @@ type Contest = {
   readonly differs: Differs
 }
 
+export const readRivalry = (input: {readonly rivalled: boolean; readonly kin: boolean}): Separation =>
+  input.rivalled ? 'rivalled' : input.kin ? 'ambiguous' : 'unobserved'
+
 export const readSeparation = (input: Contest) => {
   let runnerUp: number | undefined
+  let kin = false
   let count = NOTHING
   let mean = NOTHING
   let squaredDeviations = NOTHING
@@ -152,14 +164,16 @@ export const readSeparation = (input: Contest) => {
     const delta = score.total - mean
     mean += delta / count
     squaredDeviations += delta * (score.total - mean)
-    if (!chosen && input.differs(candidate, input.right) && (runnerUp === undefined || score.total > runnerUp))
-      runnerUp = score.total
+    if (chosen) continue
+    if (!input.differs(candidate, input.right)) kin = kin || candidate.key !== input.right.key
+    else if (runnerUp === undefined || score.total > runnerUp) runnerUp = score.total
   }
   const second = runnerUp ?? NOTHING
   const spread = count === NOTHING ? NOTHING : Math.sqrt(squaredDeviations / count)
   return {
     margin: readMargin({best: input.total, second}),
     eccentricity: spread > NOTHING ? (input.total - second) / spread : NOTHING,
+    separation: readRivalry({rivalled: runnerUp !== undefined, kin}),
   }
 }
 

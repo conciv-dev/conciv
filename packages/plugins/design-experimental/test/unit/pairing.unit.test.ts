@@ -523,13 +523,17 @@ describe('a seeded pair the nearness stage would have culled', () => {
       why: {by: 'stamp'},
     } as const
 
-    const unseeded = await Effect.runPromise(nearestCandidates({left, right, seeds: [], keep: ONE_CANDIDATE}))
+    const unseeded = await Effect.runPromise(
+      nearestCandidates({left, right, seeds: [], keep: ONE_CANDIDATE, bin: MEASURED_TOLERANCES.lengthPx}),
+    )
     expect(
       unseeded.of({model: 'fom', key: 'moved'}),
       'without a seed the stage keeps the node that sits where the design sits and drops the one that moved',
     ).not.toContainEqual({model: 'dom', key: 'far'})
 
-    const seeded = await Effect.runPromise(nearestCandidates({left, right, seeds: [asserted], keep: ONE_CANDIDATE}))
+    const seeded = await Effect.runPromise(
+      nearestCandidates({left, right, seeds: [asserted], keep: ONE_CANDIDATE, bin: MEASURED_TOLERANCES.lengthPx}),
+    )
     expect(
       seeded.of({model: 'fom', key: 'moved'}),
       'the asserted partner reaches the solver however far it moved, which is the only case an anchor exists for',
@@ -554,7 +558,9 @@ describe('the candidate shortlist of a design node the design served as a leaf',
     const right: Tree<DomNode> = {root: wrapper, byKey: {wrapper, heading, span}}
 
     const ONE_CANDIDATE = 1
-    const candidacy = await Effect.runPromise(nearestCandidates({left, right, seeds: [], keep: ONE_CANDIDATE}))
+    const candidacy = await Effect.runPromise(
+      nearestCandidates({left, right, seeds: [], keep: ONE_CANDIDATE, bin: MEASURED_TOLERANCES.lengthPx}),
+    )
 
     expect(
       candidacy.of({model: 'fom', key: 'badge'}),
@@ -619,7 +625,9 @@ describe('what the nearness stage dropped', () => {
     const right: Tree<DomNode> = {root: page, byKey: {page, near, button, row}}
 
     const KEEP = 1
-    const candidacy = await Effect.runPromise(nearestCandidates({left, right, seeds: [], keep: KEEP}))
+    const candidacy = await Effect.runPromise(
+      nearestCandidates({left, right, seeds: [], keep: KEEP, bin: MEASURED_TOLERANCES.lengthPx}),
+    )
     const kept = candidacy.of({model: 'fom', key: 'buttons'})
     const dropped = candidacy.culled.filter((one) => one.left.key === 'buttons')
 

@@ -26,7 +26,7 @@ import {NOTHING_ELSE_STATED, readDifference, type Text} from './text.js'
 import {type PaintedBy, readOwnPaint, readPainter} from './painted-by.js'
 import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {type Growth, readStatedGrowth, statesAGrowthWord} from './growth.js'
-import {type Control, readBehaviours, readDesignRole, readPageRole} from './control.js'
+import {type Control, pageTakesTheRole, readBehaviours, readDesignRole} from './control.js'
 import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
 import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, readStatedTypeface} from './typeface.js'
 import {type Components, type FomPaint, paintProperty, readComponents, readLab, type Surface} from '../model/paint.js'
@@ -1144,7 +1144,7 @@ const readControl = (input: {
   readonly dom: DomNode
 }): readonly Hint[] => {
   const role = readDesignRole(input.node)
-  if (role === null || readPageRole(input.dom) === role) return []
+  if (role === null || pageTakesTheRole({role, dom: input.dom})) return []
   const control: Control = {
     kind: 'control',
     target: input.target,

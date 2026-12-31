@@ -61,7 +61,7 @@ import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import {harnessRegistry, type HarnessRegistry, onPath, transcriptPathWithin} from '@conciv/harness'
 import {type ChatContext, makeCallContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
-import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
+import {Bus, Database, Permission, Plugin, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import {askForHarness, assertOutsideAgent, currentToolDomain, pluginInstructions} from './runtime/permission-cards.js'
 import {
   type BrowserTabId,
@@ -419,6 +419,8 @@ const HealthSchema = z.object({
   id: z.string(),
 })
 
+const PreamblesSchema = z.array(z.object({plugin: z.string(), source: z.string()}).readonly()).readonly()
+
 export type CoreVars = CorsVars & McpVars
 
 function composeRoutes(
@@ -426,6 +428,7 @@ function composeRoutes(
   rpc: ReturnType<typeof makeRpcRouter>,
   deps: {
     engineId: string
+    preambles: EnginePreambles
     version: (() => string | undefined) | undefined
     onShutdown?: () => void
     trust: ConnectionTrust
@@ -455,6 +458,7 @@ function composeRoutes(
   if (deps.tracer !== undefined) app.use('/api/mcp', mcpSpan(deps.tracer, deps.runtime))
   return app
     .get('/health', (c) => c.json(HealthSchema.parse({ok: true, harness: vars.harnessId, id: deps.engineId})))
+    .get('/preambles', async (c) => c.json(PreamblesSchema.parse(await deps.preambles())))
     .post('/api/shutdown', (c) => {
       if (!deps.onShutdown) return c.json({message: 'shutdown not supported'}, 404)
       c.env.outgoing.once('close', deps.onShutdown)
@@ -527,9 +531,12 @@ export type AppType = ReturnType<typeof composeRoutes>
 
 export type EngineFetch = GatedFetch<ServeBindings>
 
+export type EnginePreambles = () => Promise<z.infer<typeof PreamblesSchema>>
+
 export type MadeApp = {
   app: AppType
   fetch: EngineFetch
+  preambles: EnginePreambles
   agentToken: string
   trustBrowser: TrustedBrowsers['grant']
   chat: ChatContext
@@ -1165,6 +1172,11 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     }),
   }
   const rpc = makeRpcRouter(rpcDeps)
+  const preambles = () =>
+    pluginHost.runUnit(
+      'bundler.hook',
+      Plugin.Service.use((pluginRegistry) => pluginRegistry.preambles()),
+    )
   const app = composeRoutes(
     {
       cors: {allowedOrigins: opts.allowedOrigins ?? []},
@@ -1174,6 +1186,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     rpc,
     {
       engineId,
+      preambles,
       version: opts.app?.version,
       onShutdown: opts.onShutdown,
       trust,
@@ -1299,6 +1312,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     {
       app,
       fetch,
+      preambles,
       agentToken,
       trustBrowser: browsers.grant,
       chat: chatDeps,

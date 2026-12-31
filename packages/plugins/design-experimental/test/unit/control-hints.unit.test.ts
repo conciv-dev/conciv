@@ -41,21 +41,26 @@ describe('the control hint', () => {
     return {root: frame, byKey: {nav: frame}}
   }
 
-  const rendered = (tag: string, role: string | null) => {
-    const node: DomNode = {
-      key: '0',
-      fingerprint: null,
-      tag,
-      box: {x: 0, y: 0, w: 600, h: 48},
-      text: null,
-      textBoxes: null,
-      rendered: null,
-      marks: [],
-      role,
-      label: null,
-      children: [],
-    }
-    return {root: node, byKey: {'0': node}}
+  const elementAt = (input: {readonly key: string; readonly tag: string; readonly role: string | null}): DomNode => ({
+    key: input.key,
+    fingerprint: null,
+    tag: input.tag,
+    box: {x: 0, y: 0, w: 600, h: 48},
+    text: null,
+    textBoxes: null,
+    rendered: null,
+    marks: [],
+    role: input.role,
+    label: null,
+    children: [],
+  })
+
+  const rendered = (tag: string, role: string | null, below?: string) => {
+    const held = below === undefined ? [] : [elementAt({key: '0/0', tag: below, role: null})]
+    const node: DomNode = {...elementAt({key: '0', tag, role}), children: held}
+    const byKey: Record<string, DomNode> = {'0': node}
+    for (const child of held) byKey[child.key] = child
+    return {root: node, byKey}
   }
 
   const styled = () => {
@@ -68,11 +73,12 @@ describe('the control hint', () => {
     readonly tag: string
     readonly kind?: FomKind
     readonly role?: string
+    readonly below?: string
   }) => {
     const edges = [pairedTo('nav', '0')]
     const mapping = mappedTo(edges)
     const design = designed(input.name, input.kind ?? 'frame')
-    const page = rendered(input.tag, input.role ?? null)
+    const page = rendered(input.tag, input.role ?? null, input.below)
     const cssom = styled()
     const measured: Measured = {
       width: 1280,
@@ -149,6 +155,14 @@ describe('the control hint', () => {
 
     expect(taken.hints, 'the tag the page renders already takes the role the design names').toEqual([])
     expect(taken.deltas).toEqual([])
+
+    const composed = read({name: 'Input', kind: 'instance', tag: 'div', below: 'input'})
+
+    expect(
+      composed.hints,
+      'a design frame built as a shell around the control it names is a page that takes the role, on the element under the one the design paired to',
+    ).toEqual([])
+    expect(composed.deltas, 'and a control that works is charged to nobody').toEqual([])
 
     const unnamed = read({name: 'Card', tag: 'div'})
 

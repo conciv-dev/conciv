@@ -2,9 +2,12 @@ import {z} from 'zod'
 import {describe, expect, it} from 'vitest'
 import {globSync, readFileSync} from 'node:fs'
 import {HintSchema} from '../../src/hints/hint.js'
-import {StoredRowSchemas} from '../../src/model/row.js'
 import {DOCUMENT_SOURCES} from '../../src/model/tree.js'
 import {StatedRowSchema} from '../../src/tools/stated.js'
+import {listedCatalog} from '../../src/components/rank.js'
+import {readRanking} from '../../src/components/ranking.js'
+import {paged, StoredRowSchemas} from '../../src/model/row.js'
+import {QueryOutputSchema} from '../../src/tools/design-query.js'
 import {ComponentCatalogSchema} from '../../src/model/component.js'
 import {RefusedWhySchema, StandingSchema} from '../../src/model/mapping.js'
 import {CheckInputSchema, CheckOutputSchema, GetInputSchema, GetOutputSchema} from '../../src/tools/schemas.js'
@@ -128,6 +131,25 @@ describe('the design skill', () => {
     const check = read('skills/design/references/check-answer.md')
     const rows = read('skills/design/references/rows.md')
     const absences = read('skills/design/references/absences.md')
+    const [query, components] = read('skills/design/references/querying.md').split('## external_design_components')
+
+    function checkRows(section: string | undefined, field: string, answer: unknown) {
+      expect(section).toContain(`\`${field}\``)
+      expect(answer).toHaveProperty(field, [])
+    }
+
+    const page = paged({results: [], limit: 1, cursor: undefined, unevaluable: []})
+    const catalog = listedCatalog({
+      modules: [],
+      marks: {},
+      ranking: readRanking({}),
+      reading: {source: 'declared', declared: []},
+      limit: 1,
+    })
+    const obtain = {state: 'unknown', reason: 'No component source could be established.'}
+    checkRows(query, 'results', QueryOutputSchema.parse(page))
+    checkRows(components, 'components', ComponentCatalogSchema.parse({...catalog, obtain}))
+
     const fields = schemaFields({Check: CheckOutputSchema, Get: GetOutputSchema})
     const documented = indexedFields(check + '\n' + absences)
     const paths = new Set(fields.keys())
