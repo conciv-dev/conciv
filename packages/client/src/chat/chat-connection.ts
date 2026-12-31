@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {type EngineClient} from '../connection/rpc-client.js'
-import type {RpcClientContext} from '../connection/engine-connection.js'
+import type {RpcClientContext} from '../connection/engine-link.js'
 import {type ChatHistoryWindow, type ChatHydration} from '@conciv/protocol'
 import {type ChatMessage, type ModelMessage} from '@conciv/types/chat-message-types'
 import {CHAT_HISTORY_PAGE_SIZE, ReasoningEffortSchema} from '@conciv/types/chat-types'

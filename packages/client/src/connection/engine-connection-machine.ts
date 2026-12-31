@@ -78,8 +78,14 @@ export type ConnectionEffect =
 
 export type ConnectionTransition = {readonly state: ConnectionState; readonly effects: readonly ConnectionEffect[]}
 
+export const MIN_UPTIME_MS = 1000
 export const REVOKED_SOCKET_CLOSE_CODE = 1008
 const GOING_AWAY_SOCKET_CLOSE_CODE = 1001
+
+export function callRetryDelayMs(engineError: boolean, attempt: number, timings: EngineConnectionTimings): number {
+  if (!engineError) return timings.connectionLossRetryDelayMs
+  return Math.min(timings.connectionLossRetryDelayMs * 2 ** (attempt - 1), timings.engineErrorRetryMaxDelayMs)
+}
 
 export function reconnectDelay(retries: number, timings: EngineConnectionTimings): number {
   if (retries <= 0) return 0

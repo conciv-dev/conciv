@@ -44,12 +44,10 @@
     "@conciv/types": "workspace:^",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
-    "@orpc/effect": "catalog:",
     "@orpc/openapi": "catalog:",
     "@orpc/tanstack-query": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/scheduled": "catalog:",
-    "@standard-server/peer": "catalog:",
     "@tanstack/ai-client": "catalog:",
     "@tanstack/ai-solid": "catalog:",
     "@tanstack/pacer": "catalog:",
@@ -62,7 +60,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@effect/vitest": "catalog:",
     "@internal/log": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",

@@ -1,0 +1,76 @@
+import {reportFault} from './engine-unreachable.js'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM, RPC_WS_PATH} from '@conciv/types/rpc-types'
+
+const TOKEN_STORAGE_PREFIX = 'conciv:engine-token:'
+
+export type EngineTokenSource = () => Promise<string>
+
+function tokenStorage(): Storage | undefined {
+  return typeof window === 'undefined' ? undefined : (localStorage ?? undefined)
+}
+
+function storageRefused(error: unknown): boolean {
+  return error instanceof DOMException && (error.name === 'SecurityError' || error.name === 'QuotaExceededError')
+}
+
+function withStorage<A>(read: (storage: Storage) => A, fallback: A): A {
+  const storage = tokenStorage()
+  if (storage === undefined) return fallback
+  try {
+    return read(storage)
+  } catch (error) {
+    if (!storageRefused(error)) reportFault(error)
+    return fallback
+  }
+}
+
+export function normalizeApiBase(apiBase: string): string {
+  const url = new URL(apiBase === '' ? '/' : apiBase, typeof location === 'undefined' ? undefined : location.href)
+  const path = url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname
+  return `${url.origin}${path}`
+}
+
+export function engineTokenStorageKey(apiBase: string): string {
+  return `${TOKEN_STORAGE_PREFIX}${normalizeApiBase(apiBase)}`
+}
+
+export function readStoredToken(key: string): string | undefined {
+  return withStorage((storage) => storage.getItem(engineTokenStorageKey(key)) ?? undefined, undefined)
+}
+
+export function storeToken(key: string, token: string): void {
+  withStorage((storage) => storage.setItem(engineTokenStorageKey(key), token), undefined)
+}
+
+export function forgetToken(key: string, token: string): void {
+  if (readStoredToken(key) !== token) return
+  withStorage((storage) => storage.removeItem(engineTokenStorageKey(key)), undefined)
+}
+
+export function watchStoredTokens(key: string, stored: () => void): () => void {
+  if (typeof window === 'undefined') return () => {}
+  const arrived = (event: StorageEvent): void => {
+    if (event.key === engineTokenStorageKey(key) && event.newValue !== null) stored()
+  }
+  window.addEventListener('storage', arrived)
+  return () => window.removeEventListener('storage', arrived)
+}
+
+export function sourcedToken(source: EngineTokenSource): Promise<string | undefined> {
+  return source().catch(() => undefined)
+}
+
+export function connectToken(
+  token: string | undefined,
+  source: EngineTokenSource | undefined,
+): Promise<string | undefined> {
+  if (token !== undefined) return Promise.resolve(token)
+  return source === undefined ? Promise.resolve(undefined) : sourcedToken(source)
+}
+
+export function rpcSocketUrl(key: string, token: string | undefined): string {
+  const url = new URL(`${key}${RPC_WS_PATH}`)
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  if (token !== undefined && token !== '') url.searchParams.set(CONCIV_AUTH_TOKEN_QUERY_PARAM, token)
+  return url.toString()
+}

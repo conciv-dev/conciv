@@ -1,12 +1,6 @@
-import {Socket} from 'effect/socket'
-import {Effect, Exit, Scope} from 'effect'
+import {normalizeApiBase} from './engine-token.js'
 import {defaultEngineConnectionTimings, type EngineConnectionTimings} from './engine-connection-machine.js'
-import {
-  type EngineConnection,
-  type EngineConnectionSetup,
-  makeEngineConnection,
-  normalizeApiBase,
-} from './engine-connection.js'
+import {type BrowserEngineConnection, type EngineConnectionSetup, makeEngineConnection} from './engine-connection.js'
 
 export {
   createConnectionState,
@@ -18,25 +12,18 @@ export {
   type EngineConnectionTimings,
   type TrustStatus,
 } from './engine-connection-machine.js'
+export {engineTokenStorageKey, normalizeApiBase, type EngineTokenSource} from './engine-token.js'
+export {engineUnreachable, isEngineUnreachable, type EngineUnreachable} from './engine-unreachable.js'
+export {trustedAgain, type EngineTrust, type TrustListener} from './engine-trust.js'
+export type {RpcClientContext} from './engine-link.js'
+export type {ReachabilityListener} from './engine-connection-state.js'
 export {
-  engineTokenStorageKey,
-  engineUnreachable,
-  isEngineUnreachable,
-  normalizeApiBase,
-  trustedAgain,
+  type BrowserEngineConnection,
   type EngineConnection,
   type EngineConnectionSetup,
-  type EngineTokenSource,
-  type EngineTrust,
-  type EngineUnreachable,
-  type ReachabilityListener,
   type PageSource,
-  type RpcClientContext,
   type SessionAccessor,
-  type TrustListener,
 } from './engine-connection.js'
-
-export type BrowserEngineConnection = EngineConnection & {readonly dispose: () => void}
 
 export type BrowserEngineConnectionOptions = Omit<EngineConnectionSetup, 'timings'> & {
   readonly timings?: Partial<EngineConnectionTimings>
@@ -46,17 +33,8 @@ export function makeBrowserEngineConnection(
   apiBase: string,
   options: BrowserEngineConnectionOptions = {},
 ): BrowserEngineConnection {
-  const scope = Scope.makeUnsafe()
-  const connection = Effect.runSync(
-    makeEngineConnection(normalizeApiBase(apiBase), {
-      ...options,
-      timings: {...defaultEngineConnectionTimings, ...options.timings},
-    }).pipe(Scope.provide(scope), Effect.provide(Socket.layerWebSocketConstructorGlobal)),
-  )
-  return {
-    ...connection,
-    dispose: () => {
-      Effect.runFork(Scope.close(scope, Exit.void))
-    },
-  }
+  return makeEngineConnection(normalizeApiBase(apiBase), {
+    ...options,
+    timings: {...defaultEngineConnectionTimings, ...options.timings},
+  })
 }
