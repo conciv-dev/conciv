@@ -36,7 +36,7 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
   return <Ark.RootProvider value={api} {...rest} />
 }
 
-const Positioner = layeredPositioner(Ark.Positioner)
+const Positioner = layeredPositioner(Ark)
 
 export const Combobox = {
   ...Ark,

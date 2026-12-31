@@ -1,3 +1,4 @@
+import {Menu} from '../../src/menu.js'
 import {createStore} from 'solid-js/store'
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
@@ -51,5 +52,39 @@ describe('Escape ownership', () => {
     await userEvent.click(ask)
     expect(seen).toEqual([true, true, false])
     expect(dismissed).toEqual(['inner', 'inner'])
+  })
+
+  test('a positioner tracks its open layer and leaves nothing behind on unmount', async () => {
+    const [state, setState] = createStore({show: true, open: false})
+    const asked: boolean[] = []
+    render(() => (
+      <LayerStackProvider>
+        <Ask onAsk={(answer) => asked.push(answer)} />
+        <Show when={state.show}>
+          <Menu.Root
+            onInteractOutside={(event) => event.preventDefault()}
+            open={state.open}
+            onOpenChange={(details) => setState('open', details.open)}
+          >
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Positioner>
+              <Menu.Content>
+                <Menu.Item value="copy">Copy</Menu.Item>
+              </Menu.Content>
+            </Menu.Positioner>
+          </Menu.Root>
+        </Show>
+      </LayerStackProvider>
+    ))
+    const ask = page.getByRole('button', {name: 'ask'})
+    await userEvent.click(ask)
+    setState('open', true)
+    await userEvent.click(ask)
+    expect(asked).toEqual([false, true])
+    expect(untrack(() => state.open)).toBe(false)
+    setState('open', true)
+    setState('show', false)
+    await userEvent.click(ask)
+    expect(asked).toEqual([false, true, false])
   })
 })

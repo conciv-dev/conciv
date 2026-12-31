@@ -34,7 +34,7 @@ const FADE_EASING = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
 const FADE_FROM = 0.2
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
-const Positioner = layeredPositioner(Ark.Positioner)
+const Positioner = layeredPositioner(Ark)
 
 const {closed, open} = hoverCard.machine.states
 

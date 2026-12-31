@@ -14,7 +14,7 @@ import {type ChangeDetails, type CommitDetails, useMachine} from './agent/use-ma
 const colorPickerMachine = {...colorPicker, described: describeAnatomy(colorPicker.anatomy.build())}
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
-const Positioner = layeredPositioner(Ark.Positioner)
+const Positioner = layeredPositioner(Ark)
 const AreaThumb = nativeFocusPart(Ark.AreaThumb, 'div')
 const ChannelSliderThumb = nativeFocusPart(Ark.ChannelSliderThumb, 'div')
 const ChannelInput = nativeFocusPart(Ark.ChannelInput, 'input')

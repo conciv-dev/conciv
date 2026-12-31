@@ -37,7 +37,7 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
   return <Ark.RootProvider value={{api: api, service: service}} {...rest} />
 }
 
-const Positioner = layeredPositioner(Ark.Positioner, POSITIONER)
+const Positioner = layeredPositioner(Ark, POSITIONER)
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])

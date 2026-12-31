@@ -46,7 +46,7 @@ export function usePopover(props: UsePopoverProps = {}): PopoverMachine {
   return createMemo(() => popover.connect(service, service.normalize))
 }
 
-const Positioner = layeredPositioner(Ark.Positioner, POSITIONER)
+const Positioner = layeredPositioner(Ark, POSITIONER)
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])

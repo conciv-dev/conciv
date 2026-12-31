@@ -104,7 +104,7 @@ const LAYER = 'flex shrink-0 items-center justify-center data-[leaving]:absolute
 const FUSE =
   'fixed top-0 left-0 invisible data-[placed]:visible [transform:translate3d(var(--x),var(--y),0)] w-[var(--reference-width)] h-0.5 px-1 data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:h-[var(--reference-height)] data-[orientation=vertical]:px-0 data-[orientation=vertical]:py-1 *:block *:size-full *:rounded-full *:bg-primary *:origin-top-left'
 
-const Positioner = placedPositioner(Ark.Positioner, POSITIONER)
+const Positioner = placedPositioner(Ark, POSITIONER)
 
 const ProviderContext = createContext<TooltipProviderValue>()
 

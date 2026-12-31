@@ -35,7 +35,7 @@ type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
 function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}): JSX.Element {
   const [machine, rest] = splitProps(props, dialog.props)
   const service = useMachine({machine: dialogMachine, props: machine, agent: {actions: ['setOpen']}})
-  const api = createMemo(() => dialog.connect(service, service.normalize))
+  const api = createMemo(() => ({...dialog.connect(service, service.normalize), closeOnEscape: machine.closeOnEscape}))
   return <Ark.RootProvider value={api} {...rest} />
 }
 
@@ -49,7 +49,7 @@ function Backdrop(props: ComponentProps<typeof Ark.Backdrop>): JSX.Element {
   return <Ark.Backdrop {...rest} class={cn(BACKDROP, local.class)} />
 }
 
-const Placed = placedPositioner(Ark.Positioner, POSITIONER)
+const Placed = placedPositioner(Ark, POSITIONER)
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>): JSX.Element {
   return <Placed data-layer="modal" {...props} />

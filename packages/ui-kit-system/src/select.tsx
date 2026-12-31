@@ -56,7 +56,7 @@ function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
   return <NativeTrigger {...rest} class={cn(TRIGGER, local.class)} />
 }
 
-const Positioner = layeredPositioner(Ark.Positioner)
+const Positioner = layeredPositioner(Ark)
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
