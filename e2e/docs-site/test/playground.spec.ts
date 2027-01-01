@@ -30,6 +30,7 @@ test.describe('the docs playground follows the reader', () => {
 
   const mounted = (figure: Locator): Promise<void> => expect(status(figure)).not.toHaveText('Waiting')
 
+  // oxlint-disable-next-line conciv/max-test-timeout -- a playground demo takes about 16 seconds at 1x, and this case drives four of them concurrently at 2x, so the read of a finished demo has to outlast the script
   const settles = (figure: Locator): Promise<void> => expect(status(figure)).toHaveText('Done', {timeout: SETTLING})
 
   const plays = async (figure: Locator): Promise<void> => {
