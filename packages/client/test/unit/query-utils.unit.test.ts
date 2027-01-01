@@ -1,8 +1,8 @@
 import {createORPCClient} from '@orpc/client'
 import {describe, expect, test, vi} from 'vitest'
-import {makeQueryUtils} from '../../src/index.js'
+import {makeQueryUtils} from '../../src/promise/index.js'
 import {MutationObserver, QueryClient} from '@tanstack/query-core'
-import type {EngineClient} from '../../src/connection/rpc-client.js'
+import type {EngineClient} from '../../src/promise/engine-client.js'
 
 describe('the engine query utils', () => {
   const it = test.extend<{clock: typeof vi}>({

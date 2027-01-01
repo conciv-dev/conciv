@@ -1,10 +1,10 @@
 import {z} from 'zod'
-import {Effect} from 'effect'
+import type {Log} from 'evlog'
 import {createDefu} from 'defu'
-import {Log} from '@internal/log'
 import {clientErrors} from '@conciv/errors'
+import type {EngineClient} from './engine-client.js'
 import {PREFERENCES} from '@conciv/types/preferences'
-import type {EngineClient} from '../connection/rpc-client.js'
+import {reportDebug, reportFault} from './connection/unreachable.js'
 import type {SettingsScope, SettingsSnapshot} from '@conciv/protocol'
 import type {PreferenceKey, Preferences, PreferenceValue} from '@conciv/types/preferences'
 
@@ -68,10 +68,11 @@ export function createClientSettings<T extends object = Record<string, unknown>>
   rpc: EngineClient,
   namespace: string,
   signal?: AbortSignal,
+  log?: Log,
 ): Settings<T> {
   return {
-    global: createSettingsStore<T>(mirroredState(rpc, {scope: 'global', namespace}, signal)),
-    project: createSettingsStore<T>(mirroredState(rpc, {scope: 'project', namespace}, signal)),
+    global: createSettingsStore<T>(mirroredState(rpc, {scope: 'global', namespace}, signal, log)),
+    project: createSettingsStore<T>(mirroredState(rpc, {scope: 'project', namespace}, signal, log)),
   }
 }
 
@@ -81,6 +82,7 @@ function mirroredState(
   rpc: EngineClient,
   target: SettingsTarget,
   signal: AbortSignal | undefined,
+  log: Log | undefined,
 ): () => Promise<SettingsState> {
   const listeners = new Set<(snapshot: SettingsSnapshot) => void>()
   const mirror: {latest: SettingsSnapshot; following?: Promise<SettingsState>; queue: Promise<unknown>} = {
@@ -97,7 +99,7 @@ function mirroredState(
   const inOrder = <Result>(run: () => Promise<Result>): Promise<Result> => {
     const result = mirror.queue.then(run)
     mirror.queue = result.catch((error: unknown) =>
-      Effect.runFork(Log.debug('a settings call failed; its caller has the error', {action: 'settings', cause: error})),
+      reportDebug(log, {message: 'a settings call failed; its caller has the error', action: 'settings', cause: error}),
     )
     return result
   }
@@ -126,14 +128,13 @@ function mirroredState(
   const forget = (error?: unknown): void => {
     mirror.following = undefined
     if (error !== undefined && signal?.aborted !== true)
-      Effect.runFork(
-        Log.error('following the settings failed', {
-          action: 'settings',
-          scope: target.scope,
-          namespace: target.namespace,
-          cause: error,
-        }),
-      )
+      reportFault(log, {
+        message: 'following the settings failed',
+        action: 'settings',
+        scope: target.scope,
+        namespace: target.namespace,
+        cause: error,
+      })
   }
   return () => {
     mirror.following ??= follow().catch((error: unknown) => {

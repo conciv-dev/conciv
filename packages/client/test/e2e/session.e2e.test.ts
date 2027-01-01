@@ -2,7 +2,7 @@ import {createRoot, observable} from 'solid-js'
 import {describe, expect, onTestFinished, test} from 'vitest'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {type ChatEvent, ChatEventType} from '@conciv/types/chat-event-types'
-import {type ChatSessionHydration, createChatSession} from '../../src/chat/session.js'
+import {type ChatSessionHydration, createChatSession} from '../../src/solid/chat-session.js'
 
 describe('a refresh racing a send', () => {
   test('keeps the sent message and its streamed reply alongside the older history the refresh fetched, and keeps a message the server has not stored yet until a fetch holds it', async () => {

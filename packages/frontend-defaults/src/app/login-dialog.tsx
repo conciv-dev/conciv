@@ -1,7 +1,7 @@
 import {Link} from '../lib/link.js'
-import {useMutation} from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 import type {Login} from './login-provider.js'
+import {useMutation} from '@conciv/client/solid'
 import {useWidgetAddress} from '../lib/navigate.js'
 import {type JSX, onCleanup, onMount} from 'solid-js'
 import type {LinkOptions} from '@tanstack/solid-router'

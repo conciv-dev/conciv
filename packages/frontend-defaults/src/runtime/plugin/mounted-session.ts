@@ -1,4 +1,4 @@
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/client/solid'
 import {usePluginAttachment} from './attachment'
 import type {ComposerBinding} from './host-apis'
 import {widgetPluginErrors} from '@conciv/errors'

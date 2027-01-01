@@ -1,8 +1,9 @@
 import type {Log} from 'evlog'
+import {useQuery} from '@conciv/client/solid'
 import {type Accessor, onCleanup} from 'solid-js'
 import {createKeyed} from '@conciv/frontend-plugin-api'
 import type {ConnectedEngine} from '../app/platform.js'
-import {type ConcivClient, type QueryUtils, useQuery} from '@conciv/client'
+import type {ConcivClient, QueryUtils} from '@conciv/client'
 
 type EngineSessionsInput = {
   readonly client: ConcivClient

@@ -1,7 +1,7 @@
-import {useQuery} from '@conciv/client'
 import {STATUS_LABEL} from './run-rows.js'
 import {LogDetails} from './log-details.js'
 import {RunDetails} from './run-details.js'
+import {useQuery} from '@conciv/client/solid'
 import {SessionDetails} from './session-details.js'
 import {levelLabel, readMessage} from './log-rows.js'
 import type {UiMenuEntry} from '@conciv/frontend-plugin-api'

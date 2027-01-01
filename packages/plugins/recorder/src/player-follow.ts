@@ -1,6 +1,6 @@
 import type {RrwebEvent} from './rpc.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {isCancelledError, queryOptions} from '@conciv/client'
+import {isCancelledError, queryOptions} from '@conciv/client/solid'
 
 export type ReplaySource = {readonly events: RrwebEvent[]; readonly cursor: number}
 

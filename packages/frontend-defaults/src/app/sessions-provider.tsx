@@ -1,5 +1,5 @@
-import {useQueryClient} from '@conciv/client'
 import {useDrafts} from './drafts-provider.js'
+import {useQueryClient} from '@conciv/client/solid'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createSimpleContext} from '@conciv/frontend-plugin-api'
 import {followEngineSessions} from '../data/forget-deleted-sessions.js'

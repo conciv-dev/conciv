@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {useRpc} from '../app/engine-provider.js'
 import {useNotices} from '../shell/notice-context.js'
 import type {HubAgents} from '@conciv/types/chat-types'
-import {useMutation, useMutationState, useQuery} from '@conciv/client'
+import {useMutation, useMutationState, useQuery} from '@conciv/client/solid'
 
 type HubInstall = HubAgents['installs'][number]
 type HubConnection = HubAgents['connections'][number]
