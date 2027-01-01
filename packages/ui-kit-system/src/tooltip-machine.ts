@@ -6,8 +6,8 @@ import {swapTravel, type SwapTravel} from './tooltip-motion.js'
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import type {UseEnvironmentContext} from '@ark-ui/solid/environment'
 import {createEventListener} from '@solid-primitives/event-listener'
-import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {createDebouncer, type SolidDebouncer} from '@tanstack/solid-pacer'
+import {type ChangeDetails, connectLayer, useMachine} from './agent/use-machine.js'
 import {type PlacementSide, prefersReducedMotion, sideFromPlacement} from './motion.js'
 import type {Tooltip as Ark, UseTooltipProps, UseTooltipReturn} from '@ark-ui/solid/tooltip'
 import {type Accessor, type ComponentProps, createMemo, createSelector, createUniqueId, mergeProps} from 'solid-js'
@@ -15,7 +15,7 @@ import {type Accessor, type ComponentProps, createMemo, createSelector, createUn
 export type TooltipRootProps = Pick<
   ComponentProps<typeof Ark.Root>,
   'open' | 'disabled' | 'positioning' | 'openDelay' | 'closeOnClick' | 'closeOnPointerDown' | 'children'
-> & {ids?: {trigger?: string}}
+> & {ids?: {trigger?: string}; feedback?: boolean}
 export type TooltipApi = ReturnType<UseTooltipReturn>
 export type ZagTriggerProps = ReturnType<TooltipApi['getTriggerProps']>
 export type TooltipMember = {key: string; props: TooltipRootProps}
@@ -75,7 +75,6 @@ type RawZagEvent =
   | {type: 'pointer.move'; value: string}
   | {type: 'pointer.leave'}
   | {type: 'close'; replaces: 'open'}
-  | {type: 'close'; src: 'keydown.escape'}
 
 const CLOSE_DELAY = 80
 const POSITIONING = {strategy: 'fixed', placement: 'top', gutter: 6} as const
@@ -100,7 +99,6 @@ const tooltipPlacedOnlyByTheStateItIsIn = {
 const HIDDEN_FROM_AGENT = {shown: () => false}
 const POINTER_LEAVE: RawZagEvent = {type: 'pointer.leave'}
 const CLOSE_WITHOUT_READING_DISPOSED_API: RawZagEvent = {type: 'close', replaces: 'open'}
-const ESCAPE_CLOSE: RawZagEvent = {type: 'close', src: 'keydown.escape'}
 const INITIAL_STATE: TooltipState = {
   activeKey: null,
   activeTriggerElement: null,
@@ -118,12 +116,6 @@ export function createTooltipMachine(options: TooltipMachineOptions): TooltipMac
     () => core.environment().getDocument(),
     'visibilitychange',
     () => closeOnHiddenPage(machine),
-  )
-  createEventListener(
-    () => core.environment().getDocument(),
-    'keydown',
-    (event) => closeOnEscape(machine, event),
-    {capture: true},
   )
   createEventListener(
     () => core.environment().getWindow().matchMedia(REDUCED_MOTION_QUERY),
@@ -157,7 +149,10 @@ function createZag(core: Core, machineOnEvent: Accessor<Machine>): Zag {
       onTriggerValueChange(machineOnEvent(), details),
   })
   const service = useMachine({machine: tooltipPlacedOnlyByTheStateItIsIn, props, agent: HIDDEN_FROM_AGENT})
-  const api = createMemo(() => zagTooltip.connect(service, service.normalize))
+  const api = createMemo(() => ({
+    ...connectLayer(tooltipPlacedOnlyByTheStateItIsIn, service),
+    deferEscape: activeMember(core)?.props.feedback,
+  }))
   return {service, api}
 }
 
@@ -278,12 +273,6 @@ function close(machine: Machine): void {
 
 function closeOnHiddenPage(machine: Machine): void {
   if (machine.environment().getDocument().visibilityState === 'hidden') close(machine)
-}
-
-function closeOnEscape(machine: Machine, event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.isComposing || !machine.zag.api().open) return
-  event.stopPropagation()
-  sendRawZagEvent(machine, ESCAPE_CLOSE)
 }
 
 function exposeMachine(machine: Machine): TooltipMachine {

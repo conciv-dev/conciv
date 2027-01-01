@@ -38,6 +38,7 @@ export function TextArea(_) {}
 export function TextField(_) {}
 export function TruncatedText(_) {}
 export function useDrawer(_) {}
+export function useEscapeOwner(_, _) {}
 export function useFloatingPanel(_) {}
 export function usePopover(_) {}
 export function VirtualJsonTree(_) {}

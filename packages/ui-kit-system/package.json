@@ -98,6 +98,7 @@
     "tailwind-merge": "catalog:"
   },
   "devDependencies": {
+    "@internal/frontend-utils": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
@@ -121,6 +122,6 @@
     "solid-js": "^1.9.13"
   },
   "conciv": {
-    "testBudget": 19
+    "testBudget": 34
   }
 }

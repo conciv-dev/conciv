@@ -15,7 +15,7 @@ import {type Outscored, readOutscored} from '../check/outscored.js'
 import {address, readPlaced, readSide, type Sided} from './sides.js'
 import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
-import {anchorsItsPair, type Ballot, COVER_JOINED, type Edge, type EdgeRelation} from '../model/edge.js'
+import {anchorsItsPair, castBallots, COVER_JOINED, type Edge, type EdgeRelation} from '../model/edge.js'
 import {explainedWrappers, keepExplained, parentCredit, readExplained, readNesting} from './wrappers.js'
 import {
   NOTHING_SETTLED,
@@ -158,9 +158,6 @@ const sayUnwitnessed = (one: Unwitnessed): string =>
 
 const sayCrowded = (one: Crowded): string =>
   `${one.edge.left.key} pairs to ${one.edge.right.key} at a margin of ${one.margin} over its nearest candidate from a different page object`
-
-const castBallots = (reason: Edge['reason']): readonly Ballot[] =>
-  reason.by === 'vote' || reason.by === 'residue' ? reason.ballots : []
 
 const refusedPair = (edge: Edge, why: RefusedWhy): Refusal => ({
   node: edge.left,
@@ -371,8 +368,17 @@ export const measuredPairing: Matcher = (input) =>
       at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above, claimed}),
       differs,
     })
+    const pairedAt = (one: {readonly left: Ref; readonly right: Ref}) => `${address(one.left)}|${address(one.right)}`
+    const declaredAt = new Set(input.seeds.flatMap((seed) => (seed.why.by === 'declared' ? [pairedAt(seed)] : [])))
+    const saysDeclared = (edge: Edge): Edge =>
+      declaredAt.has(pairedAt(edge))
+        ? {...edge, reason: {by: 'declared', ballots: [...castBallots(edge.reason)]}}
+        : edge
+    const declaring = (solved: Pairings): Pairings => ({...solved, edges: solved.edges.map(saysDeclared)})
     const solve = (settled: Settled, above: ReadonlyMap<string, Ref>, claimed: ReadonlySet<string>) =>
-      input.pairing.solver({costs: matrix(settled, above, claimed), refuse, deadline: input.deadline})
+      input.pairing
+        .solver({costs: matrix(settled, above, claimed), refuse, deadline: input.deadline})
+        .pipe(Effect.map((answer) => ({...answer, value: declaring(answer.value)})))
     const blind = yield* solve(NOTHING_SETTLED, new Map(), new Set())
     yield* Log.debug('design pairing solved blind', {
       blindEdges: blind.value.edges.length,

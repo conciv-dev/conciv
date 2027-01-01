@@ -1,5 +1,13 @@
 import {type PageElement, readChildren} from './walk.js'
-import {FOM_ATTRIBUTE, KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from './stamps.js'
+import {
+  FOM_ATTRIBUTE,
+  KEY_ATTRIBUTE,
+  KEY_REPEAT,
+  KEY_STEP,
+  LIST_ATTRIBUTE,
+  listedOpening,
+  SITE_ATTRIBUTE,
+} from './stamps.js'
 
 export type ElementStamp = {readonly opening: string; readonly site: string; readonly list: string | null}
 
@@ -16,12 +24,6 @@ const NONE = 0
 
 const ONCE = 1
 
-const STEP = '/'
-
-const REPEAT = '#'
-
-const WITHIN = '@'
-
 const readAttribute = (element: PageElement, name: string): string | null => {
   const value = element.getAttribute(name)
   return value === null || value === '' ? null : value
@@ -33,19 +35,16 @@ const readStamp = (element: PageElement): ElementStamp | null => {
   return opening === null || site === null ? null : {opening, site, list: readAttribute(element, LIST_ATTRIBUTE)}
 }
 
-const listedOpening = (stamp: ElementStamp): string =>
-  stamp.list === null ? stamp.opening : `${stamp.opening}${WITHIN}${stamp.list}`
-
-const under = (parent: string | null, segment: string): string => `${parent ?? ''}${STEP}${segment}`
+const under = (parent: string | null, segment: string): string => `${parent ?? ''}${KEY_STEP}${segment}`
 
 const placedOpening = (stamp: ElementStamp, parent: string | null, seen: Map<string, number>): string => {
   const listed = under(parent, listedOpening(stamp))
   const before = seen.get(listed) ?? NONE
   seen.set(listed, before + ONCE)
-  return before === NONE ? listed : `${listed}${REPEAT}${String(before)}`
+  return before === NONE ? listed : `${listed}${KEY_REPEAT}${String(before)}`
 }
 
-const pathUnder = (parent: string | null, path: readonly number[]): string => under(parent, path.join(STEP))
+const pathUnder = (parent: string | null, path: readonly number[]): string => under(parent, path.join(KEY_STEP))
 
 export const readKeyedElements = (root: PageElement): KeyedElement => {
   const seen = new Map<string, number>()

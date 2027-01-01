@@ -159,6 +159,54 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   answer tells you how long it is. A `limit` you state governs those two as it governs the rest, so state
   one on a first read only when you want the inventory cut to it.
 
+## Carry the id into the code you write
+
+Every `accounted` row names its design node in `key`, which is the same key you pass back as `region`. When
+you build that node, write the key into the element you build for it, as `data-conciv-fom="<the key>"` on
+that element's own opening. The stamp pass keeps an attribute you wrote and never overwrites it, the page
+read mints it as a claim, and the next pairing reads it, so the correspondence is recorded where it was
+known rather than inferred from geometry afterwards. The claim is addressed by that opening's own stamp key,
+so it survives every edit above it in the file, and it is in the diff a person reviews because it is the
+code.
+
+A list is one opening and many rows, so the id belongs to the row and not to the opening. Give the row a
+`key` of its own that is a plain read of the row's own data rather than its position, and the page keys that
+element by that value, so the row keeps its identity through a reorder, an insertion above it and a row being
+deleted. Then carry the design node the same way, in the data the row comes from:
+
+```tsx
+const ROWS = [{question: 'How is pricing structured?', node: '2682:15388'}]
+
+const Faqs = () =>
+  ROWS.map((one) => (
+    <li key={one.question} data-conciv-fom={one.node}>
+      {one.question}
+    </li>
+  ))
+```
+
+One claim per row is read back off the page and each row seats its own design node, so a map keeps the
+per-row addressability six hand-written openings would have had. A row is a subtree rather than one element,
+and the key on its root names every opening inside it too: an opening with no `key` of its own takes the row
+of the nearest opening above it that has one, on the page and in the code the pass writes, so the label and
+the input inside a keyed row each carry their own row's id, read back by that same key.
+
+Two cases it still refuses. A row whose `key` it cannot read back — a call, or anything else it would have to
+run to learn the value — is `place-shared`. A row it could tell from its siblings only by the order it
+appears in is `rows-by-order`, which is what a row rendered by a component comes to: the key is written at
+the call site, as a prop, and a component that does not pass on the props it is given renders its own
+opening for every row, so the page keys all of them alike and numbers them. Give a row a root the page keys
+— an opening of your own with a key that is a plain read of the row's data — and every opening under it is
+addressable with it.
+
+A claim is never authoritative. It enters the score at no weight, which guarantees the pair is kept as a
+candidate and scored on its merits however far the element has moved, and the solve stays free to disagree:
+a wrong id costs one pair and pins nothing under it. What it buys is a record. `declared` says what became
+of each claim — `corroborated` where the pairing agreed, with the confidence and margin it agreed at, and
+`contradicted` where the pairing named another element, naming both — and a seat the page declared says
+`declared` where an inferred one says `vote`. So write the id of the node you built, and write none you are
+guessing at.
+
 ## Which am I doing
 
 `external_design_get` reads a design and makes the pairing. `external_design_check` reads that pairing
