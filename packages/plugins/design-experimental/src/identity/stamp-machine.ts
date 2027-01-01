@@ -4,7 +4,7 @@ import type {Opening} from '../model/opening.js'
 import type {PlannedOpening} from './fom-sites.js'
 import type {Props, PropShape, Source} from '../model/nodes.js'
 import {FOM_ATTRIBUTE, KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from '../page/stamps.js'
-import type {Expression, JSXAttribute, JSXElementName, JSXOpeningElement, Program} from 'oxc-parser'
+import type {Expression, JSXAttribute, JSXElementName, JSXOpeningElement, JSXSpreadAttribute, Program} from 'oxc-parser'
 
 const JSX_EXTENSIONS: readonly string[] = ['.jsx', '.tsx']
 
@@ -29,6 +29,8 @@ const ALIAS_SPECIFIER = /^[~#]/u
 const SCOPE_MARK = '@'
 
 const SCOPE_MARK_ALONE = 1
+
+const COALESCE = ' ?? '
 
 export const digest = (parts: readonly string[]): string =>
   createHash('shake256', {outputLength: DIGEST_BYTES}).update(JSON.stringify(parts)).digest('base64url')
@@ -165,6 +167,16 @@ const parseNestings = (program: Program): readonly Nesting[] => {
 const holds = (nesting: Nesting, node: JSXOpeningElement): boolean =>
   nesting.start < node.start && node.start < nesting.end
 
+const forwardedRow = (node: JSXOpeningElement, code: string): string | null => {
+  const spread = node.attributes.findLast(
+    (candidate): candidate is JSXSpreadAttribute => candidate.type === 'JSXSpreadAttribute',
+  )
+  if (spread === undefined) return null
+  const written = code.slice(spread.argument.start, spread.argument.end)
+  if (BREAKS_LINE.test(written) || !plainRead(spread.argument)) return null
+  return `(${written})[${JSON.stringify(LIST_ATTRIBUTE)}]`
+}
+
 export const rowReads = (input: {
   readonly program: Program
   readonly nodes: readonly JSXOpeningElement[]
@@ -176,12 +188,17 @@ export const rowReads = (input: {
     if (list.kind === 'repeatable') read.set(node.start, list.read)
   }
   const nestings = parseNestings(input.program).toSorted((one, other) => other.start - one.start)
-  return input.nodes.map((node): string | null => {
-    const own = read.get(node.start)
-    if (own !== undefined) return own
+  const enclosing = (node: JSXOpeningElement): string | null => {
     const above = nestings.find((nesting) => holds(nesting, node) && read.has(nesting.opening))
     return above === undefined ? null : (read.get(above.opening) ?? null)
-  })
+  }
+  for (const node of input.nodes) {
+    const given = read.has(node.start) ? null : forwardedRow(node, input.code)
+    if (given === null) continue
+    const above = enclosing(node)
+    read.set(node.start, above === null ? given : `${given}${COALESCE}${above}`)
+  }
+  return input.nodes.map((node): string | null => read.get(node.start) ?? enclosing(node))
 }
 
 const declaresSite = (node: JSXOpeningElement): boolean => namedAttribute(node, SITE_ATTRIBUTE) !== undefined
@@ -264,6 +281,7 @@ export const stampKey = (node: JSXOpeningElement, key: string): KeyWriting => {
 export type FomWriting =
   | {readonly kind: 'write'; readonly value: string}
   | {readonly kind: 'rows'; readonly written: string; readonly rows: number}
+  | {readonly kind: 'unaddressed'; readonly rows: number}
   | {readonly kind: 'kept'}
   | {readonly kind: 'declined'}
 
@@ -280,9 +298,10 @@ export const stampFom = (input: {
   if (namedAttribute(input.node, FOM_ATTRIBUTE) !== undefined) return {kind: 'kept'}
   const {planned, row} = input
   if (planned === null) return {kind: 'declined'}
-  if (row !== null && planned.rows.size > NO_ROWS)
-    return {kind: 'rows', written: rowsRead(planned.rows, row), rows: planned.rows.size}
-  return planned.alone === null ? {kind: 'declined'} : {kind: 'write', value: planned.alone}
+  const rows = planned.rows.size
+  if (row !== null && rows > NO_ROWS) return {kind: 'rows', written: rowsRead(planned.rows, row), rows}
+  if (planned.alone !== null) return {kind: 'write', value: planned.alone}
+  return rows > NO_ROWS ? {kind: 'unaddressed', rows} : {kind: 'declined'}
 }
 
 export type Stamp = {
@@ -302,6 +321,13 @@ export const declinedLists = (stamps: readonly Stamp[]): readonly DeclinedList[]
 
 export const declinedKeys = (stamps: readonly Stamp[]): readonly string[] =>
   stamps.flatMap((stamp): readonly string[] => (stamp.key.kind === 'declined' ? [stamp.site] : []))
+
+export type UnaddressedFom = {readonly site: string; readonly rows: number}
+
+export const unaddressedFoms = (stamps: readonly Stamp[]): readonly UnaddressedFom[] =>
+  stamps.flatMap((stamp): readonly UnaddressedFom[] =>
+    stamp.fom.kind === 'unaddressed' ? [{site: stamp.site, rows: stamp.fom.rows}] : [],
+  )
 
 export type WrittenFom = {readonly site: string; readonly node: string | null; readonly rows: number}
 
