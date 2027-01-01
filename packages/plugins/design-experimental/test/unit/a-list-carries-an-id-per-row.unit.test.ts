@@ -19,6 +19,7 @@ import {
   insertAt,
   listReading,
   parseOpenings,
+  rowReads,
   stampedCode,
   stampFom,
   stampKey,
@@ -198,18 +199,19 @@ describe('a list carries an id per row, not one per opening', () => {
       'nothing is refused as a shared place any more, because the rows of the shared place are told apart',
     ).toEqual([])
 
-    const openings = parseOpenings(parseSync('faqs.tsx', AUTHORED, {sourceType: 'module', lang: 'tsx'}).program)
+    const {program} = parseSync('faqs.tsx', AUTHORED, {sourceType: 'module', lang: 'tsx'})
+    const openings = parseOpenings(program)
+    const rows = rowReads({program, nodes: openings, code: AUTHORED})
     const foms = fomsByOpening([mapping])
     const keys: readonly string[] = ['listKey', 'rowKey']
     const stamps = openings.map((node, index) => {
       const key = keys[index] ?? ''
-      const list = listReading(node, AUTHORED)
       return {
         at: insertAt(node),
         key: stampKey(node, key),
         site: index === 0 ? LIST_SITE : ROW_SITE,
-        list,
-        fom: stampFom({node, list, planned: foms.get(key) ?? null}),
+        list: listReading(node, AUTHORED),
+        fom: stampFom({node, row: rows[index] ?? null, planned: foms.get(key) ?? null}),
       }
     })
     const written = stampedCode(AUTHORED, stamps)

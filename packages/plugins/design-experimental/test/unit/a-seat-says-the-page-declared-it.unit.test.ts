@@ -10,7 +10,7 @@ import type {AnyNode} from '../../src/model/nodes.js'
 import {readStamps} from '../../src/page/stamp-reader.js'
 import {declaredSeeds} from '../../src/pairing/declared.js'
 import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
-import {listReading, parseOpenings, stampFom} from '../../src/identity/stamp-machine.js'
+import {parseOpenings, rowReads, stampFom} from '../../src/identity/stamp-machine.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 
 describe('a seat the page declared says so, and a declaration it cannot support says nothing', () => {
@@ -132,10 +132,12 @@ describe('a seat the page declared says so, and a declaration it cannot support 
     )
 
   it('keeps the id the author wrote, reads it back off the page, and names it as the reason for the seat', async () => {
-    const openings = parseOpenings(parseSync('plans.tsx', AUTHORED, {sourceType: 'module', lang: 'tsx'}).program)
+    const {program} = parseSync('plans.tsx', AUTHORED, {sourceType: 'module', lang: 'tsx'})
+    const openings = parseOpenings(program)
+    const rows = rowReads({program, nodes: openings, code: AUTHORED})
 
     expect(
-      openings.map((node) => stampFom({node, list: listReading(node, AUTHORED), planned: null}).kind),
+      openings.map((node, index) => stampFom({node, row: rows[index] ?? null, planned: null}).kind),
       'the stamp pass writes no claim of its own here, and leaves the one the author wrote alone',
     ).toEqual(['declined', 'declined', 'kept', 'declined'])
 

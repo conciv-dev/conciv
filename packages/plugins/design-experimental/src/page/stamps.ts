@@ -19,9 +19,31 @@ export const listedOpening = (input: {readonly opening: string; readonly list: s
 
 const NOT_FOUND = -1
 
+const ORDINAL = /#\d+$/u
+
+export const toldApartByOrder = (instance: string): boolean =>
+  instance.split(KEY_STEP).some((segment) => ORDINAL.test(segment))
+
+const readRow = (segment: string): string | null => {
+  const at = segment.indexOf(KEY_WITHIN)
+  return at === NOT_FOUND ? null : segment.slice(at + KEY_WITHIN.length)
+}
+
+const rowAbove = (above: string): string | null => {
+  const row =
+    above
+      .split(KEY_STEP)
+      .map(readRow)
+      .findLast((one) => one !== null) ?? null
+  return row === null || row === '' || row.includes(KEY_REPEAT) ? null : row
+}
+
 export const readListedOpening = (input: {readonly instance: string; readonly opening: string}): string | null => {
   const alone = `${KEY_STEP}${input.opening}`
-  if (input.instance.endsWith(alone)) return input.opening
+  if (input.instance.endsWith(alone)) {
+    const row = rowAbove(input.instance.slice(0, -alone.length))
+    return row === null ? input.opening : listedOpening({opening: input.opening, list: row})
+  }
   const at = input.instance.lastIndexOf(`${alone}${KEY_WITHIN}`)
   if (at === NOT_FOUND) return null
   const listed = input.instance.slice(at + KEY_STEP.length)

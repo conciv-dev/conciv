@@ -119,11 +119,9 @@ const READ_WHOLE: readonly Expression['type'][] = ['Literal', 'Identifier', 'Thi
 
 const NO_COERCION: readonly string[] = ['!', 'typeof', 'void']
 
-const NO_EXPRESSIONS = 0
-
 const readParts = (node: Expression): readonly Expression[] | null => {
   if (READ_WHOLE.includes(node.type)) return []
-  if (node.type === 'TemplateLiteral') return node.expressions.length === NO_EXPRESSIONS ? [] : null
+  if (node.type === 'TemplateLiteral') return node.expressions
   if (node.type === 'LogicalExpression') return [node.left, node.right]
   if (node.type === 'ConditionalExpression') return [node.test, node.consequent, node.alternate]
   if (node.type === 'UnaryExpression') return NO_COERCION.includes(node.operator) ? [node.argument] : null
@@ -152,6 +150,38 @@ export const listReading = (node: JSXOpeningElement, code: string): ListReading 
   if (value.expression.type === 'JSXEmptyExpression') return {kind: 'declined', why: 'no-value'}
   const read = code.slice(value.expression.start, value.expression.end)
   return plainRead(value.expression) ? {kind: 'repeatable', written, read} : {kind: 'declined', why: 'repeats-work'}
+}
+
+type Nesting = {readonly opening: number; readonly start: number; readonly end: number}
+
+const parseNestings = (program: Program): readonly Nesting[] => {
+  const found: Nesting[] = []
+  new Visitor({
+    JSXElement: (node) => void found.push({opening: node.openingElement.start, start: node.start, end: node.end}),
+  }).visit(program)
+  return found
+}
+
+const holds = (nesting: Nesting, node: JSXOpeningElement): boolean =>
+  nesting.start < node.start && node.start < nesting.end
+
+export const rowReads = (input: {
+  readonly program: Program
+  readonly nodes: readonly JSXOpeningElement[]
+  readonly code: string
+}): readonly (string | null)[] => {
+  const read = new Map<number, string>()
+  for (const node of input.nodes) {
+    const list = listReading(node, input.code)
+    if (list.kind === 'repeatable') read.set(node.start, list.read)
+  }
+  const nestings = parseNestings(input.program).toSorted((one, other) => other.start - one.start)
+  return input.nodes.map((node): string | null => {
+    const own = read.get(node.start)
+    if (own !== undefined) return own
+    const above = nestings.find((nesting) => holds(nesting, node) && read.has(nesting.opening))
+    return above === undefined ? null : (read.get(above.opening) ?? null)
+  })
 }
 
 const declaresSite = (node: JSXOpeningElement): boolean => namedAttribute(node, SITE_ATTRIBUTE) !== undefined
@@ -244,14 +274,14 @@ const rowsRead = (rows: ReadonlyMap<string, string>, read: string): string =>
 
 export const stampFom = (input: {
   readonly node: JSXOpeningElement
-  readonly list: ListReading
+  readonly row: string | null
   readonly planned: PlannedOpening | null
 }): FomWriting => {
   if (namedAttribute(input.node, FOM_ATTRIBUTE) !== undefined) return {kind: 'kept'}
-  const {planned} = input
+  const {planned, row} = input
   if (planned === null) return {kind: 'declined'}
-  if (input.list.kind === 'repeatable' && planned.rows.size > NO_ROWS)
-    return {kind: 'rows', written: rowsRead(planned.rows, input.list.read), rows: planned.rows.size}
+  if (row !== null && planned.rows.size > NO_ROWS)
+    return {kind: 'rows', written: rowsRead(planned.rows, row), rows: planned.rows.size}
   return planned.alone === null ? {kind: 'declined'} : {kind: 'write', value: planned.alone}
 }
 
