@@ -13,11 +13,13 @@ const NOTHING_READ = 0
 const WRITTEN_FROM = MEASURED_BAND.scored
 
 export const FomRefusalSchema = z.enum([
-  'not-equivalent',
+  'crowded',
+  'joined-under',
   'below-floor',
   'tentative',
   'no-source-place',
   'place-shared',
+  'row-shared',
   'rows-by-order',
   'node-shared',
 ])
@@ -48,14 +50,18 @@ const hold = (held: Held<PlannedFom>, at: string, named: PlannedFom): void => {
   held.set(at, before === undefined || (before !== AMBIGUOUS && before.node === named.node) ? named : AMBIGUOUS)
 }
 
+const CROWDED: Edge['relation'] = 'related'
+
 const refusedByBand = (edge: Edge, mapping: Mapping): FomRefusal | null =>
-  edge.relation !== 'equivalent' || !anchorsItsPair(edge)
-    ? 'not-equivalent'
-    : edge.confidence < WRITTEN_FROM
-      ? 'below-floor'
-      : mapping.at(edgeStanding(edge))?.state !== 'matched'
-        ? 'tentative'
-        : null
+  edge.relation === CROWDED
+    ? 'crowded'
+    : !anchorsItsPair(edge)
+      ? 'joined-under'
+      : edge.confidence < WRITTEN_FROM
+        ? 'below-floor'
+        : mapping.at(edgeStanding(edge))?.state !== 'matched'
+          ? 'tentative'
+          : null
 
 const standsWhereItIsWritten = (edge: Edge, mapping: Mapping): boolean => refusedByBand(edge, mapping) === null
 
@@ -69,17 +75,22 @@ const readRow = (edge: Edge): readonly (readonly [string, RenderedRow])[] => {
   return [[row, {opening, list, instance: edge.left.key}]]
 }
 
-const renderedRows = (mapping: Mapping): ReadonlyMap<string, RenderedRow> => {
+type PageRows = {readonly rows: ReadonlyMap<string, RenderedRow>; readonly shared: ReadonlySet<string>}
+
+const renderedRows = (mapping: Mapping): PageRows => {
   const openings = mapping.edges.filter((edge) => edge.kind === OPENING_KIND)
   const unread = new Set(openings.flatMap((edge) => (readRow(edge).length === NOTHING_READ ? [edge.right.key] : [])))
+  const read = openings.flatMap((edge) => readRow(edge))
   const held = new Map<string, RenderedRow | typeof AMBIGUOUS>()
-  for (const [row, rendered] of openings.flatMap((edge) => readRow(edge)))
-    held.set(row, held.has(row) ? AMBIGUOUS : rendered)
-  return new Map(
-    [...held].flatMap(([row, rendered]) =>
-      rendered === AMBIGUOUS || unread.has(rendered.opening) ? [] : [[row, rendered] as const],
+  for (const [row, rendered] of read) held.set(row, held.has(row) ? AMBIGUOUS : rendered)
+  return {
+    rows: new Map(
+      [...held].flatMap(([row, rendered]) =>
+        rendered === AMBIGUOUS || unread.has(rendered.opening) ? [] : [[row, rendered] as const],
+      ),
     ),
-  )
+    shared: new Set(read.flatMap(([row, rendered]) => (held.get(row) === AMBIGUOUS ? [rendered.instance] : []))),
+  }
 }
 
 const designByNode = (mapping: Mapping): ReadonlyMap<string, string> => {
@@ -107,37 +118,41 @@ const placeOfNode = (mapping: Mapping): ReadonlyMap<string, string> => {
 
 const foldInto = (held: Held<PlannedFom>, mapping: Mapping): void => {
   const design = designByNode(mapping)
-  for (const [row, rendered] of renderedRows(mapping)) {
+  for (const [row, rendered] of renderedRows(mapping).rows) {
     const named = design.get(rendered.instance)
     if (named !== undefined) hold(held, row, {opening: rendered.opening, list: rendered.list, node: named})
   }
 }
 
-const placedAlone = (mapping: Mapping): ReadonlyMap<string, string> =>
-  new Map([...renderedRows(mapping)].map(([row, rendered]) => [rendered.instance, row] as const))
+const placedAlone = (rows: ReadonlyMap<string, RenderedRow>): ReadonlyMap<string, string> =>
+  new Map([...rows].map(([row, rendered]) => [rendered.instance, row] as const))
 
 const refusedAtPlace = (input: {
   readonly place: string | null
+  readonly node: string
   readonly row: string | undefined
   readonly design: string
   readonly ordered: ReadonlySet<string>
+  readonly shared: ReadonlySet<string>
   readonly planned: ReadonlyMap<string, PlannedFom>
 }): FomRefusal | null => {
   if (input.place === null) return 'no-source-place'
-  if (input.row === undefined) return input.ordered.has(input.place) ? 'rows-by-order' : 'place-shared'
-  return input.planned.get(input.row)?.node === input.design ? null : 'node-shared'
+  if (input.row !== undefined) return input.planned.get(input.row)?.node === input.design ? null : 'node-shared'
+  if (input.ordered.has(input.place)) return 'rows-by-order'
+  return input.shared.has(input.node) ? 'row-shared' : 'place-shared'
 }
 
 const readRefusals = (mapping: Mapping, planned: ReadonlyMap<string, PlannedFom>): readonly FomRefused[] => {
   const places = placeOfNode(mapping)
-  const placed = placedAlone(mapping)
+  const {rows, shared} = renderedRows(mapping)
+  const placed = placedAlone(rows)
   const ordered = placesToldApartByOrder(mapping)
   return mapping.edges.flatMap((edge): readonly FomRefused[] => {
     if (edge.kind !== SOLVED_KIND) return []
     const node = edge.right.key
     const place = places.get(node) ?? null
     const failed = standsWhereItIsWritten(edge, mapping)
-      ? refusedAtPlace({place, row: placed.get(node), design: edge.left.key, ordered, planned})
+      ? refusedAtPlace({place, node, row: placed.get(node), design: edge.left.key, ordered, shared, planned})
       : refusedByBand(edge, mapping)
     return failed === null ? [] : [{design: edge.left.key, node, place, failed}]
   })

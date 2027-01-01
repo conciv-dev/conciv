@@ -3,14 +3,13 @@ import type {Tree} from '../model/tree.js'
 import {scoreStated} from './spacing-scorer.js'
 import {hasArea} from '../pairing/placement.js'
 import {readLengthPx} from '../model/length.js'
-import {FONT_SIZE} from '../model/typography.js'
 import type {Declaration} from '../model/declaration.js'
 import {FIXED_AXES, fixesTheAxis} from '../hints/reach.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import {readWords, TEXT_PROPERTY} from '../model/rendered-text.js'
 import {type Components, paintProperty, type Surface} from '../model/paint.js'
-import {LETTER_SPACING, LINE_HEIGHT, readTypeLength} from '../model/typography.js'
+import {FONT_SIZE, readTypeLength, readTypeLengths} from '../model/typography.js'
 import type {Agreement, Read, Spacing, Stated, StatedTree} from '../model/stated.js'
 import {type Axis, type Box, CORNERS, INSET_SIDES, type InsetSide} from '../model/geometry.js'
 import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
@@ -172,16 +171,9 @@ const statedType = (input: {
   readonly node: FomNode
   readonly style: CssomNode | undefined
 }): readonly Stated[] => {
-  const typography = input.node.text?.typography
-  if (typography === undefined) return []
   const value = input.style?.properties[FONT_SIZE]
   const fontSize = value === undefined ? null : readLengthPx(value)
-  const stated: readonly (readonly [string, number | null])[] = [
-    [FONT_SIZE, typography.size],
-    [LINE_HEIGHT, typography.lineHeight],
-    [LETTER_SPACING, typography.letterSpacing],
-  ]
-  return stated.flatMap(([property, design]): readonly Stated[] => {
+  return readTypeLengths(input.node.text).flatMap(([property, design]): readonly Stated[] => {
     const built = readTypeLength({property, value: input.style?.properties[property], fontSize})
     if (design === null || built === null) return []
     return [

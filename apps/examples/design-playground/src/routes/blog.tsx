@@ -1,3 +1,4 @@
+import type {ComponentProps} from 'react'
 import {createFileRoute} from '@tanstack/react-router'
 
 import {Badge} from '@/components/ui/badge'
@@ -10,9 +11,9 @@ const POSTS = [
   {image: '/blog/campaign.png', date: 'February 22, 2026', title: 'A campaign that connects'},
 ]
 
-function Post({image, date, title}: (typeof POSTS)[number]) {
+function Post({image, date, title, ...rest}: (typeof POSTS)[number] & ComponentProps<'article'>) {
   return (
-    <article className="flex w-full flex-col items-start justify-start gap-5 md:flex-1">
+    <article {...rest} className="flex w-full flex-col items-start justify-start gap-5 md:flex-1">
       <div className="aspect-[343/255] w-full overflow-hidden md:aspect-[368/420]">
         <img src={image} alt="" className="size-full object-cover" />
       </div>

@@ -4,6 +4,8 @@ import type {Delta} from '../model/check.js'
 import type {Size} from '../model/geometry.js'
 import {causeOfDelta} from '../tools/departures.js'
 import {NO_PAIR_READ, readShift} from './displaced.js'
+import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {beyondTheDisplacementFloor, type By} from './image-levels.js'
 import type {Cause, Looked, LookedDifference, LookedPair, Registered, Unexplained} from '../tools/schemas.js'
 
 const NOTHING = 0
@@ -34,6 +36,23 @@ const saySizeDifference = (boxes: PicturedBoxes, difference: LookedDifference): 
   )
   return sizes.length === NOTHING ? '' : `. Check the layout and its children because ${sizes.join(', and ')}`
 }
+
+const nearlyRegistered = (pair: LookedPair | undefined): By | null => {
+  if (pair === undefined || pair.registered.put !== 'measured') return null
+  const {dx, dy, atZero, atOffset} = pair.registered
+  const by = {dx, dy}
+  if (atOffset <= atZero || beyondTheDisplacementFloor(by)) return null
+  return dx === NOTHING && dy === NOTHING ? null : by
+}
+
+const sayItNearlyRegistered = (by: By | null): string =>
+  by === null
+    ? ''
+    : `. The two crops of this node agree better ${String(Math.abs(by.dx))} across and ${String(
+        Math.abs(by.dy),
+      )} down than where each sits, which is within the ${String(
+        MEASURED_TOLERANCES.lengthPx,
+      )}px floor a displacement is reported at, so this pass reports it as sitting where the design puts it; no statement the check weighs compares where a node sits, so an offset this small is evidence of a difference in place that no departure of this answer can carry`
 
 const underTheirKinds = (contradicts: readonly Cause[]): string =>
   [...new Set(contradicts.map((cause) => cause.kind))].toSorted().join(', ')
@@ -151,8 +170,11 @@ const unexplainedBy = (input: {
     return [{...stands, ...counted, says: 'moved', why: sayItMoved(shift.by), contradicts: []}]
   const reads = whatTheVocabularySays(input)
   if (reads === null) return []
-  const size = reads.says === 'honoured' ? saySizeDifference(input.boxes, difference) : ''
-  return [{...stands, ...counted, says: reads.says, why: sayWhy(reads) + size, contradicts: [...reads.contradicts]}]
+  const size = saySizeDifference(input.boxes, difference)
+  const near = sayItNearlyRegistered(nearlyRegistered(pair))
+  return [
+    {...stands, ...counted, says: reads.says, why: sayWhy(reads) + size + near, contradicts: [...reads.contradicts]},
+  ]
 }
 
 export const readUnexplained = (input: {

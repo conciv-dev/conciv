@@ -197,7 +197,9 @@ appears in is `rows-by-order`, which is what a row rendered by a component comes
 the call site, as a prop, and a component that does not pass on the props it is given renders its own
 opening for every row, so the page keys all of them alike and numbers them. Give a row a root the page keys
 — an opening of your own with a key that is a plain read of the row's data — and every opening under it is
-addressable with it.
+addressable with it. Where a component renders the row, spread the props it is given onto the element it
+renders: the key written at the call site reaches the DOM on that root, and the root and every opening under
+it carry their own row's id, read back out of the props the call site forwarded.
 
 A claim is never authoritative. It enters the score at no weight, which guarantees the pair is kept as a
 candidate and scored on its merits however far the element has moved, and the solve stays free to disagree:

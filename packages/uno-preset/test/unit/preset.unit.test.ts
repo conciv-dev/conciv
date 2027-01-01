@@ -86,6 +86,8 @@ describe('presetConciv layers, merge and blocklist', () => {
       pt: 'pt-2',
       pb: 'pb-2',
       'min-h': 'min-h-4',
+      gap: 'gap-2',
+      'gap-x': 'gap-x-2',
     }
     const cn = extendTailwindMerge<string>(mergeConfig)
     expect(cn('shadow-lg', 'shadow-chat')).toBe('shadow-chat')
@@ -95,6 +97,13 @@ describe('presetConciv layers, merge and blocklist', () => {
     expect(await generate('not-data-open:hidden')).toContain(
       String.raw`.not-data-open\:hidden:not([data-state="open"]){display:none;}`,
     )
+    const padOptical = await generate('pad-optical-2')
+    expect(padOptical).toContain('padding-inline:var(--optical-px);')
+    expect(padOptical).not.toContain('gap:')
+    const rowOptical = await generate('row-optical-2')
+    expect(rowOptical).toContain('padding-inline:var(--optical-px);')
+    expect(rowOptical).toContain('gap:var(--optical-px);')
+
     const VALUE_SAMPLE: Record<string, string> = {icon: 'icon-lg'}
     expect(await generate('icon-lg')).toContain('--icon-size:0.875lh;')
     for (const rule of ruleDefinitions) {
