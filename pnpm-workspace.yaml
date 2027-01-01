@@ -385,8 +385,10 @@ overrides:
   'katex@<0.18.2': '>=0.18.2'
   # @huggingface/transformers requires sharp ^0.34.5.
   'sharp@>=0.34 <0.35.5': '>=0.35.5'
-  # babel-plugin-jsx-dom-expressions and hast-util-raw require parse5 7.x.
-  'parse5@>=5 <8.1.1': '>=8.1.1 <9'
+  # babel-plugin-jsx-dom-expressions and hast-util-raw require parse5 7.x. The floor starts at
+  # 7: parse5-htmlparser2-tree-adapter 6 (cli-highlight, attw) imports parse5 6's internal
+  # lib/common/doctype, which 8 does not export, so the 6 line is left where it is.
+  'parse5@>=7 <8.1.1': '>=8.1.1 <9'
   # archiver-utils, js-beautify, npmcli, @vercel/nft, cacache and Sentry hold old glob majors.
   'glob@>=9 <15.0.14': '>=15.0.14 <16'
 

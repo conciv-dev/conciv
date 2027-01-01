@@ -807,7 +807,7 @@ overrides:
   css-what@>=2 <8.1.0: '>=8.1.0 <9'
   katex@<0.18.2: '>=0.18.2'
   sharp@>=0.34 <0.35.5: '>=0.35.5'
-  parse5@>=5 <8.1.1: '>=8.1.1 <9'
+  parse5@>=7 <8.1.1: '>=8.1.1 <9'
   glob@>=9 <15.0.14: '>=15.0.14 <16'
 
 packageExtensionsChecksum: sha256-yr0bFk6ayNTVvBr8VN0Oyxj6te/08Jo6BI6ku8OsfpU=
@@ -20719,6 +20719,12 @@ packages:
   parse5-htmlparser2-tree-adapter@6.0.1:
     resolution: {integrity: sha512-qPuWvbLgvDGilKc5BoicRovlT4MtYT6JfJyBOMDsKoiT+GiuP5qyrPCnR9HcPECIJJmZh5jRndyNThnhhb/vlA==}
 
+  parse5@5.1.1:
+    resolution: {integrity: sha512-ugq4DFI0Ptb+WWjAdOK16+u/nHfiIrcE+sh8kZMaM0WllQKLI9rOUq6c2b7cwPkXdzfQESqvoqK6ug7U/Yyzug==}
+
+  parse5@6.0.1:
+    resolution: {integrity: sha512-Ofn/CTFzRGTTxwpNEs9PP93gXShHcTq255nzRYSKe8AkVpZY7e1fpmTfOyoIvjP5HG7Z2ZM7VS9PPhQGW2pOpw==}
+
   parse5@8.1.1:
     resolution: {integrity: sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==}
 
@@ -32767,7 +32773,7 @@ snapshots:
       chalk: 4.1.2
       highlight.js: 10.7.3
       mz: 2.7.0
-      parse5: 8.1.1
+      parse5: 5.1.1
       parse5-htmlparser2-tree-adapter: 6.0.1
       yargs: 16.2.2
 
@@ -37182,7 +37188,11 @@ snapshots:
 
   parse5-htmlparser2-tree-adapter@6.0.1:
     dependencies:
-      parse5: 8.1.1
+      parse5: 6.0.1
+
+  parse5@5.1.1: {}
+
+  parse5@6.0.1: {}
 
   parse5@8.1.1:
     dependencies:
