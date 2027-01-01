@@ -9,6 +9,7 @@ describe('an agent reads a value the page computed', () => {
     expect(dehydrate('y'.repeat(200))).toBe('y'.repeat(200))
     expect(dehydrate(long, {stringCap: 10})).toBe('yyyyyyyyyy… +4990 more chars')
     expect(dehydrate(long, {stringCap: Number.POSITIVE_INFINITY})).toBe(long)
+    expect(dehydrate('abcde', {stringCap: 2.5})).toBe('ab… +3 more chars')
     expect(dehydrate(new Error(long))).toBe(`Error: ${'y'.repeat(200)}… +4800 more chars`)
     expect(dehydrate({note: long})).toEqual({note: `${'y'.repeat(200)}… +4800 more chars`})
   })
