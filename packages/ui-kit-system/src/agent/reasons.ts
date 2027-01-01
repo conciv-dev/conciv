@@ -74,6 +74,7 @@ const reasons: Readonly<Partial<Record<string, Readonly<Record<string, Read>>>>>
   switch: {'CHECKED.SET': trusted('press')},
   collapsible: {open: 'trigger-press', close: 'trigger-press'},
   dialog: popup,
+  'floating-panel': {ESCAPE: 'escape-key'},
   drawer: {
     OPEN: 'trigger-press',
     'TRIGGER_VALUE.SET': 'trigger-press',

@@ -3,8 +3,8 @@ import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {readChildren} from './placement.js'
 import type {AnyNode} from '../model/nodes.js'
-import type {Ballot, Edge} from '../model/edge.js'
 import type {Settled} from '../services/scorer.js'
+import {type Ballot, castBallots, type Edge} from '../model/edge.js'
 import type {Differs, Inverts, Pairings} from '../services/solver.js'
 
 export type Lineage = {
@@ -131,10 +131,8 @@ export const readSettled = (input: FirstPass): Settled => {
       const outer = partnered.get(above)
       if (
         outer?.ancestors.includes(edge.right.key) &&
-        edge.reason.by === 'vote' &&
-        outer.edge.reason.by === 'vote' &&
-        agreesApartFromExtent(edge.reason.ballots, outer.edge.right.key) &&
-        agreesApartFromExtent(outer.edge.reason.ballots, edge.right.key)
+        agreesApartFromExtent(castBallots(edge.reason), outer.edge.right.key) &&
+        agreesApartFromExtent(castBallots(outer.edge.reason), edge.right.key)
       )
         count(above, edge.right.key)
     }

@@ -11,7 +11,7 @@ import {measureDice, normaliseText, readBigrams} from './text.js'
 import {NOTHING_INVERTS, readDiffers, readLineage} from './settled.js'
 import type {CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {type Band, type BandTest, type Mapping, reviveMapping, type Unseparated} from '../model/mapping.js'
-import {type Ballot, type Edge, type EdgeKind, edgeModels, type EdgeReason, type Score} from '../model/edge.js'
+import {castBallots, type Edge, type EdgeKind, edgeModels, type EdgeReason, type Score} from '../model/edge.js'
 
 const CERTAIN = 1
 
@@ -320,9 +320,6 @@ const termedRefusal = (input: {
   return (node) => prices.get(address(node)) ?? NO_SCORE
 }
 
-const readTried = (edge: Edge): readonly Ballot[] =>
-  edge.reason.by === 'vote' || edge.reason.by === 'residue' ? edge.reason.ballots : []
-
 const readUnseparated = (edge: Edge, band: Band): Unseparated | null => {
   const failed: BandTest[] = []
   if (edge.confidence < band.confidence) failed.push('confidence')
@@ -345,7 +342,7 @@ const keepSeparated = (input: {readonly solved: Pairings; readonly band: Band}):
           : [
               {
                 node: one.edge.left,
-                tried: readTried(one.edge),
+                tried: castBallots(one.edge.reason),
                 eccentricity: one.edge.eccentricity,
                 unseparated: one.unseparated,
                 why: 'unseparated',

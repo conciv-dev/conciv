@@ -1,11 +1,14 @@
 import {z} from 'zod'
 import {MEASURED_BAND} from '../pairing/tolerances.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
+import {KEY_WITHIN, readListedOpening} from '../page/stamps.js'
 import {anchorsItsPair, type Edge, SOLVED_KIND} from '../model/edge.js'
 
-const SITE_KIND: Edge['kind'] = 'com-src'
+const OPENING_KIND: Edge['kind'] = 'com-src'
 
 const AMBIGUOUS = null
+
+const NOTHING_READ = 0
 
 const WRITTEN_FROM = MEASURED_BAND.scored
 
@@ -27,19 +30,21 @@ export type FomRefused = {
   readonly failed: FomRefusal
 }
 
+export type PlannedFom = {readonly opening: string; readonly list: string | null; readonly node: string}
+
 export type FomPlan = {
-  readonly planned: ReadonlyMap<string, string>
+  readonly planned: ReadonlyMap<string, PlannedFom>
   readonly refused: readonly FomRefused[]
 }
 
-type Held = Map<string, string | typeof AMBIGUOUS>
+type Held<V> = Map<string, V | typeof AMBIGUOUS>
 
-const alone = (held: Held): ReadonlyMap<string, string> =>
+const alone = <V>(held: Held<V>): ReadonlyMap<string, V> =>
   new Map([...held].flatMap(([at, named]) => (named === AMBIGUOUS ? [] : [[at, named] as const])))
 
-const hold = (held: Held, at: string, named: string): void => {
+const hold = (held: Held<PlannedFom>, at: string, named: PlannedFom): void => {
   const before = held.get(at)
-  held.set(at, before === undefined || before === named ? named : AMBIGUOUS)
+  held.set(at, before === undefined || (before !== AMBIGUOUS && before.node === named.node) ? named : AMBIGUOUS)
 }
 
 const refusedByBand = (edge: Edge, mapping: Mapping): FomRefusal | null =>
@@ -53,51 +58,71 @@ const refusedByBand = (edge: Edge, mapping: Mapping): FomRefusal | null =>
 
 const standsWhereItIsWritten = (edge: Edge, mapping: Mapping): boolean => refusedByBand(edge, mapping) === null
 
-const renderedBySite = (mapping: Mapping): ReadonlyMap<string, string> => {
-  const held: Held = new Map()
-  for (const edge of mapping.edges) if (edge.kind === SITE_KIND) hold(held, edge.right.key, edge.left.key)
-  return alone(held)
+type RenderedRow = {readonly opening: string; readonly list: string | null; readonly instance: string}
+
+const readRow = (edge: Edge): readonly (readonly [string, RenderedRow])[] => {
+  const opening = edge.right.key
+  const row = readListedOpening({instance: edge.left.key, opening})
+  if (row === null) return []
+  const list = row === opening ? null : row.slice(opening.length + KEY_WITHIN.length)
+  return [[row, {opening, list, instance: edge.left.key}]]
+}
+
+const renderedRows = (mapping: Mapping): ReadonlyMap<string, RenderedRow> => {
+  const openings = mapping.edges.filter((edge) => edge.kind === OPENING_KIND)
+  const unread = new Set(openings.flatMap((edge) => (readRow(edge).length === NOTHING_READ ? [edge.right.key] : [])))
+  const held = new Map<string, RenderedRow | typeof AMBIGUOUS>()
+  for (const [row, rendered] of openings.flatMap((edge) => readRow(edge)))
+    held.set(row, held.has(row) ? AMBIGUOUS : rendered)
+  return new Map(
+    [...held].flatMap(([row, rendered]) =>
+      rendered === AMBIGUOUS || unread.has(rendered.opening) ? [] : [[row, rendered] as const],
+    ),
+  )
 }
 
 const designByNode = (mapping: Mapping): ReadonlyMap<string, string> => {
-  const held: Held = new Map()
+  const held: Held<string> = new Map()
   for (const edge of mapping.edges)
-    if (edge.kind === SOLVED_KIND && standsWhereItIsWritten(edge, mapping)) hold(held, edge.right.key, edge.left.key)
+    if (edge.kind === SOLVED_KIND && standsWhereItIsWritten(edge, mapping)) {
+      const before = held.get(edge.right.key)
+      held.set(edge.right.key, before === undefined || before === edge.left.key ? edge.left.key : AMBIGUOUS)
+    }
   return alone(held)
 }
 
 const placeOfNode = (mapping: Mapping): ReadonlyMap<string, string> => {
   const held = new Map<string, string>()
-  for (const edge of mapping.edges) if (edge.kind === SITE_KIND) held.set(edge.left.key, edge.right.key)
+  for (const edge of mapping.edges) if (edge.kind === OPENING_KIND) held.set(edge.left.key, edge.right.key)
   return held
 }
 
-const foldInto = (held: Held, mapping: Mapping): void => {
+const foldInto = (held: Held<PlannedFom>, mapping: Mapping): void => {
   const design = designByNode(mapping)
-  for (const [site, node] of renderedBySite(mapping)) {
-    const named = design.get(node)
-    if (named !== undefined) hold(held, site, named)
+  for (const [row, rendered] of renderedRows(mapping)) {
+    const named = design.get(rendered.instance)
+    if (named !== undefined) hold(held, row, {opening: rendered.opening, list: rendered.list, node: named})
   }
 }
 
 const placedAlone = (mapping: Mapping): ReadonlyMap<string, string> =>
-  new Map([...renderedBySite(mapping)].map(([site, node]) => [node, site] as const))
+  new Map([...renderedRows(mapping)].map(([row, rendered]) => [rendered.instance, row] as const))
 
-const readRefusals = (mapping: Mapping, planned: ReadonlyMap<string, string>): readonly FomRefused[] => {
+const readRefusals = (mapping: Mapping, planned: ReadonlyMap<string, PlannedFom>): readonly FomRefused[] => {
   const places = placeOfNode(mapping)
   const placed = placedAlone(mapping)
   return mapping.edges.flatMap((edge): readonly FomRefused[] => {
     if (edge.kind !== SOLVED_KIND) return []
     const node = edge.right.key
     const place = places.get(node) ?? null
-    const site = placed.get(node)
+    const row = placed.get(node)
     const failed = !standsWhereItIsWritten(edge, mapping)
       ? refusedByBand(edge, mapping)
       : place === null
         ? 'no-source-place'
-        : site === undefined
+        : row === undefined
           ? 'place-shared'
-          : planned.get(site) === edge.left.key
+          : planned.get(row)?.node === edge.left.key
             ? null
             : 'node-shared'
     return failed === null ? [] : [{design: edge.left.key, node, place, failed}]
@@ -105,7 +130,7 @@ const readRefusals = (mapping: Mapping, planned: ReadonlyMap<string, string>): r
 }
 
 export const planFoms = (mappings: readonly (Mapping | null)[]): FomPlan => {
-  const held: Held = new Map()
+  const held: Held<PlannedFom> = new Map()
   for (const mapping of mappings) if (mapping !== null) foldInto(held, mapping)
   const planned = alone(held)
   return {planned, refused: mappings.flatMap((mapping) => (mapping === null ? [] : readRefusals(mapping, planned)))}
@@ -113,15 +138,27 @@ export const planFoms = (mappings: readonly (Mapping | null)[]): FomPlan => {
 
 export const planAgainst = (input: {
   readonly mapping: Mapping | null
-  readonly planned: ReadonlyMap<string, string>
+  readonly planned: ReadonlyMap<string, PlannedFom>
 }): FomPlan => {
   const edges = input.mapping?.edges ?? []
   const stated = new Set(edges.flatMap((edge) => (edge.kind === SOLVED_KIND ? [edge.left.key] : [])))
   return {
-    planned: new Map([...input.planned].filter(([, node]) => stated.has(node))),
+    planned: new Map([...input.planned].filter(([, one]) => stated.has(one.node))),
     refused: input.mapping === null ? [] : readRefusals(input.mapping, input.planned),
   }
 }
 
-export const fomsBySite = (mappings: readonly (Mapping | null)[]): ReadonlyMap<string, string> =>
-  planFoms(mappings).planned
+export type PlannedOpening = {readonly alone: string | null; readonly rows: ReadonlyMap<string, string>}
+
+export const fomsByOpening = (mappings: readonly (Mapping | null)[]): ReadonlyMap<string, PlannedOpening> => {
+  const held = new Map<string, {alone: string | null; rows: Map<string, string>}>()
+  for (const one of planFoms(mappings).planned.values()) {
+    const at = held.get(one.opening) ?? {alone: null, rows: new Map<string, string>()}
+    if (one.list === null) held.set(one.opening, {alone: one.node, rows: at.rows})
+    else {
+      at.rows.set(one.list, one.node)
+      held.set(one.opening, at)
+    }
+  }
+  return held
+}

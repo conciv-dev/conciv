@@ -66,7 +66,12 @@ export function ClipboardCopyButton(props: ClipboardCopyButtonProps): JSX.Elemen
   }
   return (
     <>
-      <Tooltip.Root positioning={{placement: local.side ?? 'top'}} closeOnClick={false} closeOnPointerDown={false}>
+      <Tooltip.Root
+        positioning={{placement: local.side ?? 'top'}}
+        closeOnClick={false}
+        closeOnPointerDown={false}
+        feedback={clipboard.status() !== 'idle'}
+      >
         <Tooltip.Trigger
           asChild={(triggerProps) => (
             <Button

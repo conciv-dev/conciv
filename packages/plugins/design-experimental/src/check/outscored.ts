@@ -1,5 +1,5 @@
 import type {Ref} from '../model/ref.js'
-import type {Ballot, Edge} from '../model/edge.js'
+import {type Ballot, castBallots, type Edge} from '../model/edge.js'
 
 const NOTHING = 0
 
@@ -23,9 +23,6 @@ const sayItSeatedOnAnotherElement = (input: {readonly seated: number; readonly f
 
 const readTerm = (ballot: Ballot, term: string): number => ballot.score.terms[term] ?? NOTHING
 
-const readBallots = (edge: Edge): readonly Ballot[] =>
-  edge.reason.by === 'vote' || edge.reason.by === 'residue' ? edge.reason.ballots : []
-
 const fitsTheBoxBest = (ballots: readonly Ballot[]): Ballot | undefined =>
   ballots.reduce<Ballot | undefined>((best, ballot) => {
     if (ballot.chosen) return best
@@ -33,7 +30,7 @@ const fitsTheBoxBest = (ballots: readonly Ballot[]): Ballot | undefined =>
   }, undefined)
 
 export const readOutscored = (edge: Edge): Outscored | null => {
-  const ballots = readBallots(edge)
+  const ballots = castBallots(edge.reason)
   const chosen = ballots.find((ballot) => ballot.chosen)
   const fitter = fitsTheBoxBest(ballots)
   if (chosen === undefined || fitter === undefined) return null

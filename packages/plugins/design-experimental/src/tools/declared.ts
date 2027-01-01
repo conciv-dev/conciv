@@ -2,9 +2,9 @@ import type {Tree} from '../model/tree.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Mapping} from '../model/mapping.js'
 import type {Declared, DesignRef} from './schemas.js'
-import type {PageClaim, PageStamp} from '../page/stamps.js'
-import type {FomRefusal, FomRefused} from '../identity/fom-sites.js'
 import {anchorsItsPair, type Edge, SOLVED_KIND} from '../model/edge.js'
+import {listedOpening, type PageClaim, type PageStamp} from '../page/stamps.js'
+import type {FomRefusal, FomRefused, PlannedFom} from '../identity/fom-sites.js'
 
 const NAMES_NOTHING =
   'the page declares this design node and no design this call read holds a node under that key, so the declaration names nothing to compare against'
@@ -28,7 +28,7 @@ const NO_SOURCE_PLACE =
   'no stamped component names a source place for the element this design node paired onto, so there is no opening for an id to be carried on, and what would close it is that element being rendered from a place the stamp pass reaches'
 
 const PLACE_SHARED =
-  'the source place that renders this element renders more than one element on this page, the way a list or a map does, so one opening would have to carry one id for every row of it, and what would close it is an id carried per row rather than per opening, which this plugin cannot do yet'
+  'the source place that renders this element renders more than one element on this page, the way a list or a map does, and nothing tells those rows apart, so one id written on that opening would land on every row of it: either the opening carries no key prop the pass can read back, or two of its rows read the same key, and what would close it is a key on that opening whose value is a plain read of the row it names, which the page then carries per row'
 
 const NODE_SHARED =
   'the source place that renders this element is named by more than one design node, so an id written there would name one of them and silence the rest, and what would close it is a pairing that settles one design node on that place; the contest is over the one place the stamp pass writes, so the node naming it beside this one can belong to a design this call did not name, remembered against this route or another the project has measured'
@@ -57,7 +57,7 @@ export type DeclaredFrame = {
   readonly design: DesignRef
   readonly tree: Tree<FomNode> | null
   readonly mapping: Mapping
-  readonly planned: ReadonlyMap<string, string>
+  readonly planned: ReadonlyMap<string, PlannedFom>
   readonly refused: readonly FomRefused[]
 }
 
@@ -102,7 +102,8 @@ export const readDeclared = (input: {
   readonly stamps: readonly PageStamp[]
 }): readonly Declared[] => {
   const frames = input.frames.map(sidedBy)
-  const stamped = new Set(input.stamps.map((stamp) => stamp.site))
+  const stamped = new Set(input.stamps.map((stamp) => listedOpening({opening: stamp.key, list: stamp.list})))
+  const readSite = new Map(input.stamps.map((stamp) => [stamp.key, stamp.site] as const))
   const arrived = new Set(input.claims.map((claim) => claim.fom))
   const claimed = input.claims.flatMap((claim): readonly Declared[] => {
     const stating = frames.filter((frame) => states(frame, claim.fom))
@@ -112,10 +113,10 @@ export const readDeclared = (input: {
   })
   const unrendered = frames.flatMap((frame) =>
     [...frame.planned].flatMap((entry): readonly Declared[] => {
-      const [site, node] = entry
-      return stamped.has(site) || arrived.has(node)
+      const [row, one] = entry
+      return stamped.has(row) || arrived.has(one.node)
         ? []
-        : [{says: 'unrendered', frame: frame.design, design: node, site, reason: SWALLOWED}]
+        : [{says: 'unrendered', frame: frame.design, design: one.node, site: one.opening, reason: SWALLOWED}]
     }),
   )
   const unclaimed = frames.flatMap((frame) =>
@@ -128,7 +129,7 @@ export const readDeclared = (input: {
               frame: frame.design,
               design: one.design,
               node: one.node,
-              place: one.place,
+              place: one.place === null ? null : (readSite.get(one.place) ?? one.place),
               failed: one.failed,
               why: WHY_IT_WAS_NOT_MADE[one.failed],
             },
