@@ -27,7 +27,7 @@ const chip = cva(
         false: 'max-w-full',
       },
       kind: {
-        field: 'pad-optical-1.75',
+        field: 'row-optical-1.75',
         pill: 'pad-optical-1.75',
       },
       tone: {

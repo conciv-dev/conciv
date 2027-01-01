@@ -31,6 +31,7 @@ import {
   stampedCode,
   stampFom,
   stampKey,
+  unaddressedFoms,
   writtenFoms,
 } from './stamp-machine.js'
 
@@ -269,6 +270,18 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
                 .slice(0, EXAMPLES)
                 .map((one) => `${one.site} renders ${one.node ?? `${String(one.rows)} rows of its own`}`),
             })
+          const unaddressed = unaddressedFoms(stamps)
+          if (unaddressed.length > NOTHING)
+            yield* Log.warn(
+              'design planned a design node for each row of an opening no expression in its own scope tells the rows of apart, so those rows carry none',
+              {
+                file: named,
+                unaddressed: unaddressed.length,
+                examples: unaddressed
+                  .slice(0, EXAMPLES)
+                  .map((one) => `${one.site} renders ${String(one.rows)} rows it cannot name`),
+              },
+            )
           const map: SourceMap = {version: MAP_VERSION, mappings: lineMappings(input.code), names: [], sources: [file]}
           return {code: stampedCode(input.code, stamps), map}
         }).pipe(Effect.provideService(FileSystem.FileSystem, fs)),

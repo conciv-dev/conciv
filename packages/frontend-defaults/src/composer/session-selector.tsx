@@ -314,7 +314,7 @@ export function SessionSelector(props: {
       <Combobox.Control class="inline-flex min-w-0 max-w-full">
         <Combobox.Trigger
           focusable
-          class="group text-sm leading-inherit color-muted border border-transparent rounded-pill bg-transparent inline-flex pad-optical-1.5 min-w-0 cursor-pointer trans-cbb items-center hover:color-base aria-disabled:opacity-55 aria-disabled:cursor-not-allowed max-w-full font-mono"
+          class="group text-sm leading-inherit color-muted border border-transparent rounded-pill bg-transparent inline-flex row-optical-1.5 min-w-0 cursor-pointer trans-cbb items-center hover:color-base aria-disabled:opacity-55 aria-disabled:cursor-not-allowed max-w-full font-mono"
           data-empty={canRename() ? undefined : ''}
           aria-label={`Session: ${triggerLabel()}`}
         >
@@ -540,7 +540,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
     <Combobox.Item
       ref={(element) => setRow('element', element)}
       item={props.session}
-      class={`color-base pad-optical-2 rounded-md flex cursor-pointer items-center data-highlighted:color-base data-highlighted:bg-active ${HIGHLIGHT_MARKS}`}
+      class={`color-base row-optical-2 rounded-md flex cursor-pointer items-center data-highlighted:color-base data-highlighted:bg-active ${HIGHLIGHT_MARKS}`}
       aria-labelledby={labelId}
       aria-describedby={excerpt() === null ? undefined : excerptId}
     >

@@ -141,7 +141,7 @@ export function ContextTracker(props: {usage: UsageSnapshot | null}): JSX.Elemen
       <HoverCard
         class="w-56"
         label="Model context usage"
-        triggerClass="text-sm color-muted pad-optical-0.75 rounded-md inline-flex cursor-pointer items-center hover:color-base hover:bg-hover"
+        triggerClass="text-sm color-muted row-optical-0.75 rounded-md inline-flex cursor-pointer items-center hover:color-base hover:bg-hover"
         trigger={
           <TrackerBadge percent={derived().percent} fallbackTokens={props.usage ? billingTokens(props.usage) : 0} />
         }

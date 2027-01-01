@@ -30,7 +30,7 @@ const PLAYGROUND_SOURCE = 'conciv-playground'
 
 const FOCUS_LOCK = 'conciv-playground-focus'
 
-const PlaygroundSpeed = z.literal([0.5, 1, 2])
+const PlaygroundSpeed = z.literal([0.5, 1, 2, 4])
 
 export type PlaygroundSpeed = z.infer<typeof PlaygroundSpeed>
 

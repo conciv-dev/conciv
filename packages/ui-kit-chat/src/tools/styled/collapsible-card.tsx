@@ -20,9 +20,9 @@ export type CollapsibleCardProps = {
 const CARD = 'w-full min-w-0 rounded-sm border border-base overflow-hidden'
 const CARD_TERMINAL = 'w-full min-w-0 rounded-sm border border-base overflow-hidden'
 const CARD_BY_VARIANT: Record<CardVariant, string> = {card: CARD, terminal: CARD_TERMINAL}
-const ROW = 'w-full flex items-center pad-optical-2.5 text-start text-sm leading-chat-gutter color-muted'
+const ROW = 'w-full flex items-center row-optical-2.5 text-start text-sm leading-chat-gutter color-muted'
 const ROW_TERMINAL =
-  'w-full flex items-center pad-optical-2.5 text-start text-sm leading-chat-gutter color-muted border-b border-base'
+  'w-full flex items-center row-optical-2.5 text-start text-sm leading-chat-gutter color-muted border-b border-base'
 const TRIGGER = `group ${ROW} cursor-pointer select-none transition-colors duration-140 ease-out hover:bg-active focus-visible:outline-focus -outline-offset-2`
 const TRIGGER_TERMINAL = `group ${ROW_TERMINAL} cursor-pointer select-none transition-colors duration-140 ease-out hover:bg-hover focus-visible:outline-focus -outline-offset-2`
 const TRIGGER_FLUSH = `group ${ROW} cursor-pointer select-none transition-colors duration-200 ease-out hover:bg-active focus-visible:outline-focus -outline-offset-2`

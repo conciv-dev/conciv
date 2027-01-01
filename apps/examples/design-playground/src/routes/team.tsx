@@ -1,4 +1,5 @@
 import {Globe} from 'lucide-react'
+import type {ComponentProps} from 'react'
 import {Badge} from '@/components/ui/badge'
 import {createFileRoute} from '@tanstack/react-router'
 
@@ -51,9 +52,9 @@ function LinkedinIcon({className}: {className?: string}) {
   )
 }
 
-function Member({name, role, tint, blocks}: (typeof MEMBERS)[number]) {
+function Member({name, role, tint, blocks, ...rest}: (typeof MEMBERS)[number] & ComponentProps<'div'>) {
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div {...rest} className="flex flex-1 flex-col gap-6">
       <div className="flex w-full flex-col">
         {blocks.map((block, index) => (
           <div key={index} className={`w-full ${tint} ${block}`} />

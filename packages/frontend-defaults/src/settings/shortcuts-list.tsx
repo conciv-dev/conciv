@@ -80,7 +80,7 @@ const CLEAR =
 const ROW_NOTE = `min-w-0 text-cap-box ${NOTE_TEXT}`
 const FIXED_NAME = 'flex min-w-0 flex-auto flex-col items-start gap-0.5 font-sans text-sm leading-inherit color-base'
 const FIXED_KEYS = `${KEYS} shrink-0`
-const WARN = 'flex items-start pad-optical-2.5 bg-warning-soft text-sm leading-snug color-warning'
+const WARN = 'flex items-start row-optical-2.5 bg-warning-soft text-sm leading-snug color-warning'
 const WARN_ACTION =
   'p-0 bg-transparent border-none font-sans text-sm leading-inherit color-base underline underline-offset-2 cursor-pointer focus-ring'
 

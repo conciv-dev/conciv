@@ -138,7 +138,20 @@ const imageFilled = (node: FigmaNode): boolean => {
   return fills.some((paint) => paint.type === 'IMAGE') && !fills.some((paint) => paint.type === 'SOLID')
 }
 
-const readFills = (node: FigmaNode, bindings: NodeBindings): readonly FomPaint[] => {
+const A_REGION_THE_TABLE_LEAVES_NULL_PAINTS_WHAT_THE_NODE_DOES = null
+
+const NO_PAINT_THE_WHOLE_NODE_STATES: readonly FomPaint[] = []
+
+const paintsItsRegionsApart = (node: FigmaNode): boolean =>
+  Object.values(node.fillOverrideTable ?? {}).some(
+    (region) => region !== A_REGION_THE_TABLE_LEAVES_NULL_PAINTS_WHAT_THE_NODE_DOES,
+  )
+
+const readFills = (node: FigmaNode, bindings: NodeBindings, perRegion: string[]): readonly FomPaint[] => {
+  if (paintsItsRegionsApart(node)) {
+    perRegion.push(node.id)
+    return NO_PAINT_THE_WHOLE_NODE_STATES
+  }
   const bound = boundTo(bindings, 'fills')
   return visibleFills(node).flatMap((paint) => readPaint(paint, bound))
 }
@@ -418,6 +431,7 @@ type Growing = {
   readonly names: VariableNames
   readonly byKey: Record<string, FomNode>
   readonly unnamed: Unnamed
+  readonly perRegion: string[]
 }
 
 const A_NODE_THAT_PAINTS_NOTHING_STATES_NO_INK_BOX = null
@@ -445,7 +459,7 @@ const fomNodes = (node: FigmaNode, growing: Growing): readonly FomNode[] => {
     clips: readClipping(kind, node.clipsContent),
     radius: drawnCorners(readCorners(node), box),
     text: readText(node),
-    fills: readFills(node, bindings),
+    fills: readFills(node, bindings, growing.perRegion),
     stroke: readStroke(node, bindings),
     effects: readEffects(node),
     opacity: node.opacity ?? null,
@@ -564,6 +578,28 @@ const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[]
   ]
 }
 
+const PAINT_FACTS: readonly UnreadFact[] = ['fills']
+
+const A_PAINT_STATED_PER_REGION = 'a geometry node whose fillOverrideTable paints its regions apart'
+
+const PER_REGION_PAINT =
+  'Each of these nodes states a fillOverrideTable, which paints the regions that table names with paints of their own and leaves every other region the paint the node itself states, so the design states no one paint for the whole node. This reader states one paint stack per node, so it states none of them here rather than the node’s own paint, which is the paint of only the regions the table does not name, and which on a node whose other regions are the ones that show is a colour nothing of it is painted with. design_query with from: "drawn" obtains the asset Figma renders the node from, and every region carries its own paint in that SVG.'
+
+const perRegionPaint = (bound: BoundNames, perRegion: readonly string[]): readonly Unread[] =>
+  perRegion.length === NOTHING
+    ? []
+    : [
+        {
+          facts: [...PAINT_FACTS],
+          how: 'unshaped',
+          shape: A_PAINT_STATED_PER_REGION,
+          designSource: bound.designSource,
+          call: bound.call,
+          nodes: [...perRegion],
+          reason: PER_REGION_PAINT,
+        },
+      ]
+
 export const readFomTree = (
   frame: FigmaNode,
   spelled: StyleNames = NAMES_NO_STYLE,
@@ -572,11 +608,13 @@ export const readFomTree = (
   const origin = frame.absoluteBoundingBox ?? {x: 0, y: 0, width: 0, height: 0}
   const byKey: Record<string, FomNode> = {}
   const unnamed: Unnamed = {nodes: [], variables: [], spelled: NOTHING}
+  const perRegion: string[] = []
   const names = bound === null ? NO_VARIABLE_NAMES : bound.names
-  const [root] = fomNodes(frame, {origin, spelled, names, byKey, unnamed})
+  const [root] = fomNodes(frame, {origin, spelled, names, byKey, unnamed, perRegion})
   if (root === undefined) throw new Error('the Figma frame has no visible root node')
   const tree: Tree<FomNode> = {root, byKey}
-  return bound === null ? tree : keepUnread(tree, unnamedBindings(bound, unnamed))
+  if (bound === null) return tree
+  return keepUnread(tree, [...perRegionPaint(bound, perRegion), ...unnamedBindings(bound, unnamed)])
 }
 
 type Missing = {readonly facts: ReadonlySet<UnreadFact>; readonly nodes: ReadonlySet<string> | null}
