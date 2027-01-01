@@ -85,19 +85,6 @@ import {
   type Token,
 } from './amount.js'
 import {
-  FONT_SIZE,
-  FONT_STYLE,
-  FONT_WEIGHT,
-  LETTER_SPACING,
-  LINE_HEIGHT,
-  readRenderedSlant,
-  readRenderedWeight,
-  readStatedSlant,
-  readStyleWeight,
-  readTypeLength,
-  type Slant,
-} from '../model/typography.js'
-import {
   type Ancestry,
   type AutoLayout,
   castPlaces,
@@ -111,6 +98,20 @@ import {
   readDomParents,
   UNSTATED,
 } from '../model/nodes.js'
+import {
+  FONT_SIZE,
+  FONT_STYLE,
+  FONT_WEIGHT,
+  LETTER_SPACING,
+  LINE_HEIGHT,
+  readRenderedSlant,
+  readRenderedWeight,
+  readStatedSlant,
+  readStyleWeight,
+  readTypeLength,
+  readTypeLengths,
+  type Slant,
+} from '../model/typography.js'
 import {
   FIXED_AXES,
   type FixedAxis,
@@ -727,15 +728,8 @@ const readWeightDeparture = (input: {readonly node: FomNode; readonly style: Css
 type TypeLength = {readonly property: string; readonly stated: number}
 
 const departingLengths = (input: {readonly node: FomNode; readonly style: CssomNode | null}): readonly TypeLength[] => {
-  const typography = input.node.text?.typography
-  if (typography === undefined) return []
   const fontSize = readTypeSize(input.style)
-  const stated: readonly (readonly [string, number | null])[] = [
-    [FONT_SIZE, typography.size],
-    [LINE_HEIGHT, typography.lineHeight],
-    [LETTER_SPACING, typography.letterSpacing],
-  ]
-  return stated.flatMap(([property, px]): readonly TypeLength[] => {
+  return readTypeLengths(input.node.text).flatMap(([property, px]): readonly TypeLength[] => {
     if (px === null) return []
     const built = readTypeLength({property, value: input.style?.properties[property], fontSize})
     if (built === null || Math.abs(built - px) <= AUTHORED_PX) return []

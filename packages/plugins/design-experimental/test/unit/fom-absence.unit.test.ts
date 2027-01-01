@@ -108,7 +108,30 @@ describe('a reading the Figma answer carries states what it read and no more', (
     })
     expect(stated({...headline, characterStyleOverrides: []}).text).not.toHaveProperty('runs')
     expect(stated({...headline, styleOverrideTable: {}}).text).toMatchObject({
+      size: null,
+      lineHeight: null,
+      mixed: [],
       runs: [base, {content: second, family: null, italic: null}],
+    })
+
+    const heading = {
+      ...headline,
+      style: {fontSize: 30, lineHeightPx: 36},
+      characterStyleOverrides: [...Array.from(first, () => 1), ...Array.from(second, () => 7)],
+    }
+    const large = {fontSize: 48, lineHeightPx: 48}
+    const metrics = {size: {px: 48}, lineHeight: {px: 48}}
+    expect(stated({...heading, styleOverrideTable: {1: large, 7: large}}).text).toMatchObject({
+      ...metrics,
+      defaults: {size: {px: 30}, lineHeight: {px: 36}},
+      mixed: [],
+      runs: [metrics, metrics],
+    })
+    expect(stated({...heading, styleOverrideTable: {1: large, 7: {fontSize: 48}}}).text).toMatchObject({
+      size: {px: 48},
+      lineHeight: null,
+      mixed: ['lineHeight'],
+      runs: [metrics, {lineHeight: {px: 36}}],
     })
   })
 

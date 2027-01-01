@@ -4,7 +4,9 @@ import type {Region} from '../../src/tools/schemas.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {readHints} from '../../src/hints/hint-reader.js'
+import {readStated} from '../../src/check/stated-tree.js'
 import {readDeltas} from '../../src/check/read-deltas.js'
+import type {TextRun} from '../../src/model/typography.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {defersToTheSystem, type Drawn} from '../../src/hints/typeface.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
@@ -50,6 +52,7 @@ describe('a typography the design states is read against the type the page rende
 
   type Stated = {
     readonly size: number
+    readonly runs?: readonly TextRun[]
     readonly family?: string
     readonly weight?: number | null
     readonly lineHeight?: number | null
@@ -67,6 +70,7 @@ describe('a typography the design states is read against the type the page rende
       box: {x: 16, y: 16, w: 200, h: 40},
       text: {
         content: 'Starter',
+        runs: stated.runs,
         case: 'original',
         align: null,
         typography: {
@@ -217,6 +221,7 @@ describe('a typography the design states is read against the type the page rende
     })
     const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
     return {
+      stated: readStated({design, page: measured, mapping}).byPage['1'],
       hints: hints.filter((hint) => hint.kind === 'type'),
       deltas: deltas.filter((delta) => delta.hint.kind === 'type'),
     }
@@ -388,6 +393,21 @@ describe('a typography the design states is read against the type the page rende
   })
 
   it('compares the leading and the tracking in one unit, and says nothing of a page value it cannot bring into that unit', () => {
+    const base = designed({size: 14}).byKey['0:2'].text
+    if (base === null) throw new Error('the label has no text')
+    const start = {...base, content: 'Start'}
+    const end = {...base, content: 'er'}
+    const pageType = {size: 30, lineHeight: 36, properties: {'font-size': '30px', 'line-height': '36px'}}
+    const shared = read({...pageType, runs: [start, end]})
+    expect(shared.hints).toMatchObject([{token: {token: '--text-sm'}, leading: {token: '--leading-tight'}}])
+    expect(shared.stated).toMatchObject({
+      'font-size': {size: {design: 14, page: 30}},
+      'line-height': {size: {design: 14, page: 36}},
+    })
+    const mixed = read({...pageType, runs: [start, {...end, typography: {...end.typography, size: 18}}]})
+    expect(mixed.hints).toMatchObject([{token: null, leading: {token: '--leading-tight'}}])
+    expect(mixed.stated).not.toHaveProperty('font-size')
+
     const departing = read({
       size: 14,
       lineHeight: 14,
