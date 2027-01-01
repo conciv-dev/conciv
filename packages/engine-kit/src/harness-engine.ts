@@ -17,7 +17,6 @@ import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {isolatedEnv} from '@internal/vitest-config/isolated-env'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {causeFrom, relayRunError, testKitErrors} from '@conciv/errors'
-import {type Outside, outsideAgent, type OutsideAgent} from './outside.js'
 import type {Gate, ModelRequest, Reply} from '@conciv/simulation/test-llm'
 import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path'
 import {type GrantedBrowser, revokeBrowsers} from '@conciv/home/engine-trust'
@@ -26,6 +25,7 @@ import {type ConcivConfig, ConcivConfigSchema} from '@conciv/types/config-types'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
 import {type HarnessEngineClock, type HeldClock, holdTestClock, realClock} from './clock.js'
 import {mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync} from 'node:fs'
+import {type Outside, outsideAgent, type OutsideAgent, type OutsideHandle} from './outside.js'
 import {type ChatEvent, ChatEventType, runLifecycleEvent} from '@conciv/types/chat-event-types'
 import {connectDrive, type DriveEndpoints, type EngineDrive, writeDriveManifest} from './drive.js'
 import {replyScript, type ReplyScript, type ScriptedHarness} from '@conciv/simulation/scripted-harness'
@@ -707,6 +707,20 @@ export async function createHarnessEngine(
   }
   const state: {running: Running | undefined} = {running: {started: first, close: connect(engine, browser)}}
   const waits = new Set<OpenWait>()
+  const agents = new Map<string, OutsideHandle>()
+  const outsideFor = (agent: OutsideAgent = {}): Outside => {
+    const key = JSON.stringify([agent.client ?? null, agent.tab ?? null, agent.session ?? null])
+    const held = agents.get(key)
+    if (held !== undefined) return held
+    const made = outsideAgent(apiBase, token, agent)
+    agents.set(key, made)
+    return made
+  }
+  const closeAgents = async (): Promise<void> => {
+    const open = [...agents.values()]
+    agents.clear()
+    await Promise.all(open.map((one) => one.close()))
+  }
   const driving: {connected: ReturnType<typeof connectDrive> | undefined} = {connected: undefined}
   const halt = async (): Promise<unknown[]> => {
     engine.turns.closeAll()
@@ -720,7 +734,7 @@ export async function createHarnessEngine(
     for (const wait of waits) wait.end()
     const failures = [
       ...(await halt()),
-      ...(await settleInOrder([() => closeDrive(driving.connected), removeRoot, closeClock])),
+      ...(await settleInOrder([closeAgents, () => closeDrive(driving.connected), removeRoot, closeClock])),
     ]
     if (failures.length > 0) throw new AggregateError(failures, 'the harness engine did not stop cleanly')
   }
@@ -757,7 +771,7 @@ export async function createHarnessEngine(
     },
     restart,
     clock: heldClock?.clock ?? realClock,
-    outside: (agent) => outsideAgent(apiBase, token, agent),
+    outside: outsideFor,
     reply: async (...replies) => {
       script.add(replies)
     },

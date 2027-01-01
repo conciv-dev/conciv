@@ -33,6 +33,8 @@ export type Outside = {
   tabs: () => Promise<Record<string, unknown>[]>
 }
 
+export type OutsideHandle = Outside & {close: () => Promise<void>}
+
 const TabsSchema = z.object({tabs: z.array(z.record(z.string(), z.unknown()))})
 
 const RunningSchema = z.object({job: z.string(), status: z.literal('running')})
@@ -41,12 +43,7 @@ const HandedOffSchema = z.union([RunningSchema, z.object({result: RunningSchema}
 
 const WaitedSchema = z.object({jobs: z.array(z.object({job: z.string(), status: z.string()}))})
 
-async function connected<Value>(
-  apiBase: string,
-  token: string,
-  client: string,
-  run: (mcp: Client) => Promise<Value>,
-): Promise<Value> {
+async function connect(apiBase: string, token: string, client: string): Promise<Client> {
   const url = new URL('/api/mcp', apiBase)
   url.searchParams.set(CONCIV_AUTH_TOKEN_QUERY_PARAM, token)
   const mcp = new Client({name: 'conciv-outside', version: '0.0.0'})
@@ -55,11 +52,7 @@ async function connected<Value>(
       requestInit: {headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: client}},
     }),
   )
-  try {
-    return await run(mcp)
-  } finally {
-    await mcp.close()
-  }
+  return mcp
 }
 
 function replyJson(reply: OutsideReply): unknown {
@@ -93,28 +86,33 @@ function readReply(raw: unknown): OutsideReply {
   return reply.isError === true ? {content: reply.content, isError: true} : {content: reply.content}
 }
 
-export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent = {}): Outside {
+export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent = {}): OutsideHandle {
   const client = agent.client ?? TERMINAL_CLIENT
   const target = {
     ...(agent.tab === undefined ? {} : {tab: agent.tab}),
     ...(agent.session === undefined ? {} : {session: agent.session}),
   }
-  const callTool = (name: string, args: Record<string, unknown>) =>
-    connected(apiBase, token, client, async (mcp) =>
-      readReply(await mcp.callTool({name, arguments: {...args, ...target}})),
-    )
+  const held: {mcp: Promise<Client> | null} = {mcp: null}
+  const connected = (): Promise<Client> => {
+    held.mcp ??= connect(apiBase, token, client).catch((error: unknown) => {
+      held.mcp = null
+      throw error
+    })
+    return held.mcp
+  }
+  const callTool = async (name: string, args: Record<string, unknown>) =>
+    readReply(await (await connected()).callTool({name, arguments: {...args, ...target}}))
   const waitJobs = (jobs?: string[]) => callTool('wait_jobs', jobs === undefined ? {} : {jobs})
   const followed = async (reply: Promise<OutsideReply>, options: OutsideCallOptions = {}): Promise<OutsideReply> =>
     options.waitJob === true ? followJob(await reply, waitJobs) : reply
   const execute = (typescriptCode: string, options?: OutsideCallOptions): Promise<OutsideReply> =>
     followed(callTool('execute_typescript', {typescriptCode}), options)
   return {
-    describe: () =>
-      connected(apiBase, token, client, async (mcp) => {
-        const {tools} = await mcp.listTools()
-        const described = (name: string) => tools.find((tool) => tool.name === name)?.description ?? null
-        return {execute: described('execute_typescript') ?? '', discover: described('discover_tools')}
-      }),
+    describe: async () => {
+      const {tools} = await (await connected()).listTools()
+      const described = (name: string) => tools.find((tool) => tool.name === name)?.description ?? null
+      return {execute: described('execute_typescript') ?? '', discover: described('discover_tools')}
+    },
     discover: (toolNames, options) => followed(callTool('discover_tools', {toolNames}), options),
     call: (name, input, options) =>
       Promise.resolve()
@@ -123,5 +121,14 @@ export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent
     execute,
     wait: waitJobs,
     tabs: async () => TabsSchema.parse(replyJson(await callTool('list_tabs', {}))).tabs,
+    close: async () => {
+      const open = held.mcp
+      held.mcp = null
+      if (open === null) return
+      await open.then(
+        (mcp) => mcp.close(),
+        () => undefined,
+      )
+    },
   }
 }
