@@ -7,7 +7,6 @@ export default {
     panel: 'it names the file: src/App.tsx line 21',
   },
   screen: 'panel',
-  stats: ['step', 'tools', 'turn', 'time'],
   plugins: [],
   turns: [
     {

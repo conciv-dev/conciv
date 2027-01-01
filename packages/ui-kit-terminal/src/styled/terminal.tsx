@@ -9,7 +9,7 @@ const SCREEN_WRAP = 'flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden transi
 const SCREEN = 'flex-1 min-h-0 ps-3 py-3'
 const CONNECTING = 'absolute inset-0 flex items-center justify-center text-sm leading-inherit color-faint'
 const BANNER =
-  'pad-optical-3.5 flex items-center justify-between rounded-xl text-sm leading-inherit bg-sunken border border-base color-muted'
+  'row-optical-3.5 flex items-center justify-between rounded-xl text-sm leading-inherit bg-sunken border border-base color-muted'
 const BANNER_BUTTON =
   'pad-optical-2 rounded-sm border-0 text-xs leading-inherit font-semibold cursor-pointer bg-primary color-inverted'
 const CAP = 'text-cap-box'

@@ -1,3 +1,4 @@
+import type {ComponentProps} from 'react'
 import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
 import {ArrowUpRight, Check} from 'lucide-react'
@@ -37,9 +38,12 @@ const PLANS = [
   },
 ]
 
-function Plan({tint, plan, blurb, price, features}: (typeof PLANS)[number]) {
+function Plan({tint, plan, blurb, price, features, ...rest}: (typeof PLANS)[number] & ComponentProps<'div'>) {
   return (
-    <div className={`flex w-full flex-col items-start gap-8 rounded-[12px] p-8 xl:flex-1 xl:gap-0 xl:p-10 ${tint}`}>
+    <div
+      {...rest}
+      className={`flex w-full flex-col items-start gap-8 rounded-[12px] p-8 xl:flex-1 xl:gap-0 xl:p-10 ${tint}`}
+    >
       <div className="flex w-full flex-col items-start gap-6 xl:flex-row xl:gap-10">
         <div className="flex w-full flex-col items-start gap-6 xl:flex-1 xl:justify-between xl:gap-12 xl:self-stretch">
           <div className="flex w-full flex-col items-start gap-3">

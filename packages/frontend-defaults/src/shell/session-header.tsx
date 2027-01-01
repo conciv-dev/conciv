@@ -55,7 +55,7 @@ const RAIL_MENU_LABEL =
   'font-mono text-xs leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
 const RAIL_MENU_SEPARATOR = 'w-full border-base'
 const RAIL_MENU_ROW =
-  'justify-start pad-optical-2.25 gap-[var(--optical-px)] rounded-sm text-sm leading-inherit color-muted w-full text-start focus-ring trans-color-bg hover:bg-hover hover:color-base'
+  'justify-start row-optical-2.25 rounded-sm text-sm leading-inherit color-muted w-full text-start focus-ring trans-color-bg hover:bg-hover hover:color-base'
 const SESSIONS_HOLD = 'sessions'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'

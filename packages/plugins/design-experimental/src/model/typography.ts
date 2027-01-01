@@ -144,3 +144,32 @@ export type TextRun = {
   readonly case: TextCase
   readonly align: TextAlign | null
 }
+
+export type TextWithRuns = TextRun & {readonly runs?: readonly TextRun[]}
+
+type TextMetric = 'size' | 'lineHeight'
+
+export const readTypeMetrics = (text: TextWithRuns) => {
+  const mixed: TextMetric[] = []
+  const shared = (property: TextMetric): number | null => {
+    const {runs} = text
+    const first = runs?.[0]
+    if (runs === undefined || first === undefined) return text.typography[property]
+    const value = first.typography[property]
+    if (runs.some((run) => run.typography[property] === null)) return null
+    if (runs.every((run) => run.typography[property] === value)) return value
+    mixed.push(property)
+    return null
+  }
+  return {size: shared('size'), lineHeight: shared('lineHeight'), mixed}
+}
+
+export const readTypeLengths = (text: TextWithRuns | null): readonly (readonly [string, number | null])[] => {
+  if (text === null) return []
+  const {size, lineHeight} = readTypeMetrics(text)
+  return [
+    [FONT_SIZE, size],
+    [LINE_HEIGHT, lineHeight],
+    [LETTER_SPACING, text.typography.letterSpacing],
+  ]
+}

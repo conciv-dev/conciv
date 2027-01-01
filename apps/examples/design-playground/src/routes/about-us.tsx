@@ -1,3 +1,4 @@
+import type {ComponentProps} from 'react'
 import {createFileRoute} from '@tanstack/react-router'
 import {Plus, VectorSquare, WandSparkles, Zap} from 'lucide-react'
 
@@ -15,9 +16,9 @@ const STATS = [
   {value: '12', label: 'Design Awards'},
 ]
 
-function Stat({value, label}: (typeof STATS)[number]) {
+function Stat({value, label, ...rest}: (typeof STATS)[number] & ComponentProps<'div'>) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 p-10">
+    <div {...rest} className="flex flex-1 flex-col items-center justify-center gap-2 p-10">
       <div className="flex flex-col items-center justify-center gap-3 px-1">
         <div className="flex items-start gap-2">
           <div className="flex items-center pt-2">

@@ -376,7 +376,7 @@ describe('a border and a shadow the design states are read against the page', ()
     ])
   })
 
-  it('distinguishes an unread border, a ring with zero border width and a matching border', () => {
+  it('distinguishes an unread border, a ring or an inward outline with zero border width, and a matching border', () => {
     const stroke: FomStroke = {...EDGE, align: 'outside', weight: 2}
     const built = read({stroke, properties: {}})
 
@@ -445,6 +445,19 @@ describe('a border and a shadow the design states are read against the page', ()
     const layered = `rgba(0, 0, 0, 0) 0px 0px 0px 0px, ${inset}, ${cast}`
     const painted = (value: string) => ({...properties, 'box-shadow': value})
     expect(read({stroke: inside, effects: [SHADOW], properties: painted(layered)}).hints).toEqual([])
+
+    const outlined = (width: string, offset: string) => ({
+      ...properties,
+      'outline-style': 'solid',
+      'outline-width': width,
+      'outline-offset': offset,
+      'outline-color': colour,
+    })
+    expect(read({stroke: inside, properties: outlined('2px', '-2px')}).hints).toEqual([])
+    expect(read({stroke: inside, declarations, properties: outlined('2px', '0px')}).deltas).toMatchObject([
+      {honoured: 'violated', observed: '0px'},
+    ])
+
     expect(read({stroke: inside, declarations, properties: painted(ring)}).deltas).toMatchObject([
       {honoured: 'violated'},
     ])

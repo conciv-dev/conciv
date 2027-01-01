@@ -64,7 +64,6 @@
           "packages/app/**",
           "packages/ui-kit-*/**",
           "packages/plugins/*/src/**/*.tsx",
-          "packages/plugins/design/src/page/**",
           "packages/plugins/page/src/capture.ts",
           "packages/plugins/page/src/operations.ts",
           "packages/plugins/recorder/src/solid-runtime.ts",
@@ -1081,7 +1080,6 @@
                 "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
               },
               {"file": "packages/mascot/src/**", "reason": "mascot art: its colors are the drawing"},
-              {"file": "packages/plugins/design/src/**", "reason": "reads and computes the host page's colors"},
               {"file": "packages/plugins/tanstack/src/tanstack-logo.ts", "reason": "a logo keeps its brand colors"},
               {"file": "packages/brand/**", "reason": "a logo keeps its brand colors"},
               {"file": "packages/brand-react/**", "reason": "a logo keeps its brand colors"},
