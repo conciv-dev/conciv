@@ -1,8 +1,8 @@
 import {z} from 'zod'
 import {MEASURED_BAND} from '../pairing/tolerances.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import {KEY_WITHIN, readListedOpening} from '../page/stamps.js'
 import {anchorsItsPair, type Edge, SOLVED_KIND} from '../model/edge.js'
+import {KEY_WITHIN, readListedOpening, toldApartByOrder} from '../page/stamps.js'
 
 const OPENING_KIND: Edge['kind'] = 'com-src'
 
@@ -18,6 +18,7 @@ export const FomRefusalSchema = z.enum([
   'tentative',
   'no-source-place',
   'place-shared',
+  'rows-by-order',
   'node-shared',
 ])
 
@@ -91,6 +92,13 @@ const designByNode = (mapping: Mapping): ReadonlyMap<string, string> => {
   return alone(held)
 }
 
+const placesToldApartByOrder = (mapping: Mapping): ReadonlySet<string> =>
+  new Set(
+    mapping.edges.flatMap((edge) =>
+      edge.kind === OPENING_KIND && toldApartByOrder(edge.left.key) ? [edge.right.key] : [],
+    ),
+  )
+
 const placeOfNode = (mapping: Mapping): ReadonlyMap<string, string> => {
   const held = new Map<string, string>()
   for (const edge of mapping.edges) if (edge.kind === OPENING_KIND) held.set(edge.left.key, edge.right.key)
@@ -108,23 +116,29 @@ const foldInto = (held: Held<PlannedFom>, mapping: Mapping): void => {
 const placedAlone = (mapping: Mapping): ReadonlyMap<string, string> =>
   new Map([...renderedRows(mapping)].map(([row, rendered]) => [rendered.instance, row] as const))
 
+const refusedAtPlace = (input: {
+  readonly place: string | null
+  readonly row: string | undefined
+  readonly design: string
+  readonly ordered: ReadonlySet<string>
+  readonly planned: ReadonlyMap<string, PlannedFom>
+}): FomRefusal | null => {
+  if (input.place === null) return 'no-source-place'
+  if (input.row === undefined) return input.ordered.has(input.place) ? 'rows-by-order' : 'place-shared'
+  return input.planned.get(input.row)?.node === input.design ? null : 'node-shared'
+}
+
 const readRefusals = (mapping: Mapping, planned: ReadonlyMap<string, PlannedFom>): readonly FomRefused[] => {
   const places = placeOfNode(mapping)
   const placed = placedAlone(mapping)
+  const ordered = placesToldApartByOrder(mapping)
   return mapping.edges.flatMap((edge): readonly FomRefused[] => {
     if (edge.kind !== SOLVED_KIND) return []
     const node = edge.right.key
     const place = places.get(node) ?? null
-    const row = placed.get(node)
-    const failed = !standsWhereItIsWritten(edge, mapping)
-      ? refusedByBand(edge, mapping)
-      : place === null
-        ? 'no-source-place'
-        : row === undefined
-          ? 'place-shared'
-          : planned.get(row)?.node === edge.left.key
-            ? null
-            : 'node-shared'
+    const failed = standsWhereItIsWritten(edge, mapping)
+      ? refusedAtPlace({place, row: placed.get(node), design: edge.left.key, ordered, planned})
+      : refusedByBand(edge, mapping)
     return failed === null ? [] : [{design: edge.left.key, node, place, failed}]
   })
 }

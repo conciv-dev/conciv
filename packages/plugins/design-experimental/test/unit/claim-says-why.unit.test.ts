@@ -139,8 +139,8 @@ describe('a claim that is not made says which precondition the node failed', () 
       weak: 'below-floor',
       'crowded-one': 'node-shared',
       'crowded-other': 'node-shared',
-      shared: 'place-shared',
-      'shared-again': 'place-shared',
+      shared: 'rows-by-order',
+      'shared-again': 'rows-by-order',
       swallowed: 'no-source-place',
     })
     expect(

@@ -25,6 +25,7 @@ import {
   parseOpenings,
   readImports,
   readOpenings,
+  rowReads,
   type Stamp,
   stampable,
   stampedCode,
@@ -157,14 +158,16 @@ const keyedFile = (input: {
 })
 
 const planStamps = (input: {
+  readonly program: Program
   readonly nodes: readonly JSXOpeningElement[]
   readonly openings: readonly Opening[]
   readonly keys: Readonly<Record<number, string>>
   readonly file: string
   readonly code: string
   readonly foms: ReadonlyMap<string, PlannedOpening>
-}): readonly Stamp[] =>
-  input.nodes.flatMap((node, index): readonly Stamp[] => {
+}): readonly Stamp[] => {
+  const rows = rowReads({program: input.program, nodes: input.nodes, code: input.code})
+  return input.nodes.flatMap((node, index): readonly Stamp[] => {
     const opening = input.openings[index]
     const key = input.keys[index]
     if (opening === undefined || key === undefined) return []
@@ -177,10 +180,11 @@ const planStamps = (input: {
         key: stampKey(node, key),
         site,
         list,
-        fom: stampFom({node, list, planned: input.foms.get(key) ?? null}),
+        fom: stampFom({node, row: rows[index] ?? null, planned: input.foms.get(key) ?? null}),
       },
     ]
   })
+}
 
 const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
   Effect.gen(function* () {
@@ -226,7 +230,15 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
               examples: carried.reminted.slice(0, EXAMPLES),
             })
           const foms = fomsByOpening(yield* settledMappings(store))
-          const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code, foms})
+          const stamps = planStamps({
+            program,
+            nodes,
+            openings,
+            keys: carried.keys,
+            file: named,
+            code: input.code,
+            foms,
+          })
           if (stamps.length === NOTHING) return null
           const kept = declinedKeys(stamps)
           if (kept.length > NOTHING)
