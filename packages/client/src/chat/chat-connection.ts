@@ -32,7 +32,10 @@ export async function* readingValues<T>(readable: ReadableStream<T>): AsyncGener
 
 type RelaySink<T> = {emit: (value: T) => void; fail: (error: unknown) => void}
 
-function relayedValues<T>(subscribe: (sink: RelaySink<T>) => () => void, abortSignal?: AbortSignal): AsyncGenerator<T> {
+async function* relayedValues<T>(
+  subscribe: (sink: RelaySink<T>) => () => void,
+  abortSignal?: AbortSignal,
+): AsyncGenerator<T> {
   const held = {stop: () => {}}
   const readable = new ReadableStream<T>({
     start: (controller) => {
@@ -59,7 +62,7 @@ function relayedValues<T>(subscribe: (sink: RelaySink<T>) => () => void, abortSi
     },
     cancel: () => held.stop(),
   })
-  return readingValues(readable)
+  yield* readingValues(readable)
 }
 
 export type ChatConnectionOptions = {
@@ -109,7 +112,12 @@ function eventsLink(onLiveAgain: (() => void) | undefined): EventsLink {
       if (state.phase === 'idle') state = {phase: 'opening', waiting: Promise.withResolvers()}
     },
     live: () => {
-      if (moved({phase: 'live'}).phase === 'dropped') onLiveAgain?.()
+      if (moved({phase: 'live'}).phase !== 'dropped') return
+      try {
+        onLiveAgain?.()
+      } catch (error) {
+        if (typeof reportError === 'function') reportError(error)
+      }
     },
     reconnecting: () => {
       if (state.phase === 'live') state = {phase: 'dropped'}
@@ -202,7 +210,7 @@ async function pumpInto<T>(
   }
 }
 
-function merged<T>(sources: readonly Source<T>[], abortSignal: AbortSignal | undefined): AsyncGenerator<T> {
+async function* merged<T>(sources: readonly Source<T>[], abortSignal: AbortSignal | undefined): AsyncGenerator<T> {
   const scope = new AbortController()
   const lifetime = AbortSignal.any(abortSignal ? [abortSignal, scope.signal] : [scope.signal])
   const readable = new ReadableStream<T>({
@@ -216,7 +224,7 @@ function merged<T>(sources: readonly Source<T>[], abortSignal: AbortSignal | und
     },
     cancel: () => scope.abort(),
   })
-  return readingValues(readable)
+  yield* readingValues(readable)
 }
 
 async function* announcedRuns(

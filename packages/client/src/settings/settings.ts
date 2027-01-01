@@ -116,7 +116,16 @@ function mirroredState(
     const stream = await rpc.settings.changes(target, {signal})
     const first = await stream.next()
     if (first.done === true) throw clientErrors.SETTINGS_CLOSED({scope: target.scope, namespace: target.namespace})
-    accept(first.value)
+    try {
+      accept(first.value)
+    } catch (error) {
+      try {
+        await stream.return?.()
+      } catch (closeError) {
+        if (typeof reportError === 'function') reportError(closeError)
+      }
+      throw error
+    }
     drain(stream, accept).then(
       () => forget(),
       (error: unknown) => forget(error),
