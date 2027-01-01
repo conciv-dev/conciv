@@ -116,13 +116,7 @@ export function transitionHost<Listing>(state: HostState, event: HostEvent<Listi
       if (state.status === 'stopped') return unchanged(state)
 
       return {
-        state: {
-          status: 'stopped',
-          nextAttempt: state.nextAttempt,
-          retries: state.retries,
-          watchCause: state.watchCause,
-          listFailures: 0,
-        },
+        state: {...createHostState(), nextAttempt: state.nextAttempt},
         commands: [
           {type: 'unsubscribe-credentials'},
           ...cancelled<Listing>(state),

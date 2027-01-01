@@ -1,4 +1,4 @@
-export type MinDelayTiming = {readonly ms: number; readonly minMs: number}
+export type MinDelayTiming = {readonly ms: number; readonly minMs: number; readonly signal?: AbortSignal}
 
 const underTestConfig = import.meta.env?.CONCIV_TEST === 'true' || globalThis.process?.env?.CONCIV_TEST === 'true'
 
