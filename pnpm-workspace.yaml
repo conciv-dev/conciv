@@ -211,7 +211,7 @@ catalog:
   get-port: '^7.2.0'
   get-tsconfig: '^4.14.0'
   # @conciv/backend-app-api pins vulnerable 13.0.5. Revisit the remaining alerts on a glob 15 upgrade.
-  glob: 13.0.7
+  glob: 15.0.20
   gray-matter: 4.0.3
   gsap: '^3.15.0'
   # @conciv/serve and backend-defaults allow vulnerable 4.13.14. Retire on the next Hono bump.
@@ -369,6 +369,26 @@ overrides:
   'terser@>=5 <5.51.3': '>=5.51.3 <6'
   # miniflare and @cloudflare/vite-plugin pin ws 8.21.0 and 8.22.0 outside the catalog.
   'ws@>=8 <8.23.4': '>=8.23.4 <9'
+
+  # Floors that cross a major. Each was proved by forcing it and running the whole
+  # build and typecheck: the parents named below tolerate the new major in practice.
+  # minimatch is deliberately absent - typedoc 0.28.20 calls mini.matchOne, which
+  # minimatch 11 removed, and @internal/reference dies on it.
+  # pacote, node-gyp and @mapbox/node-pre-gyp require tar 7.x; only 8.x carries the fixes.
+  'tar@>=7 <8.2.1': '>=8.2.1 <9'
+  # onnxruntime-node requires adm-zip ^0.5.16. One advisory has no patched version at all.
+  'adm-zip@<0.6.1': '>=0.6.1'
+  # css-select requires domutils 3.x and css-what 7.x.
+  'domutils@>=3 <4.1.0': '>=4.1.0 <5'
+  'css-what@>=2 <8.1.0': '>=8.1.0 <9'
+  # mermaid requires katex ^0.16.47.
+  'katex@<0.18.2': '>=0.18.2'
+  # @huggingface/transformers requires sharp ^0.34.5.
+  'sharp@>=0.34 <0.35.5': '>=0.35.5'
+  # babel-plugin-jsx-dom-expressions and hast-util-raw require parse5 7.x.
+  'parse5@>=5 <8.1.1': '>=8.1.1 <9'
+  # archiver-utils, js-beautify, npmcli, @vercel/nft, cacache and Sentry hold old glob majors.
+  'glob@>=9 <15.0.14': '>=15.0.14 <16'
 
 packageExtensions:
   # nitro-nightly is published under the name `nitro-nightly` but self-imports subpaths by its
