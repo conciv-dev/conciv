@@ -12,6 +12,17 @@ import {sentryTanstackStart} from '@sentry/tanstackstart-react/vite'
 
 const ONNX_RUNTIME_WASM_PREFIX = 'assets/ort-'
 
+const SSR_PREOPTIMIZED_DEPS = [
+  'react',
+  'react-dom',
+  'react-dom/server',
+  'gsap',
+  'gsap/ScrollTrigger',
+  'gsap/SplitText',
+  '@gsap/react',
+  'lenis/react',
+]
+
 function dropOnnxRuntimeWasmFromServerBundle(): Plugin {
   return {
     name: 'drop-onnx-runtime-wasm-from-server-bundle',
@@ -55,6 +66,13 @@ export default defineConfig(({mode}) => ({
   },
   optimizeDeps: {
     include: ['fumadocs-ui > react-remove-scroll > tslib'],
+  },
+  environments: {
+    ssr: {
+      optimizeDeps: {
+        include: mode === 'test' ? [] : SSR_PREOPTIMIZED_DEPS,
+      },
+    },
   },
   ssr: {
     noExternal: ['gsap', '@gsap/react'],
