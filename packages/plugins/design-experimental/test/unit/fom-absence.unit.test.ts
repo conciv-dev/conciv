@@ -325,6 +325,50 @@ describe('a reading the Figma answer carries states what it read and no more', (
     expect(untabled.unread?.[0]?.reason).toContain('verbatim in document')
   })
 
+  it('states no paint at all for a vector whose fillOverrideTable paints its regions apart, and names it unread', () => {
+    const wordmark = (table: Record<string, unknown>) => ({
+      children: [
+        {
+          id: '1:3',
+          name: 'shadcnspace.',
+          type: 'VECTOR',
+          absoluteBoundingBox: {x: 0, y: 0, width: 119, height: 17},
+          fills: [{type: 'SOLID', color: {r: 0.011_726, g: 0.027_338_8, b: 0.070_274, a: 1}}],
+          fillOverrideTable: table,
+        },
+      ],
+    })
+
+    const apart = grown(
+      wordmark({'2': null, '1': {fills: [{type: 'SOLID', color: {r: 1, g: 1, b: 1, a: 1}}]}}),
+      bound({}),
+    )
+
+    expect(
+      apart.root.children[0]?.fills,
+      'the node states one colour and its regions another, so it states no one paint',
+    ).toEqual([])
+    expect(apart.unread).toEqual([
+      {
+        facts: ['fills'],
+        how: 'unshaped',
+        shape: 'a geometry node whose fillOverrideTable paints its regions apart',
+        designSource: REST_DESIGN_SOURCE,
+        call: VARIABLES_CALL,
+        nodes: ['1:3'],
+        reason: expect.stringContaining('fillOverrideTable'),
+      },
+    ])
+
+    const together = grown(wordmark({'2': null}), bound({}))
+
+    expect(
+      together.root.children[0]?.fills,
+      'a table naming no region of its own leaves the node painting its own colour',
+    ).toEqual([{layer: 'solid', color: {r: 3, g: 7, b: 18, a: 1, token: null}}])
+    expect(together.unread, 'so there is nothing for this read to declare unread').toBeUndefined()
+  })
+
   it('carries the box a node is laid out in and the box its ink covers apart, at the fraction each states, and says nothing of an ink box where the node paints nothing', () => {
     const tree = grown({
       absoluteRenderBounds: {x: 0, y: -5, width: 600, height: 102},
