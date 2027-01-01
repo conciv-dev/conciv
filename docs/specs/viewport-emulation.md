@@ -186,7 +186,8 @@ a tagged class; branch on `error.code`.
 
 ## 4. The browser part
 
-`Plugin.define({setup, stores})`, modelled on `packages/plugins/test-runner/src/plugin-experimental.tsx:338-383`.
+Use `Plugin.define({setup, stores})`. Model the panel and tool registrations on the test runner's `setup`
+(`packages/plugins/test-runner/src/plugin-experimental.tsx:331-374`).
 
 ```ts
 ctx.add(Style, pluginCss)
@@ -210,7 +211,7 @@ ctx.provide(ViewportContract, {size, set})
 - The panel draws with `ctx.ui` — `Icon`, `Button`, `IconButton`, `Tooltip`, `Menu`, `Switch`, `TextInput` and
   the rest (`host-apis.ts:1090` onwards). A tool card needs the richer internal set (`BasicTool`, `Chip`,
   `StatusDot`, `Empty`), which built-in and published plugins alike take with `OpaqueUi.toInternal(ctx.ui)`, as
-  the test-runner card does (`plugin-experimental.tsx:15`, `:379`). Spacing, sizes and icons follow
+  the test-runner card does (`plugin-experimental.tsx:370`). Spacing, sizes and icons follow
   `packages/uno-preset/README.md`.
 
 ### State is a machine; live data is a machine too
@@ -225,11 +226,11 @@ unions, a pure `transition(state, event): {state, effects}`, and an `attempt` co
 States: `off`, `applying`, `on`, `clearing`. The counter is what makes two fast clicks, or a tool call landing
 between them, resolve deterministically.
 
-The driver is the test-runner's shape (`src/follow.ts`): a `SubscriptionRef` holding the view, a `Semaphore(1)`
-serialising dispatch, effects performed outside the transition, `Effect.addFinalizer` dispatching `disposed`, and
-a Solid bridge of `createStore` + `reconcile` with `onCleanup` interrupting the fiber. The runtime for it is
-`ManagedRuntime.make(Layer.empty)` created in `setup` with `onCleanup(() => void runtime.dispose())`
-(`plugin-experimental.tsx:341-342`).
+The test runner keeps the view in a Solid store and applies updates with `reconcile`
+(`packages/plugins/test-runner/src/follow.ts:21-27,43-50`). Its dispatcher processes events in order and
+batches each state change with its effects (`packages/plugins/test-runner/src/follow-dispatch.ts:8-24`).
+`createKeyed` owns the subscription per client. On cleanup the follower dispatches `disposed` and aborts
+the subscription and any active read (`packages/plugins/test-runner/src/follow.ts:69-74,90-97`).
 
 **Where solid-query belongs, and where it does not.** A request/response read from the engine is a `useQuery`
 with keys from the oRPC utils (`makeQueryUtils(ctx.client)`), hooks imported from `@conciv/client`, options
@@ -295,7 +296,7 @@ Item 2 changes `ui-kit-system`'s positioner defaults, so it needs the maintainer
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Page reload                                  | Emulation ends; the panel offers the last preset as one click. The dispatch channel already says so: a changing call is never re-sent when its tab reloads (`page.ts:602-604`). Re-applying would need the size synchronously at parse time, and the only synchronous store in the page is `localStorage` — the hand-built state the plugin rules forbid. |
 | A tab on an older build                      | The page answers `UNSUPPORTED`, which already says to reload so the page matches the engine (`attachment.ts:20-25`). The tool surfaces that text.                                                                                                                                                                                                         |
-| Engine restart                               | `ctx.client` is new after a restart, so it is read where it is called, never captured (`core.ts:112-125`). A `server.connected` event means read again (`follow.ts:30-33`). The frame is DOM and is unaffected.                                                                                                                                           |
+| Engine restart                               | `ctx.client` is new after a restart, so it is read where it is called, never captured (`core.ts:112-125`). A `server.connected` event means read again (`follow.ts:15-16`, `follow-machine.ts:53-62`). The frame is DOM and is unaffected.                                                                                                                |
 | Plugin reload or disable                     | Everything from `ctx.add` is withdrawn and `ctx.signal` aborts; the cleanup turns emulation off. The runtime stays installed and idle.                                                                                                                                                                                                                    |
 | Tab closed mid-call                          | The channel answers `tab_gone` with `dispatched` (`design/check/page.ts:34-38`); the tool maps it to its own error.                                                                                                                                                                                                                                       |
 | No tab                                       | `inTab` fails the call before `execute` runs (`tool.ts:56-62`).                                                                                                                                                                                                                                                                                           |

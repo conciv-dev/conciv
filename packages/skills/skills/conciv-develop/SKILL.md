@@ -241,27 +241,46 @@ part's id as `ctx.id`. `setup` runs synchronously. Everything added with `ctx.ad
 removed when the plugin reloads or stops, and `ctx.signal` aborts then
 (`apps/site/content/docs/plugins/first-plugin.mdx`).
 
-`ctx.client.rpc(Contract)` calls the plugin's own engine part, typed from the contract. The client is
-new after the engine restarts, so read `ctx.client` where you call it. From
-`packages/plugins/test-runner/src/follow.ts:17-27`:
+Use `ctx.client.rpc(Contract)` to get a typed client for the plugin's engine part. The client can
+change when the engine restarts, so read it where you use it. The test runner passes a getter
+with `followRunView(() => ctx.client)` (`packages/plugins/test-runner/src/plugin-experimental.tsx:356`).
+It uses `createKeyed(readClient, follow)` to follow each client and combines `ctx.signal` with the
+subscription and read signals
+(`packages/plugins/test-runner/src/follow.ts:25-28,60-62,97`).
+
+Inside `follow`, `readRun` awaits both RPC calls and checks for cancellation after each one
+(`packages/plugins/test-runner/src/follow.ts:30-41`).
 
 ```ts
-function readRun(client: Client) {
-  return Effect.tryPromise({
-    try: async (signal) => {
-      const runner = client.rpc(TestRunner)
-      const status = await runner.status(undefined, {signal})
-      const current = await runner.current(undefined, {signal})
-      return {status, current}
-    },
-    catch: (cause) => makeReadFailed({cause}),
-  })
+const readRun = async (attempt: number, signal: AbortSignal) => {
+  try {
+    const runner = client.rpc(TestRunner)
+    const status = await runner.status(undefined, {signal})
+    if (signal.aborted) return
+    const current = await runner.current(undefined, {signal})
+    if (!signal.aborted) dispatch({type: 'read-done', attempt, status, current})
+  } catch (cause) {
+    if (signal.aborted) return
+    dispatch({type: 'read-failed', attempt, error: testRunnerErrors.RUN_READ_FAILED(causeFrom(cause))})
+  }
 }
 ```
 
-Events arrive on `client.event.subscribe({types: ['rpc.<id>.<event>']})`. A `server.connected` event
-comes when the engine connection comes back: read the current state again then
-(`packages/plugins/test-runner/src/follow.ts:29-33`).
+Subscribe to `rpc.<id>.<event>` with the subscription's signal. The test runner sets `TEST_EVENT`
+to `'rpc.test-runner.event'` and skips deliveries that arrive after cancellation
+(`packages/plugins/test-runner/src/follow.ts:13,78-81`).
+
+```ts
+for await (const event of client.event.subscribe({types: [TEST_EVENT], signal: lifetime})) {
+  if (lifetime.aborted) return
+  dispatch(decodeEvent(event))
+}
+```
+
+Read the current state on each `server.connected`, including after a reconnect. The test runner
+decodes it as `{type: 'server-connected'}` (`packages/plugins/test-runner/src/follow.ts:15-19`).
+The machine requests a new read with `{type: 'read', attempt}`
+(`packages/plugins/test-runner/src/follow-machine.ts:53-62`).
 
 Registries for `ctx.add` (`packages/frontend-plugin-api/src/registries.ts:447-622`): `Panel` (tabs in the
 session pane), `Slot` (`window.bottom`, `session.header`, `session.status`, `page.overlay`),
@@ -394,7 +413,9 @@ builds the `./plugin-experimental` bundle with `experimental()`. `@conciv/backen
 - `packages/plugins/test-runner/package.json`
 - `packages/plugins/test-runner/src/index.ts`
 - `packages/plugins/test-runner/src/rpc.ts`
+- `packages/plugins/test-runner/src/plugin-experimental.tsx`
 - `packages/plugins/test-runner/src/follow.ts`
+- `packages/plugins/test-runner/src/follow-machine.ts`
 - `packages/plugins/test-runner/test/it/tools.it.test.ts`
 - `apps/site/content/docs/plugins/index.mdx`
 - `apps/site/content/docs/plugins/guides/tool.mdx`
