@@ -28,7 +28,10 @@ const NO_SOURCE_PLACE =
   'no stamped component names a source place for the element this design node paired onto, so there is no opening for an id to be carried on, and what would close it is that element being rendered from a place the stamp pass reaches'
 
 const PLACE_SHARED =
-  'the source place that renders this element renders more than one element on this page, the way a list or a map does, and one of those rows could not be placed in a row of its own, so every row of that opening is left unclaimed rather than one id landing on the wrong one: either two of its rows read the same key, or one of them is told apart only by its order, and what would close it is a key whose value is a plain read of the row it names, on that opening or on the nearest one above it that the page keys'
+  'the source place that renders this element renders more than one element on this page, the way a list or a map does, and one of those rows could not be read back as a row at all, so every row of that opening is left unclaimed rather than one id landing on the wrong one, and what would close it is a key whose value is a plain read of the row it names, on that opening or on the nearest one above it that the page keys'
+
+const ROW_SHARED =
+  'the source place that renders this element renders more than one element on this page and two of its rows read back the same key, so the key does not tell this row from the other one that carries it; a key the pass can read back is not yet a key that names one row, and an ordinal key is the case where the two come apart, because it names a position rather than a row and the same position under a second parent reads the same key, so what would close it is a key whose value is read from the data of the row it names rather than from where that row sits'
 
 const ROWS_BY_ORDER =
   'the page told this element apart from the others that place renders only by the order it appears in, so no id written there names this row rather than another: either the row carries no key prop the pass can read back, on the opening itself or on the nearest one above it, or the element is rendered by a component and the key written at that component call site never reached the DOM, because the component does not pass the props it is given on to the element it renders; what would close it is the row having a root the page keys, which is an opening keyed by a plain read of the row its data names'
@@ -42,6 +45,7 @@ const WHY_IT_WAS_NOT_MADE: Readonly<Record<FomRefusal, string>> = {
   tentative: TENTATIVE,
   'no-source-place': NO_SOURCE_PLACE,
   'place-shared': PLACE_SHARED,
+  'row-shared': ROW_SHARED,
   'rows-by-order': ROWS_BY_ORDER,
   'node-shared': NODE_SHARED,
 }
