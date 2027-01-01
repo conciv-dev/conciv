@@ -22,6 +22,8 @@ describe('a claim that is not made says which precondition the node failed', () 
 
   const CROWDED_SITE = 'src/routes/team.tsx:130:9'
 
+  const SHARED_SITE = 'src/routes/team.tsx:140:9'
+
   const FRAME = {file: 'OeGlUQ32uOTCQS1uxqMzTL', node: 'header'}
 
   const SCORED = 0.99
@@ -30,23 +32,30 @@ describe('a claim that is not made says which precondition the node failed', () 
 
   const BOX = {x: 0, y: 0, w: 120, h: 40}
 
-  const stamp = (input: {readonly node: string; readonly site: string; readonly list: string | null}): PageStamp => ({
-    node: input.node,
+  const placed = (input: {readonly site: string; readonly list?: string; readonly again?: number}): string => {
+    const listed = input.list === undefined ? '' : `@${input.list}`
+    return `/k${input.site}${listed}${input.again === undefined ? '' : `#${String(input.again)}`}`
+  }
+
+  const stamp = (input: {readonly site: string; readonly list?: string; readonly again?: number}): PageStamp => ({
+    node: placed(input),
     key: `k${input.site}`,
     site: input.site,
-    list: input.list,
+    list: input.list ?? null,
     tag: 'div',
     parent: null,
   })
 
   const stamps = (): readonly PageStamp[] => [
-    stamp({node: '/header', site: HEADER_SITE, list: null}),
-    stamp({node: '/card-1', site: CARD_SITE, list: 'one'}),
-    stamp({node: '/card-2', site: CARD_SITE, list: 'two'}),
-    stamp({node: '/badge', site: BADGE_SITE, list: null}),
-    stamp({node: '/inner', site: INNER_SITE, list: null}),
-    stamp({node: '/weak', site: WEAK_SITE, list: null}),
-    stamp({node: '/crowded', site: CROWDED_SITE, list: null}),
+    stamp({site: HEADER_SITE}),
+    stamp({site: CARD_SITE, list: 'one'}),
+    stamp({site: CARD_SITE, list: 'two'}),
+    stamp({site: BADGE_SITE}),
+    stamp({site: INNER_SITE}),
+    stamp({site: WEAK_SITE}),
+    stamp({site: CROWDED_SITE}),
+    stamp({site: SHARED_SITE}),
+    stamp({site: SHARED_SITE, again: 1}),
   ]
 
   const solved = (input: {
@@ -66,14 +75,16 @@ describe('a claim that is not made says which precondition the node failed', () 
   })
 
   const pairs = (): readonly Edge[] => [
-    solved({design: 'header', node: '/header'}),
-    solved({design: 'card', node: '/card-1'}),
-    solved({design: 'card-other', node: '/card-2'}),
-    solved({design: 'badge', node: '/badge'}),
-    solved({design: 'inner', node: '/inner', relation: 'part-of'}),
-    solved({design: 'weak', node: '/weak', confidence: UNDER_THE_FLOOR}),
-    solved({design: 'crowded-one', node: '/crowded'}),
-    solved({design: 'crowded-other', node: '/crowded'}),
+    solved({design: 'header', node: placed({site: HEADER_SITE})}),
+    solved({design: 'card', node: placed({site: CARD_SITE, list: 'one'})}),
+    solved({design: 'card-other', node: placed({site: CARD_SITE, list: 'two'})}),
+    solved({design: 'badge', node: placed({site: BADGE_SITE})}),
+    solved({design: 'inner', node: placed({site: INNER_SITE}), relation: 'part-of'}),
+    solved({design: 'weak', node: placed({site: WEAK_SITE}), confidence: UNDER_THE_FLOOR}),
+    solved({design: 'crowded-one', node: placed({site: CROWDED_SITE})}),
+    solved({design: 'crowded-other', node: placed({site: CROWDED_SITE})}),
+    solved({design: 'shared', node: placed({site: SHARED_SITE})}),
+    solved({design: 'shared-again', node: placed({site: SHARED_SITE, again: 1})}),
     solved({design: 'swallowed', node: '/never-stamped'}),
   ]
 
@@ -103,12 +114,17 @@ describe('a claim that is not made says which precondition the node failed', () 
     const mapping = paired()
     const plan = planFoms([mapping])
 
-    expect([...plan.planned], 'only the place one element renders from earns a write').toEqual([
-      [HEADER_SITE, 'header'],
+    expect(
+      [...plan.planned],
+      'a place that renders one element earns a write, and a place whose rows are told apart earns one per row',
+    ).toEqual([
+      [`k${HEADER_SITE}`, {opening: `k${HEADER_SITE}`, list: null, node: 'header'}],
+      [`k${CARD_SITE}@one`, {opening: `k${CARD_SITE}`, list: 'one', node: 'card'}],
+      [`k${CARD_SITE}@two`, {opening: `k${CARD_SITE}`, list: 'two', node: 'card-other'}],
     ])
 
     const rows = readDeclared({
-      claims: [{node: '/header', fom: 'header'}],
+      claims: [{node: placed({site: HEADER_SITE}), fom: 'header'}],
       frames: [{design: FRAME, tree: designed(), mapping, planned: plan.planned, refused: plan.refused}],
       stamps: stamps(),
     })
@@ -118,19 +134,19 @@ describe('a claim that is not made says which precondition the node failed', () 
       Object.fromEntries(unclaimed.map((row) => [row.design, row.failed])),
       'every node the pass refused says which precondition refused it',
     ).toEqual({
-      card: 'place-shared',
-      'card-other': 'place-shared',
       badge: 'tentative',
       inner: 'not-equivalent',
       weak: 'below-floor',
       'crowded-one': 'node-shared',
       'crowded-other': 'node-shared',
+      shared: 'rows-by-order',
+      'shared-again': 'rows-by-order',
       swallowed: 'no-source-place',
     })
     expect(
       unclaimed.map((row) => row.place),
       'a refusal names the opening the id would have been written on, and null where the element has none',
-    ).toEqual([CARD_SITE, CARD_SITE, BADGE_SITE, INNER_SITE, WEAK_SITE, CROWDED_SITE, CROWDED_SITE, null])
+    ).toEqual([BADGE_SITE, INNER_SITE, WEAK_SITE, CROWDED_SITE, CROWDED_SITE, SHARED_SITE, SHARED_SITE, null])
     expect(
       unclaimed.every((row) => row.why.length > 0),
       'each one names the step that would close it',
@@ -145,16 +161,17 @@ describe('a claim that is not made says which precondition the node failed', () 
     ).toEqual(new Set([FRAME.node]))
 
     const sibling = reviveMapping({
-      edges: [solved({design: 'sibling-header', node: '/header'}), ...stampEdges(stamps())],
-      standings: [standing(solved({design: 'sibling-header', node: '/header'}))],
+      edges: [solved({design: 'sibling-header', node: placed({site: HEADER_SITE})}), ...stampEdges(stamps())],
+      standings: [standing(solved({design: 'sibling-header', node: placed({site: HEADER_SITE})}))],
       revision: 'r2',
       fingerprints: null,
     })
     const folded = planFoms([mapping, sibling])
 
-    expect(folded.planned.get(HEADER_SITE), 'a second design naming that place leaves the pass nothing to write').toBe(
-      undefined,
-    )
+    expect(
+      folded.planned.get(`k${HEADER_SITE}`),
+      'a second design naming that place leaves the pass nothing to write',
+    ).toBe(undefined)
 
     const against = planAgainst({mapping, planned: folded.planned})
     const contested = readDeclared({

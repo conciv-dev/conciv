@@ -111,7 +111,7 @@ export const readSourcePlaces = (input: {
     const stamp = byNode.get(target.key)
     const at = stamp === undefined ? null : readSitePosition(stamp.site)
     if (stamp === undefined || at === null) return {target, source: null, component, unread}
-    const authored = src.byKey[stamp.site]
+    const authored = src.byKey[stamp.key]
     return {
       target,
       component,

@@ -9,14 +9,13 @@ import {type Band, createBand} from './panel/band.js'
 import {useMachine} from '@conciv/ui-kit-system/agent'
 import {type Place, seedPlace} from './launcher/place.js'
 import {createDock, type DockHost} from './panel/dock.js'
-import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import type {PlaceApi} from './launcher/place/place.types.js'
 import {tabBox, type TriggerEdge} from './launcher/geometry.js'
 import {createSimpleContext} from '@conciv/frontend-plugin-api'
 import {type MorphPart, playMorphBetween} from '../lib/morph.js'
-import {createEventListener} from '@solid-primitives/event-listener'
 import {type Drag, isDrawerPull} from './launcher/place/place.drag.js'
 import {type Boxes, layoutBoxes, type PartBox} from './launcher/boxes.js'
+import {prefersReducedMotion, useEscapeOwner} from '@conciv/ui-kit-system'
 import {createPanelSize, panelMinSize, type PanelSize} from './panel/size.js'
 import {usePanel, usePanelOpen, usePanelShown, useShellLanding} from '../lib/panel.js'
 import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
@@ -175,6 +174,10 @@ function createPlacement(): Placement {
     agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
   })
   const api = createMemo(() => place.connect(service, service.normalize))
+  useEscapeOwner(
+    () => api().dragging,
+    () => service.send({type: 'ESCAPE'}),
+  )
   const fab = (): HTMLButtonElement | null =>
     dom.getLauncherEl(service.scope)?.querySelector<HTMLButtonElement>('[data-conciv-fab]') ?? null
   let held: HTMLElement | null = null
@@ -311,16 +314,6 @@ function createPlacement(): Placement {
     open: () => void panel.verbs.open(),
     close: () => void panel.verbs.close(),
   })
-  createEventListener(
-    panel.widget,
-    'keydown',
-    (event) => {
-      if (event.key !== 'Escape' || !panelSize.resizing()) return
-      event.stopPropagation()
-      panelSize.cancelResize(event)
-    },
-    {capture: true},
-  )
   return {
     frame: (element: HTMLElement | undefined) => setPanelElement(element),
     element: panelElement,

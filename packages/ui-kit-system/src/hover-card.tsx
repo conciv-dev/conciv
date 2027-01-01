@@ -3,11 +3,11 @@ import {resolveView} from './realm.js'
 import {createStore} from 'solid-js/store'
 import type {EventObject} from '@zag-js/core'
 import * as hoverCard from '@zag-js/hover-card'
-import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {mergeProps as chainProps} from '@zag-js/solid'
 import {layeredPositioner} from './layered-positioner.js'
+import {connectLayer, useMachine} from './agent/use-machine.js'
 import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.js'
 import {HoverCard as Ark, useHoverCardContext, type UseHoverCardProps} from '@ark-ui/solid/hover-card'
 import {
@@ -34,7 +34,7 @@ const FADE_EASING = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
 const FADE_FROM = 0.2
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
-const Positioner = layeredPositioner(Ark.Positioner)
+const Positioner = layeredPositioner(Ark)
 
 const {closed, open} = hoverCard.machine.states
 
@@ -134,7 +134,7 @@ function Root(props: RootProps): JSX.Element {
     ),
     agent: {actions: ['setOpen']},
   })
-  const api = createMemo(() => hoverCard.connect(service, service.normalize))
+  const api = createMemo(() => connectLayer(agentHoverCard, service))
   return (
     <CardMotionContext.Provider
       value={{
