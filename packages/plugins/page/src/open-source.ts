@@ -1,10 +1,9 @@
 import {Effect} from 'effect'
-import type {QueryClient} from '@conciv/frontend-plugin-api'
 import {Definition} from '@conciv/protocol/page'
 import {causeFrom, pageErrors} from './errors/errors.js'
 import type {GrabFrame} from '@conciv/frontend-plugin-api/grab'
-import type {Desktop, MountedSession} from '@conciv/frontend-plugin-api'
 import type {LocateResult, Page, SourceLoc} from '@conciv/frontend-plugin-api/page'
+import {type Desktop, type MountedSession, type QueryClient} from '@conciv/frontend-plugin-api'
 
 export type OpenedSource = 'opened' | 'no-source' | 'failed'
 

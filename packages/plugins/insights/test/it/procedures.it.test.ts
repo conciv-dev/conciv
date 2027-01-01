@@ -1,12 +1,14 @@
 import {z} from 'zod'
-import {onTestFinished, describe} from 'vitest'
 import {IR} from '@tanstack/db'
+import {describe} from 'vitest'
 import {sumBy, uniq} from 'es-toolkit'
+import {test} from '../utils/clients.js'
 import {logsWhere} from '../../src/logs-where.js'
-import {browserClient, test, TestLLM} from '@conciv/backend-test-utils'
+import {TestLLM} from '@conciv/backend-test-utils'
 
 describe('the insights engine part answers from the store and keeps watched views live', () => {
   test('totals equal their buckets, rows page once, a written error upserts only the open bucket, identical watches share a key, run and session changes arrive as rows, a session that never ran is left out titled or not while the session the user is in stays listed after its terminal opens, an unrenewed lease is dropped while a renewed one is kept, and a TanStack DB where reaches the engine as one CEL where that hides the engine and dev server plumbing unless asked', async ({
+    connect,
     createEngine,
     expect,
   }) => {
@@ -65,9 +67,7 @@ describe('the insights engine part answers from the store and keeps watched view
     }
 
     const engine = await createEngine({logLevel: 'info'}, {plugins})
-    const engineConnection = browserClient(engine.address.apiBase, {token: engine.address.token})
-    onTestFinished(engineConnection.close)
-    const client = engineConnection.rpc
+    const client = connect(engine)
     const scope = {range: '1h'}
 
     const settled = (status: string) =>
@@ -214,9 +214,7 @@ describe('the insights engine part answers from the store and keeps watched view
       {logLevel: 'info'},
       {plugins, clock: 'test', harnesses: [{id: 'claude', sessions: [], terminal: true}]},
     )
-    const heldConnection = browserClient(held.address.apiBase, {token: held.address.token})
-    onTestFinished(heldConnection.close)
-    const heldClient = heldConnection.rpc
+    const heldClient = connect(held)
     await heldClient.experimental.persistentPty.create({sessionId: held.session.id})
     const inSession = SessionsPage.parse(
       await held.rpc.call('insights', 'sessions', {limit: 10, current: held.session.id}),

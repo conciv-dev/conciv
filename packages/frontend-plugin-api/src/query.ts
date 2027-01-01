@@ -1,36 +1,42 @@
 import {usePlugin} from './solid.js'
 import type {Accessor} from 'solid-js'
 import type {CollectionConfig} from '@tanstack/db'
-import {queryCollectionOptions, type QueryCollectionConfig, type QueryCollectionUtils} from '@tanstack/query-db-collection'
 import {
+  type QueryCollectionConfig,
+  queryCollectionOptions,
+  type QueryCollectionUtils,
+} from '@tanstack/query-db-collection'
+import {
+  type QueryClient as Cache,
   type ConcivClient,
   type QueryUtils as EngineUtils,
-  makeQueryUtils,
-  type PluginQueryKey,
-  pluginQueryKey,
-  type QueryClient as Cache,
   useInfiniteQuery as infinite,
+  makeQueryUtils,
   useMutation as mutate,
   useQuery as observe,
+  type PluginQueryKey,
+  pluginQueryKey,
 } from '@conciv/client'
 import type {
+  DataTag,
   EnsureQueryDataOptions,
   FetchQueryOptions,
   InfiniteData,
   InfiniteQueryOptions,
   MutationOptions,
   QueryFilters,
-  QueryOptions,
-  QueryKey,
-  DataTag,
   QueryFunctionContext,
+  QueryKey,
+  UndefinedInitialDataOptions,
   UseInfiniteQueryResult,
   UseMutationResult,
   UseQueryResult,
 } from '@tanstack/solid-query'
 
-type Options<T, E, Data, K extends QueryKey> = QueryOptions<T, E, Data, K> & {queryKey: PluginQueryKey}
-type LocalOptions<T, E, Data> = Omit<QueryOptions<T, E, Data, PluginQueryKey>, 'queryKey' | 'queryFn'> & {
+type Options<T, E, Data, K extends QueryKey> = ReturnType<UndefinedInitialDataOptions<T, E, Data, K>> & {
+  queryKey: PluginQueryKey
+}
+type LocalOptions<T, E, Data> = Omit<Options<T, E, Data, PluginQueryKey>, 'queryKey' | 'queryFn'> & {
   queryFn: (context: Omit<QueryFunctionContext<PluginQueryKey>, 'client'>) => T | Promise<T>
   input?: unknown
   queryKey?: never
@@ -38,7 +44,13 @@ type LocalOptions<T, E, Data> = Omit<QueryOptions<T, E, Data, PluginQueryKey>, '
 
 type Filter = QueryFilters<PluginQueryKey>
 type CollectionOptions<Row extends object, Id extends string | number> = Omit<
-  QueryCollectionConfig<Row, (context: QueryFunctionContext<PluginQueryKey>) => Promise<Row[]>, unknown, PluginQueryKey, Id>,
+  QueryCollectionConfig<
+    Row,
+    (context: QueryFunctionContext<PluginQueryKey>) => Promise<Row[]>,
+    unknown,
+    PluginQueryKey,
+    Id
+  >,
   'queryClient' | 'queryKey'
 > & {queryKey: PluginQueryKey; schema?: never}
 
@@ -51,16 +63,26 @@ export interface QueryClient {
   removeQueries(filters?: Filter): void
   collectionOptions<Row extends object, Id extends string | number>(
     options: CollectionOptions<Row, Id>,
-  ): CollectionConfig<Row, Id, never, QueryCollectionUtils<Row, Id>> & {utils: QueryCollectionUtils<Row, Id>; schema?: never}
+  ): CollectionConfig<Row, Id, never, QueryCollectionUtils<Row, Id>> & {
+    utils: QueryCollectionUtils<Row, Id>
+    schema?: never
+  }
 }
 
 const cache = Symbol('plugin cache')
 
 export interface QueryUtils {
   readonly client: ConcivClient
-  read<T extends {queryKey: DataTag<QueryKey, unknown, unknown>}>(options: (utils: EngineUtils) => T): T & {queryKey: PluginQueryKey}
-  write<T extends {mutationKey?: QueryKey}>(select: (utils: EngineUtils) => {mutationOptions(): T}): T & {mutationKey: PluginQueryKey}
-  key<Args extends unknown[]>(select: (utils: EngineUtils) => {key(...args: Args): QueryKey}, ...args: Args): PluginQueryKey
+  read<T extends {queryKey: DataTag<QueryKey, unknown, unknown>}>(
+    options: (utils: EngineUtils) => T,
+  ): T & {queryKey: PluginQueryKey}
+  write<T extends {mutationKey?: QueryKey}>(
+    select: (utils: EngineUtils) => {mutationOptions(): T},
+  ): T & {mutationKey: PluginQueryKey}
+  key<Args extends unknown[]>(
+    select: (utils: EngineUtils) => {key(...args: Args): QueryKey},
+    ...args: Args
+  ): PluginQueryKey
 }
 
 export interface PluginQuery {
@@ -124,14 +146,22 @@ export function useQuery<T, E = Error, Data = T, K extends QueryKey = PluginQuer
   options: Accessor<Options<T, E, Data, K>>,
 ): UseQueryResult<Data, E> {
   const client = usePlugin().query[cache]
-  return observe<T,E,Data,K>(options, () => client)
+  return observe<T, E, Data, K>(options, () => client)
 }
 
-export function useInfiniteQuery<T, E = Error, Data = InfiniteData<T>, K extends QueryKey = PluginQueryKey, Page = unknown>(
-  options: Accessor<Omit<InfiniteQueryOptions<T, E, Data, K, Page>, 'queryKey'> & {queryKey: PluginQueryKey & NoInfer<K>}>,
+export function useInfiniteQuery<
+  T,
+  E = Error,
+  Data = InfiniteData<T>,
+  K extends QueryKey = PluginQueryKey,
+  Page = unknown,
+>(
+  options: Accessor<
+    Omit<InfiniteQueryOptions<T, E, Data, K, Page>, 'queryKey'> & {queryKey: PluginQueryKey & NoInfer<K>}
+  >,
 ): UseInfiniteQueryResult<Data, E> {
   const client = usePlugin().query[cache]
-  return infinite<T,E,Data,K,Page>(options, () => client)
+  return infinite<T, E, Data, K, Page>(options, () => client)
 }
 
 export function useMutation<T, E = Error, Variables = void, Result = unknown>(

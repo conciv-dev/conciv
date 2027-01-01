@@ -1,7 +1,13 @@
 import {createStore} from 'solid-js/store'
 import {For, type JSX, Show} from 'solid-js'
-import {type ToolProps, usePlugin} from '@conciv/frontend-plugin-api'
-import {type ConcivClient, useMutation, useQuery, useQueryClient} from '@conciv/frontend-plugin-api'
+import {
+  type ConcivClient,
+  type ToolProps,
+  useMutation,
+  usePlugin,
+  useQuery,
+  useQueryClient,
+} from '@conciv/frontend-plugin-api'
 
 export const DESIGN_KEY_SETTINGS = 'design-experimental'
 
@@ -50,12 +56,12 @@ function createFigmaKey(client: ConcivClient, account: () => FigmaAccount) {
   }))
   const save = useMutation(() => ({
     ...utils.write((api) => api.integration.connect.key),
-      onSuccess: () => {
-        setForm({draft: '', saved: true})
-        return refresh()
-      },
+    onSuccess: () => {
+      setForm({draft: '', saved: true})
+      return refresh()
+    },
   }))
-  const remove = useMutation(() => ({...utils.write((api) => api.credential.remove),onSuccess: refresh}))
+  const remove = useMutation(() => ({...utils.write((api) => api.credential.remove), onSuccess: refresh}))
   return {
     form,
     type: (draft: string) => setForm({draft, saved: false}),

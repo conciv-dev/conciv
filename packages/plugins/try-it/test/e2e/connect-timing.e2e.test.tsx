@@ -1,9 +1,9 @@
 import {log} from 'evlog'
-import {describe, expect, test, vi} from 'vitest'
-import {cleanup} from '@solidjs/testing-library'
 import {createRoot, type JSX} from 'solid-js'
-import {tryItErrors} from '../../src/errors/errors.js'
+import {cleanup} from '@solidjs/testing-library'
+import {describe, expect, test, vi} from 'vitest'
 import {Plugin} from '@conciv/frontend-plugin-api'
+import {tryItErrors} from '../../src/errors/errors.js'
 import {renderInTestApp} from '@internal/frontend-test-utils'
 import {ConnectProvider, createConnect, type TryItConnect, useConnect} from '../../src/connect.js'
 

@@ -49,6 +49,7 @@ export function mergeSettings(_, _) {}
 export async function minDelay(_, _) {}
 export function mutationOptions(_) {}
 export function normalizeApiBase(_) {}
+export function pluginQueryKey(_, ..._) {}
 export function queryOptions(_) {}
 export async function* readingValues(_) {}
 export function rpcMethod(_, _, _, _) {}

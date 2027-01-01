@@ -13,13 +13,20 @@ import {createStartupGate, type InstalledSource} from './startup'
 import {selectDisabled, selectHostReady, selectInstalled, selectServersReady} from './machine'
 import {createSessionStore, loadedHandle, type StoreLoads, storeName, whenLoaded} from './stores'
 import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'
-import {createPluginQuery, type Entry, LifetimeContext, liveAccessor, PluginContext, useLog} from '@conciv/frontend-plugin-api/host'
 import {
   createPluginDialogState,
   type PluginDialogEffect,
   type PluginDialogEvent,
   transitionPluginDialog,
 } from './dialog-machine'
+import {
+  createPluginQuery,
+  type Entry,
+  LifetimeContext,
+  liveAccessor,
+  PluginContext,
+  useLog,
+} from '@conciv/frontend-plugin-api/host'
 import {
   type Accessor,
   batch,
@@ -562,9 +569,7 @@ function createHost(input: HostInput) {
     const plugin = definition.id
     const controller = new AbortController()
     const bound = createInstanceClient(plugin, controller.signal)
-    const queries = new QueryClient({defaultOptions: input.queryClient.getDefaultOptions()})
-    queries.mount()
-    onCleanup(() => queries.unmount())
+    const queries = createPluginCache(input.queryClient)
     const cleanups = new Set<Cleanup>()
     const scopes = new WeakMap<Owner, Set<Cleanup>>()
 
@@ -877,6 +882,17 @@ function createHost(input: HostInput) {
     },
     reload: (id: string, next?: Entry) => dispatch({type: 'reload', id, next}),
   }
+}
+
+function createPluginCache(parent: QueryClient) {
+  const client = new QueryClient({defaultOptions: parent.getDefaultOptions()})
+  client.mount()
+  onCleanup(() => {
+    client.unmount()
+    for (const mutation of client.getMutationCache().getAll()) mutation.destroy()
+    client.getMutationCache().clear()
+  })
+  return client
 }
 
 async function clearPluginQueries(client: QueryClient, plugin: string) {

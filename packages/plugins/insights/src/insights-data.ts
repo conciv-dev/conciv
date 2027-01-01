@@ -1,8 +1,13 @@
 import {onCleanup} from 'solid-js'
 import {rangeStart} from './format.js'
 import {logsWhere} from './logs-where.js'
-import {minDelay} from '@conciv/frontend-plugin-api'
-import type {PluginClient, QueryClient, QueryUtils, RpcEventPayload} from '@conciv/frontend-plugin-api'
+import {
+  minDelay,
+  type PluginClient,
+  type QueryClient,
+  type QueryUtils,
+  type RpcEventPayload,
+} from '@conciv/frontend-plugin-api'
 import {
   hasActivity,
   type Insights,

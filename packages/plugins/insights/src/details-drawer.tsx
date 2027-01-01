@@ -1,11 +1,10 @@
-import {useQuery} from '@conciv/frontend-plugin-api'
 import {STATUS_LABEL} from './run-rows.js'
 import {LogDetails} from './log-details.js'
 import {RunDetails} from './run-details.js'
 import {SessionDetails} from './session-details.js'
 import {levelLabel, readMessage} from './log-rows.js'
-import type {UiMenuEntry} from '@conciv/frontend-plugin-api'
 import {createMemo, type JSX, Match, Show, Switch} from 'solid-js'
+import {type UiMenuEntry, useQuery} from '@conciv/frontend-plugin-api'
 import {type DetailsDeps, type Navigation, sessionOptions} from './details-deps.js'
 import {type DetailsSection, readTargetKey, showLogsMatching, type Step, type Target, type View} from './view-state.js'
 

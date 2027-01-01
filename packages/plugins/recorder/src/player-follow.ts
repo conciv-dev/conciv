@@ -1,6 +1,5 @@
 import type {RrwebEvent} from './rpc.js'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {isCancelledError} from '@conciv/frontend-plugin-api'
+import {type BaseContext, isCancelledError} from '@conciv/frontend-plugin-api'
 
 export type ReplaySource = {readonly events: RrwebEvent[]; readonly cursor: number}
 
@@ -8,11 +7,14 @@ const FOLLOW_BASE_MS = 1000
 
 const FOLLOW_CAP_MS = 30_000
 
-export function sinceQuery(query: BaseContext['query'], input: {
-  readonly tabId: string
-  readonly cursor: number
-  readonly read: (cursor: number, signal: AbortSignal) => Promise<ReplaySource>
-}) {
+export function sinceQuery(
+  query: BaseContext['query'],
+  input: {
+    readonly tabId: string
+    readonly cursor: number
+    readonly read: (cursor: number, signal: AbortSignal) => Promise<ReplaySource>
+  },
+) {
   return query('follow', {
     input: {tabId: input.tabId, cursor: input.cursor},
     queryFn: (context) => input.read(input.cursor, context.signal),

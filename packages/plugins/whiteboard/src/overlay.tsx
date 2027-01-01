@@ -1,8 +1,7 @@
 import {Dynamic} from 'solid-js/web'
 import {CanvasProvider} from './canvas.js'
 import {WhiteboardRoomProvider} from './room.js'
-import type {UseQueryResult} from '@conciv/frontend-plugin-api'
-import {type Context, usePlugin} from '@conciv/frontend-plugin-api'
+import {type Context, usePlugin, type UseQueryResult} from '@conciv/frontend-plugin-api'
 import {type Accessor, ErrorBoundary, type JSX, Match, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 type CanvasSurface = UseQueryResult<(typeof import('./canvas-surface.js'))['default']>

@@ -6,7 +6,6 @@ import {GrabNoteCard} from './grab-card.js'
 import pluginCss from './.generated/css.js'
 import {makeHighlight} from './highlight.js'
 import {makeSimulator} from './simulator.js'
-import {useQueryClient} from '@conciv/frontend-plugin-api'
 import {SessionCaptures} from './captures.js'
 import {redactedUrl} from './redacted-url.js'
 import {answerCommands} from './attachment.js'
@@ -34,6 +33,7 @@ import {
   Slot,
   Style,
   ToolRegistry,
+  useQueryClient,
 } from '@conciv/frontend-plugin-api'
 
 const PageOptionsSchema = z

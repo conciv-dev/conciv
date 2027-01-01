@@ -8,13 +8,12 @@ import type {InsightsData} from './insights-data.js'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {countLabel, rangeLabel, RANGES} from './format.js'
 import {DetailsDrawer, openDetails} from './details-drawer.js'
-import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {EventLevel, LogsTailInput} from '@conciv/protocol'
 import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
 import {FILTERS, Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
 import {createMemo, type JSX, onCleanup, Show, Suspense, untrack} from 'solid-js'
 import {collapseRepeats, levelLabel, logColumns, sourceLabel} from './log-rows.js'
-import {type QueryUtils, useMutation, useQuery, useQueryClient} from '@conciv/frontend-plugin-api'
+import {type QueryUtils, type UiMenuCheckbox, useMutation, useQuery, useQueryClient} from '@conciv/frontend-plugin-api'
 import {
   DEFAULT_FILTERS,
   EVENT_LEVELS,

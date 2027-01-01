@@ -5,9 +5,9 @@ import {runColumns} from './run-rows.js'
 import type {Target} from './view-state.js'
 import {RelatedLogs} from './log-details.js'
 import type {Run, SessionRow} from './rpc.js'
-import {useInfiniteQuery, useQuery} from '@conciv/frontend-plugin-api'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {createMemo, For, type JSX, Show, Suspense} from 'solid-js'
+import {useInfiniteQuery, useQuery} from '@conciv/frontend-plugin-api'
 import {Details, DetailsSection, Fact, formatExact, IdFact, type StatusPart} from './details.js'
 import {type DetailsDeps, type KindProps, type Navigation, sessionOptions} from './details-deps.js'
 
@@ -35,11 +35,13 @@ function OpenInChat(props: {deps: DetailsDeps; id: string}): JSX.Element {
 function SessionRuns(props: {deps: DetailsDeps; navigation: Navigation; id: string}): JSX.Element {
   const columns = createMemo(() => runColumns(props.deps.ui))
   const pages = useInfiniteQuery(() =>
-    props.deps.utils().read((api) => api.runs.list.infiniteOptions({
-      input: (cursor: string | undefined) => ({sessionId: props.id, limit: RUNS_PAGE, cursor}),
-      initialPageParam: undefined,
-      getNextPageParam: (page) => page.next ?? undefined,
-    })),
+    props.deps.utils().read((api) =>
+      api.runs.list.infiniteOptions({
+        input: (cursor: string | undefined) => ({sessionId: props.id, limit: RUNS_PAGE, cursor}),
+        initialPageParam: undefined,
+        getNextPageParam: (page) => page.next ?? undefined,
+      }),
+    ),
   )
   const runs = createMemo(() => pages.data?.pages.flatMap((page) => page.runs) ?? [])
   return (

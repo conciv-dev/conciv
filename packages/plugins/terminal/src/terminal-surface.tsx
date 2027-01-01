@@ -1,11 +1,10 @@
-import {useQuery} from '@conciv/frontend-plugin-api'
 import type {HeldPty} from './terminal-transport.js'
 import {causeFrom, terminalErrors} from './errors/errors.js'
 import {PANEL_KEY, type TerminalState} from './terminal-state.js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemo, createSignal, type JSX, onCleanup, onMount, untrack} from 'solid-js'
 import {createTerminalModel, Terminal, type TerminalTheme} from '@conciv/ui-kit-terminal'
-import {createKeyed, type MountedSession, type ServerRef, usePlugin} from '@conciv/frontend-plugin-api'
+import {createKeyed, type MountedSession, type ServerRef, usePlugin, useQuery} from '@conciv/frontend-plugin-api'
 
 const ESCAPE_KEY = String.fromCharCode(27)
 const FALLBACK_FONT = 'monospace'
@@ -149,12 +148,12 @@ export default function TerminalSurface(props: {
   const font = useQuery(() => {
     const name = family()
     return ctx.query('terminal-font', {
-    input: {name, fontSize},
-    queryFn: () => loadTerminalFont(document.fonts, name, fontSize),
-    enabled: mounted() !== undefined,
-    staleTime: Infinity,
-    retry: false,
-  })
+      input: {name, fontSize},
+      queryFn: () => loadTerminalFont(document.fonts, name, fontSize),
+      enabled: mounted() !== undefined,
+      staleTime: Infinity,
+      retry: false,
+    })
   })
   const drawnFont = createMemo(() => {
     if (font.isSuccess) return font.data

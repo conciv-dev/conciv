@@ -183,6 +183,9 @@ export type PluginClient<D extends Rpc.PortableDefinition, Options = RpcCallOpti
   };
 };
 export type PluginInfo = PluginList['data'][number];
+export type PluginQueryKey = readonly unknown[] & {
+  readonly [pluginKey]: true;
+};
 export type QueryUtils = ReturnType<typeof makeQueryUtils>;
 export type QueryUtilsOptions = {
   readonly minDelay?: MinDelayTiming;
@@ -228,11 +231,11 @@ export type RpcQueryArguments<Input> = undefined extends Input ? unknown extends
 }] : [options: {
   readonly input: Input;
 }];
-export type RpcQueryKey<D extends Rpc.PortableDefinition, Name extends keyof D['methods'] & string, Input = unknown> = readonly ['plugin', {
+export type RpcQueryKey<D extends Rpc.PortableDefinition, Name extends keyof D['methods'] & string, Input = unknown> = PluginQueryKey & (readonly ['plugin', {
   readonly server: string;
 }, D['id'], Name] | readonly ['plugin', {
   readonly server: string;
-}, D['id'], Name, Input];
+}, D['id'], Name, Input]);
 export type SelectedEvent<A extends {
   readonly type: string;
 }, Type extends string> = A extends unknown ? [Extract<Type, A['type']>] extends [never] ? never : A : never;
@@ -312,6 +315,9 @@ export declare function makeRpcClient(_: string, _?: RpcClientOptions): RoutedEn
 export declare function mergeSettings(_: Record<string, unknown>, _: Record<string, unknown>): Record<string, unknown>;
 export declare function minDelay<T>(_: Promise<T>, _?: MinDelayTiming): Promise<T>;
 export declare function normalizeApiBase(_: string): string;
+export declare function pluginQueryKey<const Target extends object, const Path extends readonly unknown[]>(_: Target, ..._: Path): readonly ["plugin", Target, ...Path] & {
+  [pluginKey]: true;
+};
 export declare function readingValues<T>(_: ReadableStream<T>): AsyncGenerator<T>;
 export declare function rpcMethod(_: () => string, _: string, _: string, _: (_: unknown, _?: {
   readonly signal?: AbortSignal;

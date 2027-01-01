@@ -1,6 +1,7 @@
-import {onTestFinished, describe, expect} from 'vitest'
+import {describe, expect} from 'vitest'
+import {test} from '../utils/clients.js'
+import {TestLLM} from '@conciv/backend-test-utils'
 import userEvent from '@testing-library/user-event'
-import {browserClient, test, TestLLM} from '@conciv/backend-test-utils'
 import {page, userEvent as realInput} from 'vitest/browser'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {screen, waitFor, within} from '@solidjs/testing-library'
@@ -9,6 +10,7 @@ describe('the Insights tab', () => {
   const minutesAgo = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
 
   test('the user reads the overview of cost, runs and errors over a range, sees a new error arrive and opens the errors of a service from its bar, then the stored logs, filters and tails them and walks from an error log to its session and a run and back, opens the logs and runs from the tiles, reads the runs with their summary and opens a session in chat', async ({
+    connect,
     createEngine,
   }) => {
     const user = userEvent.setup()
@@ -16,9 +18,7 @@ describe('the Insights tab', () => {
     const second = Math.floor((Date.now() - 6 * 60_000) / 1_000) * 1_000
     const inSecond = (offset: number): string => new Date(second + offset).toISOString()
     const engine = await createEngine({logLevel: 'info', plugins: ['@conciv/plugin-insights']})
-    const engineConnection = browserClient(engine.address.apiBase, {token: engine.address.token})
-    onTestFinished(engineConnection.close)
-    const rpc = engineConnection.rpc
+    const rpc = connect(engine)
     const checkout = engine.session.id
     await rpc.logs.write({
       events: [
