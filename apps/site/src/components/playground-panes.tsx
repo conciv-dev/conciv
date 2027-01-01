@@ -31,7 +31,7 @@ const PANE_MINIMUM = '25%'
 
 function AppPane({label, aside, note, children}: {label: ReactNode; aside: string; note: string; children: ReactNode}) {
   return (
-    <section className="flex min-w-0 flex-col bg-card">
+    <section className="flex h-full min-w-0 flex-col bg-card">
       <div className={LABEL_ROW}>
         {label}
         <span className="ms-auto">{aside}</span>
