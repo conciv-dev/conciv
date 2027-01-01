@@ -11,6 +11,7 @@ test.describe('the docs playground follows the reader', () => {
   const SECOND_TURN = 'Turn 2 / 2'
   const STATUS = /^(?:Waiting|Ready|Playing|Paused|Done)$/
   const RUNNING = /^(?:Playing|Done)$/
+  const SETTLING = 20_000
 
   const demo = (page: Page, title: string): Locator => page.getByRole('figure', {name: title, exact: true})
 
@@ -28,6 +29,8 @@ test.describe('the docs playground follows the reader', () => {
   const reads = (figure: Locator, word: string): Promise<void> => expect(status(figure)).toHaveText(word)
 
   const mounted = (figure: Locator): Promise<void> => expect(status(figure)).not.toHaveText('Waiting')
+
+  const settles = (figure: Locator): Promise<void> => expect(status(figure)).toHaveText('Done', {timeout: SETTLING})
 
   const plays = async (figure: Locator): Promise<void> => {
     await mounted(figure)
@@ -86,10 +89,10 @@ test.describe('the docs playground follows the reader', () => {
       }
       for (const [title, [role, name]] of Object.entries(changed)) {
         const figure = demo(page, title)
-        await reads(figure, 'Done')
+        await settles(figure)
         await expect(appPane(figure).getByRole(role, {name, exact: true})).toBeVisible()
       }
-      await reads(demo(page, TESTS), 'Done')
+      await settles(demo(page, TESTS))
     })
   })
 

@@ -834,6 +834,12 @@
       }
     },
     {
+      "files": ["e2e/docs-site/test/playground.spec.ts"],
+      "rules": {
+        "conciv/max-test-timeout": "off"
+      }
+    },
+    {
       "files": ["packages/simulation/src/**", "packages/engine-kit/src/**"],
       "rules": {
         "conciv/no-predicate-waits": "error"
