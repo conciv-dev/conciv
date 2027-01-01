@@ -1,11 +1,11 @@
 import {z} from 'zod'
-import {Effect} from 'effect'
-import {Log} from '@internal/log'
+import type {Log} from 'evlog'
 import {clientErrors} from '@conciv/errors'
+import {makeRoute, type RouteFetch} from './route.js'
 import type {ConcivEvent, RpcEvent} from './events.js'
 import type * as Rpc from '@conciv/protocol/schema/rpc'
-import {makeRoute, type RouteFetch} from '../connection/plugin-route.js'
-import {disconnected, type EngineClient} from '../connection/rpc-client.js'
+import {reportFault} from './connection/unreachable.js'
+import {disconnected, type EngineClient} from './engine-client.js'
 
 export type RpcCallOptions = {readonly signal?: AbortSignal}
 
@@ -116,11 +116,15 @@ const RpcError = z.object({
   data: z.object({type: z.string(), message: z.string(), data: z.unknown().optional()}),
 })
 
+export type MakeRpcOptions = {readonly log?: Log}
+
 export function makeRpc(
   raw: EngineClient & {readonly fetchRoute?: RouteFetch},
   events: {subscribe(options?: RpcCallOptions): AsyncIterable<ConcivEvent>},
   server: () => string,
+  settings: MakeRpcOptions = {},
 ): RpcApi {
+  const log = settings.log
   const fetchRoute = 'fetchRoute' in raw ? raw.fetchRoute : undefined
   return (definition) => {
     const subscribe = (
@@ -194,26 +198,24 @@ export function makeRpc(
                 try {
                   await handler(event)
                 } catch (error) {
-                  Effect.runFork(
-                    Log.error('an rpc event handler failed', {
-                      action: 'plugin',
-                      plugin: definition.id,
-                      event: name,
-                      cause: error,
-                    }),
-                  )
+                  reportFault(log, {
+                    message: 'an rpc event handler failed',
+                    action: 'plugin',
+                    plugin: definition.id,
+                    event: name,
+                    cause: error,
+                  })
                 }
               }
             }
             void deliver().catch((error: unknown) =>
-              Effect.runFork(
-                Log.error('the rpc event subscription failed', {
-                  action: 'plugin',
-                  plugin: definition.id,
-                  event: name,
-                  cause: error,
-                }),
-              ),
+              reportFault(log, {
+                message: 'the rpc event subscription failed',
+                action: 'plugin',
+                plugin: definition.id,
+                event: name,
+                cause: error,
+              }),
             )
             return () => controller.abort()
           },

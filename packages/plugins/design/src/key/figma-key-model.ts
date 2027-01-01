@@ -1,5 +1,6 @@
 import {createStore} from 'solid-js/store'
-import {type ConcivClient, makeRouterUtils, useMutation, useQuery, useQueryClient} from '@conciv/client'
+import {type ConcivClient, makeRouterUtils} from '@conciv/client'
+import {useMutation, useQuery, useQueryClient} from '@conciv/client/solid'
 
 export const FIGMA_INTEGRATION = 'figma'
 export const FIGMA_KEY_SETTINGS = 'figma'

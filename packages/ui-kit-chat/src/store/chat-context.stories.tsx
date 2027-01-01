@@ -1,5 +1,5 @@
 import {For, type JSX} from 'solid-js'
-import {createChat} from '@conciv/client/chat'
+import {createChat} from '@conciv/client/solid'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import type {ChatPart} from '@conciv/types/chat-message-types'
 import {expect, userEvent, waitFor, within} from 'storybook/test'

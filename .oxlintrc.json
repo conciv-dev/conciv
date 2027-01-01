@@ -221,16 +221,16 @@
           {
             "name": "@tanstack/solid-query",
             "allowTypeImports": true,
-            "message": "Import TanStack Query from @conciv/client, never @tanstack/solid-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
+            "message": "Import TanStack Query from @conciv/client/solid, never @tanstack/solid-query directly. @conciv/client/solid bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
           },
           {
             "name": "@tanstack/query-core",
             "allowTypeImports": true,
-            "message": "Import TanStack Query from @conciv/client, never @tanstack/query-core directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
+            "message": "Import TanStack Query from @conciv/client/solid, never @tanstack/query-core directly. @conciv/client/solid bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
           },
           {
             "name": "@orpc/tanstack-query",
-            "message": "Import TanStack Query from @conciv/client, never @orpc/tanstack-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
+            "message": "Import TanStack Query from @conciv/client/solid, never @orpc/tanstack-query directly. @conciv/client/solid bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
           },
           {
             "name": "@tanstack/solid-router",
@@ -345,7 +345,7 @@
     {
       "files": [
         "packages/backend-plugin-api/src/**",
-        "packages/client/src/plugin/**",
+        "packages/client/src/promise/**",
         "packages/frontend-plugin-api/src/**",
         "packages/protocol/src/schema/**",
         "packages/protocol/src/widget.ts",
@@ -482,8 +482,8 @@
         "packages/harness/src/local-sandbox.ts",
         "packages/harness/test/it/gemini-acp.it.test.ts",
         "packages/harness/test/utils/fake-gemini.ts",
-        "packages/client/src/chat.ts",
-        "packages/client/src/chat/session.ts",
+        "packages/client/src/promise/chat-connection.ts",
+        "packages/client/src/solid/chat-session.ts",
         "packages/test-utils/src/test-utils.ts",
         "packages/test-utils/src/fakes/fake-engine.ts",
         "packages/simulation/src/ai-testkit.ts",
@@ -506,16 +506,16 @@
               {
                 "name": "@tanstack/solid-query",
                 "allowTypeImports": true,
-                "message": "Import TanStack Query from @conciv/client, never @tanstack/solid-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
+                "message": "Import TanStack Query from @conciv/client/solid, never @tanstack/solid-query directly. @conciv/client/solid bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
               },
               {
                 "name": "@tanstack/query-core",
                 "allowTypeImports": true,
-                "message": "Import TanStack Query from @conciv/client, never @tanstack/query-core directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
+                "message": "Import TanStack Query from @conciv/client/solid, never @tanstack/query-core directly. @conciv/client/solid bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
               },
               {
                 "name": "@orpc/tanstack-query",
-                "message": "Import TanStack Query from @conciv/client, never @orpc/tanstack-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
+                "message": "Import TanStack Query from @conciv/client/solid, never @orpc/tanstack-query directly. @conciv/client/solid bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
               },
               {
                 "name": "evlog",
@@ -568,16 +568,16 @@
               {
                 "name": "@tanstack/solid-query",
                 "allowTypeImports": true,
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @tanstack/solid-query. The widget provides @conciv/client to every plugin bundle with its one patched Query copy (TanStack/query#11230) and query cache; no plugin imports a @tanstack/* Query package."
+                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client/solid, never @tanstack/solid-query. The widget provides @conciv/client/solid to every plugin bundle with its one patched Query copy (TanStack/query#11230) and query cache; no plugin imports a @tanstack/* Query package."
               },
               {
                 "name": "@tanstack/query-core",
                 "allowTypeImports": true,
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @tanstack/query-core. The widget provides @conciv/client to every plugin bundle with its one patched Query copy (TanStack/query#11230) and query cache; no plugin imports a @tanstack/* Query package."
+                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client/solid, never @tanstack/query-core. The widget provides @conciv/client/solid to every plugin bundle with its one patched Query copy (TanStack/query#11230) and query cache; no plugin imports a @tanstack/* Query package."
               },
               {
                 "name": "@orpc/tanstack-query",
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @orpc/tanstack-query. Read engine methods with useQuery(() => ctx.client.rpc(Definition).method.queryOptions({input})); no plugin imports a @tanstack/* Query package."
+                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client/solid, never @orpc/tanstack-query. Read engine methods with useQuery(() => ctx.client.rpc(Definition).method.queryOptions({input})); no plugin imports a @tanstack/* Query package."
               },
               {
                 "name": "evlog",
@@ -609,6 +609,36 @@
                   "@orpc/evlog/**"
                 ],
                 "message": "Only @internal/log may import evlog's logging subpaths and @orpc/evlog. Use @internal/log (shared), @internal/log/client (browser) or @internal/log/server (Node)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/promise/**", "packages/client/src/solid/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "effect",
+                "message": "The promise and solid flavours of @conciv/client run in the page: no Effect runtime here. Effect belongs to src/effect/**, which carries the Effect-typed rpc types only, and to the engine packages behind the rpc. The flavours hold state in plain TypeScript, await promises, and take an optional evlog `log` rather than importing @internal/log, whose index re-exports the Effect-based Log. One import of effect, @orpc/effect or @internal/log here ships the whole runtime into the widget bundle."
+              },
+              {
+                "name": "@orpc/effect",
+                "message": "The promise and solid flavours of @conciv/client run in the page: no Effect runtime here. Effect belongs to src/effect/**, which carries the Effect-typed rpc types only, and to the engine packages behind the rpc. The flavours hold state in plain TypeScript, await promises, and take an optional evlog `log` rather than importing @internal/log, whose index re-exports the Effect-based Log. One import of effect, @orpc/effect or @internal/log here ships the whole runtime into the widget bundle."
+              },
+              {
+                "name": "@internal/log",
+                "message": "The promise and solid flavours of @conciv/client run in the page: no Effect runtime here. Effect belongs to src/effect/**, which carries the Effect-typed rpc types only, and to the engine packages behind the rpc. The flavours hold state in plain TypeScript, await promises, and take an optional evlog `log` rather than importing @internal/log, whose index re-exports the Effect-based Log. One import of effect, @orpc/effect or @internal/log here ships the whole runtime into the widget bundle."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["effect/**", "@orpc/effect/**", "@internal/log/**"],
+                "message": "The promise and solid flavours of @conciv/client run in the page: no Effect runtime here. Effect belongs to src/effect/**, which carries the Effect-typed rpc types only, and to the engine packages behind the rpc. The flavours hold state in plain TypeScript, await promises, and take an optional evlog `log` rather than importing @internal/log, whose index re-exports the Effect-based Log. One import of effect, @orpc/effect or @internal/log here ships the whole runtime into the widget bundle."
               }
             ]
           }
@@ -785,8 +815,8 @@
         "packages/backend-defaults/test/utils/ai-test.ts",
         "packages/harness/src/adapters.ts",
         "packages/harness/src/local-sandbox.ts",
-        "packages/client/src/chat.ts",
-        "packages/client/src/chat/session.ts",
+        "packages/client/src/promise/chat-connection.ts",
+        "packages/client/src/solid/chat-session.ts",
         "packages/test-utils/src/test-utils.ts",
         "packages/simulation/src/ai-testkit.ts",
         "packages/backend-defaults/**",
@@ -987,16 +1017,16 @@
               {
                 "name": "@tanstack/solid-query",
                 "allowTypeImports": true,
-                "message": "Import TanStack Query from @conciv/client, never @tanstack/solid-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
+                "message": "Import TanStack Query from @conciv/client/solid, never @tanstack/solid-query directly. @conciv/client/solid bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
               },
               {
                 "name": "@tanstack/query-core",
                 "allowTypeImports": true,
-                "message": "Import TanStack Query from @conciv/client, never @tanstack/query-core directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
+                "message": "Import TanStack Query from @conciv/client/solid, never @tanstack/query-core directly. @conciv/client/solid bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
               },
               {
                 "name": "@orpc/tanstack-query",
-                "message": "Import TanStack Query from @conciv/client, never @orpc/tanstack-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
+                "message": "Import TanStack Query from @conciv/client/solid, never @orpc/tanstack-query directly. @conciv/client/solid bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
               },
               {
                 "name": "@tanstack/solid-router",

@@ -1,8 +1,9 @@
 import {createStore} from 'solid-js/store'
 import {type Accessor, createEffect, onCleanup, untrack} from 'solid-js'
 
+import type {TrustStatus} from '@conciv/client'
 import {createKeyed} from '@conciv/frontend-plugin-api'
-import {setupEngineReachability, type TrustStatus} from '@conciv/client'
+import {setupEngineReachability} from '@conciv/client/solid'
 import {CONNECTION_CHANGED_EVENT, type WidgetConnectionChangedDetail} from '@conciv/types/event-bus'
 
 import {createEngineReachability, engineLock} from './reachability.js'

@@ -1,5 +1,5 @@
 import {type JSX, onMount} from 'solid-js'
-import {createChat} from '@conciv/client/chat'
+import {createChat} from '@conciv/client/solid'
 import {AssistantActionBar} from './action-bar.js'
 import {storyConnection} from '@internal/test-utils'
 import {ChatProvider} from '../store/chat-context.js'

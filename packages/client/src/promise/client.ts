@@ -1,13 +1,15 @@
 import {z} from 'zod'
+import type {Log} from 'evlog'
 import type {ConcivEvent} from './events.js'
 import {makeRpc, type RpcApi} from './rpc.js'
 import * as SharedEvents from './shared-events.js'
-import {type EngineClient, rpcGroups} from '../connection/rpc-client.js'
+import {type EngineClient, rpcGroups} from './engine-client.js'
 
 export type ClientConnectionStatus = 'connected' | 'connecting' | 'reconnecting'
 
 export type ClientConnectionOptions = {
   readonly server: () => string
+  readonly log?: Log
 }
 
 type ClientConnection = {
@@ -27,11 +29,13 @@ export function make(
   const events = SharedEvents.make((signal, onActivity) => received(raw, signal, onActivity, connection.set))
   return {
     ...rpcGroups(raw),
-    rpc: Object.assign(makeRpc(raw, events, options.server), {call: raw.plugin.invoke}),
+    rpc: Object.assign(makeRpc(raw, events, options.server, {log: options.log}), {call: raw.plugin.invoke}),
     event: events,
     connection: {status: connection.status, on: connection.on},
   }
 }
+
+export type ConcivClient = ReturnType<typeof make>
 
 function makeConnection() {
   const changes = new EventTarget()

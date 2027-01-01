@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {EvlogError} from 'evlog'
 import {ORPCError} from '@orpc/client'
 import {engineErrors} from '@conciv/errors'
-import {isReachabilityError} from '@conciv/client'
+import {isReachabilityError} from '@conciv/client/solid'
 import {contractCode, ErrorDetailSchema} from '@conciv/protocol'
 
 export const SESSION_NOT_FOUND_MESSAGE = 'This session no longer exists.'

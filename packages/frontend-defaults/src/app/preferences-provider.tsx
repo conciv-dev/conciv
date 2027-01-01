@@ -3,6 +3,7 @@ import {createClientSettings} from '@conciv/client'
 import {usePageHost} from './page-host-provider.js'
 import {useNotices} from '../shell/notice-context.js'
 import {LayerHostContext} from '@conciv/ui-kit-system'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {parseConcivSettings} from '../data/settings.js'
 import {useConnected, useRpc} from './engine-provider.js'
 import {createEffect, onCleanup, useContext} from 'solid-js'
@@ -19,7 +20,7 @@ function createPreferencesScope() {
   const followingSettings = new AbortController()
   onCleanup(() => followingSettings.abort())
   const preferences = createPreferences({
-    settings: createClientSettings(client, 'conciv', followingSettings.signal),
+    settings: createClientSettings(client, 'conciv', followingSettings.signal, useLog()),
     utils,
     connected: useConnected(),
     host: settings,

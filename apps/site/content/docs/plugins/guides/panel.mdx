@@ -269,7 +269,7 @@ reload.
 
 ## Load data into the tab
 
-Read from your engine part inside `render`. In Solid, use the widget's query hooks from `@conciv/client`, so the
+Read from your engine part inside `render`. In Solid, use the widget's query hooks from `@conciv/client/solid`, so the
 data shares the widget's cache. The tutorial did not install it. The widget provides it at run time, and the install
 gives your editor its types:
 
@@ -297,7 +297,7 @@ export const Shelf = Rpc.define({
 })
 // @filename: plugin-experimental.tsx
 // ---cut---
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/client/solid'
 import {Panel, Plugin, type PanelTab} from '@conciv/frontend-plugin-api'
 import {Shelf} from './rpc'
 

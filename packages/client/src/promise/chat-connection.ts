@@ -1,10 +1,10 @@
 import {z} from 'zod'
-import {type EngineClient} from '../connection/rpc-client.js'
-import type {RpcClientContext} from '../connection/engine-connection.js'
+import {type EngineClient} from './engine-client.js'
+import type {RpcClientContext} from './connection/link.js'
 import {type ChatHistoryWindow, type ChatHydration} from '@conciv/protocol'
 import {type ChatMessage, type ModelMessage} from '@conciv/types/chat-message-types'
 import {CHAT_HISTORY_PAGE_SIZE, ReasoningEffortSchema} from '@conciv/types/chat-types'
-import {type ConnectConnectionAdapter, rpcStream, type SubscribeConnectionAdapter} from '../chat.js'
+import {type ConnectConnectionAdapter, rpcStream, type SubscribeConnectionAdapter} from '@tanstack/ai-client'
 import {
   type ChatEvent,
   ChatEventType,
@@ -15,6 +15,9 @@ import {
   runLifecycleEvent,
   sessionRunEvent,
 } from '@conciv/types/chat-event-types'
+
+export {rpcStream, StreamReconnectLimitError} from '@tanstack/ai-client'
+export type {ConnectConnectionAdapter, QueuedMessage, SubscribeConnectionAdapter} from '@tanstack/ai-client'
 
 export async function* readingValues<T>(readable: ReadableStream<T>): AsyncGenerator<T> {
   const reader = readable.getReader()

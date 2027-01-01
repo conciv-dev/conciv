@@ -1,6 +1,6 @@
 import {onCleanup} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import type {ChatSessionConnection} from './session.js'
+import type {ChatSessionConnection} from './chat-session.js'
 import type {MessageHandoff} from '@conciv/types/chat-types'
 import {type Handoff, HandoffSchema, transitionHandoff} from './handoff-machine.js'
 

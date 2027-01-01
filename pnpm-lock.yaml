@@ -234,9 +234,6 @@ catalogs:
     '@standard-schema/spec':
       specifier: 1.1.0
       version: 1.1.0
-    '@standard-server/peer':
-      specifier: 0.16.0
-      version: 0.16.0
     '@storybook/addon-docs':
       specifier: ^10.6.5
       version: 10.6.5
@@ -3354,9 +3351,6 @@ importers:
       '@orpc/contract':
         specifier: 'catalog:'
         version: 2.0.0-beta.53
-      '@orpc/effect':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)
       '@orpc/openapi':
         specifier: 'catalog:'
         version: 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))
@@ -3369,9 +3363,6 @@ importers:
       '@solid-primitives/scheduled':
         specifier: 'catalog:'
         version: 1.5.3(solid-js@1.9.20)
-      '@standard-server/peer':
-        specifier: 'catalog:'
-        version: 0.16.0
       '@tanstack/ai-client':
         specifier: 'catalog:'
         version: 1.4.0(@opentelemetry/api@1.9.1)(zod@4.6.7)
@@ -3403,12 +3394,6 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@effect/vitest':
-        specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)(vitest@5.1.0)
-      '@internal/log':
-        specifier: workspace:*
-        version: link:../log
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
