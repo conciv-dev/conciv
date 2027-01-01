@@ -408,6 +408,110 @@
       }
     },
     {
+      "files": ["packages/ui-kit-chat/**", "packages/ui-kit-chat-tools/**", "packages/frontend-defaults/**"],
+      "rules": {
+        "conciv/no-hand-parse": [
+          "error",
+          {
+            "allow": [
+              {
+                "file": "packages/frontend-defaults/src/agent/ui-agent.tsx",
+                "reason": "the agent step crossing to the engine: z.json() is the wire's own shape, and AgentActionSchema is the rpc input until the call carries it"
+              },
+              {
+                "file": "packages/frontend-defaults/src/app/drafts-provider.tsx",
+                "reason": "TanStack's mutation cache hands back variables as unknown, and DraftRowSchema is the codec from the stored input shape to the row"
+              },
+              {
+                "file": "packages/frontend-defaults/src/composer/comment-note.ts",
+                "reason": "a chat message's metadata bag, which @tanstack/ai types as Record<string, any> and no wire narrows yet"
+              },
+              {
+                "file": "packages/frontend-defaults/src/composer/hub-connections.ts",
+                "reason": "TanStack's mutation cache hands back the pending connect variables as unknown"
+              },
+              {
+                "file": "packages/frontend-defaults/src/composer/note-schema.ts",
+                "reason": "the read of a persisted draft item's value"
+              },
+              {
+                "file": "packages/frontend-defaults/src/data/settings.ts",
+                "reason": "the host page's own settings object, read once as the widget starts"
+              },
+              {
+                "file": "packages/frontend-defaults/src/drive/drive.ts",
+                "reason": "the engine's drive call and the answer returned to it, both at the socket"
+              },
+              {
+                "file": "packages/frontend-defaults/src/pane/chat-pane.tsx",
+                "reason": "TanStack's mutation cache variables, and a chat message's metadata bag"
+              },
+              {
+                "file": "packages/frontend-defaults/src/pane/draft-storage.ts",
+                "reason": "the localStorage read of a pane's draft"
+              },
+              {
+                "file": "packages/frontend-defaults/src/pane/use-pane-messaging.ts",
+                "reason": "an EvlogError's internal bag, which evlog types as unknown across the wire"
+              },
+              {
+                "file": "packages/frontend-defaults/src/runtime/persistence/**",
+                "reason": "the IndexedDB and sessionStorage reads themselves, each logging what it read as absent"
+              },
+              {
+                "file": "packages/frontend-defaults/src/settings/preferences-form.tsx",
+                "reason": "TanStack Form's AnyFieldApi names a field as a plain string"
+              },
+              {
+                "file": "packages/frontend-defaults/src/shell/launcher/place/place.connect.ts",
+                "reason": "the launcher actions an agent step calls with unknown args (packages/ui-kit-system/src/agent/agent.ts)"
+              },
+              {
+                "file": "packages/frontend-defaults/src/shell/rpc-error-message.ts",
+                "reason": "an error off the rpc, which is unknown by its nature"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/behaviors/composer-draft-storage.ts",
+                "reason": "the localStorage read of the composer draft and the handoff string"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/primitives/queue-item/queue-item.tsx",
+                "reason": "a chat message's metadata bag, which @tanstack/ai types as Record<string, any> and no wire narrows yet"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/primitives/thread/thread.tsx",
+                "reason": "a chat message's metadata bag, which @tanstack/ai types as Record<string, any> and no wire narrows yet"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/store/turn-rollup.ts",
+                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/styled/text-metrics.ts",
+                "reason": "a chat message's metadata bag, which @tanstack/ai types as Record<string, any> and no wire narrows yet"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/styled/thread.tsx",
+                "reason": "a chat message's metadata bag, which @tanstack/ai types as Record<string, any> and no wire narrows yet"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/styled/tool-part-row.tsx",
+                "reason": "a tool part's metadata bag, whose shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/tools/**",
+                "reason": "a tool call's input, its result payload and its part metadata, each shaped by that tool's own schemas"
+              },
+              {
+                "file": "packages/ui-kit-chat-tools/src/**",
+                "reason": "a tool call's input, its result payload and its part metadata, each shaped by that tool's own schemas"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/ui-kit-*/src/**", "packages/frontend-defaults/src/**", "packages/plugins/*/src/**"],
       "rules": {
         "conciv/optical-text-box": "error"

@@ -1,4 +1,3 @@
-import {z} from 'zod'
 import {Menu} from '@conciv/ui-kit-system'
 import Check from 'lucide-solid/icons/check'
 import type {Placement} from '../placement.js'
@@ -12,8 +11,7 @@ import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 const MENU_LABEL = 'Panel position'
 const ICON_STROKE = 1.75
 
-const PositionSchema = z.enum(['float', 'top', 'bottom', 'left', 'right'])
-type Position = z.infer<typeof PositionSchema>
+type Position = 'float' | 'top' | 'bottom' | 'left' | 'right'
 
 export const POSITIONS: {value: Position; label: string; icon: typeof PanelTop}[] = [
   {value: 'float', label: 'Floating', icon: PictureInPicture2},
@@ -29,11 +27,11 @@ export function readPosition(place: Placement): Position {
 }
 
 export function chooseDock(options: {place: Placement; value: string}): void {
-  const parsed = PositionSchema.safeParse(options.value)
-  if (!parsed.success) return
+  const chosen = POSITIONS.find((position) => position.value === options.value)?.value
+  if (chosen === undefined) return
   const api = options.place.api()
-  if (parsed.data === 'float') api.float()
-  else api.dock(parsed.data)
+  if (chosen === 'float') api.float()
+  else api.dock(chosen)
 }
 
 type TriggerProps = Required<Pick<ComponentProps<typeof Menu.Trigger>, 'asChild'>>

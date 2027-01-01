@@ -1,4 +1,3 @@
-import {z} from 'zod'
 import type {Log} from 'evlog'
 import {once, uniq} from 'es-toolkit'
 import {routeTree} from './routeTree.gen'
@@ -14,14 +13,11 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {useSettings} from './app/preferences-provider.js'
 import {useEngine, useRpc} from './app/engine-provider.js'
 import {type Login, useLogin} from './app/login-provider.js'
-import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import {type Drafts, useDrafts} from './app/drafts-provider.js'
 import {RouteError, SessionNotFound} from './shell/route-error.js'
 import {type Sessions, useSessions} from './app/sessions-provider.js'
 import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
 import {type QueryClient, type QueryUtils, useQueryClient} from '@conciv/client'
-
-const PaneParamsSchema = z.object({sessionId: z.string()})
 
 export type ShellScreen = 'panel' | 'login' | 'closed' | 'quick' | 'pip'
 
@@ -101,14 +97,16 @@ export function createConcivRouter() {
   router.update({...router.options, scrollRestoration: neverRestoresScroll})
   const invalidate = ownedInvalidate(router.invalidate, {log, action: 'router'})
   if (typeof window !== 'undefined') window.__TSR_ROUTER__ = hostRouter
-  const shownSessions = (): string[] =>
-    uniq(
-      router.matchRoutes(router.parseLocation(router.history.location)).flatMap((match) => {
-        const shown = match.routeId === '/quick' ? quickSearchSchema.parse(match.search).panes : []
-        const opened = PaneParamsSchema.safeParse(match.params).data?.sessionId
+  const shownSessions = (): string[] => {
+    const {pathname, search} = router.parseLocation(router.history.location)
+    return uniq(
+      router.matchRoutes(pathname, search).flatMap((match) => {
+        const shown = match.routeId === '/quick' ? match.search.panes : []
+        const opened = 'sessionId' in match.params ? match.params.sessionId : undefined
         return opened === undefined ? shown : [opened, ...shown]
       }),
     )
+  }
   const closed = new AbortController()
   onCleanup(() => closed.abort())
   const sweepGoneDrafts = once(() => {

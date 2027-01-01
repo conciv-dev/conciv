@@ -43,3 +43,8 @@ export function readMemberObjectName(node) {
   if (!isStaticMember(node) || !isIdentifier(node.object)) return undefined
   return node.object.name
 }
+
+export function resolveDefinition(identifier, sourceCode) {
+  const reference = sourceCode.getScope(identifier).references.find((entry) => entry.identifier === identifier)
+  return reference?.resolved?.defs[0]
+}

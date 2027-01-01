@@ -1,7 +1,9 @@
 import noMocks from './no-mocks.js'
 import noComments from './no-comments.js'
 import {isIdentifier} from './ast-walk.js'
+import {isTestFile} from './file-place.js'
 import noInnerHtml from './no-inner-html.js'
+import noHandParse from './no-hand-parse.js'
 import noSignalRef from './no-signal-ref.js'
 import oneWayToLog from './one-way-to-log.js'
 import routerIdioms from './router-idioms.js'
@@ -36,10 +38,6 @@ const KIT_FILE = /(^|[\\/])packages[\\/]ui-kit-chat[\\/]/
 const KIT_INTERNAL_NAME = 'CollapsibleCard'
 const KIT_SOURCE = /^@conciv\/ui-kit-chat(\/|$)/
 
-const SCRIPT_FILE = /\.[jt]sx?$/
-const TEST_SUFFIX = /\.(?:test|spec)\.[jt]sx?$/
-const TEST_DIRECTORY = /(?:^|[\\/])test[\\/]/
-const LINE_TERMINATORS = ['\n', '\r', '\u2028', '\u2029']
 const RENDER_EXEMPT_FILE = /[\\/]test[\\/]fixtures[\\/]host[\\/]main\.tsx$/
 const SOLID_WEB_SOURCE = 'solid-js/web'
 const SOLID_WEB_RENDER_NAMES = ['render', 'hydrate']
@@ -70,14 +68,6 @@ function checkKitImport(node, context) {
   if (KIT_FILE.test(context.filename)) return
   if (!KIT_SOURCE.test(node.source.value)) return
   for (const specifier of node.specifiers) reportKitSpecifier(specifier, context)
-}
-
-function readLastLine(filename) {
-  return filename.slice(Math.max(0, ...LINE_TERMINATORS.map((terminator) => filename.lastIndexOf(terminator))))
-}
-
-function isTestFile(filename) {
-  return TEST_SUFFIX.test(filename) || (SCRIPT_FILE.test(filename) && TEST_DIRECTORY.test(readLastLine(filename)))
 }
 
 function rendersInTestFile(filename) {
@@ -269,6 +259,7 @@ export default {
     'no-delegated-focus': noDelegatedFocus,
     'no-forced-click': noForcedClick,
     'no-hand-made-temp-dir': noHandMadeTempDir,
+    'no-hand-parse': noHandParse,
     'no-inline-timeouts': noInlineTimeouts,
     'no-inner-html': noInnerHtml,
     'no-geometry-in-tests': noGeometryInTests,

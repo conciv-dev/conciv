@@ -6,13 +6,8 @@ import RotateCw from 'lucide-solid/icons/rotate-cw'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
 import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
+import type {ChatModels, HarnessMenuEntry, ReasoningEffort} from '@conciv/types/chat-types'
 import {createMemo, For, type JSX, Match, onCleanup, onMount, Show, splitProps, Switch} from 'solid-js'
-import {
-  type ChatModels,
-  type HarnessMenuEntry,
-  type ReasoningEffort,
-  ReasoningEffortSchema,
-} from '@conciv/types/chat-types'
 import {
   Button,
   Collapsible,
@@ -293,8 +288,8 @@ function EffortSection(props: {
   const [local] = splitProps(props, ['efforts', 'value', 'onSelect'])
   const select = (value: string | null) => {
     if (value === EFFORT_DEFAULT) return local.onSelect(null)
-    const parsed = ReasoningEffortSchema.safeParse(value)
-    if (parsed.success) local.onSelect(parsed.data)
+    const chosen = local.efforts.find((effort) => effort === value)
+    if (chosen !== undefined) local.onSelect(chosen)
   }
   return (
     <div class={EFFORT}>

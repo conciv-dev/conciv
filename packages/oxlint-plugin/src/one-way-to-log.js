@@ -1,6 +1,6 @@
 import {matchesGlob} from 'node:path'
 import {repoPath} from './file-place.js'
-import {isIdentifier} from './ast-walk.js'
+import {isIdentifier, resolveDefinition} from './ast-walk.js'
 
 const MODULE_SOURCES = {
   'effect/Effect': 'Effect',
@@ -46,11 +46,6 @@ const PAGE_CONFIG_SETTERS = ['initLogger', 'initLog']
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/
 const NOT_PRODUCT_FOLDER = /(?:^|[\\/])(?:test|e2e|scripts)[\\/]/
 const CONFIG_FILE = /(?:^|[\\/])[\w-]+\.config\.[cm]?[jt]s$/
-
-function resolveDefinition(identifier, sourceCode) {
-  const reference = sourceCode.getScope(identifier).references.find((entry) => entry.identifier === identifier)
-  return reference?.resolved?.defs[0]
-}
 
 function importedName(imported) {
   return isIdentifier(imported) ? imported.name : imported.value
