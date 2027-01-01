@@ -15,7 +15,8 @@ the same code in the URL fragment so one click signs in.
 ## The flow
 
 1. **Stored token.** `trust.requestTrust({storedOnly: true})` asks the engine with the token kept in `localStorage`
-   (key prefix `conciv:engine-token:`, `packages/client/src/connection/engine-connection.ts:107`).
+   (key prefix `conciv:engine-token:`, `packages/client/src/connection/engine-token.ts:4`, spelled by
+   `engineTokenStorageKey`, `packages/client/src/connection/engine-token.ts:33`).
 2. **Magic-link code.** If that fails and the page was opened from a link, the code from `#conciv_otp=` is exchanged.
 3. **Code entry.** Otherwise the login dialog asks the engine to print a code (`requestAuthCode`) and the user types
    it (`requestTrustWithCode`).
@@ -25,7 +26,7 @@ token must win over a link, and a spent link must fall through to code entry, ne
 
 ## The API
 
-`EngineTrust` (`packages/client/src/connection/engine-connection.ts:80`), on `connection.trust`:
+`EngineTrust` (`packages/client/src/connection/engine-trust.ts:18`), on `connection.trust`:
 
 | Call                               | Answers                                                                                                                                  |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,7 +35,7 @@ token must win over a link, and a spent link must fall through to code entry, ne
 | `requestAuthCode({reissue?})`      | resolves once the engine printed a code; `reissue: true` replaces the live one                                                           |
 | `status()` / `subscribe(listener)` | `'checking' \| 'trusted' \| 'untrusted' \| 'revoked' \| 'unreachable'`                                                                   |
 
-Calls go through `answered(...)` (`packages/client/src/connection/engine-connection.ts:623`), which fails after `authTimeoutMs`, 3 s by default
+Calls go through `answered(...)` (`packages/client/src/connection/engine-trust.ts:65`), which fails after `authTimeoutMs`, 3 s by default
 (`packages/client/src/connection/engine-connection-machine.ts:28`).
 
 ## Rules

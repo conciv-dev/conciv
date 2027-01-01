@@ -73,8 +73,10 @@ So the engine in the page is one of two things.
 
 ## Both need: how the widget reaches an in-page engine
 
-- The widget opens one socket through Effect's `Socket.WebSocketConstructor` (`client/src/connection/engine-connection.ts:247`).
-  `makeBrowserEngineConnection` pins it to the browser's real WebSocket (`browser-transport.ts:80`).
+- The widget opens one socket, constructing the browser's own `WebSocket` itself
+  (`client/src/connection/engine-connection.ts:177`). Effect's `Socket.WebSocketConstructor` was the seam this spec
+  was written against, and it went with the Effect runtime: the connection no longer takes a constructor, and
+  `makeBrowserEngineConnection` only normalizes the api base and fills in the timings.
 - The engine side already takes any WebSocket-like object (`serve/src/rpc.ts:222`).
 - So a `MessageChannel` can stand in for the socket, but the widget has to be told to use it. The options seen:
   - an option on `@conciv/client`'s connection, which is published;
