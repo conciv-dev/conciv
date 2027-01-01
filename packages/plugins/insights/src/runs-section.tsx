@@ -1,6 +1,6 @@
 import {Table} from './table.js'
 import {createStore} from 'solid-js/store'
-import {useQueryClient} from '@conciv/client'
+import {useQueryClient} from '@conciv/frontend-plugin-api'
 import {runTargets} from './session-details.js'
 import {sessionOptions} from './details-deps.js'
 import {isEqual, median, sumBy} from 'es-toolkit'

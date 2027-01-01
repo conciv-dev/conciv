@@ -1,4 +1,4 @@
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/frontend-plugin-api'
 import type {HeldPty} from './terminal-transport.js'
 import {causeFrom, terminalErrors} from './errors/errors.js'
 import {PANEL_KEY, type TerminalState} from './terminal-state.js'
@@ -146,13 +146,16 @@ export default function TerminalSurface(props: {
     const element = mounted()
     return element && readTerminalFont(element, ctx.appearance.font('mono'))
   })
-  const font = useQuery(() => ({
-    queryKey: ['terminal-font', family(), fontSize] as const,
-    queryFn: ({queryKey: [, name, size]}) => loadTerminalFont(document.fonts, name, size),
+  const font = useQuery(() => {
+    const name = family()
+    return ctx.query('terminal-font', {
+    input: {name, fontSize},
+    queryFn: () => loadTerminalFont(document.fonts, name, fontSize),
     enabled: mounted() !== undefined,
     staleTime: Infinity,
     retry: false,
-  }))
+  })
+  })
   const drawnFont = createMemo(() => {
     if (font.isSuccess) return font.data
     return font.isError ? FALLBACK_FONT : undefined

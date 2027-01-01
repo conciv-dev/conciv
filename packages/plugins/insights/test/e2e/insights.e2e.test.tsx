@@ -1,7 +1,6 @@
-import {describe, expect} from 'vitest'
-import {makeRpcClient} from '@conciv/client'
+import {onTestFinished, describe, expect} from 'vitest'
 import userEvent from '@testing-library/user-event'
-import {test, TestLLM} from '@conciv/backend-test-utils'
+import {browserClient, test, TestLLM} from '@conciv/backend-test-utils'
 import {page, userEvent as realInput} from 'vitest/browser'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {screen, waitFor, within} from '@solidjs/testing-library'
@@ -17,7 +16,9 @@ describe('the Insights tab', () => {
     const second = Math.floor((Date.now() - 6 * 60_000) / 1_000) * 1_000
     const inSecond = (offset: number): string => new Date(second + offset).toISOString()
     const engine = await createEngine({logLevel: 'info', plugins: ['@conciv/plugin-insights']})
-    const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const engineConnection = browserClient(engine.address.apiBase, {token: engine.address.token})
+    onTestFinished(engineConnection.close)
+    const rpc = engineConnection.rpc
     const checkout = engine.session.id
     await rpc.logs.write({
       events: [

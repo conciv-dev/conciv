@@ -6,7 +6,7 @@ import {canvasErrors} from './errors/canvas-errors.js'
 import {batch, createSignal, onCleanup, untrack} from 'solid-js'
 import {WhiteboardChangeFeedMachine} from './change-feed-machine.js'
 import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
-import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
+import {isCancelledError, type PluginQueryKey, usePlugin, useQueryClient} from '@conciv/frontend-plugin-api'
 
 export type ChangeMessage = {type: 'upsert' | 'delete'; key: string} | {type: 'reload'}
 export type FeedEvent =
@@ -36,7 +36,6 @@ const ChangedEvent = z.object({
 
 const RETRY_MAX_WAIT_MS = 10_000
 const RETRY_JITTER = 0.2
-const SINCE_KEY = ['@conciv/plugin-whiteboard', 'change-feed']
 
 export function rpcChangeSource(client: Context['client'], room: string, log: BaseContext['log']): ChangeSource {
   const whiteboard = client.rpc(Whiteboard)
@@ -85,13 +84,14 @@ export function rpcChangeSource(client: Context['client'], room: string, log: Ba
 const jittered = (delayMs: number): number => delayMs * (1 - RETRY_JITTER + Math.random() * RETRY_JITTER * 2)
 
 const feedQuery = <Value>(
+  query: Context['query'],
   room: string,
   question: readonly ['position'] | readonly ['since', number],
   ask: (signal: AbortSignal) => Promise<Value>,
   retryMs: number,
 ) =>
-  queryOptions({
-    queryKey: [...SINCE_KEY, room, ...question],
+  query('change-feed', {
+    input: {room, question},
     queryFn: ({signal}) => ask(signal),
     networkMode: 'always',
     staleTime: 0,
@@ -116,8 +116,9 @@ export function createChangeFeed(
   const [state, setState] = createSignal(start.state)
   const followers = new Set<Follower>()
   const opened = Promise.withResolvers<void>()
-  const roomKey = [...SINCE_KEY, source.room]
-  let readingKey: readonly unknown[] | undefined
+  const {query} = usePlugin()
+  const roomKey = query.key('change-feed', {room: source.room})
+  let readingKey: PluginQueryKey | undefined
   let following: AbortController | undefined
   let silent = 0
 
@@ -136,7 +137,7 @@ export function createChangeFeed(
     if (!isEqual(readingKey, query.queryKey)) stopReading()
     readingKey = query.queryKey
     void queryClient
-      .fetchQuery({...query})
+      .fetchQuery(query)
       .then(answer)
       .catch((error: unknown) => {
         if (isCancelledError(error)) return
@@ -182,13 +183,13 @@ export function createChangeFeed(
 
   const run = (effect: WhiteboardChangeFeedMachine.ChangeFeedEffect): void => {
     if (effect.type === 'readPosition')
-      return read(feedQuery(source.room, ['position'], source.position, input.retryMs), ({cursor}) =>
+      return read(feedQuery(query, source.room, ['position'], source.position, input.retryMs), ({cursor}) =>
         dispatch({type: 'positionRead', attempt: effect.attempt, cursor}),
       )
     if (effect.type === 'readSince')
       return read(
         feedQuery(
-          source.room,
+          query, source.room,
           ['since', effect.cursor],
           (signal) => source.since(effect.cursor, signal),
           input.retryMs,

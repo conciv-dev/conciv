@@ -8,7 +8,7 @@ Rules for work under `packages/plugins/`. Repo-wide rules are in the root `AGENT
   `backend-plugin-api/src/effect/plugin.ts`); what is there is used, not rebuilt.
 - Effect belongs to the engine part. A browser part is Solid and the plugin API: no `Effect`, no
   `ManagedRuntime`, no `SubscriptionRef`, `Semaphore` or `FiberHandle` in the window. Hold state in Solid, await a
-  promise, and put async work where `Plugin.Setup` says it goes — `createKeyed`, or `useQuery` from `@conciv/client`
+  promise, and put async work where `Plugin.Setup` says it goes — `createKeyed`, or `useQuery` from `@conciv/frontend-plugin-api`
   in a view, with `ctx.signal`.
 - A plugin's saved state (a user's choice, anything that outlives the page) goes through the browser part's
   `ctx.storage.store(key, {schema, initial, scope})`, or `stores` in the definition for keys known up front. A

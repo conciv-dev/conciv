@@ -1,4 +1,4 @@
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/frontend-plugin-api'
 import {STATUS_LABEL} from './run-rows.js'
 import {LogDetails} from './log-details.js'
 import {RunDetails} from './run-details.js'

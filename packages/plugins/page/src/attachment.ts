@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import type {ConcivClient} from '@conciv/client'
+import type {ConcivClient} from '@conciv/frontend-plugin-api'
 import type {PageOperations} from './operations.js'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {BaseContext} from '@conciv/frontend-plugin-api'

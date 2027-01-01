@@ -3,7 +3,7 @@ import type {TryItProbe} from './probe.js'
 import {tryItErrors} from './errors/errors.js'
 import {TryItConnectMachine} from './connect-machine.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
+import {isCancelledError, usePlugin, useQueryClient} from '@conciv/frontend-plugin-api'
 import {createLocalNetworkAccess, type LocalNetworkAccessState} from './local-network-access.js'
 import {type Accessor, createContext, createSignal, type JSX, onCleanup, untrack, useContext} from 'solid-js'
 
@@ -24,7 +24,6 @@ export type TryItConnect = {
 type SweepRequest = Extract<TryItConnectMachine.ConnectEffect, {readonly type: 'sweep'}>
 
 const PROBE_BACK_OFF_CAP = 5
-const PROBE_KEY = ['@conciv/plugin-try-it', 'probe']
 
 function probeSilent(error: unknown): boolean {
   return EvlogError.isEvlogError(error) && error.code === tryItErrors.PROBE_SILENT.code
@@ -34,9 +33,9 @@ function retryWhileSilent(_failures: number, error: Error): boolean {
   return probeSilent(error)
 }
 
-function probeQuery(request: SweepRequest, input: ConnectInput) {
-  return queryOptions({
-    queryKey: [...PROBE_KEY, request.attempt],
+function probeQuery(request: SweepRequest, input: ConnectInput & Pick<BaseContext, 'query'>) {
+  return input.query('probe', {
+    input: request.attempt,
     queryFn: (context) => input.probe(context.signal),
     networkMode: 'always',
     staleTime: 0,
@@ -49,6 +48,7 @@ function probeQuery(request: SweepRequest, input: ConnectInput) {
 
 export function createConnect(input: ConnectInput): TryItConnect {
   const queryClient = useQueryClient()
+  const {query} = usePlugin()
   const [state, setState] = createSignal(TryItConnectMachine.initialConnect.state)
   let slowTimer: ReturnType<typeof setTimeout> | undefined
   let holdTimer: ReturnType<typeof setTimeout> | undefined
@@ -62,7 +62,7 @@ export function createConnect(input: ConnectInput): TryItConnect {
   }
 
   const sweep = (request: SweepRequest): void => {
-    void queryClient.fetchQuery(probeQuery(request, input)).then(
+    void queryClient.fetchQuery(probeQuery(request, {...input, query})).then(
       (base) => dispatch({type: 'answered', attempt: request.attempt, base}),
       (error: unknown) => {
         if (isCancelledError(error)) return
@@ -97,7 +97,7 @@ export function createConnect(input: ConnectInput): TryItConnect {
     dispatch({type: 'disposed'})
     clearTimeout(slowTimer)
     clearTimeout(holdTimer)
-    queryClient.removeQueries({queryKey: PROBE_KEY})
+    queryClient.removeQueries({queryKey: query.key('probe')})
   })
 
   const access = createLocalNetworkAccess(input.log)

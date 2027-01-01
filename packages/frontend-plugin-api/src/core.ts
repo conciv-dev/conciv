@@ -1,3 +1,4 @@
+import type {PluginQuery} from './query.js'
 import type {Log as EvlogLog} from 'evlog'
 import type {ConcivClient} from '@conciv/client'
 import type {StandardSchemaV1} from '@standard-schema/spec'
@@ -98,6 +99,7 @@ export type Live<T> =
     }
 
 export interface BaseContext {
+  readonly query: PluginQuery
   /**
    * The plugin's options from the conciv config, as `ctx.options` in its engine part. A built-in gets the options of
    * the config entry naming its id, else nothing.

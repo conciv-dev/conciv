@@ -7,7 +7,7 @@ import {openPanel, recorderPanelCalls} from './panel.js'
 import {type PlayerKit, streamPlayer} from './player.js'
 import {PlayerKitSwitch, usePlayerKit} from './player-kit.js'
 import {saveFileToDisk, videoPieceReader} from './download.js'
-import {useMutation, useQuery, useQueryClient} from '@conciv/client'
+import {useMutation, useQuery, useQueryClient} from '@conciv/frontend-plugin-api'
 import {type PanelProps, usePlugin} from '@conciv/frontend-plugin-api'
 import {createMemo, type JSX, Match, onCleanup, Show, Suspense, Switch, untrack} from 'solid-js'
 

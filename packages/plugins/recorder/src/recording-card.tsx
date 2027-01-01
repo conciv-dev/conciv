@@ -1,7 +1,7 @@
 import {createStore} from 'solid-js/store'
 import {exportRecording} from './panel.js'
 import {RecorderErrorNotice} from './notices.js'
-import {useMutation, useQuery} from '@conciv/client'
+import {useMutation, useQuery} from '@conciv/frontend-plugin-api'
 import {mountPlayer, type PlayerKit} from './player.js'
 import {PlayerKitSwitch, usePlayerKit} from './player-kit.js'
 import {saveFileToDisk, videoPieceReader} from './download.js'

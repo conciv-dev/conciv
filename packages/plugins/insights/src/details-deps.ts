@@ -1,4 +1,4 @@
-import type {QueryUtils} from '@conciv/client'
+import type {QueryUtils} from '@conciv/frontend-plugin-api'
 import type {Target, View} from './view-state.js'
 import {minDelay} from '@conciv/frontend-plugin-api'
 import type {InsightsClient} from './insights-data.js'

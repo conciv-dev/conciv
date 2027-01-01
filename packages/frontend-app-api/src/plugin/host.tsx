@@ -8,12 +8,12 @@ import {useIconRegistry} from '@conciv/ui-kit-chat'
 import {createInstanceClient} from './instance-client'
 import {assertStoreDefinition} from '../persistence/schema'
 import {createSimpleContext} from '@internal/frontend-utils'
-import type {ConcivClient, QueryClient} from '@conciv/client'
+import {type ConcivClient, QueryClient} from '@conciv/client'
 import {createStartupGate, type InstalledSource} from './startup'
 import {selectDisabled, selectHostReady, selectInstalled, selectServersReady} from './machine'
 import {createSessionStore, loadedHandle, type StoreLoads, storeName, whenLoaded} from './stores'
 import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'
-import {type Entry, LifetimeContext, liveAccessor, PluginContext, useLog} from '@conciv/frontend-plugin-api/host'
+import {createPluginQuery, type Entry, LifetimeContext, liveAccessor, PluginContext, useLog} from '@conciv/frontend-plugin-api/host'
 import {
   createPluginDialogState,
   type PluginDialogEffect,
@@ -562,6 +562,9 @@ function createHost(input: HostInput) {
     const plugin = definition.id
     const controller = new AbortController()
     const bound = createInstanceClient(plugin, controller.signal)
+    const queries = new QueryClient({defaultOptions: input.queryClient.getDefaultOptions()})
+    queries.mount()
+    onCleanup(() => queries.unmount())
     const cleanups = new Set<Cleanup>()
     const scopes = new WeakMap<Owner, Set<Cleanup>>()
 
@@ -655,6 +658,7 @@ function createHost(input: HostInput) {
 
     const context: InstanceContext = {
       id: plugin,
+      query: createPluginQuery(plugin, queries),
       get options() {
         return experimental?.options ?? input.options?.(plugin) ?? {}
       },
@@ -827,7 +831,7 @@ function createHost(input: HostInput) {
           })
         })
         release(dispose)
-        const cleared = clearPluginQueries(input.queryClient, plugin)
+        const cleared = clearPluginQueries(queries, plugin)
         clearing.set(plugin, cleared)
         return cleared.finally(() => clearing.delete(plugin))
       },

@@ -1,5 +1,5 @@
 import {type JSX, untrack} from 'solid-js'
-import {useQueryClient} from '@conciv/client'
+import {useQueryClient} from '@conciv/frontend-plugin-api'
 import {LogsSection} from './logs-section.js'
 import {RunsSection} from './runs-section.js'
 import type {DetailsDeps} from './details-deps.js'

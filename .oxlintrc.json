@@ -567,16 +567,16 @@
               {
                 "name": "@tanstack/solid-query",
                 "allowTypeImports": true,
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @tanstack/solid-query. The widget provides @conciv/client to every plugin bundle with its one patched Query copy (TanStack/query#11230) and query cache; no plugin imports a @tanstack/* Query package."
+                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/frontend-plugin-api, never @tanstack/solid-query. The host supplies a scoped query cache to each plugin."
               },
               {
                 "name": "@tanstack/query-core",
                 "allowTypeImports": true,
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @tanstack/query-core. The widget provides @conciv/client to every plugin bundle with its one patched Query copy (TanStack/query#11230) and query cache; no plugin imports a @tanstack/* Query package."
+                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/frontend-plugin-api, never @tanstack/query-core. The host supplies a scoped query cache to each plugin."
               },
               {
                 "name": "@orpc/tanstack-query",
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @orpc/tanstack-query. Read engine methods with useQuery(() => ctx.client.rpc(Definition).method.queryOptions({input})); no plugin imports a @tanstack/* Query package."
+                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/frontend-plugin-api, never @orpc/tanstack-query. Read engine methods with useQuery(() => ctx.client.rpc(Definition).method.queryOptions({input})); no plugin imports a @tanstack/* Query package."
               },
               {
                 "name": "evlog",
@@ -623,13 +623,13 @@
             "paths": [
               {
                 "name": "effect",
-                "message": "The browser half of the design overlay runs in the page: no effect here. Effect belongs to its engine half in src/overlay/ (overlay-register.ts, overlay-store.ts, overlay-picture.ts and the like); the browser half holds state in Solid, awaits a promise, and puts async work in createKeyed or useQuery from @conciv/client with ctx.signal. One import of effect here ships the whole runtime into the widget bundle."
+                "message": "The browser half of the design overlay runs in the page: no effect here. Effect belongs to its engine half in src/overlay/ (overlay-register.ts, overlay-store.ts, overlay-picture.ts and the like); the browser half holds state in Solid, awaits a promise, and puts async work in createKeyed or useQuery from @conciv/frontend-plugin-api with ctx.signal. One import of effect here ships the whole runtime into the widget bundle."
               }
             ],
             "patterns": [
               {
                 "group": ["effect/**"],
-                "message": "The browser half of the design overlay runs in the page: no effect here. Effect belongs to its engine half in src/overlay/ (overlay-register.ts, overlay-store.ts, overlay-picture.ts and the like); the browser half holds state in Solid, awaits a promise, and puts async work in createKeyed or useQuery from @conciv/client with ctx.signal. One import of effect here ships the whole runtime into the widget bundle."
+                "message": "The browser half of the design overlay runs in the page: no effect here. Effect belongs to its engine half in src/overlay/ (overlay-register.ts, overlay-store.ts, overlay-picture.ts and the like); the browser half holds state in Solid, awaits a promise, and puts async work in createKeyed or useQuery from @conciv/frontend-plugin-api with ctx.signal. One import of effect here ships the whole runtime into the widget bundle."
               }
             ]
           }

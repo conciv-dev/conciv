@@ -1,7 +1,7 @@
 import {createStore} from 'solid-js/store'
 import {For, type JSX, Show} from 'solid-js'
 import {type ToolProps, usePlugin} from '@conciv/frontend-plugin-api'
-import {type ConcivClient, makeRouterUtils, useMutation, useQuery, useQueryClient} from '@conciv/client'
+import {type ConcivClient, useMutation, useQuery, useQueryClient} from '@conciv/frontend-plugin-api'
 
 export const DESIGN_KEY_SETTINGS = 'design-experimental'
 
@@ -33,30 +33,29 @@ const readFigmaKeyAsk = (error: string): string | undefined => (error.includes(K
 
 function createFigmaKey(client: ConcivClient, account: () => FigmaAccount) {
   const queryClient = useQueryClient()
-  const utils = makeRouterUtils({integration: client.integration, credential: client.credential})
+  const utils = usePlugin().query.utils(client)
   const [form, setForm] = createStore({draft: '', saved: false})
   const refresh = () =>
     Promise.all([
-      queryClient.invalidateQueries({queryKey: utils.integration.get.key()}),
-      queryClient.invalidateQueries({queryKey: utils.credential.list.key()}),
+      queryClient.invalidateQueries({queryKey: utils.key((api) => api.integration.get)}),
+      queryClient.invalidateQueries({queryKey: utils.key((api) => api.credential.list)}),
     ])
   const integration = useQuery(() => ({
-    ...utils.integration.get.queryOptions({input: {integrationId: account().id}}),
+    ...utils.read((api) => api.integration.get.queryOptions({input: {integrationId: account().id}})),
     select: (answer) => ({fromEnv: answer.data.connections.some((connection) => connection.type === 'env')}),
   }))
   const saved = useQuery(() => ({
-    ...utils.credential.list.queryOptions(),
+    ...utils.read((api) => api.credential.list.queryOptions()),
     select: (credentials) => credentials.filter((credential) => credential.integrationId === account().id),
   }))
-  const save = useMutation(() =>
-    utils.integration.connect.key.mutationOptions({
+  const save = useMutation(() => ({
+    ...utils.write((api) => api.integration.connect.key),
       onSuccess: () => {
         setForm({draft: '', saved: true})
         return refresh()
       },
-    }),
-  )
-  const remove = useMutation(() => utils.credential.remove.mutationOptions({onSuccess: refresh}))
+  }))
+  const remove = useMutation(() => ({...utils.write((api) => api.credential.remove),onSuccess: refresh}))
   return {
     form,
     type: (draft: string) => setForm({draft, saved: false}),

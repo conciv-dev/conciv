@@ -4,6 +4,7 @@ export type {PluginInfo} from './plugin/plugin-info.js'
 export type {ClientConnectionOptions, ClientConnectionStatus, ConcivClient, ConcivEvent} from './plugin/conciv.js'
 export type {
   PluginClient,
+  PluginQueryKey,
   RpcApi,
   RpcArguments,
   RpcCallOptions,
@@ -15,7 +16,7 @@ export type {
 export type {RpcApi as EffectRpcApi, RpcClient as EffectRpcClient} from './plugin/effect-rpc.js'
 export type {ServerRef, Servers} from './plugin/servers.js'
 export {Conciv} from './plugin/conciv.js'
-export {makeRpc, rpcMethod} from './plugin/rpc.js'
+export {makeRpc, pluginQueryKey, rpcMethod} from './plugin/rpc.js'
 export * from './connection/browser-transport.js'
 export {
   type EngineClient,

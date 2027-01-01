@@ -14,7 +14,7 @@ import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
 import {FILTERS, Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
 import {createMemo, type JSX, onCleanup, Show, Suspense, untrack} from 'solid-js'
 import {collapseRepeats, levelLabel, logColumns, sourceLabel} from './log-rows.js'
-import {type QueryUtils, useMutation, useQuery, useQueryClient} from '@conciv/client'
+import {type QueryUtils, useMutation, useQuery, useQueryClient} from '@conciv/frontend-plugin-api'
 import {
   DEFAULT_FILTERS,
   EVENT_LEVELS,
@@ -131,7 +131,7 @@ async function followTail(
   filters: LogFilters,
   signal: AbortSignal,
 ): Promise<void> {
-  const events = await utils.logs.tail.call(readTailInput(filters), {signal})
+  const events = await utils.client.logs.tail(readTailInput(filters), {signal})
   const collection = data.logs(filters.range, filters.plumbing)
   for await (const event of events) await collection.utils.writeUpsert(event)
 }
@@ -145,10 +145,10 @@ function LiveTail(props: {utils: () => QueryUtils; data: InsightsData; filters: 
 
 function KeptCallout(props: {ui: InternalUi; utils: () => QueryUtils}): JSX.Element {
   const queryClient = useQueryClient()
-  const levels = useQuery(() => props.utils().logs.level.liveOptions())
+  const levels = useQuery(() => props.utils().read((api) => api.logs.level.liveOptions()))
   const keep = useMutation(() => ({
-    ...props.utils().settings.set.mutationOptions(),
-    onSuccess: () => queryClient.invalidateQueries({queryKey: props.utils().logs.key()}),
+    ...props.utils().write((api) => api.settings.set),
+    onSuccess: () => queryClient.invalidateQueries({queryKey: props.utils().key((api) => api.logs)}),
   }))
   const notice = createMemo(() => {
     const current = levels.data

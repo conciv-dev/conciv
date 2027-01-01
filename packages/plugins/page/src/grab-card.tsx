@@ -1,4 +1,4 @@
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/frontend-plugin-api'
 import {sourceLabel} from '@conciv/grab'
 import {createStore} from 'solid-js/store'
 import {readGrabId} from './page-helpers.js'

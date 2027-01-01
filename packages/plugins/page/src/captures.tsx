@@ -1,4 +1,4 @@
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/frontend-plugin-api'
 import {Definition} from '@conciv/protocol/page'
 import {createContext, createMemo, type JSX, Show} from 'solid-js'
 import {type ServerRef, usePlugin} from '@conciv/frontend-plugin-api'

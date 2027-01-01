@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {runBoot} from './boot.js'
 import {makeFlusher} from './flusher.js'
-import {useQueryClient} from '@conciv/client'
+import {useQueryClient} from '@conciv/frontend-plugin-api'
 import {Page} from '@conciv/frontend-plugin-api/page'
 import type {Context} from '@conciv/frontend-plugin-api'
 import type {RecorderBootMachine} from './boot-machine.js'
@@ -9,7 +9,7 @@ import {causeFrom, recorderErrors} from './errors/errors.js'
 import {type Accessor, createMemo, onCleanup} from 'solid-js'
 import {Recorder, type RecorderConfig, type RecorderControl} from './rpc.js'
 import {type CaptureSession, openCaptureSession} from './capture-session.js'
-import {followQueryKey, followRecording, type ReplaySource, sinceQuery} from './player-follow.js'
+import {followRecording, type ReplaySource, sinceQuery} from './player-follow.js'
 import {type CaptureLibrary, loadCaptureLibrary, startCapture, takeFreshSnapshot} from './capture.js'
 
 type PageCapture = {
@@ -129,13 +129,13 @@ export function followPage(ctx: Context): (cursor: () => number, onFresh: (fresh
     const following = new AbortController()
     onCleanup(() => {
       following.abort()
-      void queryClient.cancelQueries({queryKey: followQueryKey(tabId)})
+      void queryClient.cancelQueries({queryKey: ctx.query.key('follow', {tabId})})
     })
     void followRecording({
       cursor,
       cues: ctx.client.event.subscribe({types: [APPENDED_EVENT], signal: following.signal}),
       isCue: (event) => event.type === 'server.connected' || AppendedHere.safeParse(event.data).data?.tabId === tabId,
-      readSince: (from) => queryClient.fetchQuery(sinceQuery({tabId, cursor: from, read})),
+      readSince: (from) => queryClient.fetchQuery(sinceQuery(ctx.query, {tabId, cursor: from, read})),
       onFresh,
       log: ctx.log,
     })

@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {render} from 'solid-js/web'
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/frontend-plugin-api'
 import {createStore} from 'solid-js/store'
 import pluginCss from './.generated/css.js'
 import {whiteboardStores} from './stores.js'
@@ -59,8 +59,7 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
     })
     const visible = (): boolean => canvas.open && compose.view().idle
     const page = ctx.use(Page)
-    const surface = useQuery(() => ({
-      queryKey: ['plugin', 'whiteboard', 'canvas-surface'],
+    const surface = useQuery(() => ctx.query('canvas-surface', {
       queryFn: () => import('./canvas-surface.js').then((module) => module.default),
       enabled: canvas.engaged,
       retry: false,

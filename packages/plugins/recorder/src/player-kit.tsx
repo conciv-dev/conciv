@@ -1,13 +1,12 @@
 import {RecorderErrorNotice} from './notices.js'
 import {loadPlayerKit, type PlayerKit} from './player.js'
 import {type JSX, Match, Suspense, Switch} from 'solid-js'
-import {useQuery, type UseQueryResult} from '@conciv/client'
+import {useQuery, type UseQueryResult} from '@conciv/frontend-plugin-api'
 import {minDelay, Style, usePlugin} from '@conciv/frontend-plugin-api'
 
 export function usePlayerKit(): UseQueryResult<PlayerKit> {
   const ctx = usePlugin()
-  return useQuery(() => ({
-    queryKey: ['plugin', 'recorder', 'player-kit'],
+  return useQuery(() => ctx.query('player-kit', {
     queryFn: () =>
       minDelay(loadPlayerKit()).then((kit) => {
         ctx.add(Style, kit.css)

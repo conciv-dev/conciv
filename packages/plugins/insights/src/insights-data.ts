@@ -2,8 +2,7 @@ import {onCleanup} from 'solid-js'
 import {rangeStart} from './format.js'
 import {logsWhere} from './logs-where.js'
 import {minDelay} from '@conciv/frontend-plugin-api'
-import {queryCollectionOptions} from '@tanstack/query-db-collection'
-import type {PluginClient, QueryClient, QueryUtils, RpcEventPayload} from '@conciv/client'
+import type {PluginClient, QueryClient, QueryUtils, RpcEventPayload} from '@conciv/frontend-plugin-api'
 import {
   hasActivity,
   type Insights,
@@ -221,12 +220,11 @@ function readStatuses(options: LoadSubsetOptions | undefined): RunStatus[] | und
 
 function logsCollection(rpc: InsightsClient, queryClient: QueryClient, range: Range, plumbing: boolean) {
   return createCollection(
-    queryCollectionOptions({
+    queryClient.collectionOptions({
       queryKey: rpc.rows.key({input: {scope: {range}, where: logsWhere(undefined, plumbing)}}),
       syncMode: 'on-demand',
       autoIndex: 'eager',
       defaultIndexType: BasicIndex,
-      queryClient,
       getKey: (event: LogRow) => event.id,
       queryFn: (context) => {
         const options = context.meta?.loadSubsetOptions
@@ -249,12 +247,11 @@ function logsCollection(rpc: InsightsClient, queryClient: QueryClient, range: Ra
 
 function runsCollection(rpc: InsightsClient, queryClient: QueryClient, range: Range) {
   return createCollection(
-    queryCollectionOptions({
+    queryClient.collectionOptions({
       queryKey: rpc.runs.key({input: {scope: {range}}}),
       syncMode: 'on-demand',
       autoIndex: 'eager',
       defaultIndexType: BasicIndex,
-      queryClient,
       getKey: (run: Run) => run.runId,
       queryFn: (context) => {
         const options = context.meta?.loadSubsetOptions
@@ -276,12 +273,11 @@ function runsCollection(rpc: InsightsClient, queryClient: QueryClient, range: Ra
 
 function sessionsCollection(rpc: InsightsClient, queryClient: QueryClient, current: string | undefined) {
   return createCollection(
-    queryCollectionOptions({
+    queryClient.collectionOptions({
       queryKey: rpc.sessions.key({input: {current}}),
       syncMode: 'on-demand',
       autoIndex: 'eager',
       defaultIndexType: BasicIndex,
-      queryClient,
       getKey: (session: SessionRow) => session.id,
       queryFn: (context) =>
         minDelay(
@@ -370,7 +366,7 @@ export function createInsightsData(rpc: InsightsClient, queryClient: QueryClient
   const changeRun = (run: Run): Promise<unknown> =>
     Promise.all([
       ...writeRun(run),
-      queryClient.invalidateQueries({queryKey: utils.runs.list.key({input: {sessionId: run.sessionId}})}),
+      queryClient.invalidateQueries({queryKey: utils.key((api) => api.runs.list, {input: {sessionId: run.sessionId}})}),
     ])
 
   const stopRows = rpc.events.on('rowChanged', (event) =>

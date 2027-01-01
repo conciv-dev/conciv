@@ -1,7 +1,7 @@
 import {Stat} from './stat.js'
 import type {Run} from './rpc.js'
 import {partition} from 'es-toolkit'
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/frontend-plugin-api'
 import {Cost, Count} from './numbers.js'
 import {RelatedLogs} from './log-details.js'
 import {STATUS_LABEL, STATUS_TONE} from './run-rows.js'
@@ -72,7 +72,7 @@ function ContextUsed(props: {ui: InternalUi; used: number; window: number}): JSX
 
 function RunBody(props: KindProps<'run'>): JSX.Element {
   const runs = useQuery(() =>
-    props.deps.utils().runs.list.queryOptions({input: {sessionId: props.target.run.sessionId, limit: RUNS_SHOWN}}),
+    props.deps.utils().read((api) => api.runs.list.queryOptions({input: {sessionId: props.target.run.sessionId, limit: RUNS_SHOWN}})),
   )
   const run = createMemo(
     () =>

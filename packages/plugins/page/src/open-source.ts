@@ -1,5 +1,5 @@
 import {Effect} from 'effect'
-import type {QueryClient} from '@conciv/client'
+import type {QueryClient} from '@conciv/frontend-plugin-api'
 import {Definition} from '@conciv/protocol/page'
 import {causeFrom, pageErrors} from './errors/errors.js'
 import type {GrabFrame} from '@conciv/frontend-plugin-api/grab'

@@ -1,7 +1,7 @@
 import type {SessionRow} from './rpc.js'
 import {createStore} from 'solid-js/store'
 import type {Target} from './view-state.js'
-import {useQueryClient} from '@conciv/client'
+import {useQueryClient} from '@conciv/frontend-plugin-api'
 import {type Column, Table} from './table.js'
 import {useLiveQuery} from '@tanstack/solid-db'
 import {Blank, Cost, Count} from './numbers.js'

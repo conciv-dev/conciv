@@ -10,7 +10,6 @@ export const pluginWindowModules = [
   'solid-js',
   'solid-js/web',
   'solid-js/store',
-  '@conciv/client',
   '@conciv/frontend-plugin-api/page',
   '@conciv/frontend-plugin-api/grab',
 ] as const

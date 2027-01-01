@@ -1,9 +1,11 @@
 import {log} from 'evlog'
 import {describe, expect, test, vi} from 'vitest'
-import {createRoot, type JSX, untrack} from 'solid-js'
+import {cleanup} from '@solidjs/testing-library'
+import {createRoot, type JSX} from 'solid-js'
 import {tryItErrors} from '../../src/errors/errors.js'
-import {QueryClient, QueryClientProvider} from '@conciv/client'
-import {type ConnectInput, ConnectProvider, createConnect, type TryItConnect, useConnect} from '../../src/connect.js'
+import {Plugin} from '@conciv/frontend-plugin-api'
+import {renderInTestApp} from '@internal/frontend-test-utils'
+import {ConnectProvider, createConnect, type TryItConnect, useConnect} from '../../src/connect.js'
 
 describe('the try-it plugin while no local engine answers', () => {
   const base = 'http://127.0.0.1:7357'
@@ -18,18 +20,12 @@ describe('the try-it plugin while no local engine answers', () => {
     readonly dispose: () => void
   }
 
-  function Host(props: {input: ConnectInput; bind: (connect: TryItConnect) => void}): JSX.Element {
-    untrack(() => props.bind(createConnect(props.input)))
-    return undefined
-  }
-
   const it = test.extend<{clock: typeof vi; probed: Probed}>({
     clock: async ({task: _task}, use) => {
       await use(vi.useFakeTimers())
       vi.useRealTimers()
     },
     probed: async ({clock: _clock}, use) => {
-      const queryClient = new QueryClient()
       const covered: string[] = []
       const bound: {connect?: TryItConnect} = {}
       let probes = 0
@@ -37,14 +33,12 @@ describe('the try-it plugin while no local engine answers', () => {
         probes += 1
         return probes > silentProbes ? Promise.resolve(base) : Promise.reject(tryItErrors.PROBE_SILENT())
       }
-      const host = createRoot((dispose) => ({
-        tree: (
-          <QueryClientProvider client={queryClient}>
-            <Host input={{timings, probe, log}} bind={(connect) => void (bound.connect = connect)} />
-          </QueryClientProvider>
-        ),
-        dispose,
-      }))
+      const plugin = Plugin.define({
+        setup() {
+          bound.connect = createConnect({timings, probe, log})
+        },
+      })
+      await renderInTestApp({plugins: [{id: 'try-it', plugin}]})
       const connect = bound.connect
 
       if (!connect) throw new Error('the host built no connection')
@@ -64,9 +58,8 @@ describe('the try-it plugin while no local engine answers', () => {
           dispose,
         })).dispose
 
-      await use({connect, probes: () => probes, covered: () => covered, cover, dispose: host.dispose})
-      host.dispose()
-      queryClient.clear()
+      await use({connect, probes: () => probes, covered: () => covered, cover, dispose: cleanup})
+      cleanup()
     },
   })
 
