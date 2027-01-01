@@ -369,7 +369,7 @@ export function createHostApis() {
       move: undefined,
       close: (key) => write((value) => value.tabs.close(key)),
     }),
-    toast: (_plugin, _owner, _context, register) => ({
+    toast: (_plugin, owner, _context, register) => ({
       show(options) {
         let dismissed = false
         const shown = notices.notify(options.title, {
@@ -392,9 +392,10 @@ export function createHostApis() {
           })),
         })
 
-        const dismiss = register(() => {
+        const clear = () => {
           if (!dismissed) shown.dismiss()
-        })
+        }
+        const dismiss = runWithOwner(owner, () => register(clear)) ?? clear
 
         return {dismiss}
       },
