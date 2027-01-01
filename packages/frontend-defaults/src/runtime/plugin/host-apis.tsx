@@ -318,10 +318,13 @@ export function createHostApis() {
         window.open(url.href, '_blank', 'noopener,noreferrer')
       },
     }),
-    desktop: () => ({
-      launch: (path, position) =>
+    desktop: (_plugin, _owner, context) => ({
+      launch: (path, {position, signal}) =>
         utils.plugin.invoke
-          .call({rpcId: 'server', method: 'open', input: openInput(path, position)})
+          .call(
+            {rpcId: 'server', method: 'open', input: openInput(path, position)},
+            {signal: AbortSignal.any([context.signal, signal])},
+          )
           .then(() => undefined),
       reveal: undefined,
       installed: undefined,
@@ -369,8 +372,9 @@ export function createHostApis() {
       move: undefined,
       close: (key) => write((value) => value.tabs.close(key)),
     }),
-    toast: (_plugin, owner, _context, register) => ({
+    toast: (_plugin, _owner, _context, register) => ({
       show(options) {
+        let dismissed = false
         const shown = notices.notify(options.title, {
           description: options.description,
           tone: TOAST_TONE[options.variant ?? 'default'],
@@ -378,6 +382,10 @@ export function createHostApis() {
           icon: options.icon,
           duration: options.duration,
           persist: options.persistent,
+          onDismiss() {
+            dismissed = true
+            void dismiss()
+          },
           actions: options.actions?.map((action) => ({
             label: action.label,
             run: () =>
@@ -387,9 +395,11 @@ export function createHostApis() {
           })),
         })
 
-        const dismiss = () => shown.dismiss()
+        const dismiss = register(() => {
+          if (!dismissed) shown.dismiss()
+        })
 
-        return {dismiss: runWithOwner(owner, () => register(dismiss)) ?? dismiss}
+        return {dismiss}
       },
     }),
     attention: (plugin, owner, _context, register) => {

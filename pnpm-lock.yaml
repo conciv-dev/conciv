@@ -3525,6 +3525,9 @@ importers:
       '@conciv/ui-kit-tap':
         specifier: workspace:^
         version: link:../ui-kit-tap
+      '@internal/frontend-utils':
+        specifier: workspace:*
+        version: link:../frontend-utils
       '@internal/log':
         specifier: workspace:*
         version: link:../log

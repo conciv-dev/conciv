@@ -453,18 +453,21 @@ export interface Desktop {
    * Opens a file in the user's editor, at a position when one is given.
    *
    * @param path - An absolute path, or a path relative to the engine's directory.
-   * @param position - The line, and optionally the column, to open at, from 1.
+   * @param options - A cancellation signal and an optional position, with line and column starting at 1.
    *
    * @example
    * ```ts
-   * await ctx.desktop?.launch(frame.file, { line: frame.line, column: frame.column })
+   * await ctx.desktop?.launch(frame.file, { position: { line: frame.line, column: frame.column }, signal: ctx.signal })
    * ```
    */
   launch(
     path: string,
-    position?: {
-      readonly line: number
-      readonly column?: number
+    options: {
+      readonly position?: {
+        readonly line: number
+        readonly column?: number
+      }
+      readonly signal: AbortSignal
     },
   ): Promise<void>
   /** @remarks Not implemented yet. Always undefined in this version. */

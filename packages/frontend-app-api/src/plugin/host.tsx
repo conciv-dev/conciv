@@ -3,12 +3,12 @@ import {useDialog} from './dialog-stack'
 import {PluginArea} from './plugin-area'
 import {createStore} from 'solid-js/store'
 import {PluginLoader} from './plugin-loader'
-import type {QueryClient} from '@conciv/client'
-import type {ConcivClient} from '@conciv/client'
 import {widgetPluginErrors} from '@conciv/errors'
+import {useIconRegistry} from '@conciv/ui-kit-chat'
 import {assertStoreDefinition} from '../persistence/schema'
+import {createSimpleContext} from '@internal/frontend-utils'
+import type {ConcivClient, QueryClient} from '@conciv/client'
 import {createStartupGate, type InstalledSource} from './startup'
-import {type IconRegistry, useIconRegistry} from '@conciv/ui-kit-chat'
 import {selectDisabled, selectHostReady, selectInstalled, selectServersReady} from './machine'
 import {createSessionStore, loadedHandle, type StoreLoads, storeName, whenLoaded} from './stores'
 import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'
@@ -19,6 +19,25 @@ import {
   type PluginDialogEvent,
   transitionPluginDialog,
 } from './dialog-machine'
+import {
+  type Accessor,
+  batch,
+  catchError,
+  createMemo,
+  createRenderEffect,
+  createRoot,
+  createSignal,
+  ErrorBoundary,
+  getOwner,
+  type JSX,
+  onCleanup,
+  onMount,
+  type Owner,
+  runWithOwner,
+  Suspense,
+  untrack,
+  useContext,
+} from 'solid-js'
 import {
   createPluginHostState,
   type PluginHostEffect,
@@ -31,27 +50,6 @@ import {
   selectPluginStatus,
   transitionPluginHost,
 } from './instance-machine'
-import {
-  type Accessor,
-  batch,
-  catchError,
-  createContext,
-  createMemo,
-  createRenderEffect,
-  createRoot,
-  createSignal,
-  ErrorBoundary,
-  getOwner,
-  type JSX,
-  onCleanup,
-  onMount,
-  type Owner,
-  type ParentProps,
-  runWithOwner,
-  Suspense,
-  untrack,
-  useContext,
-} from 'solid-js'
 import {
   type BaseContext,
   type Cleanup,
@@ -84,7 +82,7 @@ type Instance = {
   definition: Entry
   context: InstanceContext
   root: Owner | null
-  dispose: () => void
+  dispose: () => Promise<void>
   own(fn: Cleanup): Cleanup
   prepare(): Promise<readonly void[]>
   preload(session: SessionRef): void
@@ -148,16 +146,6 @@ const inactive = {
   failed: {status: 'inactive', reason: 'failed'},
 } as const satisfies Record<string, Absent>
 
-const HostContext = createContext<ReturnType<typeof createHost>>()
-
-export function usePluginHost() {
-  const host = useContext(HostContext)
-
-  if (!host) throw widgetPluginErrors.HOST_UNAVAILABLE()
-
-  return host
-}
-
 type HostInput = {
   definitions: Accessor<readonly Entry[]>
   disabled?: Accessor<ReadonlySet<string>>
@@ -173,15 +161,17 @@ type HostInput = {
   queryClient: QueryClient
 }
 
-export function PluginHostProvider(props: ParentProps<HostInput>) {
-  const host = createHost(props, useIconRegistry())
+export const {use: usePluginHost, provider: PluginHostProvider} = createSimpleContext({
+  name: 'PluginHost',
+  gate: false,
+  init: createHost,
+})
 
-  return <HostContext.Provider value={host}>{props.children}</HostContext.Provider>
-}
-
-function createHost(input: HostInput, iconRegistry: IconRegistry) {
+function createHost(input: HostInput) {
+  const iconRegistry = useIconRegistry()
   const log = useLog()
   const owner = getOwner()
+  const clearing = new Map<string, Promise<void>>()
   const provided = new Map<string, {live: Live<unknown> & {readonly status: 'active'}}>()
   const generations = new Map<string, number>()
 
@@ -482,8 +472,8 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
 
   const run = (effect: PluginHostEffect<Instance>) => {
     if (effect.type === 'load')
-      return void Promise.try(effect.load).then(
-        (module) => dispatch({type: 'loaded', id: effect.id, attempt: effect.attempt, setup: module.default}),
+      return void Promise.all([Promise.try(effect.load), clearing.get(effect.id)]).then(
+        ([module]) => dispatch({type: 'loaded', id: effect.id, attempt: effect.attempt, setup: module.default}),
         (cause: unknown) => dispatch({type: 'failed', id: effect.id, attempt: effect.attempt, cause}),
       )
 
@@ -570,13 +560,14 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
     const plugin = definition.id
     const controller = new AbortController()
     const cleanups = new Set<Cleanup>()
+    const scopes = new WeakMap<Owner, Set<Cleanup>>()
 
     const release = (fn: Cleanup) =>
       void Promise.try(fn).catch((cause: unknown) =>
         log.error({message: 'a plugin cleanup failed', action: 'plugin', plugin, error: cause}),
       )
 
-    const own = (fn: Cleanup): Cleanup => {
+    const own = (fn: Cleanup, scoped?: Set<Cleanup>): Cleanup => {
       if (controller.signal.aborted) {
         release(fn)
 
@@ -584,15 +575,31 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
       }
 
       const cleanup = () => {
-        if (cleanups.delete(cleanup)) return fn()
+        if (!cleanups.delete(cleanup)) return
+        scoped?.delete(cleanup)
+        return fn()
       }
 
       cleanups.add(cleanup)
+      scoped?.add(cleanup)
 
       return cleanup
     }
 
     const late = () => controller.signal.aborted || !!useContext(LifetimeContext)?.ended
+
+    const scopeCleanups = (scope: Owner) => {
+      const existing = scopes.get(scope)
+      if (existing) return existing
+
+      const pending = new Set<Cleanup>()
+      scopes.set(scope, pending)
+      onCleanup(() => {
+        scopes.delete(scope)
+        Array.from(pending).toReversed().forEach(release)
+      })
+      return pending
+    }
 
     const register = (fn: Cleanup): Cleanup => {
       if (late()) {
@@ -601,12 +608,9 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
         return () => {}
       }
 
-      const cleanup = own(fn)
       const scope = getOwner()
 
-      if (scope && scope !== root) onCleanup(() => release(cleanup))
-
-      return cleanup
+      return own(fn, scope && scope !== root ? scopeCleanups(scope) : undefined)
     }
 
     const lives = new Map<string, Accessor<Live<unknown>>>()
@@ -813,7 +817,9 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
           })
         })
         release(dispose)
-        input.queryClient.removeQueries({queryKey: ['plugin', plugin]})
+        const cleared = clearPluginQueries(input.queryClient, plugin)
+        clearing.set(plugin, cleared)
+        return cleared.finally(() => clearing.delete(plugin))
       },
     }
   }
@@ -855,6 +861,16 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
     },
     reload: (id: string, next?: Entry) => dispatch({type: 'reload', id, next}),
   }
+}
+
+async function clearPluginQueries(client: QueryClient, plugin: string) {
+  const cache = client.getQueryCache()
+  const queries = cache.findAll({
+    predicate: ({queryKey, meta}) => queryKey[0] === 'plugin' && (meta?.pluginId ?? queryKey[2]) === plugin,
+  })
+
+  await Promise.all(queries.map((query) => query.cancel({silent: true})))
+  for (const query of queries) cache.remove(query)
 }
 
 function windowStores(definition: Entry) {
