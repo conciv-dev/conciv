@@ -283,7 +283,7 @@ function openFailure(ctx: Context, error: TestError): void {
   const desktop = ctx.desktop
   if (!desktop) return
   const position = error.line === undefined ? undefined : {line: error.line}
-  void desktop.launch(error.file, {position, signal: ctx.signal}).catch((cause: unknown) => {
+  void desktop.launch(error.file, position).catch((cause: unknown) => {
     if (ctx.signal.aborted || (cause instanceof Error && cause.name === 'AbortError')) return
     ctx.log.error({message: 'the failing test did not open', action: 'test-runner', error: cause})
     ctx.toast.show({title: 'The test file could not open in your editor', variant: 'error'})

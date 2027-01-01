@@ -319,12 +319,9 @@ export function createHostApis() {
       },
     }),
     desktop: (_plugin, _owner, context) => ({
-      launch: (path, {position, signal}) =>
+      launch: (path, position) =>
         utils.plugin.invoke
-          .call(
-            {rpcId: 'server', method: 'open', input: openInput(path, position)},
-            {signal: AbortSignal.any([context.signal, signal])},
-          )
+          .call({rpcId: 'server', method: 'open', input: openInput(path, position)}, {signal: context.signal})
           .then(() => undefined),
       reveal: undefined,
       installed: undefined,

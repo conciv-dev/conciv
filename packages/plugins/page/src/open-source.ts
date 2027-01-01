@@ -12,7 +12,6 @@ export type SourceOpener = {
   locate: (element: Element) => Promise<LocateResult | null>
   symbolicate: (frames: readonly GrabFrame[]) => Promise<SourceLoc | null>
   desktop: Desktop | undefined
-  signal: AbortSignal
 }
 
 export function symbolicateInSession(
@@ -54,9 +53,7 @@ export const openSource = Effect.fn('Page.openSource')(
     const source = located.source ?? (frames.length > 0 ? yield* attempt(() => opener.symbolicate(frames)) : null)
 
     if (!source) return yield* Effect.fail(pageErrors.SOURCE_NOT_FOUND())
-    yield* attempt(() =>
-      desktop.launch(source.file, {position: {line: source.line, column: source.column}, signal: opener.signal}),
-    )
+    yield* attempt(() => desktop.launch(source.file, {line: source.line, column: source.column}))
   },
   Effect.as<OpenedSource>('opened'),
   Effect.catch((error) =>

@@ -51,8 +51,10 @@ export default Plugin.define({
 
     const root = () => PageOptionsSchema.parse(ctx.options).root
     const highlight = makeHighlight({
-      opener: {symbolicate, desktop: ctx.desktop, signal: ctx.signal},
-      toast: (title, variant) => void ctx.toast.show({title, variant}),
+      opener: {symbolicate, desktop: ctx.desktop},
+      toast: (title, variant) => {
+        if (!ctx.signal.aborted) ctx.toast.show({title, variant})
+      },
       root,
     })
     const {runtime, scope} = createScopedRuntime(Layer.empty)

@@ -70,12 +70,7 @@ export const openInItems = (input: {
             label: SOURCE_LABEL,
             icon: SOURCE_ICON,
             onSelect: () =>
-              escapes.dropped(() =>
-                ctx.desktop?.launch(source.file, {
-                  position: {line: source.line, column: source.column},
-                  signal: ctx.signal,
-                }),
-              ),
+              escapes.dropped(() => ctx.desktop?.launch(source.file, {line: source.line, column: source.column})),
           },
     screen === undefined
       ? refused(AGENT_LABEL, AGENT_ICON, NO_SCREEN)
