@@ -10,9 +10,9 @@ const WHERE: {readonly scope: SettingsScope; readonly namespace: string} = {scop
 export function createManager(client: ConcivClient, builtins: readonly string[]) {
   const log = useLog()
   return {
-    async setEnabled(id: string, enabled: boolean) {
+    async setEnabled({id, enabled}: EnableState, signal: AbortSignal) {
       if (builtins.includes(id)) throw widgetPluginErrors.BUILTIN()
-      await client.settings.set({...WHERE, key: id, value: enabled})
+      await client.settings.set({...WHERE, key: id, value: enabled}, {signal})
     },
     async follow(signal: AbortSignal, listener: (state: readonly EnableState[]) => void) {
       const stream = await client.settings.changes(WHERE, {signal})
