@@ -7,7 +7,6 @@ export default {
     panel: 'two turns: it reads the page, changes it, checks',
   },
   screen: 'panel',
-  stats: ['turn', 'tools', 'pageChanges', 'time'],
   plugins: [],
   turns: [
     {

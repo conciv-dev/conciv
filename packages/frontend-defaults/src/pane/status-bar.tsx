@@ -47,9 +47,9 @@ const CHIP_BASE =
   'flex-none flex items-center gap-1.5 px-2.5 text-xs leading-none font-bold uppercase tracking-chat-caps color-inverted'
 const CAP = 'block text-cap-box'
 const CHIP_DOT = 'chat-statusbar-chip-dot flex-none size-1.5 rounded-pill bg-current color-inverted anim-run-ring'
-const CELL_BOX = 'flex-none items-center pad-optical-4.25 text-xs color-muted'
-const CELL = `flex ${CELL_BOX}`
-const DIFF = `hidden @sm:flex ${CELL_BOX} border-s border-s-solid border-base`
+const CELL_BOX = 'flex-none items-center text-xs color-muted'
+const CELL = `flex ${CELL_BOX} pad-optical-4.25`
+const DIFF = `hidden @sm:flex ${CELL_BOX} row-optical-4.25 border-s border-s-solid border-base`
 const DIFF_FILES = `${CAP} color-faint`
 const DIFF_ADDS = `${CAP} color-success`
 const DIFF_DELS = `${CAP} color-error`

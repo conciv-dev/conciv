@@ -61,6 +61,7 @@
     "radix-ui": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-resizable-panels": "^4.28.2",
     "shadcn": "^4.23.0",
     "site-snippets": "workspace:*",
     "takumi-js": "^2.20.0",
@@ -112,6 +113,6 @@
     "wrangler": "4.160.0"
   },
   "conciv": {
-    "testBudget": 5
+    "testBudget": 3
   }
 }

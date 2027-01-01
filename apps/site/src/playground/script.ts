@@ -6,7 +6,7 @@ export type PageState = {
 
 export type PageEdit = Partial<PageState>
 
-export type PermissionAnswer = 'Allow once' | 'Allow always' | 'Deny'
+type PermissionAnswer = 'Allow once' | 'Allow always' | 'Deny'
 
 export type Ask = {
   readonly title: string
@@ -32,7 +32,7 @@ export type ToolReply = {
   readonly events?: readonly PluginEvent[]
 }
 
-export type TextReply = {readonly kind: 'text'; readonly text: string}
+type TextReply = {readonly kind: 'text'; readonly text: string}
 
 export type Reply = TextReply | {readonly kind: 'thinking'; readonly text: string} | ToolReply
 
@@ -69,26 +69,6 @@ export type PlaygroundStep = {
   readonly label: string
 }
 
-export type PlaygroundStatId =
-  | 'turn'
-  | 'step'
-  | 'tools'
-  | 'pageChanges'
-  | 'time'
-  | 'pointedAt'
-  | 'queued'
-  | 'asked'
-  | 'allowedOnce'
-  | 'pluginTools'
-  | 'tabsOpened'
-  | 'directCalls'
-  | 'codeModeCalls'
-  | 'commands'
-  | 'counter'
-  | 'passed'
-  | 'failed'
-  | 'errorsFound'
-
 export type PlaygroundPluginId = 'test-runner' | 'project-version' | 'shelf'
 
 export type PlaygroundLabels = {
@@ -105,7 +85,6 @@ export type PlaygroundScript = {
   readonly screen: 'launcher' | 'panel' | 'quick'
   readonly plugins: readonly PlaygroundPluginId[]
   readonly turns: readonly Turn[]
-  readonly stats?: readonly [PlaygroundStatId, PlaygroundStatId, PlaygroundStatId, PlaygroundStatId]
 }
 
 export const INITIAL_PAGE: PageState = {heading: 'Get started', button: 'Count is', count: 0}
