@@ -186,9 +186,18 @@ const Faqs = () =>
 ```
 
 One claim per row is read back off the page and each row seats its own design node, so a map keeps the
-per-row addressability six hand-written openings would have had. The pass writes the same thing itself once
-a pairing has settled those rows, and the one case it still refuses, as `place-shared`, is a row whose `key`
-it cannot read back — a call, or anything else it would have to run to learn the value.
+per-row addressability six hand-written openings would have had. A row is a subtree rather than one element,
+and the key on its root names every opening inside it too: an opening with no `key` of its own takes the row
+of the nearest opening above it that has one, on the page and in the code the pass writes, so the label and
+the input inside a keyed row each carry their own row's id, read back by that same key.
+
+Two cases it still refuses. A row whose `key` it cannot read back — a call, or anything else it would have to
+run to learn the value — is `place-shared`. A row it could tell from its siblings only by the order it
+appears in is `rows-by-order`, which is what a row rendered by a component comes to: the key is written at
+the call site, as a prop, and a component that does not pass on the props it is given renders its own
+opening for every row, so the page keys all of them alike and numbers them. Give a row a root the page keys
+— an opening of your own with a key that is a plain read of the row's data — and every opening under it is
+addressable with it.
 
 A claim is never authoritative. It enters the score at no weight, which guarantees the pair is kept as a
 candidate and scored on its merits however far the element has moved, and the solve stays free to disagree:
