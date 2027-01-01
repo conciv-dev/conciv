@@ -4,7 +4,7 @@ import type {ConcivClient} from '@conciv/client'
 import type {EngineConnection} from '@conciv/client'
 import type {PluginExperimentalSource} from './plugins'
 import {type Accessor, observable, untrack} from 'solid-js'
-import {causeFrom, widgetPluginErrors} from '@conciv/errors'
+import {causeFrom, sameFailure, widgetPluginErrors} from '@conciv/errors'
 import {type Entry, Scope, useLog} from '@conciv/frontend-plugin-api/host'
 import {delay, isEqual, noop, once, attempt as tryLog, uniqBy} from 'es-toolkit'
 import {MIN_DELAY, minDelay, type PluginOptions} from '@conciv/frontend-plugin-api'
@@ -16,7 +16,6 @@ import {
   type HostEndpoint,
   type HostEvent,
   isCurrentHostWatch,
-  sameFailure,
   transitionHost,
 } from './host-machine'
 
