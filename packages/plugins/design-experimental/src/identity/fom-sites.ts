@@ -133,8 +133,8 @@ const refusedAtPlace = (input: {
 }): FomRefusal | null => {
   if (input.place === null) return 'no-source-place'
   if (input.row !== undefined) return input.planned.get(input.row)?.node === input.design ? null : 'node-shared'
-  if (input.shared.has(input.node)) return 'row-shared'
-  return input.ordered.has(input.place) ? 'rows-by-order' : 'place-shared'
+  if (input.ordered.has(input.place)) return 'rows-by-order'
+  return input.shared.has(input.node) ? 'row-shared' : 'place-shared'
 }
 
 const readRefusals = (mapping: Mapping, planned: ReadonlyMap<string, PlannedFom>): readonly FomRefused[] => {
