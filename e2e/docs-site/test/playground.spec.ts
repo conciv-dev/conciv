@@ -82,6 +82,7 @@ test.describe('the docs playground follows the reader', () => {
       for (const [title, [role, name]] of Object.entries(changed)) {
         const figure = demo(page, title)
         await onScreen(figure)
+        await reads(figure, 'Done')
         await expect(appPane(figure).getByRole(role, {name, exact: true})).toBeVisible()
       }
       const tests = demo(page, TESTS)
