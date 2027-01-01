@@ -6,13 +6,15 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 const tester = new RuleTester({cwd: '/repo'})
+const pendingPlace = 'packages/ui-kit-chat/src/tools/styled/basic-tool.tsx'
 const options = [
   {
     allow: [{file: 'packages/frontend-defaults/src/runtime/persistence/drafts.ts', reason: 'the IndexedDB read'}],
-    pending: [{file: 'packages/ui-kit-chat/src/tools/styled/basic-tool.tsx', sites: 2, reason: 'a tool call input'}],
+    pending: [{file: pendingPlace, sites: 2, reason: 'a tool call input'}],
   },
 ]
-const pendingFile = '/repo/packages/ui-kit-chat/src/tools/styled/basic-tool.tsx'
+const bothOptions = [{allow: [{file: pendingPlace, reason: 'a read'}], pending: options[0].pending}]
+const pendingFile = `/repo/${pendingPlace}`
 const source = '/repo/packages/ui-kit-chat/src/styled/thread.tsx'
 const zod = "import {z} from 'zod'\n"
 
@@ -52,7 +54,13 @@ tester.run('no-hand-parse', rule, {
     },
     {
       name: 'a pending file holding the sites its entry counts',
-      code: 'LabelValue.safeParse(input?.[key])\nArgValue.safeParse(value)',
+      code: `${zod}const LabelValue = z.string()\nLabelValue.safeParse(input?.[key])\nToolMetadataSchema.parse(part.metadata)`,
+      filename: pendingFile,
+      options,
+    },
+    {
+      name: 'a pending file whose sites have no name of their own',
+      code: `${zod}const Local = z.object({id: z.string()})\nz.object({title: z.string()}).safeParse(value)\nLocal.parse(input)`,
       filename: pendingFile,
       options,
     },
@@ -98,17 +106,24 @@ tester.run('no-hand-parse', rule, {
     },
     {
       name: 'a new hand-parse in a pending file',
-      code: 'LabelValue.safeParse(input?.[key])\nArgValue.safeParse(value)\nToolMetadataSchema.parse(part.metadata)',
+      code: `${zod}const LabelValue = z.string()\nLabelValue.safeParse(input?.[key])\nToolMetadataSchema.parse(part.metadata)\nz.object({title: z.string()}).safeParse(value)`,
       filename: pendingFile,
       options,
       errors: [{messageId: 'pendingCount', data: {held: '3', listed: '2'}}],
     },
     {
       name: 'a pending site that got its wire',
-      code: 'LabelValue.safeParse(input?.[key])',
+      code: `${zod}const LabelValue = z.string()\nLabelValue.safeParse(input?.[key])`,
       filename: pendingFile,
       options,
       errors: [{messageId: 'pendingCount', data: {held: '1', listed: '2'}}],
+    },
+    {
+      name: 'a file in both valves at once',
+      code: `${zod}const LabelValue = z.string()\nLabelValue.safeParse(input?.[key])`,
+      filename: pendingFile,
+      options: bothOptions,
+      errors: [{messageId: 'bothValves'}],
     },
   ],
 })

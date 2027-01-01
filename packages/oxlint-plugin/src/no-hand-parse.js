@@ -1,6 +1,6 @@
 import {matchesGlob} from 'node:path'
 import {isTestFile, repoPath} from './file-place.js'
-import {isIdentifier, resolveDefinition, walk} from './ast-walk.js'
+import {isIdentifier, resolveDefinition} from './ast-walk.js'
 
 const PARSE_NAMES = ['parse', 'safeParse']
 const SCHEMA_NAME = /Schema$/
@@ -56,29 +56,26 @@ function findEntry(context, key) {
   return (context.options[0]?.[key] ?? []).find((entry) => matchesGlob(place, entry.file))
 }
 
-function countHandParses(program, sourceCode) {
-  let held = 0
-  walk(program, (node) => {
-    if (readHandParse(node, sourceCode) !== undefined) held += 1
-  })
-  return held
+function visitCall(node, context) {
+  if (isTestFile(context.filename)) return false
+  const name = readHandParse(node, context.sourceCode)
+  if (name === undefined) return false
+  if (findEntry(context, 'allow') !== undefined) return false
+  if (findEntry(context, 'pending') !== undefined) return true
+  context.report({node, messageId: 'handParse', data: {name}})
+  return false
 }
 
-function checkProgram(node, context) {
+function checkFileEnd(context, held) {
   if (isTestFile(context.filename)) return
   const pending = findEntry(context, 'pending')
   if (pending === undefined) return
-  const held = countHandParses(node, context.sourceCode)
+  if (findEntry(context, 'allow') !== undefined) {
+    context.report({loc: FILE_START, messageId: 'bothValves'})
+    return
+  }
   if (held === pending.sites) return
   context.report({loc: FILE_START, messageId: 'pendingCount', data: {held, listed: pending.sites}})
-}
-
-function checkCall(node, context) {
-  if (isTestFile(context.filename)) return
-  const name = readHandParse(node, context.sourceCode)
-  if (name === undefined) return
-  if (findEntry(context, 'allow') !== undefined || findEntry(context, 'pending') !== undefined) return
-  context.report({node, messageId: 'handParse', data: {name}})
 }
 
 const PLACE_PROPERTIES = {file: {type: 'string'}, reason: {type: 'string'}}
@@ -89,6 +86,8 @@ export default {
     messages: {
       handParse:
         "`.{{name}}` narrows a value this code was handed untyped, and hands back a deep copy of every array and object in it, once per render. Give the schema to whatever already parses at this boundary — `.input(...)` on the rpc method, `validateSearch` on the route, the form validator — or carry the type from its producer, widening the producer with a generic where it hands out `unknown`. Where the value really does enter the widget on this line (IndexedDB, localStorage, postMessage, a JSON string inside a tool result), parse it once at the read, pass the parsed value inward, and list that directory in this rule's `allow` with the boundary it names. A site whose fix waits on a wire that does not exist yet goes in `pending` instead, which counts it rather than forgiving it.",
+      bothValves:
+        "This file is listed in both this rule's `allow` and its `pending`, which say opposite things: `allow` says the parse is permanently right where it stands and silences it, `pending` says the site is blocked on a wire that does not exist yet and counts it. `allow` would win and the count would never be checked against anything, so pick one: a file holding sites of both kinds goes in `pending`, whose reason names which line is which.",
       pendingCount:
         "This file holds {{held}} hand-parse sites and this rule's `pending` option says {{listed}}. A pending site is not correct, it is blocked on a wire that does not exist yet, so the rule holds the count: a new `.parse` or `.safeParse` here raises it and belongs somewhere the rule can see it, and a site that finally got its wire lowers it, which is the number to edit once that fix lands. A site that is permanently right where it stands belongs in `allow`, not here.",
     },
@@ -120,12 +119,16 @@ export default {
     ],
   },
   createOnce(context) {
+    let held = 0
     return {
-      Program(node) {
-        checkProgram(node, context)
+      Program() {
+        held = 0
       },
       CallExpression(node) {
-        checkCall(node, context)
+        if (visitCall(node, context)) held += 1
+      },
+      'Program:exit'() {
+        checkFileEnd(context, held)
       },
     }
   },
