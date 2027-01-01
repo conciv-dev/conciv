@@ -11,7 +11,8 @@ test.describe('the docs playground follows the reader', () => {
   const SECOND_TURN = 'Turn 2 / 2'
   const STATUS = /^(?:Waiting|Ready|Playing|Paused|Done)$/
   const RUNNING = /^(?:Playing|Done)$/
-  const SETTLING = 20_000
+  const FAILING_SECTION = '1 failing test'
+  const FAILING_TEST = 'the counter starts at five'
 
   const demo = (page: Page, title: string): Locator => page.getByRole('figure', {name: title, exact: true})
 
@@ -30,8 +31,12 @@ test.describe('the docs playground follows the reader', () => {
 
   const mounted = (figure: Locator): Promise<void> => expect(status(figure)).not.toHaveText('Waiting')
 
-  // oxlint-disable-next-line conciv/max-test-timeout -- a playground demo takes about 16 seconds at 1x, and this case drives four of them concurrently at 2x, so the read of a finished demo has to outlast the script
-  const settles = (figure: Locator): Promise<void> => expect(status(figure)).toHaveText('Done', {timeout: SETTLING})
+  const settles = (figure: Locator): Promise<void> => expect(status(figure)).toHaveText('Done')
+
+  const fastest = async (figure: Locator): Promise<void> => {
+    await speed(figure, '1').click()
+    await speed(figure, '2').click()
+  }
 
   const plays = async (figure: Locator): Promise<void> => {
     await mounted(figure)
@@ -86,14 +91,17 @@ test.describe('the docs playground follows the reader', () => {
       for (const title of [...Object.keys(changed), TESTS]) {
         const figure = demo(page, title)
         await onScreen(figure)
-        await speed(figure, '1').click()
+        await fastest(figure)
       }
       for (const [title, [role, name]] of Object.entries(changed)) {
         const figure = demo(page, title)
         await settles(figure)
         await expect(appPane(figure).getByRole(role, {name, exact: true})).toBeVisible()
       }
-      await settles(demo(page, TESTS))
+      const tests = demo(page, TESTS)
+      await settles(tests)
+      const failing = appPane(tests).getByRole('region', {name: FAILING_SECTION})
+      await expect(failing.getByText(FAILING_TEST, {exact: true})).toBeVisible()
     })
   })
 
