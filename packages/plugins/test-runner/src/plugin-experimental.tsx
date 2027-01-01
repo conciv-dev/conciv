@@ -1,7 +1,7 @@
 import {TestsPanel} from './tests-panel.js'
 import pluginCss from './.generated/css.js'
+import {Layer, ManagedRuntime} from 'effect'
 import {testRunnerErrors} from './errors/errors.js'
-import {Effect, Layer, ManagedRuntime} from 'effect'
 import type {Summary, TestError, TestRow} from './events.js'
 import {followRunView, type TestRunnerRuntime} from './follow.js'
 import {type InternalUi, OpaqueUi} from '@internal/frontend-app-api'
@@ -9,7 +9,6 @@ import {initialRunView, type RunView, selectSummary, selectTests} from './run-st
 import {createMemo, createUniqueId, For, type JSX, Match, onCleanup, Show, Switch} from 'solid-js'
 import {
   type Context,
-  Log,
   Panel,
   type PanelTab,
   Plugin,
@@ -280,21 +279,15 @@ function parseOutput(output: string | undefined): unknown {
   }
 }
 
-function openFailure(ctx: Context, runtime: TestRunnerRuntime, error: TestError): void {
+function openFailure(ctx: Context, error: TestError): void {
   const desktop = ctx.desktop
   if (!desktop) return
   const position = error.line === undefined ? undefined : {line: error.line}
-  runtime.runFork(
-    Effect.tryPromise(() => desktop.launch(error.file, position)).pipe(
-      Effect.catch((cause) =>
-        Log.error('[test-runner] the failing test did not open', {cause}).pipe(
-          Effect.andThen(
-            Effect.sync(() => ctx.toast.show({title: 'The test file could not open in your editor', variant: 'error'})),
-          ),
-        ),
-      ),
-    ),
-  )
+  void desktop.launch(error.file, {position, signal: ctx.signal}).catch((cause: unknown) => {
+    if (ctx.signal.aborted || (cause instanceof Error && cause.name === 'AbortError')) return
+    ctx.log.error({message: 'the failing test did not open', action: 'test-runner', error: cause})
+    ctx.toast.show({title: 'The test file could not open in your editor', variant: 'error'})
+  })
 }
 
 function testRunCard(ctx: Context, runtime: TestRunnerRuntime, ui: InternalUi): ToolComponent {
@@ -303,7 +296,7 @@ function testRunCard(ctx: Context, runtime: TestRunnerRuntime, ui: InternalUi): 
   const actions: Actions = {
     ui,
     canOpen: ctx.desktop !== undefined,
-    onOpen: (error) => openFailure(ctx, runtime, error),
+    onOpen: (error) => openFailure(ctx, error),
     onFix: (error) =>
       ctx.screen.current()?.composer.insert(fixPrompt(error, relativePath(error.file, session()?.directory ?? ''))),
   }
@@ -369,7 +362,7 @@ const runner: Plugin.Definition = Plugin.define({
             run={run()}
             directory={props.session.directory}
             canOpen={ctx.desktop !== undefined}
-            onOpen={(error) => openFailure(ctx, runtime, error)}
+            onOpen={(error) => openFailure(ctx, error)}
             onFix={(error) => fixFailure(error, props.screen, props.session, props.session.directory)}
           />
         )

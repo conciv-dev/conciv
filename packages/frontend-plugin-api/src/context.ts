@@ -118,7 +118,7 @@ export interface Context extends BaseContext {
    * @example
    * ```ts
    * if (!ctx.desktop) return
-   * void ctx.desktop.launch(path, { line: 12 })
+   * void ctx.desktop.launch(path, {position: {line: 12}, signal: ctx.signal})
    * ```
    */
   readonly desktop: Desktop | undefined

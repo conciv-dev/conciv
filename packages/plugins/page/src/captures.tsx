@@ -1,5 +1,6 @@
 import {useQuery} from '@conciv/client'
 import {Definition} from '@conciv/protocol/page'
+import {Page} from '@conciv/frontend-plugin-api/page'
 import {createContext, createMemo, type JSX, Show} from 'solid-js'
 import {type ServerRef, usePlugin} from '@conciv/frontend-plugin-api'
 import {type ToolCaptureView, toolCaptureViews} from './element-capture-types.js'
@@ -15,6 +16,7 @@ function SessionCaptureProvider(props: {
 }): JSX.Element {
   const captures = useQuery(() => ({
     ...props.client.rpc(Definition)['captures.list'].queryOptions({input: {sessionId: props.sessionId}}),
+    meta: {pluginId: Page.id},
     select: toolCaptureViews,
   }))
   const lookup: CaptureLookup = (toolCallId) => (captures.isSuccess ? captures.data[toolCallId] : undefined)

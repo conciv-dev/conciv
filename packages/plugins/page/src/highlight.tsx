@@ -108,6 +108,7 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     event.stopPropagation()
     const opener = {...props.opener, locate: (element: Element) => locate(element, (ref) => addRef(ref, refs))}
     const result = await Effect.runPromise(openSource(opener, hovered.host))
+    if (opener.signal.aborted) return
     const out = OPEN_RESULT[result]
     props.toast(out.label(hovered.file ?? hovered.tag), out.variant)
   }
