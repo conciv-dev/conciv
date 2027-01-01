@@ -1,4 +1,4 @@
-import {reportFault} from './engine-unreachable.js'
+import {isEngineUnreachable, reportFault} from './engine-unreachable.js'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, RPC_WS_PATH} from '@conciv/types/rpc-types'
 
 const TOKEN_STORAGE_PREFIX = 'conciv:engine-token:'
@@ -57,7 +57,10 @@ export function watchStoredTokens(key: string, stored: () => void): () => void {
 }
 
 export function sourcedToken(source: EngineTokenSource): Promise<string | undefined> {
-  return source().catch(() => undefined)
+  return source().catch((error: unknown) => {
+    if (!isEngineUnreachable(error)) reportFault(error)
+    return undefined
+  })
 }
 
 export function connectToken(

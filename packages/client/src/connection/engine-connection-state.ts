@@ -24,14 +24,16 @@ type Waiter = {
   readonly settle: () => void
 }
 
-function deliver<A>(listeners: ReadonlySet<(value: A) => void>, value: A): void {
-  for (const listener of listeners) {
-    try {
-      listener(value)
-    } catch (error) {
-      reportFault(error)
-    }
+function isolated(run: () => void): void {
+  try {
+    run()
+  } catch (error) {
+    reportFault(error)
   }
+}
+
+function deliver<A>(listeners: ReadonlySet<(value: A) => void>, value: A): void {
+  for (const listener of listeners) isolated(() => listener(value))
 }
 
 export function makeConnectionStore(
@@ -65,7 +67,7 @@ export function makeConnectionStore(
     }
     for (const effect of next.effects) {
       if (effect.type === 'publish') deliver(signalListeners, effect.signal)
-      else perform(effect)
+      else isolated(() => perform(effect))
     }
   }
 
