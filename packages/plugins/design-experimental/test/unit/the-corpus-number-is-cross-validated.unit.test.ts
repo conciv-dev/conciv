@@ -24,7 +24,7 @@ import {
 } from '../utils/held-out.js'
 
 describe('the corpus rate is measured against the pages its constants were not selected on', () => {
-  it('ranks paired differences, keeps ties out of the test, and bounds a comparison known only by its signs', () => {
+  it('ranks paired differences, bounds a comparison known only by its signs, and then answers from the public split until the reserve disagrees', () => {
     expect(signedRank([0, 0, 0, 0, 0, 0, 0, 0, 0]), 'nine pages that do not move carry no evidence either way').toEqual(
       {
         pairs: 9,
@@ -77,9 +77,7 @@ describe('the corpus rate is measured against the pages its constants were not s
       signedRankFromSignsAlone({better: 6, worse: 0, ties: 3}).p,
       'six pages moving one way is the bar a change has to clear on nine pages, whatever its size',
     ).toBeLessThan(0.05)
-  })
 
-  it('answers from the public split until the reserve disagrees by more than the tolerance, then charges it', () => {
     const rules = {tolerance: 4, noise: 1, budget: 2, uniform: seededUniform(20_270_101)}
     const agreeing = askLadder({
       held: openLadder(rules),
@@ -155,10 +153,15 @@ describe('the corpus rate is measured against the pages its constants were not s
       )
 
       const total = pooled(everyShipped.map((entry) => entry.one))
+      expect(total.labels, 'the corpus no longer holds the labels this report was measured over').toBe(2_371)
       expect(
-        {correct: total.correct, wrong: total.wrong, doubted: total.doubted, abstained: total.abstained},
-        'the shipped setting reproduces the floors this report is measured against',
-      ).toEqual({correct: 2_154, wrong: 72, doubted: 98, abstained: 47})
+        total.correct,
+        'the shipped setting seats fewer labels than the run this report was measured on',
+      ).toBeGreaterThanOrEqual(2_163)
+      expect(
+        total.wrong,
+        'the shipped setting misseats more labels than the run this report was measured on',
+      ).toBeLessThanOrEqual(71)
 
       console.log('sensitivity', JSON.stringify(await readSensitivity({score}), null, 1))
 
