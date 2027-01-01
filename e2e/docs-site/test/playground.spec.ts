@@ -79,15 +79,17 @@ test.describe('the docs playground follows the reader', () => {
         [POINT]: ['heading', 'Welcome'],
         [ALLOW]: ['button', 'Count is 5'],
       }
-      for (const [title, [role, name]] of Object.entries(changed)) {
+      for (const title of [...Object.keys(changed), TESTS]) {
         const figure = demo(page, title)
         await onScreen(figure)
+        await speed(figure, '1').click()
+      }
+      for (const [title, [role, name]] of Object.entries(changed)) {
+        const figure = demo(page, title)
         await reads(figure, 'Done')
         await expect(appPane(figure).getByRole(role, {name, exact: true})).toBeVisible()
       }
-      const tests = demo(page, TESTS)
-      await onScreen(tests)
-      await reads(tests, 'Done')
+      await reads(demo(page, TESTS), 'Done')
     })
   })
 
