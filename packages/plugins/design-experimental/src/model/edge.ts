@@ -63,7 +63,7 @@ export const EdgeReasonSchema = z.discriminatedUnion('by', [
   z.object({by: z.literal('residue'), ballots: z.array(BallotSchema)}),
   z.object({by: z.literal('name'), term: z.string()}),
   z.object({by: z.literal('carried'), from: RefSchema}),
-  z.object({by: z.literal('declared')}),
+  z.object({by: z.literal('declared'), ballots: z.array(BallotSchema).optional()}),
 ])
 
 export const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
@@ -114,3 +114,8 @@ export const EdgeSchema = z
 export type Edge = z.infer<typeof EdgeSchema>
 
 export const anchorsItsPair = (edge: Edge): boolean => (edge.cover?.level ?? COVER_ANCHOR) === COVER_ANCHOR
+
+const NO_BALLOTS: readonly Ballot[] = []
+
+export const castBallots = (reason: EdgeReason): readonly Ballot[] =>
+  'ballots' in reason ? (reason.ballots ?? NO_BALLOTS) : NO_BALLOTS

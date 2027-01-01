@@ -1,10 +1,11 @@
 import {cn} from './utils/cn.js'
+import {useEscapeOwner} from './layer-stack.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import * as floatingPanel from '@zag-js/floating-panel'
 import {layeredPositioner} from './layered-positioner.js'
 import {type ComponentProps, createMemo, type JSX, splitProps} from 'solid-js'
-import {type ChangeDetails, type CommitDetails, useMachine} from './agent/use-machine.js'
+import {type ChangeDetails, type CommitDetails, connectLayer, useMachine} from './agent/use-machine.js'
 import {
   FloatingPanel as Ark,
   type FloatingPanelOpenChangeDetails,
@@ -48,14 +49,18 @@ type RootProps = Omit<ComponentProps<typeof Ark.Root>, CallbackName> & ChangeCal
 
 function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}): JSX.Element {
   const [machine, rest] = splitProps(props, floatingPanel.props)
-  const service = useMachine({machine: floatingPanelMachine, props: machine, agent: AGENT})
-  const api = createMemo(() => floatingPanel.connect(service, service.normalize))
+  const api = useFloatingPanel(machine)
   return <Ark.RootProvider value={api} {...rest} />
 }
 
 export function useFloatingPanel(props: FloatingPanelProps = {}): UseFloatingPanelReturn {
   const service = useMachine({machine: floatingPanelMachine, props, agent: AGENT})
-  return createMemo(() => floatingPanel.connect(service, service.normalize))
+  const api = createMemo(() => connectLayer(floatingPanelMachine, service))
+  useEscapeOwner(
+    () => api().resizing,
+    (event) => service.send({type: 'ESCAPE', domEvent: event}),
+  )
+  return api
 }
 
 const FocusContent = nativeFocusPart(Ark.Content, 'div')
@@ -65,7 +70,7 @@ function Trigger(props: ComponentProps<typeof Ark.Trigger>): JSX.Element {
   return <Ark.Trigger {...rest} class={cn(TRIGGER, local.class)} />
 }
 
-const Positioner = layeredPositioner(Ark.Positioner)
+const Positioner = layeredPositioner(Ark)
 
 function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])

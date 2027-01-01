@@ -18,6 +18,13 @@ import {
   type Spring,
 } from './motion.js'
 import {
+  createTooltipMachine,
+  type TooltipArming,
+  type TooltipGlide,
+  type TooltipMachine,
+  type TooltipTimings,
+} from './tooltip-machine.js'
+import {
   burnFuse,
   fuseOrientation,
   glideEasing,
@@ -28,14 +35,6 @@ import {
   swapIn,
   swapOut,
 } from './tooltip-motion.js'
-import {
-  createTooltipMachine,
-  type TooltipApi,
-  type TooltipArming,
-  type TooltipGlide,
-  type TooltipMachine,
-  type TooltipTimings,
-} from './tooltip-machine.js'
 import {
   type Accessor,
   createContext,
@@ -104,7 +103,7 @@ const LAYER = 'flex shrink-0 items-center justify-center data-[leaving]:absolute
 const FUSE =
   'fixed top-0 left-0 invisible data-[placed]:visible [transform:translate3d(var(--x),var(--y),0)] w-[var(--reference-width)] h-0.5 px-1 data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:h-[var(--reference-height)] data-[orientation=vertical]:px-0 data-[orientation=vertical]:py-1 *:block *:size-full *:rounded-full *:bg-primary *:origin-top-left'
 
-const Positioner = placedPositioner(Ark.Positioner, POSITIONER)
+const Positioner = placedPositioner(Ark, POSITIONER)
 
 const ProviderContext = createContext<TooltipProviderValue>()
 
@@ -208,9 +207,9 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
   )
 }
 
-function keepShownWhileExiting(machine: TooltipMachine): TooltipApi {
+function keepShownWhileExiting(machine: TooltipMachine) {
   const api = machine.api()
-  return machine.exit.playing() ? {...api, open: true} : api
+  return machine.exit.playing() ? {...api, open: true, exiting: true} : api
 }
 
 function readLayerKeys(machine: TooltipMachine): string[] {

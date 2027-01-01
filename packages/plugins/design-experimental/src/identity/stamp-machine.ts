@@ -1,6 +1,7 @@
 import {Visitor} from 'oxc-parser'
 import {createHash} from 'node:crypto'
 import type {Opening} from '../model/opening.js'
+import type {PlannedOpening} from './fom-sites.js'
 import type {Props, PropShape, Source} from '../model/nodes.js'
 import {FOM_ATTRIBUTE, KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from '../page/stamps.js'
 import type {Expression, JSXAttribute, JSXElementName, JSXOpeningElement, Program} from 'oxc-parser'
@@ -111,21 +112,20 @@ export type ListDecline = 'spans-lines' | 'no-value' | 'repeats-work'
 
 export type ListReading =
   | {readonly kind: 'none'}
-  | {readonly kind: 'repeatable'; readonly written: string}
+  | {readonly kind: 'repeatable'; readonly written: string; readonly read: string}
   | {readonly kind: 'declined'; readonly why: ListDecline}
 
 const READ_WHOLE: readonly Expression['type'][] = ['Literal', 'Identifier', 'ThisExpression']
 
 const NO_COERCION: readonly string[] = ['!', 'typeof', 'void']
 
-const NO_EXPRESSIONS = 0
-
 const readParts = (node: Expression): readonly Expression[] | null => {
   if (READ_WHOLE.includes(node.type)) return []
-  if (node.type === 'TemplateLiteral') return node.expressions.length === NO_EXPRESSIONS ? [] : null
+  if (node.type === 'TemplateLiteral') return node.expressions
   if (node.type === 'LogicalExpression') return [node.left, node.right]
   if (node.type === 'ConditionalExpression') return [node.test, node.consequent, node.alternate]
   if (node.type === 'UnaryExpression') return NO_COERCION.includes(node.operator) ? [node.argument] : null
+  if (node.type === 'MemberExpression') return node.computed ? [node.object, node.property] : [node.object]
   return readThrough(node)
 }
 
@@ -145,10 +145,43 @@ export const listReading = (node: JSXOpeningElement, code: string): ListReading 
   if (value === null) return {kind: 'none'}
   const written = code.slice(value.start, value.end)
   if (BREAKS_LINE.test(written)) return {kind: 'declined', why: 'spans-lines'}
-  if (value.type === 'Literal') return {kind: 'repeatable', written}
+  if (value.type === 'Literal') return {kind: 'repeatable', written, read: written}
   if (value.type !== 'JSXExpressionContainer') return {kind: 'declined', why: 'repeats-work'}
   if (value.expression.type === 'JSXEmptyExpression') return {kind: 'declined', why: 'no-value'}
-  return plainRead(value.expression) ? {kind: 'repeatable', written} : {kind: 'declined', why: 'repeats-work'}
+  const read = code.slice(value.expression.start, value.expression.end)
+  return plainRead(value.expression) ? {kind: 'repeatable', written, read} : {kind: 'declined', why: 'repeats-work'}
+}
+
+type Nesting = {readonly opening: number; readonly start: number; readonly end: number}
+
+const parseNestings = (program: Program): readonly Nesting[] => {
+  const found: Nesting[] = []
+  new Visitor({
+    JSXElement: (node) => void found.push({opening: node.openingElement.start, start: node.start, end: node.end}),
+  }).visit(program)
+  return found
+}
+
+const holds = (nesting: Nesting, node: JSXOpeningElement): boolean =>
+  nesting.start < node.start && node.start < nesting.end
+
+export const rowReads = (input: {
+  readonly program: Program
+  readonly nodes: readonly JSXOpeningElement[]
+  readonly code: string
+}): readonly (string | null)[] => {
+  const read = new Map<number, string>()
+  for (const node of input.nodes) {
+    const list = listReading(node, input.code)
+    if (list.kind === 'repeatable') read.set(node.start, list.read)
+  }
+  const nestings = parseNestings(input.program).toSorted((one, other) => other.start - one.start)
+  return input.nodes.map((node): string | null => {
+    const own = read.get(node.start)
+    if (own !== undefined) return own
+    const above = nestings.find((nesting) => holds(nesting, node) && read.has(nesting.opening))
+    return above === undefined ? null : (read.get(above.opening) ?? null)
+  })
 }
 
 const declaresSite = (node: JSXOpeningElement): boolean => namedAttribute(node, SITE_ATTRIBUTE) !== undefined
@@ -230,12 +263,26 @@ export const stampKey = (node: JSXOpeningElement, key: string): KeyWriting => {
 
 export type FomWriting =
   | {readonly kind: 'write'; readonly value: string}
+  | {readonly kind: 'rows'; readonly written: string; readonly rows: number}
   | {readonly kind: 'kept'}
   | {readonly kind: 'declined'}
 
-export const stampFom = (node: JSXOpeningElement, fom: string | null): FomWriting => {
-  if (namedAttribute(node, FOM_ATTRIBUTE) !== undefined) return {kind: 'kept'}
-  return fom === null ? {kind: 'declined'} : {kind: 'write', value: fom}
+const NO_ROWS = 0
+
+const rowsRead = (rows: ReadonlyMap<string, string>, read: string): string =>
+  `{(${JSON.stringify(Object.fromEntries(rows))})[\`\${${read}}\`]}`
+
+export const stampFom = (input: {
+  readonly node: JSXOpeningElement
+  readonly row: string | null
+  readonly planned: PlannedOpening | null
+}): FomWriting => {
+  if (namedAttribute(input.node, FOM_ATTRIBUTE) !== undefined) return {kind: 'kept'}
+  const {planned, row} = input
+  if (planned === null) return {kind: 'declined'}
+  if (row !== null && planned.rows.size > NO_ROWS)
+    return {kind: 'rows', written: rowsRead(planned.rows, row), rows: planned.rows.size}
+  return planned.alone === null ? {kind: 'declined'} : {kind: 'write', value: planned.alone}
 }
 
 export type Stamp = {
@@ -256,23 +303,29 @@ export const declinedLists = (stamps: readonly Stamp[]): readonly DeclinedList[]
 export const declinedKeys = (stamps: readonly Stamp[]): readonly string[] =>
   stamps.flatMap((stamp): readonly string[] => (stamp.key.kind === 'declined' ? [stamp.site] : []))
 
-export type WrittenFom = {readonly site: string; readonly node: string}
+export type WrittenFom = {readonly site: string; readonly node: string | null; readonly rows: number}
 
 export const writtenFoms = (stamps: readonly Stamp[]): readonly WrittenFom[] =>
-  stamps.flatMap((stamp): readonly WrittenFom[] =>
-    stamp.fom.kind === 'write' ? [{site: stamp.site, node: stamp.fom.value}] : [],
-  )
+  stamps.flatMap((stamp): readonly WrittenFom[] => {
+    if (stamp.fom.kind === 'write') return [{site: stamp.site, node: stamp.fom.value, rows: NO_ROWS}]
+    return stamp.fom.kind === 'rows' ? [{site: stamp.site, node: null, rows: stamp.fom.rows}] : []
+  })
 
 type Edit = {readonly start: number; readonly end: number; readonly text: string}
 
 const writtenKey = (value: string): string => `${KEY_ATTRIBUTE}=${JSON.stringify(value)}`
+
+const writtenFom = (fom: FomWriting): string => {
+  if (fom.kind === 'write') return ` ${FOM_ATTRIBUTE}=${JSON.stringify(fom.value)}`
+  return fom.kind === 'rows' ? ` ${FOM_ATTRIBUTE}=${fom.written}` : ''
+}
 
 const stampEdits = (stamp: Stamp): readonly Edit[] => {
   const {key} = stamp
   const added = key.kind === 'write' && key.over === null ? ` ${writtenKey(key.value)}` : ''
   const site = ` ${SITE_ATTRIBUTE}=${JSON.stringify(stamp.site)}`
   const list = stamp.list.kind === 'repeatable' ? ` ${LIST_ATTRIBUTE}=${stamp.list.written}` : ''
-  const fom = stamp.fom.kind === 'write' ? ` ${FOM_ATTRIBUTE}=${JSON.stringify(stamp.fom.value)}` : ''
+  const fom = writtenFom(stamp.fom)
   const replaced: readonly Edit[] =
     key.kind === 'write' && key.over !== null
       ? [{start: key.over.start, end: key.over.end, text: writtenKey(key.value)}]
