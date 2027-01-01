@@ -206,20 +206,7 @@ const machine = createMachine<PlaceSchema>({
         const shift = (event: KeyboardEvent) => {
           if (event.key === 'Shift' && !event.repeat) send({type: 'SHIFT.SET', shift: event.shiftKey})
         }
-        const down = addDomEvent(
-          doc,
-          'keydown',
-          (event) => {
-            if (event.key !== 'Escape') {
-              shift(event)
-              return
-            }
-            event.preventDefault()
-            event.stopPropagation()
-            send({type: 'ESCAPE'})
-          },
-          true,
-        )
+        const down = addDomEvent(doc, 'keydown', shift, true)
         const up = addDomEvent(doc, 'keyup', shift, true)
         return () => {
           down()

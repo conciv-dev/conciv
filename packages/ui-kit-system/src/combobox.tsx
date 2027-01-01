@@ -3,7 +3,7 @@ import {createMemo, splitProps} from 'solid-js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {layeredPositioner} from './layered-positioner.js'
-import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {type ChangeDetails, connectLayer, useMachine} from './agent/use-machine.js'
 import {
   Combobox as Ark,
   type CollectionItem,
@@ -32,11 +32,11 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
       closed: true,
     },
   })
-  const api = createMemo(() => combobox.connect(service, service.normalize))
+  const api = createMemo(() => connectLayer(comboboxMachine, service))
   return <Ark.RootProvider value={api} {...rest} />
 }
 
-const Positioner = layeredPositioner(Ark.Positioner)
+const Positioner = layeredPositioner(Ark)
 
 export const Combobox = {
   ...Ark,

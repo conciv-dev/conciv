@@ -1,6 +1,5 @@
 import {z} from 'zod'
 import {parseSync} from 'oxc-parser'
-import {fomsBySite} from './fom-sites.js'
 import {carryKeys} from './key-machine.js'
 import {Effect, FileSystem, Layer} from 'effect'
 import {settledMappings} from './settled-plan.js'
@@ -10,6 +9,7 @@ import {MappingStore} from '../services/mapping-store.js'
 import type {JSXOpeningElement, Program} from 'oxc-parser'
 import {ProjectComponents} from '../services/components.js'
 import {type SourceMap, Stamper} from '../services/stamper.js'
+import {fomsByOpening, type PlannedOpening} from './fom-sites.js'
 import {type DesignError, designErrors} from '../errors/errors.js'
 import type {KeyedFile, KeyedOpening, Opening} from '../model/opening.js'
 import {readModuleComponents, type ResolvedFiles} from '../components/read-module.js'
@@ -25,6 +25,7 @@ import {
   parseOpenings,
   readImports,
   readOpenings,
+  rowReads,
   type Stamp,
   stampable,
   stampedCode,
@@ -157,29 +158,33 @@ const keyedFile = (input: {
 })
 
 const planStamps = (input: {
+  readonly program: Program
   readonly nodes: readonly JSXOpeningElement[]
   readonly openings: readonly Opening[]
   readonly keys: Readonly<Record<number, string>>
   readonly file: string
   readonly code: string
-  readonly foms: ReadonlyMap<string, string>
-}): readonly Stamp[] =>
-  input.nodes.flatMap((node, index): readonly Stamp[] => {
+  readonly foms: ReadonlyMap<string, PlannedOpening>
+}): readonly Stamp[] => {
+  const rows = rowReads({program: input.program, nodes: input.nodes, code: input.code})
+  return input.nodes.flatMap((node, index): readonly Stamp[] => {
     const opening = input.openings[index]
     const key = input.keys[index]
     if (opening === undefined || key === undefined) return []
     if (!stampable(node)) return []
     const site = `${input.file}:${String(opening.line)}:${String(opening.column)}`
+    const list = listReading(node, input.code)
     return [
       {
         at: insertAt(node),
         key: stampKey(node, key),
         site,
-        list: listReading(node, input.code),
-        fom: stampFom(node, input.foms.get(site) ?? null),
+        list,
+        fom: stampFom({node, row: rows[index] ?? null, planned: input.foms.get(key) ?? null}),
       },
     ]
   })
+}
 
 const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
   Effect.gen(function* () {
@@ -224,8 +229,16 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
               reminted: carried.reminted.length,
               examples: carried.reminted.slice(0, EXAMPLES),
             })
-          const foms = fomsBySite(yield* settledMappings(store))
-          const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code, foms})
+          const foms = fomsByOpening(yield* settledMappings(store))
+          const stamps = planStamps({
+            program,
+            nodes,
+            openings,
+            keys: carried.keys,
+            file: named,
+            code: input.code,
+            foms,
+          })
           if (stamps.length === NOTHING) return null
           const kept = declinedKeys(stamps)
           if (kept.length > NOTHING)
@@ -252,7 +265,9 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
             yield* Log.info('design wrote the design node a settled pairing names onto the openings that render it', {
               file: named,
               wrote: wrote.length,
-              examples: wrote.slice(0, EXAMPLES).map((one) => `${one.site} renders ${one.node}`),
+              examples: wrote
+                .slice(0, EXAMPLES)
+                .map((one) => `${one.site} renders ${one.node ?? `${String(one.rows)} rows of its own`}`),
             })
           const map: SourceMap = {version: MAP_VERSION, mappings: lineMappings(input.code), names: [], sources: [file]}
           return {code: stampedCode(input.code, stamps), map}

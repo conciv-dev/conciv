@@ -84,8 +84,8 @@ export const readSrcTree = (input: {
       props: opening?.props ?? NO_PROPS,
       source: opening?.source ?? null,
     }
-    const node: SrcNode = {key: site, fingerprint: mintFingerprint(content), ...content, children}
-    byKey[site] = node
+    const node: SrcNode = {key: first.stamp.key, fingerprint: mintFingerprint(content), ...content, children}
+    byKey[first.stamp.key] = node
     return node
   }
   const tops = childSites(byParent.get(null) ?? []).flatMap((site) => {
@@ -125,7 +125,7 @@ export const stampEdges = (stamps: readonly PageStamp[]): readonly Edge[] =>
     stamped({
       kind: 'com-src',
       left: one.instance,
-      right: {model: 'src', key: one.stamp.site},
+      right: {model: 'src', key: one.stamp.key},
       relation: 'related',
     }),
   ])

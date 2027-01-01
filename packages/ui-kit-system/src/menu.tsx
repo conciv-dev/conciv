@@ -5,12 +5,32 @@ import {CAP_TEXT, CapText} from './cap-text.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {layeredPositioner} from './layered-positioner.js'
-import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
 import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
+import {type ChangeDetails, connectLayer, useMachine} from './agent/use-machine.js'
 import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
 
-const menuMachine = {...menu, described: describeAnatomy(menu.anatomy.build())}
+function withParentFocus(machine: menu.Machine): menu.Machine {
+  const actions = machine.implementations?.actions
+  return {
+    ...machine,
+    implementations: {
+      ...machine.implementations,
+      actions: {
+        ...actions,
+        focusTrigger(params) {
+          const {context, event} = params
+          const close = event.type === 'CONTROLLED.CLOSE' ? event.previousEvent : event
+          if (context.get('isSubmenu') && close?.type === 'CLOSE' && close.focusVisible === true)
+            return actions?.focusParentMenu?.(params)
+          actions?.focusTrigger?.(params)
+        },
+      },
+    },
+  }
+}
+
+const menuMachine = {...menu, machine: withParentFocus(menu.machine), described: describeAnatomy(menu.anatomy.build())}
 
 const POSITIONER = 'flex flex-col'
 const CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 max-h-[min(var(--available-height,100vh),calc(50dvh-2rem))] overflow-y-auto ${POPUP_IN} ${LIST_PANEL}`
@@ -33,11 +53,11 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
     },
   })
   const service = useMachine({machine: menuMachine, props: machineProps, agent: {actions: ['setOpen']}})
-  const api = createMemo(() => menu.connect(service, service.normalize))
+  const api = createMemo(() => connectLayer(menuMachine, service))
   return <Ark.RootProvider value={{api: api, service: service}} {...rest} />
 }
 
-const Positioner = layeredPositioner(Ark.Positioner, POSITIONER)
+const Positioner = layeredPositioner(Ark, POSITIONER)
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
