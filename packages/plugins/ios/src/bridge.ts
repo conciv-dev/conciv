@@ -1,30 +1,23 @@
-export * as IosBridge from './bridge.js'
 import {z} from 'zod'
-import type {EvlogError} from 'evlog'
+import {batch} from 'solid-js'
 import type {Grab} from '@conciv/grab'
 import {iosErrors} from './errors/errors.js'
-import {Log} from '@conciv/frontend-plugin-api'
 import {IosBridgeMachine} from './bridge-machine.js'
 import {type GrabMode, NativeToPageSchema, type PageToNativeMessage} from './rpc.js'
-import {Effect, FiberHandle, Option, PubSub, Schedule, Semaphore, Stream, SubscriptionRef} from 'effect'
 
-export type NativeTransport = {
-  readonly calls: Stream.Stream<unknown>
-  readonly post: (message: PageToNativeMessage) => Effect.Effect<void>
+type NativeOptions = {
+  clientId: string
+  post: (message: PageToNativeMessage) => void
+  onState: (state: IosBridgeMachine.NativeState) => void
+  onSignal: (signal: IosBridgeMachine.NativeSignal) => void
+  warn: (detail: unknown) => void
 }
 
-export type NativeClient = {
-  readonly state: SubscriptionRef.SubscriptionRef<IosBridgeMachine.NativeState>
-  readonly signals: Stream.Stream<IosBridgeMachine.NativeSignal>
-  readonly pick: (mode: GrabMode) => Effect.Effect<Grab | null, EvlogError>
-  readonly cancel: Effect.Effect<void>
-  readonly panelToggled: (toggle: IosBridgeMachine.PanelToggle) => Effect.Effect<void>
-}
+type PickRequest = {resolve: (outcome: IosBridgeMachine.PickOutcome) => void; reject: (cause: unknown) => void}
+type Step = {event: IosBridgeMachine.NativeEvent; request?: PickRequest}
 
-type Settled = {readonly attempt: number; readonly outcome: IosBridgeMachine.PickOutcome}
-
-const READY_INTERVAL = '300 millis'
-const PICK_TIMEOUT = '10 seconds'
+const READY_INTERVAL = 300
+const PICK_TIMEOUT = 10_000
 
 const GrabResultCallSchema = z.object({type: z.literal('grabResult'), requestId: z.string()})
 
@@ -35,113 +28,85 @@ function decodeCall(raw: unknown): IosBridgeMachine.NativeEvent {
   return {type: 'native-unparseable', grabRequestId: grabResult.success ? grabResult.data.requestId : undefined}
 }
 
-function settleOutcome(outcome: IosBridgeMachine.PickOutcome): Effect.Effect<Grab | null, EvlogError> {
-  if (outcome.type === 'picked') return Effect.succeed(outcome.grab)
-  if (outcome.type === 'cancelled') return Effect.succeed(null)
+function settleOutcome(outcome: IosBridgeMachine.PickOutcome): Grab | null {
+  if (outcome.type === 'picked') return outcome.grab
+  if (outcome.type === 'cancelled') return null
   const internal = {requestId: outcome.requestId}
-  if (outcome.failure === 'timed-out') return Effect.fail(iosErrors.PICK_TIMED_OUT({internal}))
-  if (outcome.failure === 'unparseable') return Effect.fail(iosErrors.PICK_UNPARSEABLE({internal}))
-  return Effect.fail(iosErrors.PICK_FAILED({internal}))
+  if (outcome.failure === 'timed-out') throw iosErrors.PICK_TIMED_OUT({internal})
+  if (outcome.failure === 'unparseable') throw iosErrors.PICK_UNPARSEABLE({internal})
+  throw iosErrors.PICK_FAILED({internal})
 }
 
-export const makeNativeClient = Effect.fn('ios.bridge.makeClient')(function* (options: {
-  readonly transport: NativeTransport
-  readonly clientId: string
-}) {
-  const state = yield* SubscriptionRef.make(IosBridgeMachine.createNativeState(options))
-  const signals = yield* PubSub.unbounded<IosBridgeMachine.NativeSignal>()
-  const signalSubscription = yield* PubSub.subscribe(signals)
-  const settlements = yield* PubSub.unbounded<Settled>()
-  const ticker = yield* FiberHandle.make<void, never>()
-  const pickTimer = yield* FiberHandle.make<void, never>()
-  const reader = yield* FiberHandle.make<void, never>()
-  const transitions = yield* Semaphore.make(1)
-  const picks = yield* Semaphore.make(1)
+export function makeNativeClient(options: NativeOptions) {
+  let state = IosBridgeMachine.createNativeState(options)
+  const queue: Step[] = []
+  let ticker: ReturnType<typeof setInterval> | undefined
+  let pending: {attempt: number; request: PickRequest; timer: ReturnType<typeof setTimeout>} | undefined
 
-  const tickOnce: Effect.Effect<boolean> = Effect.suspend(() => dispatch({type: 'tick'})).pipe(
-    Effect.andThen(SubscriptionRef.get(state)),
-    Effect.map(IosBridgeMachine.isAnnouncing),
-  )
-
-  const perform: (effect: IosBridgeMachine.NativeEffect) => Effect.Effect<void> = Effect.fn('ios.bridge.perform')(
-    function* (effect: IosBridgeMachine.NativeEffect) {
-      if (effect.type === 'post') return yield* options.transport.post(effect.message)
-      if (effect.type === 'schedule-tick') {
-        yield* FiberHandle.run(
-          ticker,
-          Effect.repeat(tickOnce, {schedule: Schedule.spaced(READY_INTERVAL), while: (announcing) => announcing}).pipe(
-            Effect.asVoid,
-          ),
-        )
-        return
-      }
-      if (effect.type === 'schedule-timeout') {
-        yield* FiberHandle.run(
-          pickTimer,
-          Effect.sleep(PICK_TIMEOUT).pipe(Effect.andThen(dispatch({type: 'pick-timeout', attempt: effect.attempt}))),
-        )
-        return
-      }
-      if (effect.type === 'settle') {
-        yield* PubSub.publish(settlements, {attempt: effect.attempt, outcome: effect.outcome})
-        return
-      }
-      if (effect.type === 'publish') {
-        yield* PubSub.publish(signals, effect.signal)
-        return
-      }
-      yield* Log.warn('the iOS bridge warned', {plugin: 'ios', part: 'bridge', detail: effect.message})
-    },
-  )
-
-  const dispatch: (event: IosBridgeMachine.NativeEvent) => Effect.Effect<void> = Effect.fn('ios.bridge.dispatch')(
-    function* (event: IosBridgeMachine.NativeEvent) {
-      yield* transitions.withPermits(1)(
-        Effect.gen(function* () {
-          const current = yield* SubscriptionRef.get(state)
-          const next = IosBridgeMachine.transitionNative(current, event)
-          if (next.state !== current) yield* SubscriptionRef.set(state, next.state)
-          yield* Effect.forEach(next.effects, perform, {discard: true})
-        }),
-      )
-    },
-  )
-
-  const pick = Effect.fn('ios.bridge.pick')(function* (mode: GrabMode) {
-    const outcome = yield* Effect.scoped(
-      Effect.gen(function* () {
-        const subscription = yield* PubSub.subscribe(settlements)
-        const attempt = yield* picks.withPermits(1)(
-          dispatch({type: 'pick-requested', mode}).pipe(
-            Effect.andThen(SubscriptionRef.get(state)),
-            Effect.map((current) => current.attempts),
-          ),
-        )
-        return yield* Stream.fromSubscription(subscription).pipe(
-          Stream.filter((settled) => settled.attempt === attempt),
-          Stream.runHead,
-        )
-      }),
-    )
-    if (Option.isNone(outcome)) return null
-    return yield* settleOutcome(outcome.value.outcome)
-  })
-
-  yield* Effect.addFinalizer(() => dispatch({type: 'disposed'}))
-
-  yield* FiberHandle.run(
-    reader,
-    Stream.runForEach(options.transport.calls, (raw) => dispatch(decodeCall(raw))),
-  )
-
-  yield* dispatch({type: 'started'})
-
-  const client: NativeClient = {
-    state,
-    signals: Stream.fromSubscription(signalSubscription),
-    pick,
-    cancel: dispatch({type: 'cancel-requested'}),
-    panelToggled: (toggle) => dispatch({type: 'panel-toggled', toggle}),
+  async function isolate(run: () => void | Promise<void>, request?: PickRequest) {
+    try {
+      await run()
+    } catch (cause) {
+      request?.reject(cause)
+      options.warn(cause)
+    }
   }
-  return client
-})
+
+  function perform(effect: IosBridgeMachine.NativeEffect, request?: PickRequest) {
+    if (effect.type === 'post') return options.post(effect.message)
+    if (effect.type === 'publish') return options.onSignal(effect.signal)
+    if (effect.type === 'log') return options.warn(effect.message)
+    if (effect.type === 'schedule-tick') {
+      const tick = () => dispatch({type: 'tick'})
+      ticker = setInterval(tick, READY_INTERVAL)
+      return tick()
+    }
+    const {attempt} = effect
+    if (effect.type === 'schedule-timeout') {
+      if (!request) return
+      const timer = setTimeout(() => dispatch({type: 'pick-timeout', attempt}), PICK_TIMEOUT)
+      pending = {attempt, request, timer}
+      return
+    }
+    if (pending?.attempt !== attempt) return
+    clearTimeout(pending.timer)
+    pending.request.resolve(effect.outcome)
+    pending = undefined
+  }
+
+  function step({event, request}: Step) {
+    if (state.link.status === 'disposed') {
+      request?.resolve({type: 'cancelled'})
+      return
+    }
+    const next = IosBridgeMachine.transitionNative(state, event)
+    batch(() => {
+      const changed = state !== next.state
+      state = next.state
+      if (changed) void isolate(() => options.onState(state))
+      for (const effect of next.effects) void isolate(() => perform(effect, request))
+      if (ticker !== undefined && !IosBridgeMachine.isAnnouncing(state)) {
+        clearInterval(ticker)
+        ticker = undefined
+      }
+    })
+  }
+
+  function dispatch(event: IosBridgeMachine.NativeEvent, request?: PickRequest) {
+    if (queue.push({event, request}) > 1) return
+    for (const item of queue) void isolate(() => step(item), item.request)
+    queue.length = 0
+  }
+
+  return {
+    start: () => dispatch({type: 'started'}),
+    receive: (raw: unknown) => dispatch(decodeCall(raw)),
+    pick: (mode: GrabMode) =>
+      new Promise<IosBridgeMachine.PickOutcome>((resolve, reject) => {
+        dispatch({type: 'pick-requested', mode}, {resolve, reject})
+      }).then(settleOutcome),
+    cancel: () => dispatch({type: 'cancel-requested'}),
+    panelToggled: (toggle: IosBridgeMachine.PanelToggle) => dispatch({type: 'panel-toggled', toggle}),
+    dispose: () => dispatch({type: 'disposed'}),
+  }
+}
