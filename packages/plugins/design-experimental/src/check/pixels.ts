@@ -531,6 +531,7 @@ const framesTheComparisonLeft = (input: {
   const weighed = new Set(input.readings.map((reading) => reading.design.key))
   return {
     unmeasured: input.frames.unmeasured,
+    carried: input.frames.carried,
     frames: input.frames.frames.filter((frame) => !weighed.has(frame.design.key)),
   }
 }
