@@ -119,11 +119,9 @@ const READ_WHOLE: readonly Expression['type'][] = ['Literal', 'Identifier', 'Thi
 
 const NO_COERCION: readonly string[] = ['!', 'typeof', 'void']
 
-const NO_EXPRESSIONS = 0
-
 const readParts = (node: Expression): readonly Expression[] | null => {
   if (READ_WHOLE.includes(node.type)) return []
-  if (node.type === 'TemplateLiteral') return node.expressions.length === NO_EXPRESSIONS ? [] : null
+  if (node.type === 'TemplateLiteral') return node.expressions
   if (node.type === 'LogicalExpression') return [node.left, node.right]
   if (node.type === 'ConditionalExpression') return [node.test, node.consequent, node.alternate]
   if (node.type === 'UnaryExpression') return NO_COERCION.includes(node.operator) ? [node.argument] : null
