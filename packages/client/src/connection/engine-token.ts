@@ -14,10 +14,9 @@ function storageRefused(error: unknown): boolean {
 }
 
 function withStorage<A>(read: (storage: Storage) => A, fallback: A): A {
-  const storage = tokenStorage()
-  if (storage === undefined) return fallback
   try {
-    return read(storage)
+    const storage = tokenStorage()
+    return storage === undefined ? fallback : read(storage)
   } catch (error) {
     if (!storageRefused(error)) reportFault(error)
     return fallback
@@ -56,11 +55,13 @@ export function watchStoredTokens(key: string, stored: () => void): () => void {
   return () => window.removeEventListener('storage', arrived)
 }
 
-export function sourcedToken(source: EngineTokenSource): Promise<string | undefined> {
-  return source().catch((error: unknown) => {
+export async function sourcedToken(source: EngineTokenSource): Promise<string | undefined> {
+  try {
+    return await source()
+  } catch (error) {
     if (!isEngineUnreachable(error)) reportFault(error)
     return undefined
-  })
+  }
 }
 
 export function connectToken(
