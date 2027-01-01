@@ -1,10 +1,11 @@
 import {matchesGlob} from 'node:path'
 import {isTestFile, repoPath} from './file-place.js'
-import {isIdentifier, resolveDefinition} from './ast-walk.js'
+import {isIdentifier, resolveDefinition, walk} from './ast-walk.js'
 
 const PARSE_NAMES = ['parse', 'safeParse']
 const SCHEMA_NAME = /Schema$/
 const ZOD_SOURCE = /^zod(?:\/|$)/
+const FILE_START = {line: 1, column: 0}
 
 function isZodImport(definition) {
   return definition.type === 'ImportBinding' && ZOD_SOURCE.test(definition.parent.source.value)
@@ -42,28 +43,54 @@ function readParseName(callee) {
   return PARSE_NAMES.includes(callee.property.name) ? callee.property.name : undefined
 }
 
-function isAllowedPlace(context) {
+function readHandParse(node, sourceCode) {
+  if (node.type !== 'CallExpression') return undefined
+  const callee = node.callee.type === 'ChainExpression' ? node.callee.expression : node.callee
+  const name = readParseName(callee)
+  if (name === undefined) return undefined
+  return isZodExpression(callee.object, sourceCode, new Set()) ? name : undefined
+}
+
+function findEntry(context, key) {
   const place = repoPath(context)
-  const allow = context.options[0]?.allow ?? []
-  return allow.some((entry) => matchesGlob(place, entry.file))
+  return (context.options[0]?.[key] ?? []).find((entry) => matchesGlob(place, entry.file))
+}
+
+function countHandParses(program, sourceCode) {
+  let held = 0
+  walk(program, (node) => {
+    if (readHandParse(node, sourceCode) !== undefined) held += 1
+  })
+  return held
+}
+
+function checkProgram(node, context) {
+  if (isTestFile(context.filename)) return
+  const pending = findEntry(context, 'pending')
+  if (pending === undefined) return
+  const held = countHandParses(node, context.sourceCode)
+  if (held === pending.sites) return
+  context.report({loc: FILE_START, messageId: 'pendingCount', data: {held, listed: pending.sites}})
 }
 
 function checkCall(node, context) {
   if (isTestFile(context.filename)) return
-  const callee = node.callee.type === 'ChainExpression' ? node.callee.expression : node.callee
-  const name = readParseName(callee)
+  const name = readHandParse(node, context.sourceCode)
   if (name === undefined) return
-  if (!isZodExpression(callee.object, context.sourceCode, new Set())) return
-  if (isAllowedPlace(context)) return
+  if (findEntry(context, 'allow') !== undefined || findEntry(context, 'pending') !== undefined) return
   context.report({node, messageId: 'handParse', data: {name}})
 }
+
+const PLACE_PROPERTIES = {file: {type: 'string'}, reason: {type: 'string'}}
 
 export default {
   meta: {
     type: 'problem',
     messages: {
       handParse:
-        "`.{{name}}` narrows a value this code was handed untyped, and hands back a deep copy of every array and object in it, once per render. Give the schema to whatever already parses at this boundary — `.input(...)` on the rpc method, `validateSearch` on the route, the form validator — or carry the type from its producer, widening the producer with a generic where it hands out `unknown`. Where the value really does enter the widget on this line (IndexedDB, localStorage, postMessage, a JSON string inside a tool result), parse it once at the read, pass the parsed value inward, and list that directory in this rule's `allow` with the boundary it names.",
+        "`.{{name}}` narrows a value this code was handed untyped, and hands back a deep copy of every array and object in it, once per render. Give the schema to whatever already parses at this boundary — `.input(...)` on the rpc method, `validateSearch` on the route, the form validator — or carry the type from its producer, widening the producer with a generic where it hands out `unknown`. Where the value really does enter the widget on this line (IndexedDB, localStorage, postMessage, a JSON string inside a tool result), parse it once at the read, pass the parsed value inward, and list that directory in this rule's `allow` with the boundary it names. A site whose fix waits on a wire that does not exist yet goes in `pending` instead, which counts it rather than forgiving it.",
+      pendingCount:
+        "This file holds {{held}} hand-parse sites and this rule's `pending` option says {{listed}}. A pending site is not correct, it is blocked on a wire that does not exist yet, so the rule holds the count: a new `.parse` or `.safeParse` here raises it and belongs somewhere the rule can see it, and a site that finally got its wire lowers it, which is the number to edit once that fix lands. A site that is permanently right where it stands belongs in `allow`, not here.",
     },
     schema: [
       {
@@ -73,8 +100,17 @@ export default {
             type: 'array',
             items: {
               type: 'object',
-              properties: {file: {type: 'string'}, reason: {type: 'string'}},
+              properties: PLACE_PROPERTIES,
               required: ['file', 'reason'],
+              additionalProperties: false,
+            },
+          },
+          pending: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {...PLACE_PROPERTIES, sites: {type: 'integer', minimum: 1}},
+              required: ['file', 'reason', 'sites'],
               additionalProperties: false,
             },
           },
@@ -85,6 +121,9 @@ export default {
   },
   createOnce(context) {
     return {
+      Program(node) {
+        checkProgram(node, context)
+      },
       CallExpression(node) {
         checkCall(node, context)
       },

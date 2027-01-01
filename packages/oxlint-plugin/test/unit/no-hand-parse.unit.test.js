@@ -6,7 +6,13 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 const tester = new RuleTester({cwd: '/repo'})
-const options = [{allow: [{file: 'packages/frontend-defaults/src/runtime/persistence/**', reason: 'IndexedDB reads'}]}]
+const options = [
+  {
+    allow: [{file: 'packages/frontend-defaults/src/runtime/persistence/drafts.ts', reason: 'the IndexedDB read'}],
+    pending: [{file: 'packages/ui-kit-chat/src/tools/styled/basic-tool.tsx', sites: 2, reason: 'a tool call input'}],
+  },
+]
+const pendingFile = '/repo/packages/ui-kit-chat/src/tools/styled/basic-tool.tsx'
 const source = '/repo/packages/ui-kit-chat/src/styled/thread.tsx'
 const zod = "import {z} from 'zod'\n"
 
@@ -42,6 +48,12 @@ tester.run('no-hand-parse', rule, {
       name: 'a schema parse at an allowed boundary',
       code: 'StoredRecordSchema.safeParse(value)',
       filename: '/repo/packages/frontend-defaults/src/runtime/persistence/drafts.ts',
+      options,
+    },
+    {
+      name: 'a pending file holding the sites its entry counts',
+      code: 'LabelValue.safeParse(input?.[key])\nArgValue.safeParse(value)',
+      filename: pendingFile,
       options,
     },
   ],
@@ -83,6 +95,20 @@ tester.run('no-hand-parse', rule, {
       filename: '/repo/packages/frontend-defaults/src/pane/chat-pane.tsx',
       options,
       errors: [{messageId: 'handParse'}],
+    },
+    {
+      name: 'a new hand-parse in a pending file',
+      code: 'LabelValue.safeParse(input?.[key])\nArgValue.safeParse(value)\nToolMetadataSchema.parse(part.metadata)',
+      filename: pendingFile,
+      options,
+      errors: [{messageId: 'pendingCount', data: {held: '3', listed: '2'}}],
+    },
+    {
+      name: 'a pending site that got its wire',
+      code: 'LabelValue.safeParse(input?.[key])',
+      filename: pendingFile,
+      options,
+      errors: [{messageId: 'pendingCount', data: {held: '1', listed: '2'}}],
     },
   ],
 })

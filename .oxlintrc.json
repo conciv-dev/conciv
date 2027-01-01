@@ -415,20 +415,20 @@
           {
             "allow": [
               {
-                "file": "packages/frontend-defaults/src/agent/ui-agent.tsx",
-                "reason": "the agent step crossing to the engine: z.json() is the wire's own shape, and AgentActionSchema is the rpc input until the call carries it"
+                "file": "packages/frontend-defaults/src/runtime/persistence/drafts.ts",
+                "reason": "the IndexedDB reads themselves: getItem is the deserializer this store implements, and it logs what it could not read as absent"
               },
               {
-                "file": "packages/frontend-defaults/src/app/drafts-provider.tsx",
-                "reason": "TanStack's mutation cache hands back variables as unknown, and DraftRowSchema is the codec from the stored input shape to the row"
+                "file": "packages/frontend-defaults/src/runtime/persistence/leaving-copy.ts",
+                "reason": "the sessionStorage read of a leaving copy, which logs and drops a copy that is not a draft"
               },
               {
-                "file": "packages/frontend-defaults/src/composer/comment-note.ts",
-                "reason": "a chat message's metadata bag, which @tanstack/ai types as Record<string, any> and no wire narrows yet"
+                "file": "packages/frontend-defaults/src/pane/draft-storage.ts",
+                "reason": "the localStorage read of a pane's draft"
               },
               {
-                "file": "packages/frontend-defaults/src/composer/hub-connections.ts",
-                "reason": "TanStack's mutation cache hands back the pending connect variables as unknown"
+                "file": "packages/ui-kit-chat/src/behaviors/composer-draft-storage.ts",
+                "reason": "the localStorage read of the composer draft and of the handoff string"
               },
               {
                 "file": "packages/frontend-defaults/src/composer/note-schema.ts",
@@ -443,68 +443,138 @@
                 "reason": "the engine's drive call and the answer returned to it, both at the socket"
               },
               {
-                "file": "packages/frontend-defaults/src/pane/chat-pane.tsx",
-                "reason": "TanStack's mutation cache variables, and a chat message's metadata bag"
-              },
-              {
-                "file": "packages/frontend-defaults/src/pane/draft-storage.ts",
-                "reason": "the localStorage read of a pane's draft"
-              },
-              {
-                "file": "packages/frontend-defaults/src/pane/use-pane-messaging.ts",
-                "reason": "an EvlogError's internal bag, which evlog types as unknown across the wire"
-              },
-              {
-                "file": "packages/frontend-defaults/src/runtime/persistence/**",
-                "reason": "the IndexedDB and sessionStorage reads themselves, each logging what it read as absent"
-              },
-              {
-                "file": "packages/frontend-defaults/src/settings/preferences-form.tsx",
-                "reason": "TanStack Form's AnyFieldApi names a field as a plain string"
-              },
-              {
-                "file": "packages/frontend-defaults/src/shell/launcher/place/place.connect.ts",
-                "reason": "the launcher actions an agent step calls with unknown args (packages/ui-kit-system/src/agent/agent.ts)"
-              },
-              {
                 "file": "packages/frontend-defaults/src/shell/rpc-error-message.ts",
                 "reason": "an error off the rpc, which is unknown by its nature"
               },
               {
-                "file": "packages/ui-kit-chat/src/behaviors/composer-draft-storage.ts",
-                "reason": "the localStorage read of the composer draft and the handoff string"
+                "file": "packages/frontend-defaults/src/shell/launcher/place/place.connect.ts",
+                "reason": "the launcher actions an agent step calls with unknown args (packages/ui-kit-system/src/agent/agent.ts), whose typed parameters do not bind the caller"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/tools/primitives/schema-params.ts",
+                "reason": "a tool's JSON Schema off the wire, which this function exists to decode"
+              }
+            ],
+            "pending": [
+              {
+                "file": "packages/frontend-defaults/src/agent/ui-agent.tsx",
+                "sites": 2,
+                "reason": "one site is z.json() at the wire and is right where it stands; the other parses the agent step the rpc method's own input should carry"
+              },
+              {
+                "file": "packages/frontend-defaults/src/app/drafts-provider.tsx",
+                "sites": 3,
+                "reason": "two sites are the DraftRowSchema codec applying its own defaults and are right where they stand; the third reads TanStack's mutation cache, which hands variables back as unknown"
+              },
+              {
+                "file": "packages/frontend-defaults/src/composer/comment-note.ts",
+                "sites": 1,
+                "reason": "a chat message's metadata bag: @tanstack/ai types it Record<string, any> and is not generic over it, so the wire cannot narrow it yet"
+              },
+              {
+                "file": "packages/frontend-defaults/src/composer/hub-connections.ts",
+                "sites": 1,
+                "reason": "TanStack's mutation cache hands the pending connect variables back as unknown"
+              },
+              {
+                "file": "packages/frontend-defaults/src/pane/chat-pane.tsx",
+                "sites": 4,
+                "reason": "two sites read TanStack's mutation cache and two read a chat message's metadata bag"
+              },
+              {
+                "file": "packages/frontend-defaults/src/pane/use-pane-messaging.ts",
+                "sites": 1,
+                "reason": "an EvlogError's internal bag, which evlog types loosely and which may have crossed the wire"
+              },
+              {
+                "file": "packages/frontend-defaults/src/settings/preferences-form.tsx",
+                "sites": 1,
+                "reason": "TanStack Form's AnyFieldApi names a field as a plain string, so a typed field api has to reach persist"
               },
               {
                 "file": "packages/ui-kit-chat/src/primitives/queue-item/queue-item.tsx",
-                "reason": "a chat message's metadata bag, which @tanstack/ai types as Record<string, any> and no wire narrows yet"
+                "sites": 1,
+                "reason": "a chat message's metadata bag: @tanstack/ai types it Record<string, any> and is not generic over it, so the wire cannot narrow it yet"
               },
               {
                 "file": "packages/ui-kit-chat/src/primitives/thread/thread.tsx",
-                "reason": "a chat message's metadata bag, which @tanstack/ai types as Record<string, any> and no wire narrows yet"
+                "sites": 1,
+                "reason": "a chat message's metadata bag: @tanstack/ai types it Record<string, any> and is not generic over it, so the wire cannot narrow it yet"
               },
               {
                 "file": "packages/ui-kit-chat/src/store/turn-rollup.ts",
+                "sites": 1,
                 "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
               },
               {
                 "file": "packages/ui-kit-chat/src/styled/text-metrics.ts",
-                "reason": "a chat message's metadata bag, which @tanstack/ai types as Record<string, any> and no wire narrows yet"
+                "sites": 1,
+                "reason": "a chat message's metadata bag: @tanstack/ai types it Record<string, any> and is not generic over it, so the wire cannot narrow it yet"
               },
               {
                 "file": "packages/ui-kit-chat/src/styled/thread.tsx",
-                "reason": "a chat message's metadata bag, which @tanstack/ai types as Record<string, any> and no wire narrows yet"
+                "sites": 3,
+                "reason": "a chat message's metadata bag, read once per message per turn per render: @tanstack/ai types it Record<string, any> and is not generic over it"
               },
               {
                 "file": "packages/ui-kit-chat/src/styled/tool-part-row.tsx",
+                "sites": 1,
                 "reason": "a tool part's metadata bag, whose shape belongs to that tool's own result schema"
               },
               {
-                "file": "packages/ui-kit-chat/src/tools/**",
-                "reason": "a tool call's input, its result payload and its part metadata, each shaped by that tool's own schemas"
+                "file": "packages/ui-kit-chat/src/tools/primitives/permission.tsx",
+                "sites": 1,
+                "reason": "a tool part's metadata bag, whose shape belongs to that tool's own result schema"
               },
               {
-                "file": "packages/ui-kit-chat-tools/src/**",
-                "reason": "a tool call's input, its result payload and its part metadata, each shaped by that tool's own schemas"
+                "file": "packages/ui-kit-chat/src/tools/primitives/result-media.ts",
+                "sites": 2,
+                "reason": "a tool result's parts, whose shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/tools/primitives/tool-error-subtitle.ts",
+                "sites": 5,
+                "reason": "a tool call's input and its part metadata, whose shapes belong to that tool's own schemas"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/tools/styled/basic-tool.tsx",
+                "sites": 3,
+                "reason": "a tool call's input, whose shape belongs to that tool's own input schema"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/tools/styled/meta-tool-card.tsx",
+                "sites": 2,
+                "reason": "a tool's declared output schema and its error payload, whose shapes belong to that tool"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/tools/styled/tool-call-card.tsx",
+                "sites": 1,
+                "reason": "a chat message part's metadata bag, which no wire narrows yet"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/tools/styled/tool-display.tsx",
+                "sites": 1,
+                "reason": "a tool part's metadata bag, whose shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat-tools/src/conciv-cards/ui-card.tsx",
+                "sites": 1,
+                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat-tools/src/core-cards/code-run-card.tsx",
+                "sites": 2,
+                "reason": "a whole run's console and call history re-read on every render of the card; the shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat-tools/src/primitives/tools/bash-output.ts",
+                "sites": 1,
+                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat-tools/src/styled/tools/discovered-apis-card.tsx",
+                "sites": 2,
+                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
               }
             ]
           }
