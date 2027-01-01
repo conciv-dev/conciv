@@ -6,9 +6,13 @@ export function makeEditorOpener(launch: LaunchFn, windowMs: number, now: () => 
   const seen = new Map<string, number>()
   return (file: string, line = 1, column?: number): void => {
     const key = `${file}:${line}:${column ?? ''}`
+    const timestamp = now()
     const last = seen.get(key) ?? -Infinity
-    if (now() - last < windowMs) return
-    seen.set(key, now())
+    if (timestamp - last < windowMs) return
+    for (const [location, openedAt] of seen) {
+      if (timestamp - openedAt >= windowMs) seen.delete(location)
+    }
     launch(file, line, column)
+    seen.set(key, timestamp)
   }
 }
