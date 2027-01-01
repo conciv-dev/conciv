@@ -1,12 +1,12 @@
 import {framed} from '../utils/nodes.js'
 import {describe, expect, it} from 'vitest'
-import type {Edge} from '../../src/model/edge.js'
 import type {Tree} from '../../src/model/tree.js'
 import type {FomNode} from '../../src/model/nodes.js'
 import {stampEdges} from '../../src/identity/trees.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {readDeclared} from '../../src/tools/declared.js'
 import {planAgainst, planFoms} from '../../src/identity/fom-sites.js'
+import {COVER_ANCHOR, COVER_JOINED, type Edge} from '../../src/model/edge.js'
 import {edgeStanding, type Mapping, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 
 describe('a claim that is not made says which precondition the node failed', () => {
@@ -25,6 +25,10 @@ describe('a claim that is not made says which precondition the node failed', () 
   const SHARED_SITE = 'src/routes/team.tsx:140:9'
 
   const ORDINAL_SITE = 'src/routes/team.tsx:150:9'
+
+  const RIVALLED_SITE = 'src/routes/team.tsx:160:9'
+
+  const ONE_COVER = 'dom:cover'
 
   const FRAME = {file: 'OeGlUQ32uOTCQS1uxqMzTL', node: 'header'}
 
@@ -73,6 +77,7 @@ describe('a claim that is not made says which precondition the node failed', () 
     stamp({site: SHARED_SITE, again: 1}),
     stamp({site: ORDINAL_SITE, list: '0', under: placed({site: CARD_SITE, list: 'one'})}),
     stamp({site: ORDINAL_SITE, list: '0', under: placed({site: CARD_SITE, list: 'two'})}),
+    stamp({site: RIVALLED_SITE}),
   ]
 
   const solved = (input: {
@@ -80,6 +85,7 @@ describe('a claim that is not made says which precondition the node failed', () 
     readonly node: string
     readonly relation?: Edge['relation']
     readonly confidence?: number
+    readonly level?: number
   }): Edge => ({
     kind: 'fom-dom',
     left: {model: 'fom', key: input.design},
@@ -89,6 +95,7 @@ describe('a claim that is not made says which precondition the node failed', () 
     confidence: input.confidence ?? SCORED,
     margin: 0.7,
     moved: null,
+    ...(input.level === undefined ? {} : {cover: {id: ONE_COVER, level: input.level}}),
   })
 
   const pairs = (): readonly Edge[] => [
@@ -96,7 +103,9 @@ describe('a claim that is not made says which precondition the node failed', () 
     solved({design: 'card', node: placed({site: CARD_SITE, list: 'one'})}),
     solved({design: 'card-other', node: placed({site: CARD_SITE, list: 'two'})}),
     solved({design: 'badge', node: placed({site: BADGE_SITE})}),
-    solved({design: 'inner', node: placed({site: INNER_SITE}), relation: 'part-of'}),
+    solved({design: 'covering', node: placed({site: INNER_SITE}), relation: 'contains', level: COVER_ANCHOR}),
+    solved({design: 'inner', node: placed({site: INNER_SITE}), relation: 'part-of', level: COVER_JOINED}),
+    solved({design: 'rivalled', node: placed({site: RIVALLED_SITE}), relation: 'related'}),
     solved({design: 'weak', node: placed({site: WEAK_SITE}), confidence: UNDER_THE_FLOOR}),
     solved({design: 'crowded-one', node: placed({site: CROWDED_SITE})}),
     solved({design: 'crowded-other', node: placed({site: CROWDED_SITE})}),
@@ -135,11 +144,12 @@ describe('a claim that is not made says which precondition the node failed', () 
 
     expect(
       [...plan.planned],
-      'a place that renders one element earns a write, and a place whose rows are told apart earns one per row',
+      'a place that renders one element earns a write, a place whose rows are told apart earns one per row, and the design node a cover anchored on an element earns the write for it though the cover joins them as a containment',
     ).toEqual([
       [`k${HEADER_SITE}`, {opening: `k${HEADER_SITE}`, list: null, node: 'header'}],
       [`k${CARD_SITE}@one`, {opening: `k${CARD_SITE}`, list: 'one', node: 'card'}],
       [`k${CARD_SITE}@two`, {opening: `k${CARD_SITE}`, list: 'two', node: 'card-other'}],
+      [`k${INNER_SITE}`, {opening: `k${INNER_SITE}`, list: null, node: 'covering'}],
     ])
 
     const rows = readDeclared({
@@ -154,7 +164,8 @@ describe('a claim that is not made says which precondition the node failed', () 
       'every node the pass refused says which precondition refused it, and a key the pass read back that two rows share is refused as that shared key rather than as a place whose rows it could not read',
     ).toEqual({
       badge: 'tentative',
-      inner: 'not-equivalent',
+      inner: 'joined-under',
+      rivalled: 'crowded',
       weak: 'below-floor',
       'crowded-one': 'node-shared',
       'crowded-other': 'node-shared',
@@ -170,6 +181,7 @@ describe('a claim that is not made says which precondition the node failed', () 
     ).toEqual([
       BADGE_SITE,
       INNER_SITE,
+      RIVALLED_SITE,
       WEAK_SITE,
       CROWDED_SITE,
       CROWDED_SITE,
