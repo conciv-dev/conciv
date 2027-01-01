@@ -1,16 +1,16 @@
 import {z} from 'zod'
 import type {Tree} from '../model/tree.js'
 import type {DesignRung} from '../model/rung.js'
-import type {TextRun} from '../model/typography.js'
 import {namedByTheDesign} from '../model/naming.js'
 import type {Resolver} from '../services/resolver.js'
 import {readStatedTypeface} from '../hints/typeface.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import {nearestColourToken} from '../resolve/ladder-resolver.js'
 import {NearColourSchema, RefusedSchema} from '../hints/refused.js'
+import {readTypeMetrics, type TextRun} from '../model/typography.js'
 import type {Corner, Corners, Insets, Padding} from '../model/geometry.js'
 import {fitUnit, readStatedSpacings, type Unit} from '../resolve/unit-fit.js'
-import type {AutoLayout, FomEffect, FomNode, FomStroke} from '../model/nodes.js'
+import type {AutoLayout, FomEffect, FomKind, FomNode, FomStroke} from '../model/nodes.js'
 import {type Color, type Components, type FomPaint, readComponents, writtenColor} from '../model/paint.js'
 
 const NamedSchema = z.discriminatedUnion('names', [
@@ -76,7 +76,15 @@ const SidesSchema = z.strictObject({
   left: MeasuredSchema.nullable(),
 })
 
+const DRAWN_EDGES = {
+  inside: 'inset-ring',
+  center: 'ring-and-inset-ring-of-half-the-weight',
+  outside: 'ring',
+  vector: 'stroke-width',
+} as const
+
 const StatedStrokeSchema = z.strictObject({
+  drawnBy: z.enum(DRAWN_EDGES),
   align: z.enum(['inside', 'center', 'outside']),
   weight: MeasuredSchema,
   sides: z.strictObject({top: z.number(), right: z.number(), bottom: z.number(), left: z.number()}).nullable(),
@@ -115,7 +123,11 @@ const StatedRunSchema = z.strictObject({
     .nullable(),
 })
 
-const StatedTextSchema = StatedRunSchema.extend({runs: z.array(StatedRunSchema).optional()})
+const StatedTextSchema = StatedRunSchema.extend({
+  defaults: StatedRunSchema.pick({size: true, lineHeight: true}).optional(),
+  mixed: z.array(z.enum(['size', 'lineHeight'])).optional(),
+  runs: z.array(StatedRunSchema).optional(),
+})
 
 const StatedLayoutSchema = z.strictObject({
   axis: z.enum(['row', 'column']),
@@ -187,6 +199,8 @@ const TEXT_COLOR = 'color'
 const BORDER_COLOR = 'border-color'
 
 const BORDER_WIDTH = 'border-width'
+
+const DRAWS_ITS_EDGE_AS_A_VECTOR: FomKind = 'vector'
 
 const BORDER_RADIUS = 'border-radius'
 
@@ -347,6 +361,7 @@ const statedStroke = (input: {
   const {naming, node, stroke} = input
   if (stroke === null) return null
   return {
+    drawnBy: node.kind === DRAWS_ITS_EDGE_AS_A_VECTOR ? DRAWN_EDGES.vector : DRAWN_EDGES[stroke.align],
     align: stroke.align,
     weight: {px: stroke.weight, named: namesLength({naming, node, property: BORDER_WIDTH, px: stroke.weight})},
     sides: strokeSides(stroke.sides),
@@ -409,7 +424,16 @@ const statedText = (node: FomNode, naming: Naming): StatedRow['text'] => {
   const {text} = node
   if (text === null) return null
   const base = statedRun(text, {naming, node})
-  return text.runs === undefined ? base : {...base, runs: text.runs.map((run) => statedRun(run, {naming, node}))}
+  if (text.runs === undefined) return base
+  const {size, lineHeight, mixed} = readTypeMetrics(text)
+  return {
+    ...base,
+    size: measured({naming, node, property: FONT_SIZE, px: size}),
+    lineHeight: measured({naming, node, property: LINE_HEIGHT, px: lineHeight}),
+    defaults: {size: base.size, lineHeight: base.lineHeight},
+    mixed,
+    runs: text.runs.map((run) => statedRun(run, {naming, node})),
+  }
 }
 
 const statedLayout = (input: {

@@ -444,8 +444,7 @@ Read `says` to see what the check established.
 
 - `unstated` means no statement names this pair at this width.
 - `honoured` means every statement about this pair held and the pixels still differ.
-  When both layout boxes are available at the pictured width, `why` reports any difference
-  in their dimensions. For a group that hugs its children, check the child boxes, borders
+  For a group that hugs its children, check the child boxes, borders
   and padding. The measurements alone cannot identify the cause or justify a fixed size.
 - `unscored` means at least one statement about this pair was advisory or never scored.
   `why` gives the counts for each.
@@ -459,7 +458,12 @@ cause identity as `readings[].cause`. It is empty if none held. These findings d
 Each entry carries the box, pixels weighed and differing, `expectedByChance`, source location and
 crops where available. `why` states which width the check could compare. `registered` repeats the
 offset and agreement measurements from `pixels.pairs`, or explains why they were unread. A small
-offset can fall below the threshold for `moved`. Open the crops to inspect their colours.
+offset can fall below the threshold for `moved`; `why` then says so with the offset it measured,
+because no statement the check weighs compares where a node sits, so a node a pixel or two from
+where the design puts it is a difference `departures` cannot carry at any count. Where both layout
+boxes are available at the pictured width, `why` reports any difference in their dimensions, under
+every `says` and not only `honoured`: a region whose statements reached no verdict is the one a
+reader has least other evidence about. Open the crops to inspect their colours.
 
 What an entry does not say is which of two things made its pixels differ, and nothing this pass keeps says it either. Two rasterisers drawing one shape disagree along the edge of its ink, at no offset, in a band one pixel deep, and a page that draws a corner at the wrong radius, a stroke one pixel wide where the design states two, or a node one pixel across from where the design puts it disagrees in the same place, at the same offset, in a band of the same depth. Measured against the crops this answer keeps, those are one reading: neither the shape of the difference in the diff mask, nor registered, nor how much of that difference falls on a marked edge of either crop tells them apart. So no entry is named as probably-noise and none is held back for looking like it, because a heuristic that hid one of them would hide the other, and fourteen icon edges listed beside one divider that is really wrong is a worse answer than fourteen icon edges listed beside one divider that is not listed at all.
 

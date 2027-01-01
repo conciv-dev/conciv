@@ -86,7 +86,7 @@ describe('three levels of looking attribute a difference to the node whose box o
     },
   }
 
-  const pair = (design: string, target: string): Edge => ({
+  const pair = (design: string, target: string, level?: number): Edge => ({
     kind: 'fom-dom',
     left: {model: 'fom', key: design},
     right: {model: 'dom', key: target},
@@ -95,6 +95,7 @@ describe('three levels of looking attribute a difference to the node whose box o
     confidence: 1,
     margin: 1,
     moved: null,
+    ...(level === undefined ? {} : {cover: {id: `fom:${design}`, level}}),
   })
 
   const pairs: readonly Edge[] = [pair('1:1', 'left'), pair('1:2', 'right')]
@@ -276,6 +277,81 @@ describe('three levels of looking attribute a difference to the node whose box o
       expect.stringContaining('the page measured no box for 1'),
       expect.stringContaining('1 of the pairs this region was read through kept no crop'),
     ])
+
+    const HALF_A_PIXEL = 0.5
+    const ONE_MORE = 1
+    const FRACTIONAL: Box = {x: LEFT.x + HALF_A_PIXEL, y: LEFT.y, w: LEFT.w, h: LEFT.h}
+    const statedAtHalfAPixel = (): Tree<FomNode> => {
+      const one = designFrame('1:1', {
+        x: DESIGN_ORIGIN.x + FRACTIONAL.x,
+        y: DESIGN_ORIGIN.y + FRACTIONAL.y,
+        w: FRACTIONAL.w,
+        h: FRACTIONAL.h,
+      })
+      const region = {...designFrame('1:0', {...DESIGN_ORIGIN, w: SIDE, h: SIDE}), children: [one]}
+      return {root: region, byKey: {'1:0': region, '1:1': one}}
+    }
+    const fractional = readSideFrames({
+      paired: readPairedFrames({
+        pairs: [pair('1:1', 'left')],
+        dom: {root: dom.root, byKey: {page: dom.root, left: element('left', FRACTIONAL)}},
+      }),
+      origin: ORIGIN,
+      pageScale: ACTUAL_SIZE,
+      fom: statedAtHalfAPixel(),
+      region: '1:0',
+      designScale: ACTUAL_SIZE,
+    })
+    const atHalfAPixel = readImageLevels({
+      looks: [{...sameScale(inside(LEFT)), frames: fractional.frames}],
+      compare: comparePixels,
+      tolerances: MEASURED_TOLERANCES,
+    }).readings.find((one) => one.target.key === 'left')
+    const cutAtHalfAPixel = {x: LEFT.x, y: LEFT.y, w: LEFT.w + ONE_MORE, h: LEFT.h}
+
+    expect(
+      atHalfAPixel?.cut.inPage,
+      'a box at half a pixel is cut outward, so the crop holds every pixel the box reaches',
+    ).toEqual(cutAtHalfAPixel)
+    expect(
+      atHalfAPixel?.cut.sides === 'both' ? atHalfAPixel.cut.inDesign : null,
+      'the design side is cut by the same rule, so the two crops are the same size and name one region',
+    ).toEqual(cutAtHalfAPixel)
+
+    const INSIDE_LEFT: Box = {x: LEFT.x + 5, y: LEFT.y + 5, w: 10, h: 10}
+    const COVER_JOINED = 1
+    const covered = readSideFrames({
+      paired: readPairedFrames({
+        pairs: [pair('1:1', 'left'), pair('1:1', 'inner', COVER_JOINED)],
+        dom: {
+          root: dom.root,
+          byKey: {page: dom.root, left: element('left', LEFT), inner: element('inner', INSIDE_LEFT)},
+        },
+      }),
+      origin: ORIGIN,
+      pageScale: ACTUAL_SIZE,
+      fom: halfStated(),
+      region: '1:0',
+      designScale: ACTUAL_SIZE,
+    })
+    const underTheCover = readImageLevels({
+      looks: [{...sameScale(inside(INSIDE_LEFT)), frames: covered.frames}],
+      compare: comparePixels,
+      tolerances: MEASURED_TOLERANCES,
+    })
+
+    expect(
+      covered.frames.map((one) => one.target.key),
+      'the element the cover is anchored at is the only one the design states a box for',
+    ).toEqual(['left'])
+    expect(
+      underTheCover.readings.map((one) => [one.target.key, one.differing]),
+      'the pixels of the element the cover carried the design node down to are weighed under the pair it anchors',
+    ).toEqual([['left', INSIDE_LEFT.w * INSIDE_LEFT.h]])
+    expect(
+      sayWhatNoCropWasCutFor(covered),
+      'the answer says a cover carried a design node down rather than dropping the element in silence',
+    ).toEqual([expect.stringContaining('1 of the pairs this region was read through are page elements a cover')])
   })
 
   it('leaves the text out of the comparison and says what it left: each side scaled by the picture it was taken at, the glyph boxes where the page stated them and the whole element where it stated none, nothing at all where the region draws no text, the design side unread where no design tree reached the pass, a difference outside every text box still reported, and nothing weighed rather than nothing found where the text covers every pixel', () => {

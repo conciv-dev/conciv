@@ -40,7 +40,6 @@
     "@conciv/it": "workspace:*",
     "@conciv/mascot": "workspace:*",
     "@conciv/mascot-react": "workspace:*",
-    "@conciv/plugin-design": "workspace:*",
     "@conciv/plugin-insights": "workspace:*",
     "@conciv/plugin-ios": "workspace:*",
     "@conciv/plugin-recorder": "workspace:*",

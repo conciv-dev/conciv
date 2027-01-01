@@ -15,8 +15,11 @@ const PAIRED_ELSEWHERE =
 const SWALLOWED =
   'a settled pairing named this design node at this source place, no element on the page claims it, and no element the page stamps names that place, so either a component swallowed what was written there before it reached the DOM or that place has moved since the pairing was settled'
 
-const NOT_EQUIVALENT =
-  'a settled pairing joins this design node to that element without saying the two are the same thing, and only an equivalence names one element an id belongs to, so what would close it is a pairing that settles the two as equivalent rather than as a containment'
+const CROWDED =
+  'a settled pairing joins this design node to that element and marks the seat crowded: a rival candidate scores within the margin this pairing separates seats by, so an id written there would name this node on an element the pairing cannot tell from that rival, and what would close it is a pair that separates from its rivals by that margin, which is a design node or an element the two can be told apart by'
+
+const JOINED_UNDER =
+  'a settled pairing joins this design node to that element inside a cover, joined under the design node that anchors that element rather than anchoring it itself, and the element names the node that anchors it, whether the cover joins them as a containment or as a part, so an id written there would name the anchor and this node would be read back as that one; what would close it is a pairing that seats this node on an element of its own, and until then the anchor carries the id and this node is named by the cover it was joined into'
 
 const BELOW_FLOOR =
   'a settled pairing joins this design node to that element below the confidence a check verdict rests on, so an id written there would be asserted on a pair the check itself would not rest on, and what would close it is a pair that scores at or above that floor'
@@ -40,7 +43,8 @@ const NODE_SHARED =
   'the source place that renders this element is named by more than one design node, so an id written there would name one of them and silence the rest, and what would close it is a pairing that settles one design node on that place; the contest is over the one place the stamp pass writes, so the node naming it beside this one can belong to a design this call did not name, remembered against this route or another the project has measured'
 
 const WHY_IT_WAS_NOT_MADE: Readonly<Record<FomRefusal, string>> = {
-  'not-equivalent': NOT_EQUIVALENT,
+  crowded: CROWDED,
+  'joined-under': JOINED_UNDER,
   'below-floor': BELOW_FLOOR,
   tentative: TENTATIVE,
   'no-source-place': NO_SOURCE_PLACE,

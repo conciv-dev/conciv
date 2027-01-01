@@ -114,12 +114,15 @@ describe('a region that differs and no statement explains is a finding of its ow
     const unnamed: LookedDifference = {level: 'shot', target: null, design: null, box: BOX, expectedByChance: CERTAIN}
 
     const found = readUnexplained({
-      boxes: {design: {honoured: {box: BOX}}, page: {honoured: {box: {...BOX, h: 22}}}},
+      boxes: {
+        design: {honoured: {box: BOX}, partly: {box: BOX}},
+        page: {honoured: {box: {...BOX, h: 22}}, partly: {box: {...BOX, h: 22}}},
+      },
       pixels: looked({
         differences: [differs('unstated'), differs('honoured'), differs('violated'), differs('partly')],
         unattributed: [unnamed],
         pairs: [
-          cropped({key: 'unstated', dx: NONE, dy: NONE}),
+          cropped({key: 'unstated', dx: NONE, dy: 1}),
           cropped({key: 'honoured', dx: NONE, dy: NONE}),
           cropped({key: 'violated', dx: NONE, dy: NONE}),
           cropped({key: 'partly', dx: NONE, dy: NONE}),
@@ -148,6 +151,14 @@ describe('a region that differs and no statement explains is a finding of its ow
     expect(found.find((one) => one.says === 'honoured')?.why).toContain(
       'height is 20px in the design and 22px on the page',
     )
+    expect(
+      found.find((one) => one.says === 'unscored')?.why,
+      'a region whose statements reached no verdict is the one a reader has least other evidence about, so the size the two sides differ by is said there too and not only where a channel called it right',
+    ).toContain('height is 20px in the design and 22px on the page')
+    expect(
+      found.find((one) => one.says === 'unstated')?.why,
+      'and a best offset under the displacement floor is said rather than dropped, because a node the crops register a pixel apart and a node they register exactly are two different facts and no statement the check weighs tells them apart',
+    ).toContain('1 down than where each sits, which is within the 2px floor')
     expect(
       found.map((one) => one.why.length > NONE),
       'each says in words what it is, because a reader of one finding is owed more than a word of jargon',
