@@ -10,7 +10,7 @@ import {nearestColourToken} from '../resolve/ladder-resolver.js'
 import {NearColourSchema, RefusedSchema} from '../hints/refused.js'
 import type {Corner, Corners, Insets, Padding} from '../model/geometry.js'
 import {fitUnit, readStatedSpacings, type Unit} from '../resolve/unit-fit.js'
-import type {AutoLayout, FomEffect, FomNode, FomStroke} from '../model/nodes.js'
+import type {AutoLayout, FomEffect, FomKind, FomNode, FomStroke} from '../model/nodes.js'
 import {type Color, type Components, type FomPaint, readComponents, writtenColor} from '../model/paint.js'
 
 const NamedSchema = z.discriminatedUnion('names', [
@@ -76,7 +76,15 @@ const SidesSchema = z.strictObject({
   left: MeasuredSchema.nullable(),
 })
 
+const DRAWN_EDGES = {
+  inside: 'inset-ring',
+  center: 'ring-and-inset-ring-of-half-the-weight',
+  outside: 'ring',
+  vector: 'stroke-width',
+} as const
+
 const StatedStrokeSchema = z.strictObject({
+  drawnBy: z.enum(DRAWN_EDGES),
   align: z.enum(['inside', 'center', 'outside']),
   weight: MeasuredSchema,
   sides: z.strictObject({top: z.number(), right: z.number(), bottom: z.number(), left: z.number()}).nullable(),
@@ -187,6 +195,8 @@ const TEXT_COLOR = 'color'
 const BORDER_COLOR = 'border-color'
 
 const BORDER_WIDTH = 'border-width'
+
+const DRAWS_ITS_EDGE_AS_A_VECTOR: FomKind = 'vector'
 
 const BORDER_RADIUS = 'border-radius'
 
@@ -347,6 +357,7 @@ const statedStroke = (input: {
   const {naming, node, stroke} = input
   if (stroke === null) return null
   return {
+    drawnBy: node.kind === DRAWS_ITS_EDGE_AS_A_VECTOR ? DRAWN_EDGES.vector : DRAWN_EDGES[stroke.align],
     align: stroke.align,
     weight: {px: stroke.weight, named: namesLength({naming, node, property: BORDER_WIDTH, px: stroke.weight})},
     sides: strokeSides(stroke.sides),
