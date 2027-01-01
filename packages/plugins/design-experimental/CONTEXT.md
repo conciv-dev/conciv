@@ -156,6 +156,20 @@ Where it lives: `src/tools/departures.ts`, `src/tools/schemas.ts`.
 
 The answer is joined, not reduced: no signal is dropped or collapsed into another.
 
+### measures, and closeness
+
+What the counts of the check's answer measure and what they do not, one prose entry per field a reader
+reaches for to rank two builds of one region, carrying no number of its own.
+Where it lives: `src/tools/schemas.ts`, `WHAT_THIS_ANSWER_MEASURES`; `quality` carries the same statement
+about itself in `quality.measures` (`src/check/pairing-quality.ts`).
+
+**Closeness is `pixels.compared.differing` read with `pixels.compared.text.differing`, and nothing else.**
+It is a measurement of the two pictures, so no seat taken or refused and no statement declined can invert
+it. `verdict`, `departures`, `unpaired` and `quality.score` are each read off the pairing or off what the
+check stood behind, and measured over four sections of one design built two ways each of them ranked the
+two builds the other way round from the pixels at least once — which is why `measures` states it in the
+answer rather than in documentation alone.
+
 ### measured, sampling, transportCut, unserved, unanswered
 
 `measured` lists the sampled widths returned to the call. As `sampling` explains, get and check select

@@ -66,6 +66,7 @@ import {
   type Region,
   type SourcedTarget,
   type Unexplained,
+  WHAT_THIS_ANSWER_MEASURES,
 } from './schemas.js'
 
 const DESCRIPTION = `Check one region of the page against the design it was built from.
@@ -76,7 +77,8 @@ The check reads the stored pairing, measures the page again and reports a verdic
 
 Every field of that answer is stated field by field in references/check-answer.md of this plugin's design skill, one section per field. Read the section of the field you are holding; this description states what is true of the answer as a whole and nothing of any one field. The fields it states there:
 - pairing: which stored pairing this call read back, and on what terms it was served, repair among them.
-- quality: how much of the design this pairing seated and how sure it was of each seat, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer. It measures coverage and confidence and never correctness, which measures states in the answer itself: no field of it says whether a seat is on the element the design states.
+- quality: how much of the design this pairing seated and how sure it was of each seat, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer. It measures coverage and confidence and never correctness, which measures states in the answer itself: no field of it says whether a seat is on the element the design states, and no field of it says how far the page is from the design either.
+- measures: what the counts of this answer measure and what they do not, one entry per field a reader reaches for to rank two builds of one region. closeness names the one figure of this answer that says how far the page is from the design, which is pixels.compared.differing read with pixels.compared.text.differing, and verdict, departures and unpaired each say in their own entry that they rank nothing.
 - departures lists violations and names the suspect side of each in suspect.
 - unpaired names the design nodes without a current match. tentative names each provisional pair. lost names each previous pair the stabiliser still tracks.
 - unexpressible explains declined hints and violated escapes where the reader could name neither value.
@@ -767,6 +769,7 @@ export const designCheckTool = (input: {
         verdict: scored === null ? 'not-yet' : scorer.verdict(scored),
         pairing,
         quality: mapping === null ? null : readQuality(mapping, read.served),
+        measures: WHAT_THIS_ANSWER_MEASURES,
         behind: behindTheReadings({held, route: page.route, region: args.region.key}),
         unsent: [],
         departures: violated.map((hint) => ({...hint, suspect: readSuspect(hint)})),

@@ -131,6 +131,12 @@ descendant or the sibling of the right one, so it has no such rival and the comp
 Judge a seat through `outscored`, `tentative`, the departures and the readings, which name the
 element they describe; judge how much of the design is seated through these counts.
 
+**It does not rank two builds of one region either, and `quality.measures` says that in the answer too.**
+Measured over three sections of one design built two ways, `score` ordered the two builds the other way
+round from `pixels.compared.differing` on one of the three. Rank two builds by `pixels.compared.differing`,
+which `measures.closeness` names; `measures` states what each of the other counts a reader reaches for does
+and does not measure.
+
 **Compare counts only for the same region read from the same design source.** `quality.comparison`
 names the source from `served.designSource` and warns when a comparison would mislead. REST can
 show the children of an instance that MCP metadata gives as a single node. Even with identical node
@@ -173,6 +179,24 @@ quality does not measure the page, and a movement in it is never a measure of pa
 Two readings of it compare only where they read the same pairing. The score is a function of the pairing's own evidence, so a call that re-pairs — which is every call that finds the stored pairing stale — measures the page again, and a page measured twice can differ with nothing edited between: an element present in one measurement and absent from the next is a candidate present in one pairing and absent from the next, which moves the confidence and the margin of many seats by a fraction and the score with them. So a score that moves on an unedited page is a statement about what was measured, and the record says which: the runs row of each revision carries the seats, the refusals, the settings and the code it ran, and the stored edges carry the confidence and margin of every standing. Read the coarse facts first — if the seats and the refusals match across two revisions and the score still moved, the evidence under them moved and the pairings are not the same pairing. A difference in the far decimals is that evidence speaking and never noise to be rounded off; rounding it away hides the only record that two runs saw different pages.
 
 quality reports and decides nothing. No verdict rests on it, no pairing behaves differently because of it, and it is null where no pairing was read back.
+
+## `measures`
+
+`measures` states, once for the whole answer, what the counts a reader reaches for to rank two builds of
+one region measure and what they do not. It is prose and carries no number of its own: every figure it
+speaks about is elsewhere in this answer.
+
+`closeness` names the one figure of this answer that says how far the page is from the design, which is
+`pixels.compared.differing` read together with `pixels.compared.text.differing`, and the conditions two
+readings of it rank each other under. `verdict`, `departures` and `unpaired` each say in their own entry
+what that count is and that it ranks nothing; `quality` carries the same statement about itself in
+`quality.measures`, because it has a record of its own to carry it in.
+
+Measured over four sections of one design built two ways — the same instrument, one run per pair —
+`quality.score` ordered the two builds the other way round from `pixels.compared.differing` on one of the
+three sections it answered, `unpaired` on one of three, and `departures` on one of four while tying on a
+second. No count of this answer ranked the four sections correctly, which is why the entries say so where
+a reader holding one of them can read it, and not in documentation alone.
 
 ## `addressed`
 
@@ -422,6 +446,20 @@ outside says what the comparison did not compare. The two pictures are overlappe
 
 compared.differing counts the differing pixels the comparison weighed, and never the pixels it left out of itself: the glyph pixels of every text node are left out on both sides, and the differing ones among them are counted in compared.text.differing alone, so a reader adds the two to get every pixel of the shared region the two pictures differ in and reads neither number for the other. That sum is a floor on the difference between the two pictures wherever outside.left reads out, for the reason the section above gives: the glyph channel and the rows and columns nobody weighed are two separate remainders, and a count is short of the whole by both of them. Every pixel in differing has an address. compared.unattributed says how many of them fall outside the box of every pair this region was read through, so differing less unattributed is what the pairs account for, which is the sum of the differing of pixels.pairs, each pixel counted once because a pixel inside two boxes is owned by the smaller of them. A differing pixel is therefore either inside the box of a pair the answer reports or counted in unattributed, and the differences and unattributed lists are the places of them that stand out from the picture they sit in rather than a second count of them: a region those lists do not name is one chance explains, never one the answer forgot.
 
+That sum is also the one figure of this answer that says how far the page is from the design, and the one to
+rank two builds of one region by, which `measures.closeness` states in the answer itself. It is a
+measurement of the two pictures and of nothing else, so it cannot be inverted by a seat the pairing took or
+refused, by a statement the check declined to weigh, or by a design node the pairing never reached — which
+is what `verdict`, `departures`, `unpaired` and `quality.score` are each read off, and why each of those
+ranked two builds of one section the other way round from this figure at least once. Two readings of it rank
+each other only where both cover the same region at the same scale and read the same design through the same
+design source and document, which is the restriction `quality.comparison` states for the counts and which
+holds here for the same reason: a source that reports different nodes pictures a different region. Where
+`outside.left` reads `out` it is a floor, which is the case the section above sets out, and a floor ranks two
+builds only where both readings left nothing outside; where `pixels.compared` is null no comparison was made
+and this answer carries no closeness figure at all, which `pending` names rather than a zero. It ranks and it
+names nothing to fix: what to edit is `departures`, `readings` and `unexplained`.
+
 ## `pixels.pairs`
 
 Each pair in pixels.pairs also says cut, the two boxes its crops were cut at rather than the one box the pair names: inPage in the page picture and inDesign in the design picture, each grown past the node’s own box by what the design states paints outside it, which is the reach of its drop-shadows (offset, blur and spread), of a layer blur and of a stroke drawn outside or centred, and nothing at all for a node that paints only inside itself, because a crop cut at the box cannot show a shadow that falls under it and a reader who looks at one believes they have seen the thing the finding is about; grew says which of four that was, nothing with the reason, whole with outside, the reach in the design’s own units, short with outside, held, as much of that reach as both crops could keep, and the reason the edge of one of the two pictures cut into it, or unstated with outside, the reach the design does state and the crops hold whole, and unstated, what the design never stated to reach by, which is a shadow it states no spread for, whose spread could pull the shadow in or push it past that blur, so a crop that shows the whole of its subject cannot be mistaken for one cut at a picture’s edge nor for one holding only the part of the reach the design put a number on; both crops grow by the same reach, each scaled in its own picture, so the two still name one region; or the page box alone with the reason the design side states none; and registered, what the two crops say about one another, which is measured with dx and dy, the offset at which the edges of the two agree best, searched sixteen pixels either way, together with atZero and atOffset, the agreement at no offset and at that one, so a reader of one pair can tell a comparison that is in register (dx and dy zero, and nothing better off it) from one whose two crops are merely the same size, and tell both from a pair whose crops carry nothing to register, where atZero and atOffset are equal. A better offset is not on its own a claim that the two crops picture one drawing, so where the best offset is past the displacement floor and beats no offset, the two crops are compared again shifted by it: unlike carries that offset with agreeing, the share of the marked edges of the busier crop that land on a marked edge of the other once shifted, apart, the share of the pixels the two then share that still differ, and the reason, where shifting it does not bring them into agreement, which is a node drawing something other than what the design states and never a node that merely moved; or unread with the reason none of that could be read, which is a weaker claim than a pair that kept no crop at all and says so in pictures.
@@ -500,9 +538,10 @@ Parentheses point to the fields of a nested object or one list entry.
 Each record lists the fields you can encounter across cases. Some are optional or mutually exclusive.
 For the inventory and declarations see the [get field index](absences.md#field-index-for-external_design_get).
 
-- **Check** — `region` (Ref), `verdict`, `pairing` (Revision), `quality` (Quality), `behind` (Queries), `unsent` (Cut), `departures` (Departure), `outscored` (Outscored), `tentative` (Pair), `lost` (Pair), `addressed` (Addressed), `readings` (Reading), `unexplained` (Difference), `unexpressible` (Declined), `intervals` (Interval), `places` (Target), `honoured` (Ref), `pixels` (Pixels), `pictures` (Folder), `unpaired` (Ref), `measured`, `sampling`, `transportCut` (Gap), `unserved` (Gap), `pending` (Ref), `unreached` (Failure), `unread` (Missing), `served` (Document)
+- **Check** — `region` (Ref), `verdict`, `pairing` (Revision), `quality` (Quality), `measures` (Measures), `behind` (Queries), `unsent` (Cut), `departures` (Departure), `outscored` (Outscored), `tentative` (Pair), `lost` (Pair), `addressed` (Addressed), `readings` (Reading), `unexplained` (Difference), `unexpressible` (Declined), `intervals` (Interval), `places` (Target), `honoured` (Ref), `pixels` (Pixels), `pictures` (Folder), `unpaired` (Ref), `measured`, `sampling`, `transportCut` (Gap), `unserved` (Gap), `pending` (Ref), `unreached` (Failure), `unread` (Missing), `served` (Document)
 - **Ref** — `model`, `key`
 - **Revision** — `read` [stored | repaired | unaged | unvouched | unpaired], `revision`, `age`, `from`, `moved` [keys | page | design | content | unseen], `why`, `reason`
+- **Measures** — `closeness`, `verdict`, `departures`, `unpaired`
 - **Quality** — `comparison`, `measures`, `score`, `distance`, `nodes`, `seated`, `kept`, `localisation`, `missed`, `invented`, `fit`, `decided`
 - **Queries** — `ballots` (Query), `assets` (Query), `findings` (Query), `unexplained` (Query)
 - **Query** — `from`, `route`, `revision`, `where`
