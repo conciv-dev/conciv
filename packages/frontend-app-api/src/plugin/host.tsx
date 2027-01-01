@@ -5,6 +5,7 @@ import {createStore} from 'solid-js/store'
 import {PluginLoader} from './plugin-loader'
 import {widgetPluginErrors} from '@conciv/errors'
 import {useIconRegistry} from '@conciv/ui-kit-chat'
+import {createInstanceClient} from './instance-client'
 import {assertStoreDefinition} from '../persistence/schema'
 import {createSimpleContext} from '@internal/frontend-utils'
 import type {ConcivClient, QueryClient} from '@conciv/client'
@@ -81,6 +82,7 @@ type InstanceContext = SetupContext<Entry>
 type Instance = {
   definition: Entry
   context: InstanceContext
+  session: ReturnType<typeof createInstanceClient>['session']
   root: Owner | null
   dispose: () => Promise<void>
   own(fn: Cleanup): Cleanup
@@ -559,6 +561,7 @@ function createHost(input: HostInput) {
   const createInstance = (definition: Entry, dispose: () => void, root: Owner | null): Instance => {
     const plugin = definition.id
     const controller = new AbortController()
+    const bound = createInstanceClient(plugin, controller.signal)
     const cleanups = new Set<Cleanup>()
     const scopes = new WeakMap<Owner, Set<Cleanup>>()
 
@@ -642,7 +645,13 @@ function createHost(input: HostInput) {
 
     const experimental = input.plugin?.(plugin)
 
-    const api = createOnFirstRead<HostApis>((name) => factories[name](plugin, root, context, register, !experimental))
+    const apis: typeof factories = {
+      ...factories,
+      sessions: (...args) => bound.sessions(factories.sessions(...args)),
+      servers: (...args) => bound.servers(factories.servers(...args)),
+      tabs: (...args) => bound.tabs(factories.tabs(...args)),
+    }
+    const api = createOnFirstRead<HostApis>((name) => apis[name](plugin, root, context, register, !experimental))
 
     const context: InstanceContext = {
       id: plugin,
@@ -650,7 +659,7 @@ function createHost(input: HostInput) {
         return experimental?.options ?? input.options?.(plugin) ?? {}
       },
       get client() {
-        return experimental?.client() ?? input.unavailableClient()
+        return bound.client(experimental?.client() ?? input.unavailableClient())
       },
       signal: controller.signal,
       log,
@@ -765,6 +774,7 @@ function createHost(input: HostInput) {
     return {
       definition,
       context,
+      session: bound.session,
       root,
       own,
       prepare() {
@@ -855,6 +865,8 @@ function createHost(input: HostInput) {
     status: (id: string) => selectPluginStatus(machine(), id),
     failure: (id: string) => selectPluginFailure(machine(), id),
     context: (id: string): Context | undefined => selectPluginInstance(machine(), id)?.context,
+    session: <T extends SessionRef>(plugin: string, session: T | undefined) =>
+      selectPluginInstance(machine(), plugin)?.session(session),
     fail,
     preload(session: SessionRef) {
       selectPluginInstances(untrack(machine)).forEach((instance) => instance.preload(session))
@@ -865,9 +877,7 @@ function createHost(input: HostInput) {
 
 async function clearPluginQueries(client: QueryClient, plugin: string) {
   const cache = client.getQueryCache()
-  const queries = cache.findAll({
-    predicate: ({queryKey, meta}) => queryKey[0] === 'plugin' && (meta?.pluginId ?? queryKey[2]) === plugin,
-  })
+  const queries = cache.findAll({queryKey: ['plugin', {pluginId: plugin}]})
 
   await Promise.all(queries.map((query) => query.cancel({silent: true})))
   for (const query of queries) cache.remove(query)

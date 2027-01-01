@@ -2,7 +2,6 @@ import {useQuery} from '@conciv/client'
 import {sourceLabel} from '@conciv/grab'
 import {createStore} from 'solid-js/store'
 import {readGrabId} from './page-helpers.js'
-import {Page} from '@conciv/frontend-plugin-api/page'
 import {Button, Dialog, Loader} from '@conciv/ui-kit-system'
 import {createSignal, type JSX, onMount, Show} from 'solid-js'
 import CornerDownRight from 'lucide-solid/icons/corner-down-right'
@@ -141,7 +140,6 @@ export function GrabNoteCard(props: NoteCardProps): JSX.Element {
 function StoredGrabCard(props: {session: MountedSession; id: GrabId; staged: boolean}): JSX.Element {
   const grab = useQuery(() => ({
     ...props.session.server.client.rpc(Definition)['grabs.get'].queryOptions({input: {id: props.id}}),
-    meta: {pluginId: Page.id},
     retry: false,
   }))
   return (

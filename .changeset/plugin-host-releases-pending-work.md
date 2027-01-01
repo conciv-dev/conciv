@@ -1,5 +1,6 @@
 ---
 '@conciv/app': patch
+'@conciv/client': patch
 '@conciv/frontend-plugin-api': patch
 ---
 

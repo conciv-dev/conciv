@@ -47,7 +47,7 @@ export default Plugin.define({
     const attached = () => ctx.sessions.attached()
 
     const queryClient = useQueryClient()
-    const symbolicate = symbolicateInSession(routed, {queryClient, signal: ctx.signal})
+    const symbolicate = symbolicateInSession(routed, queryClient)
 
     const root = () => PageOptionsSchema.parse(ctx.options).root
     const highlight = makeHighlight({

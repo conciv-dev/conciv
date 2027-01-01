@@ -4,7 +4,7 @@ import {Definition} from '@conciv/protocol/page'
 import {causeFrom, pageErrors} from './errors/errors.js'
 import type {GrabFrame} from '@conciv/frontend-plugin-api/grab'
 import type {Desktop, MountedSession} from '@conciv/frontend-plugin-api'
-import {type LocateResult, Page, type SourceLoc} from '@conciv/frontend-plugin-api/page'
+import type {LocateResult, Page, SourceLoc} from '@conciv/frontend-plugin-api/page'
 
 export type OpenedSource = 'opened' | 'no-source' | 'failed'
 
@@ -14,21 +14,15 @@ export type SourceOpener = {
   desktop: Desktop | undefined
 }
 
-export function symbolicateInSession(
-  routed: () => MountedSession | undefined,
-  {queryClient, signal: lifetime}: {queryClient: QueryClient; signal: AbortSignal},
-) {
+export function symbolicateInSession(routed: () => MountedSession | undefined, queryClient: QueryClient) {
   return (frames: Parameters<Page['symbolicate']>[0]['frames']) => {
     const session = routed()
 
     if (!session) return Promise.reject(pageErrors.SESSION_NOT_ROUTED())
 
-    const options = session.server.client.rpc(Definition).symbolicate.queryOptions({input: {frames: [...frames]}})
-    return queryClient.fetchQuery({
-      ...options,
-      meta: {pluginId: Page.id},
-      queryFn: ({signal}) => options.queryFn({signal: AbortSignal.any([signal, lifetime])}),
-    })
+    return queryClient.fetchQuery(
+      session.server.client.rpc(Definition).symbolicate.queryOptions({input: {frames: [...frames]}}),
+    )
   }
 }
 

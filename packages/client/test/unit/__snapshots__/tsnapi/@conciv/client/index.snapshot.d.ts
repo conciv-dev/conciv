@@ -6,7 +6,7 @@ export interface EffectRpcApi<E = never, Options = RpcCallOptions, EventError = 
   <D extends Rpc.Definition>(_: D): RpcClient<D, E, Options, EventError>;
 }
 export interface RpcApi<Options = RpcCallOptions, Remote extends boolean = true> {
-  <D extends Rpc.PortableDefinition>(_: D): PluginClient<D, Options, Remote>;
+  <D extends Rpc.PortableDefinition>(_: D, _?: QueryOwner): PluginClient<D, Options, Remote>;
 }
 export interface ServerRef {
   readonly id: string;
@@ -341,6 +341,10 @@ type DecodeError<S> = S extends Schema.Top ? Schema.SchemaError : never;
 type MethodInput<D extends Rpc.PortableDefinition, Name extends keyof D['methods']> = Rpc.Input<D['methods'][Name]['input']>;
 type MethodOutput<D extends Rpc.PortableDefinition, Name extends keyof D['methods']> = Rpc.Output<D['methods'][Name]['output']>;
 type PluginList = Awaited<ReturnType<RouterContractClient<typeof contract>['plugin']['list']>>;
+type QueryOwner = {
+  readonly id: string;
+  readonly signal: AbortSignal;
+};
 type RoutedEngineClient = EngineClient & {
   readonly fetchRoute: RouteFetch;
 };
