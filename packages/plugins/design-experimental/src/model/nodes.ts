@@ -1,10 +1,10 @@
 import {z} from 'zod'
 import type {Model} from './ref.js'
 import type {Flow} from '../hints/flow.js'
-import type {TextRun} from './typography.js'
 import type {Drawn} from '../hints/typeface.js'
 import type {Color, FomPaint} from './paint.js'
 import {mintFingerprint} from './fingerprint.js'
+import type {TextWithRuns} from './typography.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {PageClaim, PageStamp} from '../page/stamps.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
@@ -94,7 +94,7 @@ export type FomNode = Identified & {
   readonly ink: Box | null
   readonly clips: boolean | null
   readonly radius: Corners | null
-  readonly text: (TextRun & {readonly runs?: readonly TextRun[]}) | null
+  readonly text: TextWithRuns | null
   readonly fills: readonly FomPaint[]
   readonly stroke: FomStroke | null
   readonly effects: readonly FomEffect[]

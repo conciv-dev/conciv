@@ -1,10 +1,10 @@
 import type {Ref} from '../model/ref.js'
-import type {Edge} from '../model/edge.js'
 import type {Tree} from '../model/tree.js'
 import type {Box} from '../model/geometry.js'
 import type {Compare, Mask, Render} from './renders.js'
 import {overlapFromTheCorner} from '../raster/compare.js'
 import {CHANNELS, type Pixels} from '../raster/raster.js'
+import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {paintedOutside, type PaintedOutside} from './outside.js'
 import {type Components, deltaE2000, readLab} from '../model/paint.js'
@@ -32,9 +32,17 @@ export type SideFrame = {
   readonly inDesign: DesignBox
 }
 
-export type PairedFrames = {readonly frames: readonly Framed[]; readonly unmeasured: readonly Ref[]}
+export type PairedFrames = {
+  readonly frames: readonly Framed[]
+  readonly unmeasured: readonly Ref[]
+  readonly carried: readonly Framed[]
+}
 
-export type SideFrames = {readonly frames: readonly SideFrame[]; readonly unmeasured: readonly Ref[]}
+export type SideFrames = {
+  readonly frames: readonly SideFrame[]
+  readonly unmeasured: readonly Ref[]
+  readonly carried: readonly Framed[]
+}
 
 export type Cut =
   | {readonly sides: 'both'; readonly inPage: Box; readonly inDesign: Box; readonly outside: PaintedOutside}
@@ -448,6 +456,9 @@ const forExample = (refs: readonly Ref[]): string =>
 const sayPairsThePageMeasuredNoBoxFor = (unmeasured: readonly Ref[]): string =>
   `the page measured no box for ${String(unmeasured.length)} of the nodes the pairing named, so neither side of those pairs could be cut at a box of its own and no reading of them is reported, for example ${forExample(unmeasured)}`
 
+const sayPairsACoverCarried = (carried: readonly Framed[]): string =>
+  `${String(carried.length)} of the pairs this region was read through are page elements a cover carried a design node down to, for example ${forExample(carried.map((frame) => frame.target))}, and the design states one box for the whole of each cover, which is the box of the element the cover is anchored at: weighing a carried element own box against that one box compares two regions rather than one, so each such element is weighed under the pair its cover anchors and no reading of it is reported on its own`
+
 const sayPairsTheDesignStatesNoBoxFor = (input: {readonly unstated: readonly Ref[]; readonly reason: string}): string =>
   `${String(input.unstated.length)} of the pairs this region was read through kept no crop, for example ${forExample(
     input.unstated,
@@ -460,6 +471,7 @@ export const sayWhatNoCropWasCutFor = (frames: SideFrames): readonly string[] =>
   ]
   return [
     ...(frames.unmeasured.length === NOTHING ? [] : [sayPairsThePageMeasuredNoBoxFor(frames.unmeasured)]),
+    ...(frames.carried.length === NOTHING ? [] : [sayPairsACoverCarried(frames.carried)]),
     ...reasons.map((reason) =>
       sayPairsTheDesignStatesNoBoxFor({
         unstated: unstated
@@ -494,26 +506,35 @@ const readExpectedByChance = (input: {
 
 const readArea = (box: Box): number => box.w * box.h
 
+const outward = (box: Box): Box => {
+  const left = Math.floor(box.x)
+  const top = Math.floor(box.y)
+  return {x: left, y: top, w: Math.ceil(box.x + box.w) - left, h: Math.ceil(box.y + box.h) - top}
+}
+
 const clipTo = (box: Box, within: Sized): Box => {
-  const left = Math.max(NOTHING, Math.floor(box.x))
-  const top = Math.max(NOTHING, Math.floor(box.y))
-  const right = Math.min(within.width, Math.ceil(box.x + box.w))
-  const bottom = Math.min(within.height, Math.ceil(box.y + box.h))
+  const cut = outward(box)
+  const left = Math.max(NOTHING, cut.x)
+  const top = Math.max(NOTHING, cut.y)
+  const right = Math.min(within.width, cut.x + cut.w)
+  const bottom = Math.min(within.height, cut.y + cut.h)
   return {x: left, y: top, w: Math.max(NOTHING, right - left), h: Math.max(NOTHING, bottom - top)}
 }
 
 const cutAtItsOwnBox = (input: {readonly inPage: Box; readonly frame: SideFrame}): Cut => {
   const {frame, inPage} = input
   if (frame.inDesign.states === 'nothing') return {sides: 'page', inPage, reason: frame.inDesign.reason}
+  const page = outward(frame.inPage)
+  const design = outward(frame.inDesign.box)
   return {
     sides: 'both',
     inPage,
     outside: frame.inDesign.outside,
     inDesign: {
-      x: inPage.x + Math.floor(frame.inDesign.box.x) - Math.floor(frame.inPage.x),
-      y: inPage.y + Math.floor(frame.inDesign.box.y) - Math.floor(frame.inPage.y),
-      w: Math.round(frame.inDesign.box.w),
-      h: Math.round(frame.inDesign.box.h),
+      x: inPage.x + design.x - page.x,
+      y: inPage.y + design.y - page.y,
+      w: Math.max(NOTHING, design.w - (page.w - inPage.w)),
+      h: Math.max(NOTHING, design.h - (page.h - inPage.h)),
     },
   }
 }
@@ -808,12 +829,12 @@ export const readImageLevels = (input: {
 const pairedFrames = (input: {
   readonly pairs: readonly Edge[]
   readonly dom: Tree<DomNode>
-}): readonly {readonly frame: Framed; readonly page: DomNode}[] =>
+}): readonly {readonly frame: Framed; readonly page: DomNode; readonly pair: Edge}[] =>
   input.pairs.flatMap((pair) => {
     if (pair.kind !== 'fom-dom') return []
     const page = input.dom.byKey[pair.right.key]
     if (page === undefined) return []
-    return [{frame: {target: pair.right, design: pair.left, box: page.box}, page}]
+    return [{frame: {target: pair.right, design: pair.left, box: page.box}, page, pair}]
   })
 
 const unmeasuredPairs = (input: {readonly pairs: readonly Edge[]; readonly dom: Tree<DomNode>}): readonly Ref[] =>
@@ -904,6 +925,7 @@ export const readSideFrames = (input: {
   }
   return {
     unmeasured: input.paired.unmeasured,
+    carried: input.paired.carried,
     frames: input.paired.frames.map((frame) => ({
       target: frame.target,
       design: frame.design,
@@ -917,7 +939,14 @@ export const readSideFrames = (input: {
 export const readPairedFrames = (input: {
   readonly pairs: readonly Edge[]
   readonly dom: Tree<DomNode>
-}): PairedFrames => ({frames: pairedFrames(input).map(({frame}) => frame), unmeasured: unmeasuredPairs(input)})
+}): PairedFrames => {
+  const paired = pairedFrames(input)
+  return {
+    frames: paired.flatMap(({frame, pair}) => (anchorsItsPair(pair) ? [frame] : [])),
+    unmeasured: unmeasuredPairs(input),
+    carried: paired.flatMap(({frame, pair}) => (anchorsItsPair(pair) ? [] : [frame])),
+  }
+}
 
 export const readAssetCandidates = (input: {
   readonly pairs: readonly Edge[]

@@ -61,6 +61,7 @@ export default defineConfig(({mode}) => ({
   },
   resolve: {
     tsconfigPaths: true,
+    dedupe: ['react', 'react-dom'],
     alias: [{find: /^tslib$/, replacement: 'tslib/tslib.es6.js'}, brandAssetsAlias],
   },
 }))

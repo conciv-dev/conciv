@@ -93,6 +93,9 @@ const FigmaNodeSchema = z.object({
   characterStyleOverrides: z.array(z.number().int().nonnegative()).optional(),
   styleOverrideTable: z.record(z.string(), FigmaStyleSchema).optional(),
   fills: z.array(FigmaPaintSchema).optional(),
+  fillOverrideTable: z
+    .record(z.string(), z.object({fills: z.array(FigmaPaintSchema).optional()}).nullable())
+    .optional(),
   strokes: z.array(FigmaPaintSchema).optional(),
   strokeWeight: Finite.optional(),
   strokeAlign: z.string().optional(),
