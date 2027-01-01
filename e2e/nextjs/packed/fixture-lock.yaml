@@ -41,7 +41,7 @@ importers:
     dependencies:
       '@conciv/it':
         specifier: file:/tmp/conciv-e2e-nextjs-packed/tarballs/conciv-it-0.0.26.tgz
-        version: file:tarballs/conciv-it-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)
+        version: file:tarballs/conciv-it-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)(typescript@7.0.2)
       next:
         specifier: 16.4.3
         version: 16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -69,7 +69,7 @@ importers:
     dependencies:
       '@conciv/it':
         specifier: file:/tmp/conciv-e2e-nextjs-packed/tarballs/conciv-it-0.0.26.tgz
-        version: file:tarballs/conciv-it-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.10.0)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(srvx@1.0.8)
+        version: file:tarballs/conciv-it-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.10.0)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(srvx@1.0.8)(typescript@7.0.2)
       next:
         specifier: 16.4.3
         version: 16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1787,6 +1787,22 @@ packages:
       '@opentelemetry/api':
         optional: true
 
+  '@tanstack/db-ivm@1.0.0-rc.1.5':
+    resolution: {integrity: sha512-sbqG4Gveqq9Ivrqapan0CaYAqrplYXVYmqv5bG2lw85/Y8QvUrlUbOFm2Dx7aEHOs6grE5H7G9S+TxPdK5E59A==}
+    peerDependencies:
+      typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@tanstack/db@1.0.0-rc.1.7':
+    resolution: {integrity: sha512-Su40m34/IhJv+EUZHGbS5Qc9/3HQt559c9CexmvUSKfLzZclTzmmZ2lO4VGMAzp5DyxTZzgpRP2aQKve+FDxiA==}
+    peerDependencies:
+      typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
   '@tanstack/devtools-event-client@0.4.4':
     resolution: {integrity: sha512-6T5Yop/793YI+H+5J8Hsyj4kCih9sl4t3ElLgKioW5hk3ocn+ZdSJ94tT7vL7uabxSugWYBZlOTMPzEw2puvQw==}
     engines: {node: '>=18'}
@@ -1815,12 +1831,26 @@ packages:
       react:
         optional: true
 
+  '@tanstack/pacer-lite@0.3.0':
+    resolution: {integrity: sha512-+YeHKWX5Zd1Irga2smwAolGtzOcf8VVYhM2QI5XEA5TN58iKKufTjhvrbTCEgLLglR1ynHMGVT/l4m5PkwOdaw==}
+    engines: {node: '>=20'}
+
   '@tanstack/pacer@0.23.1':
     resolution: {integrity: sha512-ROZj19aPPGYebeRPhFZNRlqNaR2e4vkcLbgiXfbi5uJu8WiW/etsYmkcAcoSQRGOwGZbbioWRX7xssewDRVRhw==}
     engines: {node: '>=20'}
 
   '@tanstack/query-core@5.107.1':
     resolution: {integrity: sha512-PSyAik11oQBEVOiVy5hjZWHmoUqOXqK1WYy4v55mcxozEfKaQgpUMsgnXhWjuESzSht8JfzqMS1m6M/9CpNgvg==}
+
+  '@tanstack/query-db-collection@1.5.4':
+    resolution: {integrity: sha512-QUfePtXhaNmSZ/6lodj5L70IbE9OZJezh8IprqD1UTszR9RcnSAK0ddiYCo0pZumkHl/mNF/dBbTZUGfq2GPjg==}
+    peerDependencies:
+      '@tanstack/db': ^1.0.0-rc.0
+      '@tanstack/query-core': ^5.90.15
+      typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   '@tanstack/router-core@1.171.39':
     resolution: {integrity: sha512-qUhoJ0meuSUqGYQbHbcJYdASr06YtK+bulbj6vtrhKYFkLgkSsZ6tXmMyym7sFxiSJSPYgasgozrL01LyyR/6A==}
@@ -4429,22 +4459,22 @@ snapshots:
 
   '@chenglou/pretext@1.0.0': {}
 
-  '@conciv/app@file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))':
+  '@conciv/app@file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(typescript@7.0.2)':
     dependencies:
       '@ark-ui/solid': 5.40.0(solid-js@1.9.20)
       '@conciv/backend-plugin-api': file:tarballs/conciv-backend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))
       '@conciv/client': file:tarballs/conciv-client-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
+      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/mascot': file:tarballs/conciv-mascot-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/plugin-ios': file:tarballs/conciv-plugin-ios-0.0.26.tgz(8ac4f485d6c3b6d151f93d19edde0221)
+      '@conciv/plugin-ios': file:tarballs/conciv-plugin-ios-0.0.26.tgz(00c67ec5035f72b60941c1f2cf535778)
       '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/solid-diffs': file:tarballs/conciv-solid-diffs-0.0.26.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/solid-streamdown': file:tarballs/conciv-solid-streamdown-0.0.26.tgz(solid-js@1.9.20)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/ui-kit-chat-tools': file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
+      '@conciv/ui-kit-chat-tools': file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/ui-kit-system': file:tarballs/conciv-ui-kit-system-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
       '@conciv/ui-kit-tap': file:tarballs/conciv-ui-kit-tap-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
       '@conciv/ui-kit-terminal': file:tarballs/conciv-ui-kit-terminal-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
@@ -4462,6 +4492,7 @@ snapshots:
       - '@scalar/api-reference'
       - '@shikijs/themes'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -4484,26 +4515,27 @@ snapshots:
       - redis
       - supports-color
       - swagger-ui
+      - typescript
       - utf-8-validate
       - vite
       - vite-plugin-solid
 
-  '@conciv/app@file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))':
+  '@conciv/app@file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(typescript@7.0.2)':
     dependencies:
       '@ark-ui/solid': 5.40.0(solid-js@1.9.20)
       '@conciv/backend-plugin-api': file:tarballs/conciv-backend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))
       '@conciv/client': file:tarballs/conciv-client-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
+      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/mascot': file:tarballs/conciv-mascot-0.0.26.tgz(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/plugin-ios': file:tarballs/conciv-plugin-ios-0.0.26.tgz(944bec0d37ea87ec5d2d8d44e48e5734)
+      '@conciv/plugin-ios': file:tarballs/conciv-plugin-ios-0.0.26.tgz(d2618ea64e638d87b5f44183f59385cc)
       '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.10.0)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/solid-diffs': file:tarballs/conciv-solid-diffs-0.0.26.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/solid-streamdown': file:tarballs/conciv-solid-streamdown-0.0.26.tgz(solid-js@1.9.20)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.10.0)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/ui-kit-chat-tools': file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
+      '@conciv/ui-kit-chat-tools': file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/ui-kit-system': file:tarballs/conciv-ui-kit-system-0.0.26.tgz(@opentelemetry/api@1.10.0)(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
       '@conciv/ui-kit-tap': file:tarballs/conciv-ui-kit-tap-0.0.26.tgz(@opentelemetry/api@1.10.0)(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
       '@conciv/ui-kit-terminal': file:tarballs/conciv-ui-kit-terminal-0.0.26.tgz(@opentelemetry/api@1.10.0)(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
@@ -4521,6 +4553,7 @@ snapshots:
       - '@scalar/api-reference'
       - '@shikijs/themes'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -4543,26 +4576,27 @@ snapshots:
       - redis
       - supports-color
       - swagger-ui
+      - typescript
       - utf-8-validate
       - vite
       - vite-plugin-solid
 
-  '@conciv/app@file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))':
+  '@conciv/app@file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(typescript@7.0.2)':
     dependencies:
       '@ark-ui/solid': 5.40.0(solid-js@1.9.20)
       '@conciv/backend-plugin-api': file:tarballs/conciv-backend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))
       '@conciv/client': file:tarballs/conciv-client-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
+      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/mascot': file:tarballs/conciv-mascot-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/plugin-ios': file:tarballs/conciv-plugin-ios-0.0.26.tgz(7481a9c8a9c5a5cf2b49310ed901b11b)
+      '@conciv/plugin-ios': file:tarballs/conciv-plugin-ios-0.0.26.tgz(b08b58d19b38c96b90ca25a76adf490c)
       '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/solid-diffs': file:tarballs/conciv-solid-diffs-0.0.26.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/solid-streamdown': file:tarballs/conciv-solid-streamdown-0.0.26.tgz(solid-js@1.9.20)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/ui-kit-chat-tools': file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
+      '@conciv/ui-kit-chat-tools': file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/ui-kit-system': file:tarballs/conciv-ui-kit-system-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
       '@conciv/ui-kit-tap': file:tarballs/conciv-ui-kit-tap-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
       '@conciv/ui-kit-terminal': file:tarballs/conciv-ui-kit-terminal-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
@@ -4580,6 +4614,7 @@ snapshots:
       - '@scalar/api-reference'
       - '@shikijs/themes'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -4602,6 +4637,7 @@ snapshots:
       - redis
       - supports-color
       - swagger-ui
+      - typescript
       - utf-8-validate
       - vite
       - vite-plugin-solid
@@ -5841,13 +5877,15 @@ snapshots:
       - react-router
       - vite
 
-  '@conciv/frontend-plugin-api@file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/frontend-plugin-api@file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
       '@conciv/client': file:tarballs/conciv-client-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@standard-schema/spec': 1.1.0
+      '@tanstack/db': 1.0.0-rc.1.7(typescript@7.0.2)
+      '@tanstack/query-db-collection': 1.5.4(@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2))(@tanstack/query-core@5.107.1)(typescript@7.0.2)
       '@tanstack/solid-query': 5.107.1(solid-js@1.9.20)
       '@zumer/snapdom': 3.3.3
       effect: 4.1.5
@@ -5862,6 +5900,7 @@ snapshots:
       - '@orpc/server'
       - '@scalar/api-reference'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -5880,14 +5919,17 @@ snapshots:
       - react
       - react-router
       - swagger-ui
+      - typescript
 
-  '@conciv/frontend-plugin-api@file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/frontend-plugin-api@file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
       '@conciv/client': file:tarballs/conciv-client-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.10.0)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.10.0)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@standard-schema/spec': 1.1.0
+      '@tanstack/db': 1.0.0-rc.1.7(typescript@7.0.2)
+      '@tanstack/query-db-collection': 1.5.4(@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2))(@tanstack/query-core@5.107.1)(typescript@7.0.2)
       '@tanstack/solid-query': 5.107.1(solid-js@1.9.20)
       '@zumer/snapdom': 3.3.3
       effect: 4.1.5
@@ -5902,6 +5944,7 @@ snapshots:
       - '@orpc/server'
       - '@scalar/api-reference'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -5920,14 +5963,17 @@ snapshots:
       - react
       - react-router
       - swagger-ui
+      - typescript
 
-  '@conciv/frontend-plugin-api@file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/frontend-plugin-api@file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
       '@conciv/client': file:tarballs/conciv-client-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@standard-schema/spec': 1.1.0
+      '@tanstack/db': 1.0.0-rc.1.7(typescript@7.0.2)
+      '@tanstack/query-db-collection': 1.5.4(@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2))(@tanstack/query-core@5.107.1)(typescript@7.0.2)
       '@tanstack/solid-query': 5.107.1(solid-js@1.9.20)
       '@zumer/snapdom': 3.3.3
       effect: 4.1.5
@@ -5942,6 +5988,7 @@ snapshots:
       - '@orpc/server'
       - '@scalar/api-reference'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -5960,10 +6007,11 @@ snapshots:
       - react
       - react-router
       - swagger-ui
+      - typescript
 
-  '@conciv/grab@file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/grab@file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
     transitivePeerDependencies:
       - '@nestjs/common'
       - '@nestjs/core'
@@ -5972,6 +6020,7 @@ snapshots:
       - '@orpc/server'
       - '@scalar/api-reference'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -5991,12 +6040,13 @@ snapshots:
       - react-router
       - solid-js
       - swagger-ui
+      - typescript
       - vite
       - vite-plugin-solid
 
-  '@conciv/grab@file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/grab@file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
     transitivePeerDependencies:
       - '@nestjs/common'
       - '@nestjs/core'
@@ -6005,6 +6055,7 @@ snapshots:
       - '@orpc/server'
       - '@scalar/api-reference'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -6024,12 +6075,13 @@ snapshots:
       - react-router
       - solid-js
       - swagger-ui
+      - typescript
       - vite
       - vite-plugin-solid
 
-  '@conciv/grab@file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/grab@file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
     transitivePeerDependencies:
       - '@nestjs/common'
       - '@nestjs/core'
@@ -6038,6 +6090,7 @@ snapshots:
       - '@orpc/server'
       - '@scalar/api-reference'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -6057,6 +6110,7 @@ snapshots:
       - react-router
       - solid-js
       - swagger-ui
+      - typescript
       - vite
       - vite-plugin-solid
 
@@ -6597,10 +6651,10 @@ snapshots:
       - valibot
       - vite
 
-  '@conciv/it@file:tarballs/conciv-it-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.10.0)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(srvx@1.0.8)':
+  '@conciv/it@file:tarballs/conciv-it-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.10.0)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(srvx@1.0.8)(typescript@7.0.2)':
     dependencies:
-      '@conciv/app': file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))
-      '@conciv/unplugin': file:tarballs/conciv-unplugin-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.10.0)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(srvx@1.0.8)
+      '@conciv/app': file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(typescript@7.0.2)
+      '@conciv/unplugin': file:tarballs/conciv-unplugin-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.10.0)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(srvx@1.0.8)(typescript@7.0.2)
     optionalDependencies:
       next: 16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     transitivePeerDependencies:
@@ -6654,6 +6708,7 @@ snapshots:
       - '@tanstack/ai'
       - '@tanstack/ai-harness'
       - '@tanstack/ai-persistence'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@tidbcloud/serverless'
       - '@tursodatabase/database'
@@ -6713,6 +6768,7 @@ snapshots:
       - supports-color
       - swagger-ui
       - typebox
+      - typescript
       - unloader
       - unplugin-solid
       - uploadthing
@@ -6722,10 +6778,10 @@ snapshots:
       - vitest
       - webpack
 
-  '@conciv/it@file:tarballs/conciv-it-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)':
+  '@conciv/it@file:tarballs/conciv-it-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)(typescript@7.0.2)':
     dependencies:
-      '@conciv/app': file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))
-      '@conciv/unplugin': file:tarballs/conciv-unplugin-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)
+      '@conciv/app': file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(typescript@7.0.2)
+      '@conciv/unplugin': file:tarballs/conciv-unplugin-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)(typescript@7.0.2)
     optionalDependencies:
       next: 16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     transitivePeerDependencies:
@@ -6779,6 +6835,7 @@ snapshots:
       - '@tanstack/ai'
       - '@tanstack/ai-harness'
       - '@tanstack/ai-persistence'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@tidbcloud/serverless'
       - '@tursodatabase/database'
@@ -6838,6 +6895,7 @@ snapshots:
       - supports-color
       - swagger-ui
       - typebox
+      - typescript
       - unloader
       - unplugin-solid
       - uploadthing
@@ -6931,53 +6989,12 @@ snapshots:
       - react-router
       - vite
 
-  '@conciv/plugin-ios@file:tarballs/conciv-plugin-ios-0.0.26.tgz(7481a9c8a9c5a5cf2b49310ed901b11b)':
-    dependencies:
-      '@conciv/backend-plugin-api': file:tarballs/conciv-backend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))
-      '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      effect: 4.1.5
-      es-toolkit: 1.53.2
-      evlog: 2.39.0(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      solid-js: 1.9.20
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@nestjs/common'
-      - '@nestjs/core'
-      - '@nuxt/kit'
-      - '@opentelemetry/api'
-      - '@orpc/server'
-      - '@scalar/api-reference'
-      - '@tanstack/ai'
-      - '@tanstack/start-client-core'
-      - '@types/swagger-ui'
-      - ai
-      - crossws
-      - elysia
-      - eve
-      - express
-      - fastify
-      - h3
-      - hono
-      - next
-      - nitro
-      - nitropack
-      - octane
-      - ofetch
-      - react
-      - react-router
-      - swagger-ui
-      - vite
-      - vite-plugin-solid
-
-  '@conciv/plugin-ios@file:tarballs/conciv-plugin-ios-0.0.26.tgz(8ac4f485d6c3b6d151f93d19edde0221)':
+  '@conciv/plugin-ios@file:tarballs/conciv-plugin-ios-0.0.26.tgz(00c67ec5035f72b60941c1f2cf535778)':
     dependencies:
       '@conciv/backend-plugin-api': file:tarballs/conciv-backend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
+      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       effect: 4.1.5
       es-toolkit: 1.53.2
@@ -6992,6 +7009,7 @@ snapshots:
       - '@orpc/server'
       - '@scalar/api-reference'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -7010,15 +7028,59 @@ snapshots:
       - react
       - react-router
       - swagger-ui
+      - typescript
       - vite
       - vite-plugin-solid
 
-  '@conciv/plugin-ios@file:tarballs/conciv-plugin-ios-0.0.26.tgz(944bec0d37ea87ec5d2d8d44e48e5734)':
+  '@conciv/plugin-ios@file:tarballs/conciv-plugin-ios-0.0.26.tgz(b08b58d19b38c96b90ca25a76adf490c)':
+    dependencies:
+      '@conciv/backend-plugin-api': file:tarballs/conciv-backend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))
+      '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
+      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
+      '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
+      effect: 4.1.5
+      es-toolkit: 1.53.2
+      evlog: 2.39.0(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
+      solid-js: 1.9.20
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@nestjs/common'
+      - '@nestjs/core'
+      - '@nuxt/kit'
+      - '@opentelemetry/api'
+      - '@orpc/server'
+      - '@scalar/api-reference'
+      - '@tanstack/ai'
+      - '@tanstack/query-core'
+      - '@tanstack/start-client-core'
+      - '@types/swagger-ui'
+      - ai
+      - crossws
+      - elysia
+      - eve
+      - express
+      - fastify
+      - h3
+      - hono
+      - next
+      - nitro
+      - nitropack
+      - octane
+      - ofetch
+      - react
+      - react-router
+      - swagger-ui
+      - typescript
+      - vite
+      - vite-plugin-solid
+
+  '@conciv/plugin-ios@file:tarballs/conciv-plugin-ios-0.0.26.tgz(d2618ea64e638d87b5f44183f59385cc)':
     dependencies:
       '@conciv/backend-plugin-api': file:tarballs/conciv-backend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
-      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
+      '@conciv/grab': file:tarballs/conciv-grab-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.10.0)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       effect: 4.1.5
       es-toolkit: 1.53.2
@@ -7033,6 +7095,7 @@ snapshots:
       - '@orpc/server'
       - '@scalar/api-reference'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -7051,6 +7114,7 @@ snapshots:
       - react
       - react-router
       - swagger-ui
+      - typescript
       - vite
       - vite-plugin-solid
 
@@ -7706,13 +7770,13 @@ snapshots:
       - react-router
       - vite
 
-  '@conciv/ui-kit-chat-tools@file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/ui-kit-chat-tools@file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/solid-diffs': file:tarballs/conciv-solid-diffs-0.0.26.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/ui-kit-system': file:tarballs/conciv-ui-kit-system-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
       '@solid-primitives/keyed': 1.5.3(solid-js@1.9.20)
       es-toolkit: 1.53.2
@@ -7728,6 +7792,7 @@ snapshots:
       - '@scalar/api-reference'
       - '@shikijs/themes'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -7749,16 +7814,17 @@ snapshots:
       - react-router
       - supports-color
       - swagger-ui
+      - typescript
       - vite
       - vite-plugin-solid
 
-  '@conciv/ui-kit-chat-tools@file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/ui-kit-chat-tools@file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.10.0)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/solid-diffs': file:tarballs/conciv-solid-diffs-0.0.26.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.10.0)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/ui-kit-system': file:tarballs/conciv-ui-kit-system-0.0.26.tgz(@opentelemetry/api@1.10.0)(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
       '@solid-primitives/keyed': 1.5.3(solid-js@1.9.20)
       es-toolkit: 1.53.2
@@ -7774,6 +7840,7 @@ snapshots:
       - '@scalar/api-reference'
       - '@shikijs/themes'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -7795,16 +7862,17 @@ snapshots:
       - react-router
       - supports-color
       - swagger-ui
+      - typescript
       - vite
       - vite-plugin-solid
 
-  '@conciv/ui-kit-chat-tools@file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/ui-kit-chat-tools@file:tarballs/conciv-ui-kit-chat-tools-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/protocol': file:tarballs/conciv-protocol-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/solid-diffs': file:tarballs/conciv-solid-diffs-0.0.26.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/ui-kit-chat': file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/ui-kit-system': file:tarballs/conciv-ui-kit-system-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
       '@solid-primitives/keyed': 1.5.3(solid-js@1.9.20)
       es-toolkit: 1.53.2
@@ -7820,6 +7888,7 @@ snapshots:
       - '@scalar/api-reference'
       - '@shikijs/themes'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -7841,15 +7910,16 @@ snapshots:
       - react-router
       - supports-color
       - swagger-ui
+      - typescript
       - vite
       - vite-plugin-solid
 
-  '@conciv/ui-kit-chat@file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/ui-kit-chat@file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
       '@ark-ui/solid': 5.40.0(solid-js@1.9.20)
       '@chenglou/pretext': 1.0.0
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/solid-diffs': file:tarballs/conciv-solid-diffs-0.0.26.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/solid-streamdown': file:tarballs/conciv-solid-streamdown-0.0.26.tgz(solid-js@1.9.20)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
@@ -7864,6 +7934,7 @@ snapshots:
       '@solid-primitives/timer': 1.4.4(solid-js@1.9.20)
       '@tanstack/pacer': 0.23.1
       '@tanstack/solid-virtual': 3.13.53(solid-js@1.9.20)
+      '@zag-js/dom-query': 1.47.0
       class-variance-authority: 0.7.1
       es-toolkit: 1.53.2
       evlog: 2.39.0(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
@@ -7880,6 +7951,7 @@ snapshots:
       - '@scalar/api-reference'
       - '@shikijs/themes'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -7901,15 +7973,16 @@ snapshots:
       - react-router
       - supports-color
       - swagger-ui
+      - typescript
       - vite
       - vite-plugin-solid
 
-  '@conciv/ui-kit-chat@file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/ui-kit-chat@file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.10.0)(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
       '@ark-ui/solid': 5.40.0(solid-js@1.9.20)
       '@chenglou/pretext': 1.0.0
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.10.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/solid-diffs': file:tarballs/conciv-solid-diffs-0.0.26.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/solid-streamdown': file:tarballs/conciv-solid-streamdown-0.0.26.tgz(solid-js@1.9.20)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.10.0)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
@@ -7924,6 +7997,7 @@ snapshots:
       '@solid-primitives/timer': 1.4.4(solid-js@1.9.20)
       '@tanstack/pacer': 0.23.1
       '@tanstack/solid-virtual': 3.13.53(solid-js@1.9.20)
+      '@zag-js/dom-query': 1.47.0
       class-variance-authority: 0.7.1
       es-toolkit: 1.53.2
       evlog: 2.39.0(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
@@ -7940,6 +8014,7 @@ snapshots:
       - '@scalar/api-reference'
       - '@shikijs/themes'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -7961,15 +8036,16 @@ snapshots:
       - react-router
       - supports-color
       - swagger-ui
+      - typescript
       - vite
       - vite-plugin-solid
 
-  '@conciv/ui-kit-chat@file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)':
+  '@conciv/ui-kit-chat@file:tarballs/conciv-ui-kit-chat-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
       '@ark-ui/solid': 5.40.0(solid-js@1.9.20)
       '@chenglou/pretext': 1.0.0
       '@conciv/errors': file:tarballs/conciv-errors-0.0.26.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
-      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/frontend-plugin-api': file:tarballs/conciv-frontend-plugin-api-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(typescript@7.0.2)
       '@conciv/solid-diffs': file:tarballs/conciv-solid-diffs-0.0.26.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/solid-streamdown': file:tarballs/conciv-solid-streamdown-0.0.26.tgz(solid-js@1.9.20)
       '@conciv/types': file:tarballs/conciv-types-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
@@ -7984,6 +8060,7 @@ snapshots:
       '@solid-primitives/timer': 1.4.4(solid-js@1.9.20)
       '@tanstack/pacer': 0.23.1
       '@tanstack/solid-virtual': 3.13.53(solid-js@1.9.20)
+      '@zag-js/dom-query': 1.47.0
       class-variance-authority: 0.7.1
       es-toolkit: 1.53.2
       evlog: 2.39.0(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
@@ -8000,6 +8077,7 @@ snapshots:
       - '@scalar/api-reference'
       - '@shikijs/themes'
       - '@tanstack/ai'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@types/swagger-ui'
       - ai
@@ -8021,6 +8099,7 @@ snapshots:
       - react-router
       - supports-color
       - swagger-ui
+      - typescript
       - vite
       - vite-plugin-solid
 
@@ -8474,9 +8553,9 @@ snapshots:
       - react-router
       - vite
 
-  '@conciv/unplugin@file:tarballs/conciv-unplugin-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.10.0)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(srvx@1.0.8)':
+  '@conciv/unplugin@file:tarballs/conciv-unplugin-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.10.0)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(srvx@1.0.8)(typescript@7.0.2)':
     dependencies:
-      '@conciv/app': file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))
+      '@conciv/app': file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(typescript@7.0.2)
       '@conciv/backend': file:tarballs/conciv-backend-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.10.0)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(srvx@1.0.8)
       '@conciv/backend-defaults': file:tarballs/conciv-backend-defaults-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/semantic-conventions@1.45.0)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.10.0))(srvx@1.0.8)
       '@conciv/cli': file:tarballs/conciv-cli-0.0.26.tgz
@@ -8549,6 +8628,7 @@ snapshots:
       - '@tanstack/ai'
       - '@tanstack/ai-harness'
       - '@tanstack/ai-persistence'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@tidbcloud/serverless'
       - '@tursodatabase/database'
@@ -8608,6 +8688,7 @@ snapshots:
       - supports-color
       - swagger-ui
       - typebox
+      - typescript
       - unloader
       - uploadthing
       - utf-8-validate
@@ -8616,9 +8697,9 @@ snapshots:
       - vitest
       - webpack
 
-  '@conciv/unplugin@file:tarballs/conciv-unplugin-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)':
+  '@conciv/unplugin@file:tarballs/conciv-unplugin-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)(typescript@7.0.2)':
     dependencies:
-      '@conciv/app': file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))
+      '@conciv/app': file:tarballs/conciv-app-0.0.26.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/query-core@5.107.1)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(typescript@7.0.2)
       '@conciv/backend': file:tarballs/conciv-backend-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)
       '@conciv/backend-defaults': file:tarballs/conciv-backend-defaults-0.0.26.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/semantic-conventions@1.45.0)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)
       '@conciv/cli': file:tarballs/conciv-cli-0.0.26.tgz
@@ -8691,6 +8772,7 @@ snapshots:
       - '@tanstack/ai'
       - '@tanstack/ai-harness'
       - '@tanstack/ai-persistence'
+      - '@tanstack/query-core'
       - '@tanstack/start-client-core'
       - '@tidbcloud/serverless'
       - '@tursodatabase/database'
@@ -8750,6 +8832,7 @@ snapshots:
       - supports-color
       - swagger-ui
       - typebox
+      - typescript
       - unloader
       - uploadthing
       - utf-8-validate
@@ -10149,6 +10232,18 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
+  '@tanstack/db-ivm@1.0.0-rc.1.5(typescript@7.0.2)':
+    optionalDependencies:
+      typescript: 7.0.2
+
+  '@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2)':
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+      '@tanstack/db-ivm': 1.0.0-rc.1.5(typescript@7.0.2)
+      '@tanstack/pacer-lite': 0.3.0
+    optionalDependencies:
+      typescript: 7.0.2
+
   '@tanstack/devtools-event-client@0.4.4': {}
 
   '@tanstack/devtools-event-client@0.5.1': {}
@@ -10163,12 +10258,22 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
+  '@tanstack/pacer-lite@0.3.0': {}
+
   '@tanstack/pacer@0.23.1':
     dependencies:
       '@tanstack/devtools-event-client': 0.5.1
       '@tanstack/store': 0.11.2
 
   '@tanstack/query-core@5.107.1': {}
+
+  '@tanstack/query-db-collection@1.5.4(@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2))(@tanstack/query-core@5.107.1)(typescript@7.0.2)':
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+      '@tanstack/db': 1.0.0-rc.1.7(typescript@7.0.2)
+      '@tanstack/query-core': 5.107.1
+    optionalDependencies:
+      typescript: 7.0.2
 
   '@tanstack/router-core@1.171.39':
     dependencies:
