@@ -13,7 +13,8 @@ const NOTHING_READ = 0
 const WRITTEN_FROM = MEASURED_BAND.scored
 
 export const FomRefusalSchema = z.enum([
-  'not-equivalent',
+  'crowded',
+  'joined-under',
   'below-floor',
   'tentative',
   'no-source-place',
@@ -49,14 +50,18 @@ const hold = (held: Held<PlannedFom>, at: string, named: PlannedFom): void => {
   held.set(at, before === undefined || (before !== AMBIGUOUS && before.node === named.node) ? named : AMBIGUOUS)
 }
 
+const CROWDED: Edge['relation'] = 'related'
+
 const refusedByBand = (edge: Edge, mapping: Mapping): FomRefusal | null =>
-  edge.relation !== 'equivalent' || !anchorsItsPair(edge)
-    ? 'not-equivalent'
-    : edge.confidence < WRITTEN_FROM
-      ? 'below-floor'
-      : mapping.at(edgeStanding(edge))?.state !== 'matched'
-        ? 'tentative'
-        : null
+  edge.relation === CROWDED
+    ? 'crowded'
+    : !anchorsItsPair(edge)
+      ? 'joined-under'
+      : edge.confidence < WRITTEN_FROM
+        ? 'below-floor'
+        : mapping.at(edgeStanding(edge))?.state !== 'matched'
+          ? 'tentative'
+          : null
 
 const standsWhereItIsWritten = (edge: Edge, mapping: Mapping): boolean => refusedByBand(edge, mapping) === null
 
