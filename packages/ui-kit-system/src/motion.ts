@@ -1,6 +1,6 @@
-import {onCleanup} from 'solid-js'
 import {isServer} from 'solid-js/web'
 import {resolveView} from './realm.js'
+import {type Accessor, createSignal, onCleanup} from 'solid-js'
 import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
 
 export type Spring = {value: number; velocity: number}
@@ -32,9 +32,19 @@ const TOWARD_TRIGGER: Record<PlacementSide, Point> = {
   right: {x: -1, y: 0},
 }
 
+const reducedMotion: {asked?: Accessor<boolean>} = {}
+
+function askReducedMotion(): Accessor<boolean> {
+  const query = window.matchMedia(REDUCED_MOTION_QUERY)
+  const [matches, setMatches] = createSignal(query.matches)
+  query.addEventListener('change', (event) => setMatches(event.matches))
+  return matches
+}
+
 export function prefersReducedMotion(): boolean {
   if (isServer || !window.matchMedia) return false
-  return window.matchMedia(REDUCED_MOTION_QUERY).matches
+  reducedMotion.asked ??= askReducedMotion()
+  return reducedMotion.asked()
 }
 
 export function clamp(options: {value: number; min: number; max: number}): number {
