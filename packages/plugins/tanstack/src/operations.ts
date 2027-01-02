@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
+import {errorMessage} from '@conciv/errors'
 import type {ErrorRing} from './error-ring.js'
 import type {Live} from '@conciv/frontend-plugin-api'
 import {causeFrom, tanstackErrors} from './errors/errors.js'
@@ -112,4 +113,3 @@ export async function execute(name: Method, input: unknown, live: Live<ReactTree
     return failure('handler_error', errorMessage(cause))
   }
 }
-import {errorMessage} from '@conciv/errors'

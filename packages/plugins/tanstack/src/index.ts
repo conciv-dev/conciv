@@ -1,6 +1,7 @@
 import {z} from 'zod'
 import {Definition} from './rpc.js'
 import {Effect, Layer} from 'effect'
+import {errorMessage} from '@conciv/errors'
 import {devtoolsHooks} from './devtools.js'
 import {diagnosticsLayer} from './diagnostics.js'
 import {capabilities, register} from './tools.js'
@@ -48,4 +49,3 @@ export default Plugin.define({
       yield* ctx.bundler.transform((editor) => editor.add(devtoolsHooks(ctx.location.directory)))
     }),
 })
-import {errorMessage} from '@conciv/errors'

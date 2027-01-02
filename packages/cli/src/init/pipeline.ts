@@ -3,6 +3,7 @@ import {homedir} from 'node:os'
 import {promisify} from 'node:util'
 import {difference} from 'es-toolkit'
 import {concivHome} from '@conciv/home'
+import {errorMessage} from '@conciv/errors'
 import {docsPackStep} from './steps/docs-pack.js'
 import {viteStep} from './steps/framework/vite.js'
 import {execFile, spawn} from 'node:child_process'
@@ -442,7 +443,6 @@ export async function runSteps(steps: InitStep[], settings: RunSettings, output:
   }
   return entries
 }
-import {errorMessage} from '@conciv/errors'
 
 async function runOne(step: InitStep, settings: RunSettings, output: InitOutput): Promise<LedgerEntry> {
   const emissions: Emission[] = []

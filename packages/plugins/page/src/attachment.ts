@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {Mutex} from 'es-toolkit'
+import {errorMessage} from '@conciv/errors'
 import type {PageOperations} from './operations.js'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {PageOperation} from '@conciv/frontend-plugin-api/page'
@@ -107,4 +108,3 @@ export function answerCommands(input: Answering): () => void {
   void follow()
   return () => ending.abort()
 }
-import {errorMessage} from '@conciv/errors'

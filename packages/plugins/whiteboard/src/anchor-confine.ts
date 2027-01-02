@@ -1,5 +1,6 @@
 import {Effect} from 'effect'
 import {resolve, sep} from 'node:path'
+import {errorMessage} from '@conciv/errors'
 import {causeFrom} from './errors/cause.js'
 import {readFile, realpath} from 'node:fs/promises'
 import {sourceErrors} from './errors/source-errors.js'
@@ -45,4 +46,3 @@ export function redactSnippet(text: string): string {
   const truncated = text.length > SNIPPET_LIMIT ? text.slice(0, SNIPPET_LIMIT) : text
   return REDACTIONS.reduce((acc, pattern) => acc.replace(pattern, '[redacted]'), truncated)
 }
-import {errorMessage} from '@conciv/errors'

@@ -1,4 +1,5 @@
 import {aborted} from './fake-channel.js'
+import {errorMessage} from '@conciv/errors'
 import type {FakeAsk, FakeTool} from './fake-types.js'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import type {PermissionReply} from '@conciv/types/chat-types'
@@ -39,7 +40,6 @@ export type ExecuteSink = {
   readonly runId: string | null
   readonly signal: AbortSignal
 }
-import {errorMessage} from '@conciv/errors'
 
 export type ExecuteOutcome =
   | {readonly kind: 'done'; readonly value: unknown}

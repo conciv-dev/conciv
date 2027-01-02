@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {sortBy} from 'es-toolkit'
+import {errorMessage} from '@conciv/errors'
 import {causeFrom} from './errors/cause.js'
 import {storeErrors} from './errors/store-errors.js'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
@@ -293,7 +294,6 @@ export function makeWhiteboardStore(storage: PluginContext['storage']) {
     }
   }).pipe(Effect.withSpan('whiteboard.store.make'))
 }
-import {errorMessage} from '@conciv/errors'
 
 export type Store = Effect.Success<ReturnType<typeof makeWhiteboardStore>>
 

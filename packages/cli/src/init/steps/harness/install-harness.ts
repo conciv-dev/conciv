@@ -1,4 +1,5 @@
 import {dirname, relative} from 'node:path'
+import {errorMessage} from '@conciv/errors'
 import {captureFile} from '../../interrupt.js'
 import type {StepOutcome} from '../../ledger.js'
 import {mkdir, writeFile} from 'node:fs/promises'
@@ -17,7 +18,6 @@ export type HarnessInitIo = {
     options: {signal: AbortSignal},
   ) => Promise<{code: number; output: string}>
 }
-import {errorMessage} from '@conciv/errors'
 
 function buildProject(cwd: string): {cwd: string; stateDir: string} {
   return {cwd, stateDir: concivStateDir(cwd)}

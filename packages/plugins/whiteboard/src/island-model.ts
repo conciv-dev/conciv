@@ -2,6 +2,7 @@ import {z} from 'zod'
 import {EvlogError} from 'evlog'
 import {validateSvg} from './svg-caps.js'
 import {WhiteboardDrain} from './drain.js'
+import {errorMessage} from '@conciv/errors'
 import {causeFrom} from './errors/cause.js'
 import {svgErrors} from './errors/svg-errors.js'
 import type {WhiteboardDb} from './whiteboard-db.js'
@@ -290,4 +291,3 @@ export function createCanvasPending(db: WhiteboardDb, canvas: CanvasPort, input:
     see: (rows: readonly PendingRow[]) => drain.see(rows.filter((row) => handlers[row.kind] !== undefined)),
   }
 }
-import {errorMessage} from '@conciv/errors'

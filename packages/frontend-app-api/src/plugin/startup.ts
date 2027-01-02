@@ -1,3 +1,4 @@
+import {errorMessage} from '@conciv/errors'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createSignal, onCleanup, untrack} from 'solid-js'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
@@ -119,4 +120,3 @@ export function createStartupGate(input: {
 
   return {state, dispatch}
 }
-import {errorMessage} from '@conciv/errors'
