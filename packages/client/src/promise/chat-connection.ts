@@ -1,5 +1,7 @@
 import {z} from 'zod'
+import type {Log} from 'evlog'
 import {type EngineClient} from './engine-client.js'
+import {reportFault} from './connection/unreachable.js'
 import type {RpcClientContext} from './connection/link.js'
 import {type ChatHistoryWindow, type ChatHydration} from '@conciv/protocol'
 import {type ChatMessage, type ModelMessage} from '@conciv/types/chat-message-types'
@@ -69,6 +71,7 @@ async function* relayedValues<T>(
 }
 
 export type ChatConnectionOptions = {
+  log?: Log
   onLifecycle?: (lifecycle: RunLifecycle) => void
   onHydrated?: (hydration: ChatHydration) => void
   onRunError?: () => void
@@ -101,7 +104,7 @@ type LinkState =
   | {phase: 'live'}
   | {phase: 'dropped'}
 
-function eventsLink(onLiveAgain: (() => void) | undefined): EventsLink {
+function eventsLink(onLiveAgain: (() => void) | undefined, log: Log | undefined): EventsLink {
   let state: LinkState = {phase: 'idle'}
   const moved = (next: LinkState): LinkState => {
     const before = state
@@ -119,7 +122,7 @@ function eventsLink(onLiveAgain: (() => void) | undefined): EventsLink {
       try {
         onLiveAgain?.()
       } catch (error) {
-        if (typeof reportError === 'function') reportError(error)
+        reportFault(log, {message: '[conciv] the reconnect callback failed', action: 'chat', cause: error})
       }
     },
     reconnecting: () => {
@@ -365,7 +368,7 @@ export function chatConnection(
 ): ChatConnection {
   const lifetime = new AbortController()
   const turns = overRpc(rpc, sessionId, lifetime.signal)
-  const link = eventsLink(options.onLiveAgain)
+  const link = eventsLink(options.onLiveAgain, options.log)
   const events: SessionEvents = (abortSignal, watched) =>
     sessionEvents(rpc, sessionId, within(lifetime.signal, abortSignal), watched)
   const fetched = async (threadId: string, window: ChatHistoryWindow): Promise<ChatHydration> => {
