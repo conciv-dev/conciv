@@ -29,6 +29,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@conciv/protocol": "workspace:^",
     "@conciv/types": "workspace:^",
     "@conciv/ui-kit-chat": "workspace:*",
     "@conciv/ui-kit-terminal": "workspace:^",

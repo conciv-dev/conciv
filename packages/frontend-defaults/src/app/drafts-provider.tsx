@@ -1,13 +1,12 @@
 import {z} from 'zod'
 import {onCleanup} from 'solid-js'
 import {difference} from 'es-toolkit'
-import {ORPCError} from '@orpc/client'
 import {usePlatform} from './platform.js'
 import {useEngine, useRpc} from './engine-provider.js'
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {type DraftRow, DraftRowSchema} from '@conciv/protocol'
 import {createSimpleContext} from '@conciv/frontend-plugin-api'
 import {dropLeavingCopies} from '../runtime/persistence/leaving-copy.js'
+import {type DraftRow, DraftRowSchema, isContractError} from '@conciv/protocol'
 import {type DraftStore, openBrowserDrafts} from '../runtime/persistence/drafts.js'
 import {isReachabilityError, QueryMutationObserver, useQueryClient} from '@conciv/client/solid'
 
@@ -31,11 +30,11 @@ const SETTLED: readonly string[] = ['error', 'success']
 
 function retriableDraftSave(failureCount: number, error: unknown): boolean {
   if (failureCount >= DRAFT_SAVE_RETRIES) return false
-  return isReachabilityError(error) || (error instanceof ORPCError && error.code === 'INTERNAL_SERVER_ERROR')
+  return isReachabilityError(error) || isContractError('INTERNAL_SERVER_ERROR', error)
 }
 
 function refusedByEngine(error: unknown): boolean {
-  return error instanceof ORPCError && error.code === 'UNAUTHORIZED'
+  return isContractError('UNAUTHORIZED', error)
 }
 
 function openDraftStore(): DraftStore | null {
@@ -136,7 +135,7 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
         .then(
           (meta) => meta.hidden,
           (error: unknown) => {
-            if (error instanceof ORPCError && error.code === 'NOT_FOUND') return false
+            if (isContractError('NOT_FOUND', error)) return false
             log.error({
               message: 'could not check the session, so its local draft stays',
               action: 'drafts',

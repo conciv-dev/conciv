@@ -1,8 +1,8 @@
-import {contractCode} from '@conciv/protocol'
+import {createORPCClient} from '@orpc/client'
 import {RPCLink} from '@orpc/client/websocket'
 import {simulationErrors} from '@conciv/errors'
-import {createORPCClient, ORPCError} from '@orpc/client'
 import type {RouterContractClient} from '@orpc/contract'
+import {contractCode, isContractError} from '@conciv/protocol'
 import {
   backendContract,
   type FinishReason,
@@ -70,7 +70,7 @@ type DriverState = {
 }
 
 function ended(error: unknown): boolean {
-  return error instanceof ORPCError && error.code === contractCode(simulationErrors.INVOCATION_NOT_FOUND)
+  return isContractError(contractCode(simulationErrors.INVOCATION_NOT_FOUND), error)
 }
 
 function opened(websocket: WebSocket): Promise<void> {

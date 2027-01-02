@@ -5279,6 +5279,9 @@ importers:
 
   packages/plugins/terminal:
     dependencies:
+      '@conciv/protocol':
+        specifier: workspace:^
+        version: link:../../protocol
       '@conciv/types':
         specifier: workspace:^
         version: link:../../types

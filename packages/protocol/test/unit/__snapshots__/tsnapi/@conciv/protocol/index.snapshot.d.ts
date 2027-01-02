@@ -38,6 +38,7 @@ export { ExchangeResult }
 export { ExchangeResultSchema }
 export { failureText }
 export { isCatalogError }
+export { isContractError }
 export { isRowField }
 export { LogBucket }
 export { LogData }

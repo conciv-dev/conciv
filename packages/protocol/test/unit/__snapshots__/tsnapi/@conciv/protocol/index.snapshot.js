@@ -13,6 +13,7 @@ export function engineContractErrors(..._) {}
 export function errorStatuses(_) {}
 export function failureText(_) {}
 export function isCatalogError(_, _) {}
+export function isContractError(_, _) {}
 export function pluginRpcError(_) {}
 export function safeStringify(_) {}
 export function toolValueReply(_) {}

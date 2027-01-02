@@ -94,6 +94,10 @@ export function isCatalogError(prefix: string, failure: unknown): failure is Evl
   return EvlogError.isEvlogError(failure) && failure.code?.startsWith(`${prefix}.`) === true
 }
 
+export function isContractError(code: string, failure: unknown): failure is ORPCError<string, unknown> {
+  return failure instanceof ORPCError && failure.code === code
+}
+
 export function contractError(failure: EvlogError, declared: ErrorMap): ORPCError<string, unknown> {
   const code = contractCode(failure)
   if (!Object.hasOwn(declared, code) && failure.status >= 500)
