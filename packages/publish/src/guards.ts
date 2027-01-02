@@ -1,7 +1,6 @@
 import {execa} from 'execa'
 import {minimatch} from 'minimatch'
 import {escapeRegExp} from 'es-toolkit'
-import {errorCode} from '@conciv/errors'
 import {publishErrors} from './errors/errors.ts'
 import {dirname, join, relative} from 'node:path'
 import {parseChangesetFile} from '@changesets/parse'
@@ -54,7 +53,7 @@ function qualifiesForCoverage(packageRelativePath: string, filesAllowlist: strin
 const CHANGESET_DIR = '.changeset'
 
 function isMissingPath(error: unknown): boolean {
-  return errorCode(error) === 'ENOENT'
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
 }
 
 async function pathExists(path: string): Promise<boolean> {

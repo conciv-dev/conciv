@@ -7,9 +7,9 @@ import * as clack from '@clack/prompts'
 import {Duration, Effect} from 'effect'
 import {checkNodeFloor} from './node-floor.ts'
 import {publishErrors} from './errors/errors.ts'
+import {formatCliError} from './errors/format.ts'
 import {defineCommand, runCommand, runMain} from 'citty'
 import {assertTestsWithinBudget} from './test-budget.ts'
-import {errorMessage, formatCliError} from '@conciv/errors'
 import {assertNoBlockedUnoClasses} from './uno-blocklist.ts'
 import {chmod, mkdtemp, rm, writeFile} from 'node:fs/promises'
 import {flaggedLogLevel, logFlags, publishLogs} from './log.ts'
@@ -329,7 +329,7 @@ function npmCall<A>(name: string, file: string, args: string[], spawn: () => Pro
         catch: (cause): SyncFailure => ({
           name,
           hint: '',
-          output: errorMessage(cause),
+          output: cause instanceof Error ? cause.message : String(cause),
         }),
       }),
     ),
