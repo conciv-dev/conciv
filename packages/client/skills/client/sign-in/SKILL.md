@@ -59,7 +59,7 @@ Calls go through `answered(...)` (`packages/client/src/promise/connection/trust.
    `MAX_CODE_FAILURES`, `packages/backend-defaults/src/engine/engine-login.ts:42`); the 5th wrong try discards it and
    the engine prints a replacement at once, answering `expired`
    (`packages/backend-defaults/src/engine/engine-login.ts:354`). The browser never counts tries or invents a code
-   rule of its own; `LOGIN_CODE_PATTERN` (`packages/protocol/src/contract.ts:228`) is the only shape check.
+   rule of its own; `LOGIN_CODE_PATTERN` (`packages/protocol/src/contract.ts:226`) is the only shape check.
 7. **Every failure is shown and logged.** A failed exchange shows `LOGIN_FAILED`, a failed code request
    `LOGIN_CODE_NOT_SENT`, each with a `log.error` (action `login`). Before sign-in the widget logs to the browser
    console at the page level (`CONCIV_LOG_LEVEL`, `error` by default).

@@ -20,13 +20,13 @@ Import every TanStack Query hook, `QueryClient` and `QueryClientProvider` from `
 
 ## Canonical call sites (copy these)
 
-Components read the query utils with `useRpc().utils` (`packages/frontend-defaults/src/app/engine-provider.tsx`). From `packages/frontend-defaults/src/pane/chat-pane.tsx:487`:
+Components read the query utils with `useRpc().utils` (`packages/frontend-defaults/src/app/engine-provider.tsx`). From `packages/frontend-defaults/src/pane/chat-pane.tsx:470`:
 
 ```ts
 const markers = useQuery(() => utils.markers.list.queryOptions({input: {sessionId}}))
 ```
 
-A query `enabled` only while `connected()`, from `packages/frontend-defaults/src/pane/chat-pane.tsx:821`:
+A query `enabled` only while `connected()`, from `packages/frontend-defaults/src/pane/chat-pane.tsx:799`:
 
 ```ts
 const registryCatalog = useQuery(() => ({...utils.registry.catalog.queryOptions(), enabled: connected()}))
