@@ -1,8 +1,7 @@
 import {chatKitErrors} from '@conciv/errors'
-import {type BashOutput, parseBashOutput} from './bash-output.js'
-import {toolStatus, type ToolStatus} from '@conciv/ui-kit-chat/tools'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {type Accessor, createContext, createMemo, type JSX, useContext} from 'solid-js'
+import {type BashOutput, parseBashOutput, toolStatus, type ToolStatus} from '@conciv/ui-kit-chat/tools'
 
 function argString(part: ToolCallPart, key: string): string {
   try {

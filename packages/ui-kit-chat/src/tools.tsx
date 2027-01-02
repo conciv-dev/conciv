@@ -27,6 +27,7 @@ export {CardShell, cardHeader, detailChips, type CardChip} from './tools/styled/
 export {InlineRow, InlineShell} from './tools/styled/inline-row.js'
 export {GENERIC_TOOL_ICON} from './tools/styled/tool-icon.js'
 export {schemaFields, schemaParams, type SchemaField} from './tools/primitives/schema-params.js'
+export {parseBashOutput, type BashOutput} from './tools/primitives/bash-output.js'
 export {humanToolName, nowTitle} from './tools/primitives/now-title.js'
 export {
   DANGER_TEXT_CLASS,

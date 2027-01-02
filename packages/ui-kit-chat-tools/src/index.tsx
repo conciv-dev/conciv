@@ -1,5 +1,4 @@
 export {Bash, useBash} from './primitives/tools/bash.js'
-export {parseBashOutput, type BashOutput} from './primitives/tools/bash-output.js'
 export {ApplyPatch, useApplyPatch} from './primitives/tools/apply-patch.js'
 export {
   readPatchText,
@@ -13,7 +12,7 @@ export {FileRead, useFileRead} from './primitives/tools/file-read.js'
 export {FileEdit, useFileEdit, type FileEditDiff} from './primitives/tools/file-edit.js'
 export {Search, useSearch} from './primitives/tools/search.js'
 export {Todo, useTodo, type TodoItem, type TodoItemStatus} from './primitives/tools/todo.js'
-export {humanToolName, nowTitle, schemaParams} from '@conciv/ui-kit-chat/tools'
+export {humanToolName, nowTitle, parseBashOutput, schemaParams, type BashOutput} from '@conciv/ui-kit-chat/tools'
 export {inlineValue, shortenPath, basename, truncate, SUMMARY_KEYS} from './primitives/tools/inline-tool.js'
 
 export {BashCard} from './styled/tools/bash-card.js'
