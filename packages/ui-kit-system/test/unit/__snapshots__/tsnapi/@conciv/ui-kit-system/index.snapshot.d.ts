@@ -88,6 +88,7 @@ export { Progress }
 export { RadioCards }
 export { RadioGroupPrimitive }
 export { readStorage }
+export { ReducedMotionProvider }
 export { RelativeTime }
 export { ScrollArea }
 export { SegmentGroup }

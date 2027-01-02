@@ -6,9 +6,10 @@ import * as hoverCard from '@zag-js/hover-card'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {mergeProps as chainProps} from '@zag-js/solid'
+import {prefersReducedMotion} from './reduced-motion.js'
 import {layeredPositioner} from './layered-positioner.js'
+import {popIn, popOut, sideFromPlacement} from './motion.js'
 import {connectLayer, useMachine} from './agent/use-machine.js'
-import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.js'
 import {HoverCard as Ark, useHoverCardContext, type UseHoverCardProps} from '@ark-ui/solid/hover-card'
 import {
   createContext,

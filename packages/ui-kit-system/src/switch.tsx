@@ -3,8 +3,10 @@ import * as zagSwitch from '@zag-js/switch'
 import {callHandler} from './call-handler.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
+import {prefersReducedMotion} from './reduced-motion.js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {clamp, createFrameLoop, type FrameTick, isSpringSettled, type Spring, springStep} from './motion.js'
 import {
   Switch as Ark,
   type SwitchCheckedChangeDetails,
@@ -20,15 +22,6 @@ import {
   splitProps,
   useContext,
 } from 'solid-js'
-import {
-  clamp,
-  createFrameLoop,
-  type FrameTick,
-  isSpringSettled,
-  prefersReducedMotion,
-  type Spring,
-  springStep,
-} from './motion.js'
 
 const zagSwitchMachine = {...zagSwitch, described: describeAnatomy(zagSwitch.anatomy.build())}
 

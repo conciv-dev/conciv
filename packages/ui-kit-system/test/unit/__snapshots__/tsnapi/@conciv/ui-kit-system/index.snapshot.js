@@ -99,6 +99,7 @@ export { FocusTrap }
 export { Highlight }
 export { isSkinName }
 export { Progress }
+export { ReducedMotionProvider }
 export { SKIN_NAMES }
 export { skinDefinition }
 export { SKINS }
