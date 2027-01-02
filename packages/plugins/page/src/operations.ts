@@ -1108,7 +1108,7 @@ type HotUpdateWait = z.output<Extract<Operation, {readonly name: 'hmr'}>['output
 
 type HotEvent = 'vite:beforeUpdate' | 'vite:afterUpdate' | 'vite:error'
 
-export type HotSurface = {on: (event: HotEvent, listener: (payload: unknown) => void) => void}
+type HotSurface = {on: (event: HotEvent, listener: (payload: unknown) => void) => void}
 
 type Settled = {at: number; error: string | null}
 
