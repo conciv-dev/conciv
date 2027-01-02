@@ -265,14 +265,18 @@ async function* joinedOrHandedOver(
   abortSignal: AbortSignal | undefined,
 ): AsyncGenerator<ChatEvent> {
   const joined = turns.joinRun(runId, abortSignal)
-  const first = await joined.next()
-  if (first.done !== true) {
-    yield first.value
-    yield* joined
-    return
+  try {
+    const first = await joined.next()
+    if (first.done !== true) {
+      yield first.value
+      yield* joined
+      return
+    }
+    if (abortSignal?.aborted !== true) return
+    turns.handovers.dispatchEvent(new CustomEvent(HANDOVER, {detail: runId}))
+  } finally {
+    await joined.return(undefined)
   }
-  if (abortSignal?.aborted !== true) return
-  turns.handovers.dispatchEvent(new CustomEvent(HANDOVER, {detail: runId}))
 }
 
 const HANDOVER = 'handover'
