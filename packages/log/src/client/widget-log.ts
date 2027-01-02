@@ -1,8 +1,7 @@
-import type {Layer} from 'effect'
 import {evlogLog} from '../evlog-log.js'
+import type {EvlogWrite} from '../write.js'
 import {log as consoleLog} from 'evlog/client'
 import {LOG_REDACTION} from '../start-logger.js'
-import {evlogLoggerLayer} from '../effect-log.js'
 import {createDrainPipeline} from 'evlog/pipeline'
 import type {LogsWriteInput} from '@conciv/protocol'
 import {redactEvent, resolveRedactConfig} from 'evlog/toolkit'
@@ -47,7 +46,7 @@ export type WidgetLogOptions = {
 
 export type WidgetLog = {
   readonly log: Log
-  readonly layer: Layer.Layer<never>
+  readonly write: EvlogWrite
 }
 
 export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, options: WidgetLogOptions = {}): WidgetLog {
@@ -92,5 +91,5 @@ export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, option
     if (signal.aborted) printWidgetEvent(built)
     else drain(built)
   }
-  return {log: evlogLog(write), layer: evlogLoggerLayer({}, write)}
+  return {log: evlogLog(write), write}
 }

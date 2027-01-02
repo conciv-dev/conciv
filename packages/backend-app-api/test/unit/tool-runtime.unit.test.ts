@@ -1,6 +1,6 @@
 import {Effect, JsonSchema} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {evlogLoggerLayer} from '@internal/log'
+import {evlogLoggerLayer} from '@internal/log/effect'
 import type * as ToolSchema from '@conciv/protocol/schema/tool'
 import {Agent, SessionSchema, Tool, ToolRuntime} from '../../src/index.js'
 

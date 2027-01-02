@@ -1,7 +1,7 @@
 import {once} from 'node:events'
 import {Server} from 'node:http'
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {Deferred, Effect, Result} from 'effect'
 import {outsideUnit} from '@internal/log/server'
 import {type WebSocket, WebSocketServer} from 'ws'

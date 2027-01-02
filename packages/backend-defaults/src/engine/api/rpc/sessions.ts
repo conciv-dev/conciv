@@ -48,8 +48,8 @@ import {
   switchRowHarness,
 } from '../../sessions/session-rows.js'
 
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {causeFrom, engineErrors} from '@conciv/errors'
 
 const loadNativePage = Effect.fn('core.sessions.listNative')(function* (

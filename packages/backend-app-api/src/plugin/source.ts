@@ -1,7 +1,7 @@
-import {Log} from '@internal/log'
 import {Hash} from '../util/hash.js'
 import type {EvlogError} from 'evlog'
 import {fileURLToPath} from 'node:url'
+import {Log} from '@internal/log/effect'
 import {causeFrom, engineErrors} from '@conciv/errors'
 import {Effect, Fiber, FileSystem, Scope} from 'effect'
 import * as Host from '@conciv/backend-plugin-api/host'

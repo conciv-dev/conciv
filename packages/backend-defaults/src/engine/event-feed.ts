@@ -1,6 +1,6 @@
 import type {z} from 'zod'
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {EventEnvelopeSchema} from '@conciv/protocol'
 import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {Bus, Event, EventManifest, Rpc} from '@conciv/backend-app-api'

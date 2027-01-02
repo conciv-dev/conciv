@@ -1,6 +1,6 @@
-import {Log} from '@internal/log'
 import {basename} from 'node:path'
 import {Conciv} from '@conciv/client'
+import {Log} from '@internal/log/effect'
 import {PluginHost} from '@conciv/backend-app-api'
 import {homeDbReads} from '../lib/home-db-watch.js'
 import {differenceBy, isEqual, memoize, uniqBy} from 'es-toolkit'

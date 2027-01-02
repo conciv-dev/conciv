@@ -17,6 +17,7 @@ export declare function relayRunError({ code, message }: {
   code: string | undefined;
   message: string;
 }): EvlogError;
+export declare function sameFailure(_: unknown, _: unknown): boolean;
 // #endregion
 
 // #region Variables

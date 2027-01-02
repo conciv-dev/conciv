@@ -352,7 +352,8 @@ every node unpaired. Look in `pending` and `unreached` for partial work.
 One field of the check's answer says how far the page is from the design, and it is the one field to rank
 two builds of one region by: `pixels.compared.differing`, read together with
 `pixels.compared.text.differing`, which carries the differing glyph pixels the comparison leaves out of
-itself. `measures.closeness` names it in the answer, and `measures` states for `verdict`, `departures` and
+itself, and `pixels.compared.artwork.differing`, which carries the differing pixels of the artwork
+interiors it leaves out of itself for the same reason. `measures.closeness` names it in the answer, and `measures` states for `verdict`, `departures` and
 `unpaired` — and `quality.measures` for the score — what each of those counts is and that it ranks nothing.
 
 Read it under its own conditions, which are in `references/check-answer.md`:
@@ -365,6 +366,28 @@ Read it under its own conditions, which are in `references/check-answer.md`:
   two builds only where both readings left nothing outside.
 - Where `pixels.compared` is null the pass compared nothing and there is no closeness figure to read;
   `pending` names the pass rather than a zero standing in for it.
+- The figure leaves out the glyph pixels of every text node, and, of every box the page draws from an
+  asset, the pixels sitting on a contour the design states — on both sides, because Figma hints type and
+  rasterises paths its own way and the browser the operating system's. Every flat pixel of that artwork is
+  still weighed, so a page that draws another picture, or the right one at another scale, differs where the
+  channel never looks away and the figure cannot be closed by drawing the wrong artwork.
+  `pixels.compared.text` and `pixels.compared.artwork` carry what each channel left out, partitioned between
+  them, and `artwork.seen` says for each box what the page drew against what the design states, with
+  `agrees.apartFromTheContours` the difference the channel refused to explain away.
+- **It ranks edits of one page, not two builds of one design.** The artwork channel leaves pixels out only
+  where the page states the design node's own box for the asset it draws there, so how much it leaves out is
+  a fact about how a page marks its artwork rather than about how close it is: over two builds of one screen
+  it removed 3,580 differing pixels from one and 105 from the other, with neither page edited, and it favours
+  the build authored to the design's node boxes. Comparing two builds, read `pixels.compared.differing` with
+  that deduction added back — plus `pixels.compared.artwork.differing` — on both of them, and say which
+  figure you read.
+- `pixels.compared.subpixel` is read beside the figure and is never taken out of it: `accounted` says how
+  many of the pixels the figure itself counts — the weighed ones, so none of what the two channels above
+  account for — stop differing once one of the two pictures is resampled half a pixel, which is two
+  renderers putting one edge on different device rows. It is a part of `differing`, it ranks nothing on its
+  own, and it cannot tell that artefact from a page that truly draws a rule half a pixel from where the
+  design states it — which is why nothing is removed for it, and why an authored half-pixel error is
+  caught, if at all, where the geometry is read.
 
 It ranks and it names nothing to fix. What to edit is `departures`, `readings` and `unexplained`, in the
 order `readings` comes back in. Do not rank two builds by `verdict`, which is one word both of them commonly

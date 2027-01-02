@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {Context, Effect, Layer} from 'effect'
 import {createORPCClient} from '@orpc/client'
 import type {RouterClient} from '@orpc/server'

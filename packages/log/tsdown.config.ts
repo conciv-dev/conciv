@@ -2,7 +2,11 @@ import {defineConfig} from 'tsdown'
 
 export default defineConfig([
   {
-    entry: {index: 'src/index.ts', client: 'src/client/index.ts'},
+    entry: {
+      'promise/index': 'src/promise/index.ts',
+      'effect/index': 'src/effect/index.ts',
+      'client/index': 'src/client/index.ts',
+    },
     platform: 'browser',
     failOnWarn: true,
     dts: false,
@@ -18,7 +22,7 @@ export default defineConfig([
     clean: false,
   },
   {
-    entry: ['src/index.ts', 'src/client/index.ts', 'src/server/index.ts'],
+    entry: ['src/promise/index.ts', 'src/effect/index.ts', 'src/client/index.ts', 'src/server/index.ts'],
     platform: 'node',
     tsconfig: 'tsconfig.build.json',
     dts: {dtsOnly: true},

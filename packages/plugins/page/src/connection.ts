@@ -125,7 +125,8 @@ function settlement(exit: Exit.Exit<Result, PageError>): PageQueue.RequestSettle
 }
 
 function callTimeout(action: Work, pageReplyTimeoutMs: number): number {
-  if ((action.type === 'wait' || action.type === 'hmr') && action.timeout !== undefined) return action.timeout + 1000
+  if ((action.type === 'wait' || action.type === 'hmr') && action.timeout !== undefined)
+    return action.timeout + pageReplyTimeoutMs
   return pageReplyTimeoutMs
 }
 

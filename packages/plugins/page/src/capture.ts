@@ -1,6 +1,7 @@
-import {Duration, Effect, Exit} from 'effect'
+import {memoize, once} from 'es-toolkit'
 import {isElement, isImage} from './elements.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {componentHostAt, describe, sourceFromAttr} from './react.js'
 import {isDangerousTag, neutralizeSubtree} from './element-capture-sanitize.js'
 import type {createMirror, Mirror, serializeNodeWithId, stringifyStylesheet} from 'rrweb-snapshot'
@@ -38,32 +39,31 @@ export type SnapshotLibrary = {
   stringifyStylesheet: typeof stringifyStylesheet
 }
 
-export function cacheImport<A>(load: () => Promise<A>): Effect.Effect<A> {
-  return Effect.runSync(
-    Effect.cachedWithTTL(Effect.promise(load), (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)),
-  )
+export function memoizeImport<A>(load: () => Promise<A>) {
+  const read = memoize(async (): Promise<A> => {
+    try {
+      return await load()
+    } catch (cause) {
+      read.cache.clear()
+      throw cause
+    }
+  })
+  return read
 }
 
-export function makeSnapshotLoader(notify: (message: string) => void) {
-  const load = cacheImport(() => import('rrweb-snapshot'))
-  const state: {loaded: SnapshotLibrary | null; noticeShown: boolean} = {loaded: null, noticeShown: false}
-  const warm = (): Promise<SnapshotLibrary | null> =>
-    Effect.runPromise(
-      load.pipe(
-        Effect.map((library) => {
-          state.loaded = library
-          return library
-        }),
-        Effect.catchCause(() =>
-          Effect.sync(() => {
-            if (!state.noticeShown) notify(SNAPSHOT_BLOCKED_MESSAGE)
-            state.noticeShown = true
-            return null
-          }),
-        ),
-      ),
-    )
-  return {warm, loaded: (): SnapshotLibrary | null => state.loaded}
+export function makeSnapshotLoader(notify: (message: string) => void, {signal}: Pick<BaseContext, 'signal'>) {
+  const warn = once(() => notify(SNAPSHOT_BLOCKED_MESSAGE))
+  let loaded: SnapshotLibrary | null = null
+  const load = memoizeImport(async () => {
+    try {
+      loaded = await import('rrweb-snapshot')
+      return loaded
+    } catch (cause) {
+      if (!signal.aborted) warn()
+      throw cause
+    }
+  })
+  return {warm: () => load().catch(() => null), loaded: () => loaded}
 }
 
 function serializeOptions(

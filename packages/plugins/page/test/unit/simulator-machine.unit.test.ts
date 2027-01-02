@@ -29,7 +29,16 @@ describe("the agent's page effect lives as long as the held run of its session",
     expect(acted.effects.filter((effect) => effect === 'show')).toEqual(['show'])
     expect(acted.effects).not.toContain('hide')
 
-    const remounted = play(acted.state, [{type: 'detached'}, {type: 'attached'}, ...action])
+    const queued = play(acted.state, [
+      {type: 'queue.accepted', queueId: 'first'},
+      {type: 'queue.accepted', queueId: 'second'},
+    ])
+    const detached = transitionSimulator(queued.state, {type: 'detached'})
+    expect(detached.effects.filter((effect) => effect.type === 'release-queue')).toEqual([
+      {type: 'release-queue', queueId: 'first'},
+      {type: 'release-queue', queueId: 'second'},
+    ])
+    const remounted = play(detached.state, [{type: 'attached'}, ...action])
     expect(remounted.state).toMatchObject({status: 'shown', heldSession: 's1'})
     expect(remounted.effects.filter((effect) => effect === 'hide')).toEqual([])
 

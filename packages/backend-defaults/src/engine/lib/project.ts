@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {Effect, FileSystem} from 'effect'
 import type {Project} from '@conciv/protocol'
 import {dirname, join, resolve} from 'node:path'

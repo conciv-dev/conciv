@@ -1,5 +1,5 @@
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {unit} from '@internal/log/server'
 import * as SkillFile from './skill-file.js'
 import * as SkillScan from './skill-scan.js'

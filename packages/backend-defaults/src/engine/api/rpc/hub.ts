@@ -1,7 +1,7 @@
 import {homedir} from 'node:os'
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import {Config, Effect} from 'effect'
+import {Log} from '@internal/log/effect'
 import {homeDbReads} from '../../lib/home-db-watch.js'
 import type {HubAgents} from '@conciv/types/chat-types'
 import {discoverHarnesses} from '@conciv/harness/init/detect'

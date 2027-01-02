@@ -1,4 +1,4 @@
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import * as Tab from '@conciv/backend-app-api/core/tab'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {Cause, Deferred, Effect, type Fiber, type Scope} from 'effect'

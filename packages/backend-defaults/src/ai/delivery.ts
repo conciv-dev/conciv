@@ -8,8 +8,8 @@ import {
 } from '@tanstack/ai'
 
 import {z} from 'zod'
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {withEventMeta} from '@orpc/server'
 import {contract, contractError} from '@conciv/protocol'
 import type {BrowserTabId} from '@conciv/types/chat-types'

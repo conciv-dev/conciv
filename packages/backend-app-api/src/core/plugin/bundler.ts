@@ -1,6 +1,6 @@
-import {Log} from '@internal/log'
 import * as State from '../state.js'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import type * as Plugin from '@conciv/backend-plugin-api/effect/plugin'
 import {Cause, Effect, type Latch, Option, PubSub, Schema, Stream} from 'effect'
 import {catalogError, causeFrom, errorMessage, pluginHostErrors} from '@conciv/errors'

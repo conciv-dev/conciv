@@ -1,4 +1,4 @@
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {Clock, Context, Effect, Layer} from 'effect'
 import {BrowserTabId} from '@conciv/types/chat-types'
 import type {Retention} from '@conciv/types/config-types'

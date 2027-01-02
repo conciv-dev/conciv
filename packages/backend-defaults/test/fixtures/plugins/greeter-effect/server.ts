@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {Effect} from 'effect'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {Plugin, unit} from '@conciv/backend-plugin-api/effect'
 
 export default Plugin.define({

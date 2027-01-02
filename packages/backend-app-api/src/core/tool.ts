@@ -2,10 +2,10 @@ export {CallId, Content, Error, FileContent, TextContent, makeError} from '@conc
 export type {Call, CallPermission, Context, Metadata, Namespace, Options, Result} from '@conciv/protocol/schema/tool'
 
 import * as Tab from './tab.js'
-import {Log} from '@internal/log'
 import * as Image from './image.js'
 import * as State from './state.js'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import * as Wildcard from './util/wildcard.js'
 import * as PluginHooks from './plugin/hooks.js'
 import * as Tool from '@conciv/protocol/schema/tool'

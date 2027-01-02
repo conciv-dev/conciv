@@ -35,7 +35,6 @@ export { ConfirmOptions }
 export { Context }
 export { Contract }
 export { createKeyed }
-export { createScopedRuntime }
 export { createSimpleContext }
 export { createVisitState }
 export { DeclaredIcons }
@@ -55,9 +54,6 @@ export { LinkHandler }
 export { Links }
 export { listenForPortals }
 export { Live }
-export { Log }
-export { LogFailure }
-export { LogFields }
 export { MIN_DELAY }
 export { minDelay }
 export { MinDelayTiming }

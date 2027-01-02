@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {Effect, FileSystem} from 'effect'
-import {evlogLoggerLayer} from '@internal/log'
+import {evlogLoggerLayer} from '@internal/log/effect'
 import {FetchHttpClient, HttpClient} from 'effect/http'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {catalogError, causeFrom, engineErrors, errorCode, errorMessage} from '@conciv/errors'

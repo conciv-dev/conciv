@@ -1,7 +1,7 @@
-import {Log} from '@internal/log'
 import {FSUtil} from './fs-util.js'
 import type {EvlogError} from 'evlog'
 import * as Global from './global.js'
+import {Log} from '@internal/log/effect'
 import * as NpmConfig from './npm-config.js'
 import {EffectFlock} from './effect-flock.js'
 import {symlink, unlink} from 'node:fs/promises'

@@ -75,7 +75,7 @@ import {
   withTanstackMetadata,
 } from '@tanstack/ai'
 
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {SessionId} from '@conciv/types/chat-types'
 
 const COMPACTION: ChatMetadata = {conciv: {compaction: true}}

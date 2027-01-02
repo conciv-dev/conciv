@@ -1,7 +1,7 @@
 import type {HttpClient} from 'effect/http'
-import {evlogLoggerLayer} from '@internal/log'
 import * as DriveManifest from './manifest.js'
 import type {HarnessAdapter} from '@conciv/harness'
+import {evlogLoggerLayer} from '@internal/log/effect'
 import * as SimulationNetwork from './backend/network.js'
 import {widgetDrivePlugin} from './backend/simulated-ui.js'
 import * as SimulatedProvider from './backend/simulated-provider.js'

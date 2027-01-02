@@ -1,7 +1,7 @@
 import {z} from 'zod'
-import {Log} from '@internal/log'
 import {Effect, Stream} from 'effect'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import type {Readable} from 'node:stream'
 import {type ChildProcess, spawn} from 'node:child_process'
 import type {HarnessModel} from '@conciv/types/harness-types'

@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import * as Tool from '@conciv/protocol/schema/tool'
 import {TAB_ID_DESCRIPTION} from '@conciv/backend-app-api/core/tab'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'

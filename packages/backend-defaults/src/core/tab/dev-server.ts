@@ -1,5 +1,5 @@
 import {Effect} from 'effect'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {readBundler} from '@conciv/backend-app-api/core/plugin/host'
 

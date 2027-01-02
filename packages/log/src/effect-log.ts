@@ -1,3 +1,4 @@
+import type {EvlogWrite} from './write.js'
 import {failureError} from './effect-api.js'
 import {createLogger, log, type LogLevel} from 'evlog'
 import {Cause, Context, Layer, Logger, References, Tracer} from 'effect'
@@ -5,8 +6,6 @@ import {Cause, Context, Layer, Logger, References, Tracer} from 'effect'
 type Severity = Logger.Options<unknown>['logLevel']
 
 type Fields = Readonly<Record<string, unknown>>
-
-export type EvlogWrite = (level: LogLevel, fields: Fields) => void
 
 const LEVELS: Partial<Record<Severity, LogLevel>> = {
   Trace: 'trace',

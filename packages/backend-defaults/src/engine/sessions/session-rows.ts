@@ -1,7 +1,7 @@
 import {z} from 'zod'
-import {Log} from '@internal/log'
 import {Effect, Result} from 'effect'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {MarkerId} from '../../marker-id.js'
 import {pageAfter} from '@conciv/harness/page'
 import {keyBy, mapValues, omit, uniqBy} from 'es-toolkit'

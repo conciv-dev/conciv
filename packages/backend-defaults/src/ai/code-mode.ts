@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {uniq} from 'es-toolkit'
 import {EvlogError} from 'evlog'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {inSpan, type Tracer} from './spans.js'
 import {safeStringify} from '@conciv/protocol'
 import {CallId} from '@conciv/protocol/schema/tool'

@@ -1,9 +1,9 @@
+import {delay} from 'es-toolkit'
 import {render} from 'solid-js/web'
 import {isHtml} from './elements.js'
-import {createComponent} from 'solid-js'
 import {type CSSRgbString, Motion} from 'ai-motion'
+import {createComponent, onCleanup} from 'solid-js'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
-import {Effect, FiberMap, Option, type Scope} from 'effect'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {cannotAnimate, CursorLook, type Cursors, makeCursors, pageAt, type Point, windowAt} from './cursors.js'
 import {
@@ -90,15 +90,12 @@ export type Simulator = {
   mount: (root: ParentNode) => () => void
   startTask: (agent: string) => void
   touchTask: () => void
-  hold: (sessionId: string) => Effect.Effect<void, never, Scope.Scope>
-  acceptQueue: (queueId: string, plane: AbortSignal | undefined) => void
+  hold: (sessionId: string) => () => void
+  acceptQueue: (queueId: string, plane: AbortSignal) => void
   queueStopped: (queueId: string) => boolean
   finishQueue: (queueId: string) => void
-  arriveAt: (options: Aimed & {beat: Beat}) => Effect.Effect<void>
-  landQueued: <Result, Failure>(options: {
-    beat: Beat
-    act: Effect.Effect<Result, Failure>
-  }) => Effect.Effect<Result, Failure>
+  arriveAt: (options: Aimed & {beat: Beat; signal: AbortSignal}) => Promise<void>
+  landQueued: (options: {beat: Beat; act: () => unknown; signal: AbortSignal}) => Promise<unknown>
   pointAt: (options: Aimed) => void
   simulateClick: (options: Aimed) => void
   simulateFill: (options: {element: HTMLInputElement | HTMLTextAreaElement; value: string; agent: string}) => void
@@ -134,8 +131,16 @@ function shake(options: {cursors: Cursors; cursor: string}): void {
   element.classList.add(SHAKE_CLASS)
 }
 
-function interrupt<Key>(fibers: FiberMap.FiberMap<Key>, key: Key): void {
-  Option.getOrUndefined(FiberMap.getUnsafe(fibers, key))?.interruptUnsafe()
+function cancel<Key>(tasks: Map<Key, AbortController>, key: Key): void {
+  tasks.get(key)?.abort()
+  tasks.delete(key)
+}
+
+function replace<Key>(tasks: Map<Key, AbortController>, key: Key): AbortSignal {
+  tasks.get(key)?.abort()
+  const controller = new AbortController()
+  tasks.set(key, controller)
+  return controller.signal
 }
 
 function mountRun(options: {root: ParentNode; cursors: Cursors; onClick: () => void; log: BaseContext['log']}): Run {
@@ -189,172 +194,167 @@ function aimAtCenter(options: {run: Run; cursors: Cursors; agent: string}): void
   })
 }
 
-function aborted(plane: AbortSignal | undefined): Effect.Effect<void> {
-  if (plane === undefined) return Effect.never
-  return Effect.callback((resume, signal) => {
-    plane.addEventListener('abort', () => resume(Effect.void), {once: true, signal})
-  })
-}
+export function makeSimulator(options: SimulatorOptions): Simulator {
+  const timers = new Map<Timer, AbortController>()
+  const queues = new Map<string, AbortController>()
+  const machine = {state: initialSimulatorState}
+  const handles: Handles = {root: null, run: null, cursor: '', lastClicked: null, pacing: false}
+  const cursors = makeCursors()
+  onCleanup(cursors.dispose)
 
-function pace(ms: number): Effect.Effect<void> {
-  return Effect.suspend(() => (cannotAnimate() ? Effect.void : Effect.sleep(ms)))
-}
+  const dispatch = (event: SimulatorEvent): void => {
+    const next = transitionSimulator(machine.state, event)
+    machine.state = next.state
+    next.effects.forEach(perform)
+  }
 
-export function makeSimulator(options: SimulatorOptions): Effect.Effect<Simulator, never, Scope.Scope> {
-  return Effect.gen(function* () {
-    const timers = yield* FiberMap.make<Timer>()
-    const queues = yield* FiberMap.make<string>()
-    const runTimer = yield* FiberMap.runtime(timers)()
-    const runQueue = yield* FiberMap.runtime(queues)()
-    const machine = {state: initialSimulatorState}
-    const handles: Handles = {root: null, run: null, cursor: '', lastClicked: null, pacing: false}
-    const cursors = makeCursors()
-    yield* Effect.addFinalizer(() => Effect.sync(cursors.dispose))
-
-    const dispatch = (event: SimulatorEvent): void => {
-      const next = transitionSimulator(machine.state, event)
-      machine.state = next.state
-      next.effects.forEach(perform)
-    }
-
-    const later = (timer: Timer, ms: number, event: SimulatorEvent): void => {
-      runTimer(timer, Effect.sleep(ms).pipe(Effect.andThen(Effect.sync(() => dispatch(event)))))
-    }
-
-    const show = (agent: string): void => {
-      const root = handles.root
-      if (!root) return
-      handles.cursor = agent
-      interrupt(timers, 'hide')
-      const run =
-        handles.run ?? mountRun({root, cursors, onClick: () => dispatch({type: 'mask.clicked'}), log: options.log})
-      handles.run = run
-      if (!prefersReducedMotion()) {
-        run.glow?.start()
-        run.glow?.fadeIn().catch(warnUnlessCanceled(options.log))
-      }
-      run.layer.classList.add(VISIBLE_CLASS)
-      aimAtCenter({run, cursors, agent})
-    }
-
-    const aim = (agent: string): void => {
-      handles.cursor = agent
-      if (handles.run && !handles.run.cursors.has(agent)) aimAtCenter({run: handles.run, cursors, agent})
-    }
-
-    const hide = (): void => {
-      const run = handles.run
-      if (!run) return
-      run.glow?.fadeOut().catch(warnUnlessCanceled(options.log))
-      run.glow?.pause()
-      if (cannotAnimate()) return dispatch({type: 'hide.done'})
-      later('hide', HIDE_MS, {type: 'hide.done'})
-    }
-
-    const unmount = (): void => {
-      interrupt(timers, 'hide')
-      if (handles.run) unmountRun({run: handles.run, cursors})
-      handles.run = null
-    }
-
-    const signals: Record<Signal, () => void> = {
-      hide,
-      'unmount-run': unmount,
-      'arm-confirm': () => {
-        later('confirm', STOP_CONFIRM_MS, {type: 'confirm.expired'})
-        hint({cursors, cursor: handles.cursor})?.classList.add(HINT_SHOWN_CLASS)
-        shake({cursors, cursor: handles.cursor})
-      },
-      disarm: () => {
-        interrupt(timers, 'confirm')
-        hint({cursors, cursor: handles.cursor})?.classList.remove(HINT_SHOWN_CLASS)
-      },
-      'start-timeout': () => later('timeout', options.taskTimeoutMs() ?? TASK_TIMEOUT_MS, {type: 'task.ended'}),
-      'cancel-timeout': () => interrupt(timers, 'timeout'),
-    }
-
-    const perform = (effect: SimulatorEffect): void => {
-      if (effect.type === 'show') return show(effect.agent)
-      if (effect.type === 'aim') return aim(effect.agent)
-      if (effect.type === 'stop-session') return options.onStop(effect.sessionId)
-      if (effect.type === 'release-queue') return interrupt(queues, effect.queueId)
-      signals[effect.type]()
-    }
-
-    const detach = (): void => {
-      dispatch({type: 'detached'})
-      handles.root = null
-    }
-
-    yield* Effect.addFinalizer(() => Effect.sync(detach))
-
-    const finishQueue = (queueId: string): void => dispatch({type: 'queue.finished', queueId})
-
-    const moveTo = (aimed: Aimed) => moveCursor({...aimed, cursors, layer: handles.run?.layer})
-
-    const ripple = (agent: string): void => cursors.press(agent)
-
-    const simulateClick = (aimed: Aimed): void => {
-      const {element, agent} = aimed
-      if (handles.lastClicked) leave(handles.lastClicked)
-      handles.lastClicked = element
-      const {point, arrived} = moveTo(aimed)
-      const paced = handles.pacing
-      void arrived.then(() => {
-        if (!paced) ripple(agent)
+  const later = (timer: Timer, ms: number, event: SimulatorEvent): void => {
+    const signal = replace(timers, timer)
+    void delay(ms, {signal})
+      .then(() => {
+        if (signal.aborted) return
+        timers.delete(timer)
+        dispatch(event)
       })
-      dispatchPress({target: hitTarget({element, point, layer: handles.run?.layer}), element, point})
-    }
+      .catch((cause: unknown) => {
+        if (!signal.aborted) options.log.error({message: 'page timer failed', action: 'page', timer, cause})
+      })
+  }
 
-    return {
-      mount: (root) => {
-        detach()
-        handles.root = root
-        dispatch({type: 'attached'})
-        return detach
-      },
-      startTask: (agent) => dispatch({type: 'task.started', agent, session: options.session()}),
-      touchTask: () => dispatch({type: 'task.touched'}),
-      hold: (sessionId) =>
-        Effect.acquireRelease(
-          Effect.sync(() => dispatch({type: 'run.held', sessionId})),
-          () => Effect.sync(() => dispatch({type: 'run.released', sessionId})),
-        ),
-      acceptQueue: (queueId, plane) => {
-        dispatch({type: 'queue.accepted', queueId})
-        runQueue(queueId, aborted(plane).pipe(Effect.andThen(Effect.sync(() => finishQueue(queueId)))))
-        if (plane?.aborted === true) finishQueue(queueId)
-      },
-      queueStopped: (queueId) => isQueueStopped(machine.state, queueId),
-      finishQueue,
-      arriveAt: Effect.fnUntraced(function* (aimed: Aimed & {beat: Beat}) {
-        const {arrived} = moveTo(aimed)
-        yield* Effect.all([Effect.promise(() => arrived), pace(MOVE_MS)], {concurrency: 'unbounded', discard: true})
-        if (aimed.beat === 'point') return
-        ripple(aimed.agent)
-        yield* pace(AFTER_RIPPLE_MS)
-      }),
-      landQueued: ({beat, act}) =>
-        Effect.sync(() => {
-          handles.pacing = true
-        }).pipe(
-          Effect.andThen(act),
-          Effect.ensuring(
-            Effect.sync(() => {
-              handles.pacing = false
-            }).pipe(Effect.andThen(pace(beat === 'click' ? AFTER_CLICK_MS : AFTER_INPUT_MS))),
-          ),
-        ),
-      pointAt: (aimed) => void moveTo(aimed),
-      simulateClick,
-      simulateFill: ({element, value, agent}) => {
-        simulateClick({element, agent})
-        setNativeValue({element, value})
-        element.dispatchEvent(new Event('input', {bubbles: true, composed: true}))
-        element.dispatchEvent(new Event('change', {bubbles: true}))
-      },
+  const pace = async (ms: number, signal: AbortSignal) => {
+    signal.throwIfAborted()
+    if (!cannotAnimate()) await delay(ms, {signal})
+  }
+
+  const show = (agent: string): void => {
+    const root = handles.root
+    if (!root) return
+    handles.cursor = agent
+    cancel(timers, 'hide')
+    const run =
+      handles.run ?? mountRun({root, cursors, onClick: () => dispatch({type: 'mask.clicked'}), log: options.log})
+    handles.run = run
+    if (!prefersReducedMotion()) {
+      run.glow?.start()
+      run.glow?.fadeIn().catch(warnUnlessCanceled(options.log))
     }
-  })
+    run.layer.classList.add(VISIBLE_CLASS)
+    aimAtCenter({run, cursors, agent})
+  }
+
+  const aim = (agent: string): void => {
+    handles.cursor = agent
+    if (handles.run && !handles.run.cursors.has(agent)) aimAtCenter({run: handles.run, cursors, agent})
+  }
+
+  const hide = (): void => {
+    const run = handles.run
+    if (!run) return
+    run.glow?.fadeOut().catch(warnUnlessCanceled(options.log))
+    run.glow?.pause()
+    if (cannotAnimate()) return dispatch({type: 'hide.done'})
+    later('hide', HIDE_MS, {type: 'hide.done'})
+  }
+
+  const unmount = (): void => {
+    cancel(timers, 'hide')
+    if (handles.run) unmountRun({run: handles.run, cursors})
+    handles.run = null
+  }
+
+  const signals: Record<Signal, () => void> = {
+    hide,
+    'unmount-run': unmount,
+    'arm-confirm': () => {
+      later('confirm', STOP_CONFIRM_MS, {type: 'confirm.expired'})
+      hint({cursors, cursor: handles.cursor})?.classList.add(HINT_SHOWN_CLASS)
+      shake({cursors, cursor: handles.cursor})
+    },
+    disarm: () => {
+      cancel(timers, 'confirm')
+      hint({cursors, cursor: handles.cursor})?.classList.remove(HINT_SHOWN_CLASS)
+    },
+    'start-timeout': () => later('timeout', options.taskTimeoutMs() ?? TASK_TIMEOUT_MS, {type: 'task.ended'}),
+    'cancel-timeout': () => cancel(timers, 'timeout'),
+  }
+
+  const perform = (effect: SimulatorEffect): void => {
+    if (effect.type === 'show') return show(effect.agent)
+    if (effect.type === 'aim') return aim(effect.agent)
+    if (effect.type === 'stop-session') return options.onStop(effect.sessionId)
+    if (effect.type === 'release-queue') return cancel(queues, effect.queueId)
+    signals[effect.type]()
+  }
+
+  const detach = (): void => {
+    dispatch({type: 'detached'})
+    handles.root = null
+    handles.lastClicked = null
+  }
+
+  onCleanup(detach)
+
+  const finishQueue = (queueId: string): void => dispatch({type: 'queue.finished', queueId})
+
+  const moveTo = (aimed: Aimed) => moveCursor({...aimed, cursors, layer: handles.run?.layer})
+
+  const ripple = (agent: string): void => cursors.press(agent)
+
+  const simulateClick = (aimed: Aimed): void => {
+    const {element, agent} = aimed
+    if (handles.lastClicked) leave(handles.lastClicked)
+    handles.lastClicked = element
+    const {point, arrived} = moveTo(aimed)
+    if (!handles.pacing) void arrived.then(() => ripple(agent))
+    dispatchPress({target: hitTarget({element, point, layer: handles.run?.layer}), element, point})
+  }
+
+  return {
+    mount: (root) => {
+      detach()
+      handles.root = root
+      dispatch({type: 'attached'})
+      return detach
+    },
+    startTask: (agent) => dispatch({type: 'task.started', agent, session: options.session()}),
+    touchTask: () => dispatch({type: 'task.touched'}),
+    hold: (sessionId) => {
+      dispatch({type: 'run.held', sessionId})
+      return () => dispatch({type: 'run.released', sessionId})
+    },
+    acceptQueue: (queueId, plane) => {
+      dispatch({type: 'queue.accepted', queueId})
+      if (plane.aborted) return finishQueue(queueId)
+      plane.addEventListener('abort', () => finishQueue(queueId), {once: true, signal: replace(queues, queueId)})
+    },
+    queueStopped: (queueId) => isQueueStopped(machine.state, queueId),
+    finishQueue,
+    arriveAt: async (aimed) => {
+      const {arrived} = moveTo(aimed)
+      await Promise.all([arrived, pace(MOVE_MS, aimed.signal)])
+      if (aimed.beat === 'point') return
+      aimed.signal.throwIfAborted()
+      ripple(aimed.agent)
+      await pace(AFTER_RIPPLE_MS, aimed.signal)
+    },
+    landQueued: async ({beat, act, signal}) => {
+      handles.pacing = true
+      try {
+        return await act()
+      } finally {
+        handles.pacing = false
+        if (!signal.aborted) await pace(beat === 'click' ? AFTER_CLICK_MS : AFTER_INPUT_MS, signal)
+      }
+    },
+    pointAt: (aimed) => void moveTo(aimed),
+    simulateClick,
+    simulateFill: ({element, value, agent}) => {
+      simulateClick({element, agent})
+      setNativeValue({element, value})
+      element.dispatchEvent(new Event('input', {bubbles: true, composed: true}))
+      element.dispatchEvent(new Event('change', {bubbles: true}))
+    },
+  }
 }
 
 export function measureCenter(element: Element): Point {

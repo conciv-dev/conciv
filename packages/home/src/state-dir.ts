@@ -1,6 +1,6 @@
-import {Log} from '@internal/log'
 import {randomUUID} from 'node:crypto'
 import {dirname, join} from 'node:path'
+import {Log} from '@internal/log/effect'
 import {Effect, FileSystem, Result} from 'effect'
 import {isSessionId} from '@conciv/types/chat-types'
 import {CONCIV_STATE_DIR} from '@conciv/types/state-types'

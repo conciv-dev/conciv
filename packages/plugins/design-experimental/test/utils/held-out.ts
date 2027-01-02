@@ -38,6 +38,10 @@ export const CORPUS_PAGES: readonly CorpusPage[] = [
   {page: 'tag2-figma4-3-div', nodes: 'figma4-tagged-nodes', group: 'div'},
   {page: 'tag2-figma5-2', nodes: 'figma5-tagged-nodes', group: 'tagged'},
   {page: 'tag2-figma5-2-div', nodes: 'figma5-tagged-nodes', group: 'div'},
+  {page: 'home-panel', nodes: 'home-nodes', group: 'tagged'},
+  {page: 'article-desktop', nodes: 'article-desktop-nodes', group: 'tagged'},
+  {page: 'blog-listing', nodes: 'blog-listing-nodes', group: 'tagged'},
+  {page: 'travel-testimonials', nodes: 'travel-testimonials-nodes', group: 'tagged'},
 ]
 
 const WASSERSTEIN = 'normalized-gaussian-wasserstein'

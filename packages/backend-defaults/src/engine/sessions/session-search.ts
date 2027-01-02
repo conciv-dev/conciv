@@ -1,6 +1,6 @@
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import {fileURLToPath} from 'node:url'
+import {Log} from '@internal/log/effect'
 import {aborted} from '../lib/aborted.js'
 import {extname, resolve} from 'node:path'
 import {sameCwd} from '@conciv/harness/cwd'

@@ -1,7 +1,7 @@
 import {z} from 'zod'
-import {Log} from '@internal/log'
 import {randomBytes} from 'node:crypto'
 import {serveHono} from '@conciv/serve'
+import {Log} from '@internal/log/effect'
 import type {AnyTool} from '@tanstack/ai'
 import {Effect, Exit, Scope} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'

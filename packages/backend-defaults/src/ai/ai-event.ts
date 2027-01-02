@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {tokenUsageToSnapshot} from '@conciv/types/usage-types'
 import {type ChatMiddlewareContext, defineChatMiddleware} from '@tanstack/ai'
