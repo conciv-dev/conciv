@@ -22,7 +22,7 @@ export interface SessionPrompt {
   readonly sessionId: Session.Id;
   readonly messageId: string;
   prompt: PromptInput;
-  metadata?: Record<string, unknown>;
+  metadata?: ChatMetadata;
   delivery: SessionInboxDelivery;
 }
 export interface SessionRequest {

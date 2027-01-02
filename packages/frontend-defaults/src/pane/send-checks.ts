@@ -1,11 +1,11 @@
 import type {EngineLock} from '../app/reachability.js'
 import {lockedMessage} from '../shell/engine-lock-messages.js'
-import {readPromptPresentation} from '../composer/comment-note.js'
+import type {ChatMetadata} from '@conciv/types/chat-message-types'
 import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
 
 const MAX_CONTENT_PARTS = 16
 
-type SendContent = string | {content: string | ReadonlyArray<unknown>; metadata?: unknown}
+type SendContent = string | {content: string | ReadonlyArray<unknown>; metadata?: ChatMetadata}
 
 export type SendState = {busy: boolean; reachable: boolean; locked: EngineLock}
 
@@ -18,7 +18,7 @@ function partCount(content: SendContent): number {
 }
 
 function attachmentCapCount(content: Exclude<SendContent, string>): number {
-  const noted = (readPromptPresentation(content.metadata)?.comments.length ?? 0) > 0
+  const noted = (content.metadata?.comments?.length ?? 0) > 0
   return partCount(content) - (noted && typeof content.content !== 'string' ? 1 : 0)
 }
 

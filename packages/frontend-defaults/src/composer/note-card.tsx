@@ -3,7 +3,6 @@ import {decodeNotes} from './note-schema'
 import {createStore} from 'solid-js/store'
 import {Key} from '@solid-primitives/keyed'
 import {TruncatedText} from '@conciv/ui-kit-system'
-import {readPromptPresentation} from './comment-note'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {type Accessor, createMemo, For, type JSX, Show} from 'solid-js'
 import type {ChatMessage, NoteComment} from '@conciv/types/chat-message-types'
@@ -135,9 +134,7 @@ export function SentNotes(props: {
   messages: Accessor<readonly ChatMessage[]>
   session: Accessor<MountedSession | undefined>
 }): JSX.Element {
-  const notes = createMemo(() =>
-    props.messages().flatMap((message) => readPromptPresentation(message.metadata)?.comments ?? []),
-  )
+  const notes = createMemo(() => props.messages().flatMap((message) => message.metadata?.comments ?? []))
 
   return (
     <Show when={notes().length > 0}>

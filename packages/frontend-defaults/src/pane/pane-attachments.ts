@@ -4,7 +4,7 @@ import {noteItem} from '../composer/note-schema.js'
 import type {DraftItem} from '@conciv/types/chat-types'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
 import type {ContentPart, NoteComment} from '@conciv/types/chat-message-types'
-import {commentContextItem, formatNoteComment, readPromptPresentation} from '../composer/comment-note.js'
+import {commentContextItem, formatNoteComment} from '../composer/comment-note.js'
 import {
   type AttachmentAdapter,
   composeAttachmentAdapters,
@@ -44,7 +44,7 @@ export type DraftSink = (returned: ReturnedDraft) => void
 export type QueueOwner = {queue: () => readonly QueuedMessage[]; cancelQueued: (id: string) => void}
 
 function queuedNotes(content: QueuedMessage['content']): NoteComment[] {
-  return typeof content === 'string' ? [] : (readPromptPresentation(content.metadata)?.comments ?? [])
+  return typeof content === 'string' ? [] : (content.metadata?.comments ?? [])
 }
 
 function visibleParts(content: QueuedMessage['content']): ContentPart[] {
@@ -56,7 +56,7 @@ function visibleParts(content: QueuedMessage['content']): ContentPart[] {
 function typedParts(content: QueuedMessage['content']): ContentPart[] {
   const notes = queuedNotes(content)
   if (typeof content === 'string' || notes.length === 0) return visibleParts(content)
-  const displayText = readPromptPresentation(content.metadata)?.displayText ?? ''
+  const displayText = content.metadata?.displayText ?? ''
   if (typeof content.content === 'string') return displayText === '' ? [] : [{type: 'text', content: displayText}]
   return withoutAppendedSentences(visibleParts(content), notes.map(formatNoteComment).join('\n'))
 }

@@ -10,9 +10,9 @@ import {Primitive, type Slottable} from '../util/primitive.js'
 import {VIRTUALIZE_THRESHOLD} from './virtualize-threshold.js'
 import {makeResizeObserver} from '@solid-primitives/resize-observer'
 import {type TurnEstimate, useTurnEstimator} from './turn-estimate.js'
+import {type ChatMessage, syntheticIn} from '@conciv/types/chat-message-types'
 import {reportUnsent, useComposerHandlers} from '../composer/composer-handlers.js'
 import {type SuggestionData, SuggestionProvider} from '../suggestion/suggestion.js'
-import {type ChatMessage, SyntheticMetadataSchema} from '@conciv/types/chat-message-types'
 import {type TurnItem, useChatContext, useComposer, useThread} from '../../store/chat-context.js'
 import {createThreadVirtualizer, type ReaderScroll} from '../../behaviors/create-thread-virtualizer.js'
 import {useViewportInternal, ViewportInternalProvider, type ViewportInternalValue} from './viewport-internal.js'
@@ -112,8 +112,7 @@ export type MessagesProps =
   | {children: (message: () => ChatMessage) => JSX.Element; components?: never}
 
 function componentForTurn(turn: Turn, components: MessagesComponents): Component | undefined {
-  if (turn.role === 'user' && SyntheticMetadataSchema.safeParse(turn.messages[0]?.metadata).success)
-    return components.SystemMessage
+  if (turn.role === 'user' && syntheticIn(turn.messages[0]?.metadata) !== undefined) return components.SystemMessage
   if (turn.role === 'user') return components.UserMessage
   if (turn.role === 'assistant') return components.AssistantMessage
   return components.SystemMessage

@@ -7,7 +7,6 @@ import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
 import {
   type ChatMessage,
   type ChatPart,
-  isCompactionMetadata,
   isOutsideCallMetadata,
   type ToolCallPart,
   type ToolResultPart,
@@ -67,7 +66,8 @@ function turnBounds(messages: ReadonlyArray<ChatMessage>): TurnBounds[] {
 }
 
 function opensTurn(message: ChatMessage, previous: ChatMessage | undefined): boolean {
-  return isCompactionMetadata(message.metadata) || outsideRun(message) !== outsideRun(previous)
+  const conciv = message.metadata?.conciv
+  return (conciv !== undefined && 'compaction' in conciv) || outsideRun(message) !== outsideRun(previous)
 }
 
 export function isOutsideTurn(turn: Turn | undefined): boolean {

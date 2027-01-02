@@ -35,13 +35,7 @@ import {Thread as ThreadPrimitive, TurnSlot} from '../primitives/thread/thread.j
 import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.js'
 import {type ToolDisclosure, ToolPartRow, type ToolRender} from './tool-part-row.js'
 import {Trace, type TraceBranch, type TraceItem, type TraceJoin} from './trace/trace.js'
-import {
-  type ChatMessage,
-  type ChatPart,
-  PromptPresentationSchema,
-  type ToolCallPart,
-  UiAgentOriginMetadataSchema,
-} from '@conciv/types/chat-message-types'
+import {type ChatMessage, type ChatPart, type ToolCallPart} from '@conciv/types/chat-message-types'
 import {
   type Accessor,
   type Component,
@@ -157,7 +151,8 @@ function promptExcerpt(turn: Turn): string {
 const SENT_BY_AGENT = 'Sent by the agent'
 
 function sentByAgent(turn: Turn): boolean {
-  return UiAgentOriginMetadataSchema.safeParse(turn.messages[0]?.metadata).success
+  const conciv = turn.messages[0]?.metadata?.conciv
+  return conciv !== undefined && 'origin' in conciv && conciv.origin === 'ui-agent'
 }
 
 function promptLabel(turn: Turn): string {
@@ -496,15 +491,12 @@ function AssistantTurn(props: {
 }
 
 function sentNoteCount(turn: Turn): number {
-  return sumBy(
-    turn.messages,
-    (message) => PromptPresentationSchema.safeParse(message.metadata).data?.comments.length ?? 0,
-  )
+  return sumBy(turn.messages, (message) => message.metadata?.comments?.length ?? 0)
 }
 
 function messagePromptText(message: ChatMessage): string[] {
-  const display = PromptPresentationSchema.safeParse(message.metadata)
-  if (display.success) return display.data.displayText.trim() ? [display.data.displayText] : []
+  const displayText = message.metadata?.displayText
+  if (displayText !== undefined) return displayText.trim() ? [displayText] : []
   const text = message.parts
     .filter(
       (part): part is Extract<ChatPart, {type: 'text'}> =>

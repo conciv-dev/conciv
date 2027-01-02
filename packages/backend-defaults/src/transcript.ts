@@ -31,11 +31,9 @@ export function normalizedChunk(chunk: ChatEvent, normalize: (name: string) => s
 
 const ObservedMetadataSchema = z.looseObject({sandboxObserved: z.literal(true)})
 
-const ImportedMetadataSchema = z.object({conciv: z.object({harnessId: z.string()})})
-
 function readImportedHarness(message: ChatMessage): string | null {
-  const parsed = ImportedMetadataSchema.safeParse(message.metadata)
-  return parsed.success ? parsed.data.conciv.harnessId : null
+  const conciv = message.metadata?.conciv
+  return conciv !== undefined && 'harnessId' in conciv ? conciv.harnessId : null
 }
 
 export function messageHarnesses(

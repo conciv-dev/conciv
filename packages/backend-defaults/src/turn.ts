@@ -17,13 +17,8 @@ import {aiErrors, causeFrom, engineErrors, sessionErrors} from '@conciv/errors'
 import {normalizedChunk, toolNameNormalizer, type TranscriptImporter} from './transcript.js'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import {tokenUsageToSnapshot, toTokenUsage, type UsageSnapshot} from '@conciv/types/usage-types'
+import {type ContentPart, type ModelMessage, syntheticIn} from '@conciv/types/chat-message-types'
 import {type ChatEvent, ChatEventType, type RunLifecycle, sessionRunEvent} from '@conciv/types/chat-event-types'
-import {
-  type ContentPart,
-  type ModelMessage,
-  PromptPresentationSchema,
-  SyntheticMetadataSchema,
-} from '@conciv/types/chat-message-types'
 import {
   ChatContentPartSchema,
   type HarnessSessionId,
@@ -282,13 +277,13 @@ function isBlank(message: ModelMessage): boolean {
 }
 
 function titleText(message: ModelMessage | undefined): string {
-  const display = PromptPresentationSchema.safeParse(message?.metadata)
-  if (!display.success) return readText(message).trim()
-  return display.data.displayText.trim() || display.data.comments[0]?.label.trim() || ''
+  const display = message?.metadata
+  if (display?.displayText === undefined) return readText(message).trim()
+  return display.displayText.trim() || display.comments?.[0]?.label.trim() || ''
 }
 
 function typedByUser(message: ModelMessage): boolean {
-  return message.role === 'user' && !SyntheticMetadataSchema.safeParse(message.metadata).success
+  return message.role === 'user' && syntheticIn(message.metadata) === undefined
 }
 
 export function firstUserTitle(messages: readonly ModelMessage[]): string {

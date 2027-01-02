@@ -4,6 +4,7 @@ import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import {BrowserGrantSchema} from './schema/browser-grant.js'
 import {RunsListInput, RunsListOutput} from './schema/runs.js'
 import {clientErrors, engineErrorEntries} from '@conciv/errors'
+import {ChatMetadataSchema} from '@conciv/types/chat-message-types'
 import {asyncIteratorObject, oc, type Schema} from '@orpc/contract'
 import {TtyServerControlSchema} from '@conciv/types/terminal-types'
 import {type AsyncIteratorClass, COMMON_ERROR_STATUS_MAP} from '@orpc/client'
@@ -90,9 +91,14 @@ const ChatEventStreamSchema: ChatEventStream = asyncIteratorObject(StreamChunkSc
 const SessionIdInput = z.object({sessionId: SessionId})
 
 const RunIdSchema = z.string().min(1)
+const ChatSendMessageSchema = z.looseObject({
+  id: z.string().min(1),
+  role: z.string(),
+  metadata: ChatMetadataSchema.optional(),
+})
 const ChatSendInput = SessionIdInput.extend({
   runId: RunIdSchema,
-  messages: z.array(z.looseObject({id: z.string().min(1), role: z.string()})),
+  messages: z.array(ChatSendMessageSchema),
   model: z.string().optional(),
   effort: ReasoningEffortSchema.nullable().optional(),
 })

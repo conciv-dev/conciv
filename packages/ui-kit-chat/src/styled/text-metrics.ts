@@ -1,6 +1,6 @@
 import type {Accessor} from 'solid-js'
+import type {ChatPart} from '@conciv/types/chat-message-types'
 import type {TurnEstimate, TurnEstimator} from '../primitives/thread/turn-estimate.js'
-import {type ChatPart, PromptPresentationSchema} from '@conciv/types/chat-message-types'
 import {defaultGrouper, type Grouping, type GroupNode, groupParts, type Turn} from '../store/grouping.js'
 import {
   clearCache,
@@ -284,7 +284,7 @@ export function createTurnEstimator(
     const style = resolved?.user
     if (!resolved || !style) return undefined
     if (!turn.parts.every((part) => part.type === 'text')) return undefined
-    if (turn.messages.some((message) => PromptPresentationSchema.safeParse(message.metadata).success)) return undefined
+    if (turn.messages.some((message) => message.metadata?.displayText !== undefined)) return undefined
     const bubbles = turn.parts.map(
       (part) => textHeight(readText(part) ?? '', style, containerWidth, 1) + style.padY + style.borderY,
     )

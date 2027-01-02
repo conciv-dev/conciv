@@ -21,11 +21,11 @@ import {askingToolProvisioner, type AskPermission} from './tool-bridge-server.js
 import {executeOutcomes, withoutUnansweredOutsideCalls} from './execute-outcomes.js'
 import {type ChatDelivery, createDelivery, endsTheRun, type Turn} from './delivery.js'
 import {inSpan, type Meter, type SpanAttributes, streamInSpan, type Tracer} from './spans.js'
+import type {ChatMessage, ChatMetadata, ModelMessage} from '@conciv/types/chat-message-types'
 import {Cause, Deferred, Effect, Exit, RcMap, Ref, Result, Scope, Semaphore, Stream} from 'effect'
 import {GROUP_EXIT_TIMEOUT_MS, localSandbox, NATIVE_FILE_WATCH} from '@conciv/harness/local-sandbox'
 import {answeredAdapter, answeredMetadata, hookedRequest, type RequestHook} from './model-request.js'
 import {codeModeTools, readSecretRefusal, stoppableTool, stoppedWith, tracedDriver} from './code-mode.js'
-import {type ChatMessage, CompactionMetadataSchema, type ModelMessage} from '@conciv/types/chat-message-types'
 import {
   type ActivityStore,
   defineAIPersistence,
@@ -78,7 +78,7 @@ import {
 import {Log} from '@internal/log'
 import {SessionId} from '@conciv/types/chat-types'
 
-const COMPACTION: z.infer<typeof CompactionMetadataSchema> = {conciv: {compaction: true}}
+const COMPACTION: ChatMetadata = {conciv: {compaction: true}}
 
 const RunTagSchema = z.object({tanstack: z.object({run: z.object({id: z.string()})})})
 

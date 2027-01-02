@@ -1,10 +1,6 @@
 import type {ComposerDraft} from '@conciv/ui-kit-chat'
 import {decodeNotes, durableNote, type NoteContextItem} from './note-schema'
-import {type NoteComment, PromptPresentationSchema, type SendContent} from '@conciv/types/chat-message-types'
-
-export function readPromptPresentation(metadata: unknown) {
-  return PromptPresentationSchema.safeParse(metadata).data
-}
+import type {NoteComment, SendContent} from '@conciv/types/chat-message-types'
 
 function noteComment(item: NoteContextItem, comment: string) {
   const note: NoteComment = {

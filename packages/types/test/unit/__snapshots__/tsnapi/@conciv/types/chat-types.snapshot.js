@@ -16,6 +16,7 @@ export var ChatCommandsSchema /* const */
 export var ChatContentPartSchema /* const */
 export var ChatHarnessesSchema /* const */
 export var ChatHistorySchema /* const */
+export var ChatMessageSchema /* const */
 export var ChatModelsSchema /* const */
 export var ChatSessionMetaSchema /* const */
 export var ChatToolSchema /* const */

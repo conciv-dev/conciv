@@ -2,9 +2,9 @@ import {chatKitErrors} from '@conciv/errors'
 import {Primitive} from '../util/primitive.js'
 import {useChatContext} from '../../store/chat-context.js'
 import {createContext, type JSX, useContext} from 'solid-js'
+import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import {reportUnsent, useComposerHandlers} from '../composer/composer-handlers.js'
 import {type ActionButtonState, createActionButton} from '../util/create-action-button.js'
-import {PromptPresentationSchema, type QueuedMessage, type SendContent} from '@conciv/types/chat-message-types'
 
 export type {QueuedMessage} from '@conciv/types/chat-message-types'
 
@@ -38,9 +38,10 @@ function noteLabel(count: number): string {
 
 function queuedText(content: QueuedMessage['content']): string {
   if (typeof content === 'string') return content
-  const presented = PromptPresentationSchema.safeParse(content.metadata).data
-  if (presented?.displayText.trim()) return presented.displayText
-  if (presented && presented.comments.length > 0) return noteLabel(presented.comments.length)
+  const displayText = content.metadata?.displayText
+  if (displayText?.trim()) return displayText
+  const comments = content.metadata?.comments ?? []
+  if (comments.length > 0) return noteLabel(comments.length)
   if (typeof content.content === 'string') return content.content
   return contentPartsText(content.content)
 }
