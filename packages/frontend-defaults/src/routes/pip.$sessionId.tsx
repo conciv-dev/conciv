@@ -1,5 +1,5 @@
 import type {z} from 'zod'
-import {ORPCError} from '@orpc/client'
+import {isContractError} from '@conciv/protocol'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {ensureLoggedIn} from '../app/login-provider.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
@@ -26,7 +26,7 @@ export const Route = createFileRoute('/pip/$sessionId')({
         staleTime: 'static',
       })
       .catch((error: unknown) => {
-        if (!(error instanceof ORPCError && error.code === 'NOT_FOUND')) throw error
+        if (!isContractError('NOT_FOUND', error)) throw error
       })
   },
 })

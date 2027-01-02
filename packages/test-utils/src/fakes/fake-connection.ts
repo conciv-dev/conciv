@@ -2,10 +2,10 @@ import {Cause} from 'effect'
 import {lookup} from './fake-router.js'
 import {aborted} from './fake-channel.js'
 import type {EngineClient} from '@conciv/client'
-import type {ExchangeResult} from '@conciv/protocol'
 import type {BrowserTabHolder} from '@conciv/types/chat-types'
 import type {FakeConnectOptions, FakePages} from './fake-types.js'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import {type ExchangeResult, isContractError} from '@conciv/protocol'
 import {type ClientLink, type ClientOptions, createORPCClient} from '@orpc/client'
 import {getAsyncIteratorObjectSchemasDetails, reconcileORPCError} from '@orpc/contract'
 import {type AnyProcedure, type AnyRouter, call as callProcedure, ORPCError, Procedure} from '@orpc/server'
@@ -41,7 +41,7 @@ function unauthorizedCall(): never {
 }
 
 function refusedTrust(error: unknown): boolean {
-  return error instanceof ORPCError && error.code === 'UNAUTHORIZED'
+  return isContractError('UNAUTHORIZED', error)
 }
 
 export type Access = {

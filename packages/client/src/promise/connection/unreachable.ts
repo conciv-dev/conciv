@@ -1,8 +1,7 @@
 import type {Log} from 'evlog'
 import {EvlogError} from 'evlog'
-import {ORPCError} from '@orpc/client'
-import {contractCode} from '@conciv/protocol'
 import {clientErrors, engineErrors} from '@conciv/errors'
+import {contractCode, isContractError} from '@conciv/protocol'
 
 export const EVENT_STREAM_ENDED_MESSAGE = 'The engine ended the event stream.'
 export const CONNECTION_DISPOSED_MESSAGE = 'The engine connection was disposed.'
@@ -20,7 +19,7 @@ export function isEngineUnreachable(value: unknown): value is EngineUnreachable 
 }
 
 export function unauthorized(error: unknown): boolean {
-  return error instanceof ORPCError && error.code === contractCode(engineErrors.UNAUTHORIZED)
+  return isContractError(contractCode(engineErrors.UNAUTHORIZED), error)
 }
 
 export function reportFault(log: Log | undefined, event: Readonly<Record<string, unknown>>): void {

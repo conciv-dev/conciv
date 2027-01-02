@@ -49,6 +49,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@conciv/errors": "workspace:^",
     "@conciv/protocol": "workspace:^",
     "@effect/platform-node": "catalog:",
     "effect": "catalog:",

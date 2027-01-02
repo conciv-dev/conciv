@@ -1,3 +1,4 @@
+import {errorMessage} from '@conciv/errors'
 import type {DesignRef} from '../../tools/schemas.js'
 import type {Context} from '@conciv/frontend-plugin-api'
 import {DesignOverlay, type NodePicture} from '../overlay-rpc.js'
@@ -25,8 +26,6 @@ export type PictureHeld =
   | {readonly status: 'failed'; readonly node: string; readonly name: string | null; readonly reason: string}
 
 const UNREADABLE = 'the engine answered something this panel could not read as a picture'
-
-const sayFailure = (error: unknown): string => (error instanceof Error ? error.message : UNREADABLE)
 
 export const releasePicture = (held: PictureHeld): void => {
   if (held.status === 'shown') URL.revokeObjectURL(held.url)
@@ -67,6 +66,6 @@ export const readNodePicture = async (input: {
       node,
       error,
     })
-    return {answer: 'failed', reason: sayFailure(error)}
+    return {answer: 'failed', reason: errorMessage(error, UNREADABLE)}
   }
 }

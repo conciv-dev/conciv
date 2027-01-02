@@ -1,4 +1,4 @@
-import {ORPCError} from '@orpc/client'
+import {isContractError} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {ensureLoggedIn} from '../app/login-provider.js'
@@ -25,7 +25,7 @@ export const Route = createFileRoute('/quick')({
         context.conciv.queryClient
           .query({...context.conciv.rpc.utils.sessions.get.queryOptions({input: {sessionId}}), staleTime: 'static'})
           .catch((error: unknown) => {
-            if (!(error instanceof ORPCError && error.code === 'NOT_FOUND')) throw error
+            if (!isContractError('NOT_FOUND', error)) throw error
           }),
       ),
     )

@@ -22,6 +22,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@conciv/errors": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",

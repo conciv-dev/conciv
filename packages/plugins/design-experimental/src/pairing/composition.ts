@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {Effect} from 'effect'
+import {errorMessage} from '@conciv/errors'
 import {type DesignError, designErrors} from '../errors/errors.js'
 import {
   type Composed,
@@ -34,8 +35,6 @@ type ConfiguredStep = z.infer<typeof StepSchema>
 
 export type ConfiguredPairing = z.infer<typeof PairingSchema>
 
-const readDetail = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
-
 const readConfigured = (options: unknown): ConfiguredPairing => PairingOptionsSchema.parse(options ?? {}).pairing ?? {}
 
 const ONE_STRATEGY = 1
@@ -45,7 +44,7 @@ const refuse = (slot: Slot, detail: string) => designErrors.COMPOSITION_REFUSED(
 export const pairingOptions = (options: unknown): Effect.Effect<ConfiguredPairing, DesignError> =>
   Effect.try({
     try: () => readConfigured(options),
-    catch: (cause) => refuse('nearness', readDetail(cause)),
+    catch: (cause) => refuse('nearness', errorMessage(cause)),
   })
 
 const readStep = <S extends Slot>(input: {

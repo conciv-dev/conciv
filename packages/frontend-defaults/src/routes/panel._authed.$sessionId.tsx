@@ -1,4 +1,4 @@
-import {ORPCError} from '@orpc/client'
+import {isContractError} from '@conciv/protocol'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {SessionLoadError} from '../shell/route-error.js'
 import {panelSessionSearchSchema} from '../lib/session-search-schemas.js'
@@ -17,7 +17,7 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
         retry: false,
       })
       .catch((error: unknown) => {
-        if (!(error instanceof ORPCError && error.code === 'NOT_FOUND')) throw error
+        if (!isContractError('NOT_FOUND', error)) throw error
         if (context.conciv.sessions.deleted(params.sessionId)) return {sessionId: params.sessionId}
         throw notFound({routeId: '/panel/_authed'})
       })

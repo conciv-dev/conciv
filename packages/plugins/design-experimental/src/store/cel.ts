@@ -1,4 +1,5 @@
 import {Context, Effect, Layer} from 'effect'
+import {errorCode, errorMessage} from '@conciv/errors'
 import {Environment, type ParseResult} from '@marcbachmann/cel-js'
 import {type DesignError, designErrors} from '../errors/errors.js'
 import {NOTHING_UNEVALUABLE, type Unevaluable} from '../model/row.js'
@@ -29,11 +30,6 @@ const ONE_ROW = 1
 
 const NO_ROWS = 0
 
-const detail = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
-
-const celCode = (cause: unknown): string | null =>
-  cause instanceof Error && 'code' in cause && typeof cause.code === 'string' ? cause.code : null
-
 const ABSENT: Evaluated = {read: 'absent'}
 
 const compile: Cel['compile'] = ({part, from, schema}, expression) => {
@@ -47,7 +43,7 @@ const compile: Cel['compile'] = ({part, from, schema}, expression) => {
       }
       return environment.parse(expression)
     },
-    catch: (cause) => designErrors.CEL_PARSE({part, detail: detail(cause)}),
+    catch: (cause) => designErrors.CEL_PARSE({part, detail: errorMessage(cause)}),
   }).pipe(
     Effect.flatMap((run) => {
       const {error} = run.check()
@@ -67,9 +63,9 @@ export const celLayer = Layer.succeed(Cel)({
     }).pipe(
       Effect.map((value): Evaluated => ({read: 'value', value})),
       Effect.catch((cause) =>
-        celCode(cause) === UNKNOWN_VARIABLE
+        errorCode(cause) === UNKNOWN_VARIABLE
           ? Effect.succeed(ABSENT)
-          : Effect.fail(designErrors.CEL_EVAL({part: program.part, detail: detail(cause)})),
+          : Effect.fail(designErrors.CEL_EVAL({part: program.part, detail: errorMessage(cause)})),
       ),
     ),
 })

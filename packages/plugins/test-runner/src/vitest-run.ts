@@ -3,6 +3,7 @@ import {Effect} from 'effect'
 import {Path} from 'effect/Path'
 import {pathToFileURL} from 'node:url'
 import {createRequire} from 'node:module'
+import {errorMessage} from '@conciv/errors'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {causeFrom, testRunnerErrors} from './errors/errors.js'
 import {type ChildArgs, sendChildMessage} from './child-main.js'
@@ -24,7 +25,7 @@ type VitestLike = {
 type TestCaseWithDiagnostic = TestCaseLike & {diagnostic?: () => {duration?: number} | undefined}
 
 function failureOverrides(cause: unknown) {
-  return {message: cause instanceof Error ? cause.message : String(cause), ...causeFrom(cause)}
+  return {message: errorMessage(cause), ...causeFrom(cause)}
 }
 
 function toState(state: string): 'pass' | 'fail' | 'skip' {

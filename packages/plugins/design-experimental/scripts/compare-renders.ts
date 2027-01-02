@@ -3,6 +3,7 @@ import {PNG} from 'pngjs'
 import pixelmatch from 'pixelmatch'
 import playwright from 'playwright'
 import {readFileSync} from 'node:fs'
+import {errorMessage} from '@conciv/errors'
 import type {Browser, Page} from 'playwright'
 
 const CHANNELS = 4
@@ -291,6 +292,6 @@ const main = async (argv: readonly string[]): Promise<void> => {
 
 if (import.meta.main)
   await main(process.argv.slice(2)).catch((reason: unknown) => {
-    console.error(reason instanceof Error ? reason.message : String(reason))
+    console.error(errorMessage(reason))
     process.exit(1)
   })

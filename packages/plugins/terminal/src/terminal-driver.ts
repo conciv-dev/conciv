@@ -1,4 +1,4 @@
-import {ORPCError} from '@orpc/client'
+import {isContractError} from '@conciv/protocol'
 import {type Accessor, createSignal, onCleanup, untrack} from 'solid-js'
 import type {BaseContext, MountedSession} from '@conciv/frontend-plugin-api'
 import {initialTerminalRun, transitionTerminal} from './terminal-machine.js'
@@ -21,11 +21,11 @@ export type TerminalDriver = {
 }
 
 function restartMessage(cause: unknown): string {
-  return cause instanceof ORPCError && cause.code === 'BUSY' ? BUSY_REFUSAL : RESTART_FAILED
+  return isContractError('BUSY', cause) ? BUSY_REFUSAL : RESTART_FAILED
 }
 
 function ptyGone(cause: unknown): boolean {
-  return cause instanceof ORPCError && cause.code === 'PTY_NOT_FOUND'
+  return isContractError('PTY_NOT_FOUND', cause)
 }
 
 export function runTerminal(input: TerminalDriverInput): TerminalDriver {
