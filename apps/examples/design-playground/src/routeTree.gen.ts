@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutUsRouteImport } from './routes/about-us'
 import { Route as BlogRouteImport } from './routes/blog'
+import { Route as DashboardARouteImport } from './routes/dashboard-a'
 import { Route as NewsletterRouteImport } from './routes/newsletter'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -30,6 +31,11 @@ const AboutUsRoute = AboutUsRouteImport.update({
 const BlogRoute = BlogRouteImport.update({
   id: '/blog',
   path: '/blog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardARoute = DashboardARouteImport.update({
+  id: '/dashboard-a',
+  path: '/dashboard-a',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NewsletterRoute = NewsletterRouteImport.update({
@@ -57,6 +63,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about-us': typeof AboutUsRoute
   '/blog': typeof BlogRoute
+  '/dashboard-a': typeof DashboardARoute
   '/newsletter': typeof NewsletterRoute
   '/pricing': typeof PricingRoute
   '/register': typeof RegisterRoute
@@ -66,6 +73,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about-us': typeof AboutUsRoute
   '/blog': typeof BlogRoute
+  '/dashboard-a': typeof DashboardARoute
   '/newsletter': typeof NewsletterRoute
   '/pricing': typeof PricingRoute
   '/register': typeof RegisterRoute
@@ -76,6 +84,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about-us': typeof AboutUsRoute
   '/blog': typeof BlogRoute
+  '/dashboard-a': typeof DashboardARoute
   '/newsletter': typeof NewsletterRoute
   '/pricing': typeof PricingRoute
   '/register': typeof RegisterRoute
@@ -87,6 +96,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about-us'
     | '/blog'
+    | '/dashboard-a'
     | '/newsletter'
     | '/pricing'
     | '/register'
@@ -96,6 +106,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about-us'
     | '/blog'
+    | '/dashboard-a'
     | '/newsletter'
     | '/pricing'
     | '/register'
@@ -105,6 +116,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about-us'
     | '/blog'
+    | '/dashboard-a'
     | '/newsletter'
     | '/pricing'
     | '/register'
@@ -115,6 +127,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutUsRoute: typeof AboutUsRoute
   BlogRoute: typeof BlogRoute
+  DashboardARoute: typeof DashboardARoute
   NewsletterRoute: typeof NewsletterRoute
   PricingRoute: typeof PricingRoute
   RegisterRoute: typeof RegisterRoute
@@ -142,6 +155,13 @@ declare module '@tanstack/react-router' {
       path: '/blog'
       fullPath: '/blog'
       preLoaderRoute: typeof BlogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard-a': {
+      id: '/dashboard-a'
+      path: '/dashboard-a'
+      fullPath: '/dashboard-a'
+      preLoaderRoute: typeof DashboardARouteImport
       parentRoute: typeof rootRouteImport
     }
     '/newsletter': {
@@ -179,6 +199,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutUsRoute: AboutUsRoute,
   BlogRoute: BlogRoute,
+  DashboardARoute: DashboardARoute,
   NewsletterRoute: NewsletterRoute,
   PricingRoute: PricingRoute,
   RegisterRoute: RegisterRoute,
@@ -187,12 +208,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

@@ -13,6 +13,7 @@ import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import {PanelTrigger} from '@internal/frontend-app-api/plugin/panel-trigger'
 import {type Entry, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
+import {QueryClient, QueryClientProvider, useQuery} from '@conciv/client/solid'
 import {NoteCard, OpaqueNoteCard, type ToolGroup} from '@internal/frontend-app-api'
 import {Contribution, PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {createRegion, RegionContent} from '@internal/frontend-app-api/plugin/panels'
@@ -25,10 +26,7 @@ import {
   makeBrowserEngineConnection,
   makeEngineRpcClient,
   makeQueryUtils,
-  QueryClient,
-  QueryClientProvider,
   type QueryUtils,
-  useQuery,
 } from '@conciv/client'
 import {
   type ComposerNote,

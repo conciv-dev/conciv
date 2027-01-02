@@ -99,20 +99,6 @@ import {
   UNSTATED,
 } from '../model/nodes.js'
 import {
-  FONT_SIZE,
-  FONT_STYLE,
-  FONT_WEIGHT,
-  LETTER_SPACING,
-  LINE_HEIGHT,
-  readRenderedSlant,
-  readRenderedWeight,
-  readStatedSlant,
-  readStyleWeight,
-  readTypeLength,
-  readTypeLengths,
-  type Slant,
-} from '../model/typography.js'
-import {
   FIXED_AXES,
   type FixedAxis,
   fixesTheAxis,
@@ -126,6 +112,22 @@ import {
   statesTheAmount,
   statesTheSameLength,
 } from './reach.js'
+import {
+  FONT_SIZE,
+  FONT_STYLE,
+  FONT_WEIGHT,
+  LETTER_SPACING,
+  LINE_HEIGHT,
+  readRenderedSlant,
+  readRenderedWeight,
+  readRunShared,
+  readStatedSlant,
+  readStyleWeight,
+  readTypeLength,
+  readTypeLengths,
+  type Slant,
+  type Typography,
+} from '../model/typography.js'
 import {
   along,
   bleedingSides,
@@ -691,8 +693,12 @@ const readAlign = (input: {
   return [align]
 }
 
+const runSharedTypography = (node: FomNode): Typography | null =>
+  node.text === null ? null : readRunShared(node.text).typography
+
 const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): Typeface | null => {
-  const states = readStatedTypeface(input.node.text?.typography.family, input.node.text?.typography.style)
+  const typography = runSharedTypography(input.node)
+  const states = readStatedTypeface(typography?.family, typography?.style)
   if (states === null) return null
   const stack = input.style?.properties[FONT_FAMILY]
   const asks = readRenderedFamily(stack)
@@ -705,8 +711,8 @@ const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: C
 type StatedType = {readonly typeface: Typeface | null; readonly slant: Slant | null; readonly weight: string | null}
 
 const readSlantDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): Slant | null => {
-  const typography = input.node.text?.typography
-  if (typography === undefined) return null
+  const typography = runSharedTypography(input.node)
+  if (typography === null) return null
   const states = readStatedSlant({
     italic: typography.italic,
     style: readStatedTypeface(typography.family, typography.style)?.style ?? null,
@@ -717,8 +723,8 @@ const readSlantDeparture = (input: {readonly node: FomNode; readonly style: Csso
 }
 
 const readWeightDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): string | null => {
-  const typography = input.node.text?.typography
-  if (typography === undefined) return null
+  const typography = runSharedTypography(input.node)
+  if (typography === null) return null
   const states = typography.weight ?? readStyleWeight(readStatedTypeface(typography.family, typography.style)?.style)
   const asks = readRenderedWeight(input.style?.properties[FONT_WEIGHT])
   if (states === null || asks === null || asks === states) return null

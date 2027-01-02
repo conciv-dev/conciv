@@ -3,12 +3,13 @@ import {useDialog} from './dialog-stack'
 import {PluginArea} from './plugin-area'
 import {createStore} from 'solid-js/store'
 import {PluginLoader} from './plugin-loader'
+import type {ConcivClient} from '@conciv/client'
 import {widgetPluginErrors} from '@conciv/errors'
+import {QueryClient} from '@conciv/client/solid'
 import {useIconRegistry} from '@conciv/ui-kit-chat'
 import {createInstanceClient} from './instance-client'
 import {assertStoreDefinition} from '../persistence/schema'
 import {createSimpleContext} from '@internal/frontend-utils'
-import {type ConcivClient, QueryClient} from '@conciv/client'
 import {createStartupGate, type InstalledSource} from './startup'
 import {selectDisabled, selectHostReady, selectInstalled, selectServersReady} from './machine'
 import {createSessionStore, loadedHandle, type StoreLoads, storeName, whenLoaded} from './stores'
@@ -836,7 +837,7 @@ function createHost(input: HostInput) {
           })
         })
         release(dispose)
-        const cleared = clearPluginQueries(queries, plugin)
+        const cleared = clearPluginQueries(queries)
         clearing.set(plugin, cleared)
         return cleared.finally(() => clearing.delete(plugin))
       },
@@ -895,12 +896,12 @@ function createPluginCache(parent: QueryClient) {
   return client
 }
 
-async function clearPluginQueries(client: QueryClient, plugin: string) {
+async function clearPluginQueries(client: QueryClient) {
   const cache = client.getQueryCache()
-  const queries = cache.findAll({queryKey: ['plugin', {pluginId: plugin}]})
+  const queries = cache.getAll()
 
   await Promise.all(queries.map((query) => query.cancel({silent: true})))
-  for (const query of queries) cache.remove(query)
+  cache.clear()
 }
 
 function windowStores(definition: Entry) {

@@ -4,6 +4,7 @@ import {once, uniq} from 'es-toolkit'
 import {routeTree} from './routeTree.gen'
 import {onCleanup, untrack} from 'solid-js'
 import {PendingPane} from './shell/pending.js'
+import type {QueryUtils} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import {MIN_DELAY} from '@conciv/types/min-delay'
 import {ownedInvalidate} from './lib/navigate.js'
@@ -18,8 +19,8 @@ import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import {type Drafts, useDrafts} from './app/drafts-provider.js'
 import {RouteError, SessionNotFound} from './shell/route-error.js'
 import {type Sessions, useSessions} from './app/sessions-provider.js'
+import {type QueryClient, useQueryClient} from '@conciv/client/solid'
 import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
-import {type QueryClient, type QueryUtils, useQueryClient} from '@conciv/client'
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
 

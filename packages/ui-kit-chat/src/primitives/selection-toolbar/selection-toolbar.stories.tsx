@@ -1,5 +1,5 @@
 import {type JSX} from 'solid-js'
-import {createChat} from '@conciv/client/chat'
+import {createChat} from '@conciv/client/solid'
 import {Composer} from '../composer/composer.js'
 import {storyConnection} from '@internal/test-utils'
 import {SelectionToolbar} from './selection-toolbar.js'

@@ -1,6 +1,7 @@
 import {sourceLabel} from '@conciv/grab'
 import {createStore} from 'solid-js/store'
 import {readGrabId} from './page-helpers.js'
+import {useQuery} from '@conciv/client/solid'
 import {Button, Dialog, Loader} from '@conciv/ui-kit-system'
 import {createSignal, type JSX, onMount, Show} from 'solid-js'
 import CornerDownRight from 'lucide-solid/icons/corner-down-right'

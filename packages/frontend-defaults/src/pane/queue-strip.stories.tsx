@@ -1,6 +1,6 @@
 import {type JSX, onMount} from 'solid-js'
 import {QueueStrip} from './queue-strip.js'
-import {createChat} from '@conciv/client/chat'
+import {createChat} from '@conciv/client/solid'
 import {ChatProvider} from '@conciv/ui-kit-chat'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {createTextChunks, storyConnection} from '@internal/test-utils'
