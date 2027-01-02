@@ -10,9 +10,9 @@ import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import type {
   BrowserTabList,
   ListedServer,
-  ListedTabRow,
   ListedTabsAnswer,
   OpenTabRow,
+  SessionTabRow,
   UnauthorizedTabRow,
 } from '@conciv/protocol/schema/browser-tab'
 
@@ -24,10 +24,6 @@ export type TabRowDeps = {
 }
 
 type Place = {project: Project; address: string | null}
-
-export type TabRow = ListedTabRow
-
-export type TabRowsAnswer = ListedTabsAnswer
 
 export const readTabRows = Effect.fn('core.rpc.readTabRows')(function* (
   deps: TabRowDeps,
@@ -42,8 +38,7 @@ export const readTabRows = Effect.fn('core.rpc.readTabRows')(function* (
   const place: Place = {project, address: yield* deps.address}
   const server = listedServer(place, {pages: pages.length, unauthorized: unauthorized.length})
   const sessions = session === undefined ? [] : yield* sessionRow({deps, place, sessionId: session})
-  if (sessions.length === 0 && unauthorized.length === 0 && pages.length === 0) return {tabs: [], server}
-  return {
+  const answer: ListedTabsAnswer = {
     tabs: [
       ...sessions,
       ...pages.map((page) => openPageRow(place, page)),
@@ -55,6 +50,7 @@ export const readTabRows = Effect.fn('core.rpc.readTabRows')(function* (
     ],
     server,
   }
+  return answer
 })
 
 function listedServer(place: Place, held: {pages: number; unauthorized: number}): ListedServer {
@@ -101,15 +97,14 @@ const sessionRow = Effect.fn('core.rpc.sessionRow')(function* (asked: {
   const {deps, place, sessionId} = asked
   const meta = yield* rpcSessionMeta(deps.chat, sessionId)
   if (meta === null || meta.hidden) return []
-  return [
-    {
-      ...placeFields(place),
-      session: sessionId,
-      sessionTitle: meta.title,
-      lastActive: new Date(meta.updatedAt).toISOString(),
-      running: meta.running,
-      harness: meta.harnessKind,
-      ...(place.project.instructions === null ? {} : {instructions: place.project.instructions}),
-    },
-  ]
+  const row: SessionTabRow = {
+    ...placeFields(place),
+    session: sessionId,
+    sessionTitle: meta.title,
+    lastActive: new Date(meta.updatedAt).toISOString(),
+    running: meta.running,
+    harness: meta.harnessKind,
+    ...(place.project.instructions === null ? {} : {instructions: place.project.instructions}),
+  }
+  return [row]
 })
