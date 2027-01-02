@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {parseResultPayload, resultText} from './tool-util.js'
 import type {ToolResultPart} from '@conciv/types/chat-message-types'
 
 const BashOutputSchema = z
@@ -7,18 +8,8 @@ const BashOutputSchema = z
 
 export type BashOutput = z.infer<typeof BashOutputSchema>
 
-function parsedJson(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
-
 export function parseBashOutput(result: ToolResultPart | undefined): BashOutput {
   if (!result) return {}
-  const content = result.content
-  if (typeof content !== 'string') return {stdout: JSON.stringify(content, null, 2)}
-  const parsed = BashOutputSchema.safeParse(parsedJson(content))
-  return parsed.success ? parsed.data : {stdout: content}
+  const parsed = BashOutputSchema.safeParse(parseResultPayload(result))
+  return parsed.success ? parsed.data : {stdout: resultText(result)}
 }

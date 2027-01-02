@@ -5,6 +5,7 @@ import {pairResults} from './grouping.js'
 import {type Accessor, createMemo} from 'solid-js'
 import {parseInput} from '../tools/primitives/tool-util.js'
 import {toolStatus} from '../tools/primitives/tool-status.js'
+import {parseBashOutput} from '../tools/primitives/bash-output.js'
 import {countLabel, shortToolLabel} from '../tools/primitives/tool-row.js'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 
@@ -20,14 +21,6 @@ export type TurnRollup = {
 }
 
 type FileEditInfo = {files: string[]; added: number; removed: number}
-const BashOutputSchema = z.object({
-  stdout: z.string().optional(),
-  stderr: z.string().optional(),
-  exitCode: z.number().optional(),
-})
-
-type BashOutput = z.infer<typeof BashOutputSchema>
-
 function readPatchText(part: ToolCallPart): string {
   try {
     const input = JSON.parse(part.arguments || '{}')
@@ -79,16 +72,6 @@ function fileEditInfo(part: ToolCallPart): FileEditInfo {
   const added = edits.reduce((sum, edit) => sum + lineCount(edit.new_string ?? ''), 0)
   const removed = edits.reduce((sum, edit) => sum + lineCount(edit.old_string ?? ''), 0)
   return {files: [input.file_path], added, removed}
-}
-
-function parseBashOutput(result: ToolResultPart | undefined): BashOutput {
-  if (!result || typeof result.content !== 'string') return {}
-  try {
-    const parsed = BashOutputSchema.safeParse(JSON.parse(result.content))
-    return parsed.success ? parsed.data : {}
-  } catch {
-    return {}
-  }
 }
 
 function isFailedCall(part: ToolCallPart, result: ToolResultPart | undefined): boolean {
