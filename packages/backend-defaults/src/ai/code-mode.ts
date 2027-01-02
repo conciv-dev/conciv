@@ -457,7 +457,7 @@ function validated(schema: SchemaInput | undefined, value: unknown, failure: str
   } catch (error) {
     throw aiErrors.SCHEMA_INVALID({
       failure,
-      reason: error instanceof Error ? error.message : 'Validation failed',
+      reason: errorMessage(error, 'Validation failed'),
       ...causeFrom(error),
     })
   }
