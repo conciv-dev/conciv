@@ -95,13 +95,12 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
           statuses.includes(save.status) && DraftSessionSchema.safeParse(save.variables).data?.sessionId === sessionId,
       )
       const held = saveOutcomes[sessionId]
+      if (!held) return
       setSaveOutcomes(sessionId, {
-        failed: statuses.includes('error') ? undefined : held?.failed,
-        taken: statuses.includes('success') ? undefined : held?.taken,
+        failed: statuses.includes('error') ? undefined : held.failed,
+        taken: statuses.includes('success') ? undefined : held.taken,
       })
     }
-    const keepDraftSave = (sessionId: string, outcome: DraftSaveOutcomes): void =>
-      setSaveOutcomes(sessionId, {...saveOutcomes[sessionId], ...outcome})
     const unsavedDraft = (sessionId: string): DraftRow | null => {
       const held = saveOutcomes[sessionId]
       if (!held?.failed) return null
@@ -131,11 +130,11 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
         if (!refusedByEngine(error))
           log.error({message: 'could not save the draft', action: 'drafts', sessionId: row.sessionId, error})
         forgetDraftSaves(row.sessionId, ['error'])
-        keepDraftSave(row.sessionId, {failed: row})
+        setSaveOutcomes(row.sessionId, {failed: row})
       },
       onSuccess: (answer, row) => {
         forgetDraftSaves(row.sessionId, answer === null ? ['error'] : SETTLED)
-        if (answer !== null) keepDraftSave(row.sessionId, {taken: row})
+        if (answer !== null) setSaveOutcomes(row.sessionId, {taken: row})
       },
       onSettled: (_data, _error, row) => queryClient.invalidateQueries({queryKey: draftQuery(row.sessionId).queryKey}),
     })
