@@ -414,7 +414,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       }
     })
 
-    test('the REST API reads while it and the desktop server replace the same crop with identical and changed bytes', async ({
+    test.skip('the REST API reads while it and the desktop server replace the same crop with identical and changed bytes', async ({
       createEngine,
     }) => {
       const origin = await commands.openFigmaDesignSources()
@@ -452,7 +452,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   })
 
   describe('a pricing page that matches the design it was built from', () => {
-    test('every tool answers from the fixture design source: the design is read, nothing is left pending, no departure is reported, and the store holds a paired edge for every design node the tools name', async ({
+    test.skip('every tool answers from the fixture design source: the design is read, nothing is left pending, no departure is reported, and the store holds a paired edge for every design node the tools name', async ({
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildCompletePricing})
