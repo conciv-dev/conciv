@@ -1,7 +1,7 @@
 import path from 'path'
-import {Log} from '@internal/log'
 import {createHash} from 'node:crypto'
 import {which} from '../util/which.js'
+import {Log} from '@internal/log/effect'
 import {ChildProcess} from 'effect/process'
 import {LogSettings, unit} from '@internal/log/server'
 import {causeFrom, ripgrepErrors} from '@conciv/errors'

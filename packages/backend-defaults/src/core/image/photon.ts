@@ -1,5 +1,5 @@
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {Worker} from 'node:worker_threads'
 import {Effect, Exit, Semaphore} from 'effect'
 import {causeFrom, imageErrors} from '@conciv/errors'

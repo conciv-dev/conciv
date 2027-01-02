@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {safeStringify} from '@conciv/protocol'
 import {CallId} from '@conciv/protocol/schema/tool'
 import {Effect, type Scope, Semaphore} from 'effect'

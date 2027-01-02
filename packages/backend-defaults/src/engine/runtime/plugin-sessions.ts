@@ -1,7 +1,7 @@
 import {clamp} from 'es-toolkit'
-import {Log} from '@internal/log'
 import type {Context} from 'effect'
 import {Effect, Layer} from 'effect'
+import {Log} from '@internal/log/effect'
 import {listRuns} from '../../stores.js'
 import {RunsListInput} from '@conciv/protocol'
 import type {CoreRuntime} from './scope-types.js'

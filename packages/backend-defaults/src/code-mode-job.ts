@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {omit} from 'es-toolkit'
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {unit} from '@internal/log/server'
 import {engineRuntimeErrors} from '@conciv/errors'
 import type {SessionId} from '@conciv/types/chat-types'

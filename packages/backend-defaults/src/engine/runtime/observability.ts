@@ -1,5 +1,5 @@
-import {Log} from '@internal/log'
 import type {DrainContext} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {Observability} from '../../index.js'
 import type {Meter, Tracer} from '../../ai.js'
 import {Global} from '@conciv/backend-app-api'

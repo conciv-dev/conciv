@@ -1,5 +1,5 @@
-import {Log} from '@internal/log'
 import {desc, eq} from 'drizzle-orm'
+import {Log} from '@internal/log/effect'
 import * as Bus from '@conciv/backend-app-api/core/bus'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import {TabTable} from '@conciv/backend-app-api/core/tab/sql'

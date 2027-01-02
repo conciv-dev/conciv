@@ -1,4 +1,4 @@
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import * as Location from '../../location.js'
 import {FSUtil} from '../../../util/fs-util.js'
 import {pluginHostErrors} from '@conciv/errors'

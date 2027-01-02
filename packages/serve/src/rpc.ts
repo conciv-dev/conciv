@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {valid} from 'semver'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {ServerResponse} from 'node:http'
 import type {RequestLogger} from 'evlog'
 import {RPCHandler} from '@orpc/server/fetch'

@@ -48,7 +48,6 @@
     "@tanstack/query-db-collection": "catalog:",
     "@tanstack/solid-query": "catalog:",
     "@zumer/snapdom": "catalog:",
-    "effect": "catalog:",
     "evlog": "catalog:",
     "zod": "catalog:"
   },
@@ -58,6 +57,7 @@
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "effect": "catalog:",
     "solid-js": "catalog:",
     "tsdown": "catalog:",
     "tsnapi": "catalog:",

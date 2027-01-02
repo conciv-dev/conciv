@@ -1,9 +1,9 @@
 import type {EvlogError} from 'evlog'
 import * as LogRows from './log-rows.js'
 import {engineErrors} from '@conciv/errors'
-import {EvlogLogger, Log} from '@internal/log'
 import {clientEventRow} from './client-event.js'
 import {isUndefined, omitBy, uniq} from 'es-toolkit'
+import {EvlogLogger, Log} from '@internal/log/effect'
 import {Effect, Option, Result, Sink, Stream} from 'effect'
 import {
   acceptsRow,

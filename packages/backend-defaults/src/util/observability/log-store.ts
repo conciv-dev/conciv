@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {omit} from 'es-toolkit'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import * as Logs from '@internal/logs-query/logs'
 import type {logEvents} from '../../db/schema.js'
 import {insertRows, logRows} from './log-query.js'

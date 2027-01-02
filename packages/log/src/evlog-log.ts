@@ -1,5 +1,5 @@
 import type {Log, LogLevel} from 'evlog'
-import type {EvlogWrite} from './effect-log.js'
+import type {EvlogWrite} from './write.js'
 
 export function evlogLog(write: EvlogWrite): Log {
   const method =

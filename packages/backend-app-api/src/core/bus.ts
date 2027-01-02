@@ -1,4 +1,4 @@
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {coreErrors} from '@conciv/errors'
 import * as EngineLocation from './location.js'
 import * as EventJournal from './event/journal.js'

@@ -1,6 +1,6 @@
-import {Log} from '@internal/log'
 import {isEqual} from 'es-toolkit'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import type {Turn, TurnHooks} from './ai.js'
 import type {UiChannel} from './approvals.js'
 import {Effect, FileSystem, Result} from 'effect'

@@ -1,4 +1,4 @@
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {unit} from '@internal/log/server'
 import {Cron, Effect, Schedule} from 'effect'
 import type {Retention} from '@conciv/types/config-types'

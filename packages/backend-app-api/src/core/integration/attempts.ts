@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import {Log} from '@internal/log'
 import type * as Form from '../form.js'
+import {Log} from '@internal/log/effect'
 import {ChildProcess} from 'effect/process'
 import * as Credential from '../credential.js'
 import {EvlogError, findErrorDefinition} from 'evlog'
