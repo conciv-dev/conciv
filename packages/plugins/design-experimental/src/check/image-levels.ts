@@ -845,7 +845,7 @@ const readLook = (input: {
         cut: cutAtItsOwnBox({inPage: box, frame}),
         pixels: tally.pixels,
         differing: tally.differing,
-        excluded: look.text.read === 'boxes' || look.artwork.read === 'candidates' ? tally.excluded : null,
+        excluded: look.text.read === 'boxes' && look.artwork.read === 'candidates' ? tally.excluded : null,
       },
     ]
   })

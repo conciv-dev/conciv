@@ -605,7 +605,12 @@ For the inventory and declarations see the [get field index](absences.md#field-i
 - **Uncompared** — `pixels`, `rows`, `columns`
 - **Exclusion** — `left` [out | unread], `pixels`, `differing`, `reason`
 - **Artwork** — `left` [out | unread], `pixels`, `differing`, `reason`, `seen` (ArtworkSeen)
-- **ArtworkSeen** — `target` (Ref), `design` (Ref), `drawn` [`kind` [image | svg | video], `source`, `natural`], `stated` [`kind`, `source`, `fit`], `box` [`page` (Box), `design` (Box)], `interior` (Box), `agrees` [`read` [contours | unread], `differing`, `apartFromTheContours`, `reason`], `left` [out | in]
+- **ArtworkSeen** — `target` (Ref), `design` (Ref), `drawn` (Asset), `stated` (StatedArtwork), `box` (ArtworkBoxes), `interior` (Box), `agrees` (Agreement), `left` [out | in]
+- **Asset** — `kind` [image | svg | video], `source`, `natural` (Natural)
+- **StatedArtwork** — `kind` [frame | group | text | vector | image | instance | component], `source`, `fit` [cover | contain | none]
+- **Natural** — `w`, `h`
+- **ArtworkBoxes** — `page` (Box), `design` (Box)
+- **Agreement** — `read` [contours | unread], `differing`, `apartFromTheContours`, `reason`
 - **Area** — `level` [asset | shot | screen], `target` (Ref), `design` (Ref), `box` (Box), `expectedByChance`
 - **Crops** — `level`, `target` (Ref), `design` (Ref), `box` (Box), `cut` (Bounds), `pixels`, `differing`, `excluded`, `pictures` (Pictures), `registered` (Registration)
 - **Sides** — `target` (Ref), `design` (Ref), `box` (Box), `grew` (Extension), `pictures` (Pictures)

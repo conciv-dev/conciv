@@ -712,7 +712,7 @@ const pairsSayWhatWasLeftOutOfThem = (looked: {
 }) => {
   const {compared} = looked
   if (compared === null) return true
-  const unread = compared.text.left === 'unread' && compared.artwork.left === 'unread'
+  const unread = compared.text.left === 'unread' || compared.artwork.left === 'unread'
   return looked.pairs.every((pair) => (pair.excluded === null) === unread)
 }
 
@@ -750,7 +750,7 @@ const LookedSchema = z
   )
   .refine(
     pairsSayWhatWasLeftOutOfThem,
-    'a pair states how many of its pixels the comparison left out exactly when the comparison knew which of them text or artwork covers, and states that it does not know when the comparison could not read either of them',
+    'a pair states how many of its pixels the comparison left out exactly when the comparison knew which of them text covers and which of them artwork covers, and states that it does not know where it could read neither, because a count that leaves one of the two unread is no account of what was left out',
   )
 
 export type Looked = z.infer<typeof LookedSchema>
