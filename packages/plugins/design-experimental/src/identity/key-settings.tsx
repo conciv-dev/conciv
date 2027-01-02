@@ -1,7 +1,8 @@
 import {createStore} from 'solid-js/store'
 import {For, type JSX, Show} from 'solid-js'
+import {type ConcivClient, makeRouterUtils} from '@conciv/client'
 import {type ToolProps, usePlugin} from '@conciv/frontend-plugin-api'
-import {type ConcivClient, makeRouterUtils, useMutation, useQuery, useQueryClient} from '@conciv/client'
+import {useMutation, useQuery, useQueryClient} from '@conciv/client/solid'
 
 export const DESIGN_KEY_SETTINGS = 'design-experimental'
 

@@ -7,9 +7,9 @@ import {readStatedTypeface} from '../hints/typeface.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import {nearestColourToken} from '../resolve/ladder-resolver.js'
 import {NearColourSchema, RefusedSchema} from '../hints/refused.js'
-import {readTypeMetrics, type TextRun} from '../model/typography.js'
 import type {Corner, Corners, Insets, Padding} from '../model/geometry.js'
 import {fitUnit, readStatedSpacings, type Unit} from '../resolve/unit-fit.js'
+import {readRunShared, type TextRun, TYPOGRAPHY_PROPERTIES} from '../model/typography.js'
 import type {AutoLayout, FomEffect, FomKind, FomNode, FomStroke} from '../model/nodes.js'
 import {type Color, type Components, type FomPaint, readComponents, writtenColor} from '../model/paint.js'
 
@@ -124,8 +124,8 @@ const StatedRunSchema = z.strictObject({
 })
 
 const StatedTextSchema = StatedRunSchema.extend({
-  defaults: StatedRunSchema.pick({size: true, lineHeight: true}).optional(),
-  mixed: z.array(z.enum(['size', 'lineHeight'])).optional(),
+  defaults: StatedRunSchema.optional(),
+  mixed: z.array(z.enum(TYPOGRAPHY_PROPERTIES)).optional(),
   runs: z.array(StatedRunSchema).optional(),
 })
 
@@ -425,13 +425,11 @@ const statedText = (node: FomNode, naming: Naming): StatedRow['text'] => {
   if (text === null) return null
   const base = statedRun(text, {naming, node})
   if (text.runs === undefined) return base
-  const {size, lineHeight, mixed} = readTypeMetrics(text)
+  const {typography, mixed} = readRunShared(text)
   return {
-    ...base,
-    size: measured({naming, node, property: FONT_SIZE, px: size}),
-    lineHeight: measured({naming, node, property: LINE_HEIGHT, px: lineHeight}),
-    defaults: {size: base.size, lineHeight: base.lineHeight},
-    mixed,
+    ...statedRun({...text, typography}, {naming, node}),
+    defaults: base,
+    mixed: [...mixed],
     runs: text.runs.map((run) => statedRun(run, {naming, node})),
   }
 }

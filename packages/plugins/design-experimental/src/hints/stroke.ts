@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
 import {readLengthPx} from '../model/length.js'
-import {readInsetRing} from './declared-and-measured.js'
+import {readInsetEdge} from './declared-and-measured.js'
 import type {CssomNode, FomNode} from '../model/nodes.js'
 import {INSET_SIDES, type InsetSide} from '../model/geometry.js'
 import {AmountSchema, authoredAs, TokenSchema} from './amount.js'
@@ -92,13 +92,18 @@ const readPropertyLength = (properties: Readonly<Record<string, string>>, proper
   return value === undefined ? null : readLengthPx(value)
 }
 
-type InsideEdge = {readonly width: number; readonly colour: string; readonly shadow: string | null}
+type InsideEdge = {
+  readonly width: number
+  readonly colour: string
+  readonly shadow: string | null
+  readonly sides: readonly InsetSide[]
+}
 
-const ringOfTheShadow = (properties: Readonly<Record<string, string>>): InsideEdge | null => {
+const edgeOfTheShadow = (properties: Readonly<Record<string, string>>): InsideEdge | null => {
   const shadow = properties[BOX_SHADOW]
   if (shadow === undefined || shadow.trim() === DRAWS_NOTHING) return null
-  const ring = readInsetRing(shadow)
-  return ring === null ? null : {width: ring.width, colour: ring.colour, shadow: ring.remaining}
+  const edge = readInsetEdge(shadow)
+  return edge === null ? null : {width: edge.width, colour: edge.colour, shadow: edge.remaining, sides: edge.sides}
 }
 
 const outlineDrawnInward = (properties: Readonly<Record<string, string>>): InsideEdge | null => {
@@ -108,8 +113,10 @@ const outlineDrawnInward = (properties: Readonly<Record<string, string>>): Insid
   const width = readPropertyLength(properties, OUTLINE_WIDTH)
   const offset = readPropertyLength(properties, OUTLINE_OFFSET)
   if (width === null || offset === null || width <= NOTHING_DRAWN) return null
-  return width + offset === NOTHING_DRAWN ? {width, colour, shadow: null} : null
+  return width + offset === NOTHING_DRAWN ? {width, colour, shadow: null, sides: INSET_SIDES} : null
 }
+
+const drawsEverySide = (sides: readonly InsetSide[]): boolean => INSET_SIDES.every((side) => sides.includes(side))
 
 export const readEdgeStyle = <Style extends CssomNode | null | undefined>(
   style: Style,
@@ -117,12 +124,13 @@ export const readEdgeStyle = <Style extends CssomNode | null | undefined>(
 ): CssomNode | Style => {
   if (!style || input.node?.stroke?.align !== 'inside' || drawsItsEdgeAsAVector(input.tag)) return style
   if (!INSET_SIDES.every((side) => style.properties[borderWidthProperty(side)] === NO_WIDTH)) return style
-  const edge = ringOfTheShadow(style.properties) ?? outlineDrawnInward(style.properties)
+  const edge = edgeOfTheShadow(style.properties) ?? outlineDrawnInward(style.properties)
   if (edge === null) return style
   const width = `${edge.width}px`
-  const properties: Record<string, string> = {...style.properties, 'border-width': width}
+  const properties: Record<string, string> = {...style.properties}
+  if (drawsEverySide(edge.sides)) properties['border-width'] = width
   if (edge.shadow !== null) properties[BOX_SHADOW] = edge.shadow
-  for (const side of INSET_SIDES) {
+  for (const side of edge.sides) {
     properties[borderWidthProperty(side)] = width
     properties[borderColourProperty(side)] = edge.colour
   }

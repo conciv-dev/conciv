@@ -1,7 +1,7 @@
 import {createStore} from 'solid-js/store'
 import {widgetErrors} from '@conciv/errors'
-import type {ChatSession} from '@conciv/client'
 import type {SessionMeta} from '@conciv/protocol'
+import type {ChatSession} from '@conciv/client/solid'
 import type {TitleBarScroll} from '../shell/title-bar/fold.types.js'
 import {type Accessor, createContext, onCleanup, useContext} from 'solid-js'
 import type {SessionStatus, ViewportContextValue} from '@conciv/ui-kit-chat'

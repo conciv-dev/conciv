@@ -1,6 +1,6 @@
 import {Thread} from '../thread/thread.js'
 import {Message} from '../message/message.js'
-import {createChat} from '@conciv/client/chat'
+import {createChat} from '@conciv/client/solid'
 import {type JSX, onMount, Show} from 'solid-js'
 import {storyConnection} from '@internal/test-utils'
 import {expect, waitFor, within} from 'storybook/test'

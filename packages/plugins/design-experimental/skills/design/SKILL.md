@@ -347,6 +347,32 @@ only the selected frame’s band. `transportCut` names readings the page reply c
 `unanswered` (get only) names frames whose page pairing never answered. A pairing can answer with
 every node unpaired. Look in `pending` and `unreached` for partial work.
 
+## How close the page is, and which field says it
+
+One field of the check's answer says how far the page is from the design, and it is the one field to rank
+two builds of one region by: `pixels.compared.differing`, read together with
+`pixels.compared.text.differing`, which carries the differing glyph pixels the comparison leaves out of
+itself. `measures.closeness` names it in the answer, and `measures` states for `verdict`, `departures` and
+`unpaired` — and `quality.measures` for the score — what each of those counts is and that it ranks nothing.
+
+Read it under its own conditions, which are in `references/check-answer.md`:
+
+- Two readings rank each other only where both cover the same region at the same scale and read the same
+  design through the same design source and the same `document`. A source that reports different nodes
+  pictures a different region.
+- Where `pixels.compared.outside` says `left: 'out'` the two pictures are not of one size, the figure covers
+  the corner they share alone, and it can fall while the page moves further from the design. A floor ranks
+  two builds only where both readings left nothing outside.
+- Where `pixels.compared` is null the pass compared nothing and there is no closeness figure to read;
+  `pending` names the pass rather than a zero standing in for it.
+
+It ranks and it names nothing to fix. What to edit is `departures`, `readings` and `unexplained`, in the
+order `readings` comes back in. Do not rank two builds by `verdict`, which is one word both of them commonly
+answer, by `departures` or `unpaired`, which are read off what the check stood behind and what the pairing
+reached, or by `quality.score`, which is coverage and confidence: measured over four sections of one design
+built two ways, each of those ordered the two builds the other way round from `pixels.compared.differing` at
+least once.
+
 ## Red flags
 
 - Repeating `external_design_get` without having touched the page. It pairs again when the page's own tree has
@@ -421,6 +447,6 @@ Read one when you have the thing in hand, never before:
 - `references/rows.md` — the columns `external_design_query` answers, one section per `from`: what one row is and
   what each of its columns states. Read the section of the `from` you asked for.
 - `references/check-answer.md` — what `external_design_check`'s answer states, one section per field: `pairing`,
-  `quality`,
+  `quality`, `measures`,
   `readings` with its `cause`, `seen` and `weighs`, `behind`, `unsent`, `pictures`, `pixels.pairs`, `displaced` and
   `unexplained`.

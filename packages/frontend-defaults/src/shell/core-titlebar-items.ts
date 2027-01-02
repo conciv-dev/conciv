@@ -1,5 +1,5 @@
-import {useQuery} from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
+import {useQuery} from '@conciv/client/solid'
 import {useLogin} from '../app/login-provider.js'
 import {type Accessor, createMemo} from 'solid-js'
 import {lockedMessage} from './engine-lock-messages.js'

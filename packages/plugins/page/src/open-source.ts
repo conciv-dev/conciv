@@ -1,5 +1,5 @@
-import type {QueryClient} from '@conciv/client'
 import {Definition} from '@conciv/protocol/page'
+import type {QueryClient} from '@conciv/client/solid'
 import {causeFrom, pageErrors} from './errors/errors.js'
 import type {GrabFrame} from '@conciv/frontend-plugin-api/grab'
 import type {Desktop, MountedSession} from '@conciv/frontend-plugin-api'

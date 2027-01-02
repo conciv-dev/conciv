@@ -6,7 +6,7 @@ import {canvasErrors} from './errors/canvas-errors.js'
 import {batch, createSignal, onCleanup, untrack} from 'solid-js'
 import {WhiteboardChangeFeedMachine} from './change-feed-machine.js'
 import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
-import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
+import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client/solid'
 
 export type ChangeMessage = {type: 'upsert' | 'delete'; key: string} | {type: 'reload'}
 export type FeedEvent =

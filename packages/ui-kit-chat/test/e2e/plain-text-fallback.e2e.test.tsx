@@ -1,6 +1,6 @@
 import type {JSX} from 'solid-js'
 import {describe, expect, test} from 'vitest'
-import {createChat} from '@conciv/client/chat'
+import {createChat} from '@conciv/client/solid'
 import {Thread} from '../../src/styled/thread.js'
 import {storyConnection} from '@internal/test-utils'
 import {render, screen} from '@solidjs/testing-library'

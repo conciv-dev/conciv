@@ -207,16 +207,40 @@ export const castShadow = (value: string): PageShadow | null => {
   }
 }
 
-type Ring = {readonly width: number; readonly colour: string; readonly remaining: string}
+type InsetEdge = {
+  readonly width: number
+  readonly colour: string
+  readonly remaining: string
+  readonly sides: readonly InsetSide[]
+}
 
-export const readInsetRing = (value: string): Ring | null => {
+type DrawnInset = {readonly width: number; readonly sides: readonly InsetSide[]}
+
+const ruledEdge = (x: number, y: number): DrawnInset | null => {
+  if (x === NOTHING && y > NOTHING) return {width: y, sides: ['top']}
+  if (x === NOTHING && y < NOTHING) return {width: -y, sides: ['bottom']}
+  if (y === NOTHING && x > NOTHING) return {width: x, sides: ['left']}
+  if (y === NOTHING && x < NOTHING) return {width: -x, sides: ['right']}
+  return null
+}
+
+const drawnInset = (lengths: readonly number[]): DrawnInset | null => {
+  const [x, y, blur, spread] = lengths
+  if (x === undefined || y === undefined || blur !== NOTHING) return null
+  const ring = spread ?? NOTHING
+  if (x === NOTHING && y === NOTHING) return ring > NOTHING ? {width: ring, sides: INSET_SIDES} : null
+  return ring === NOTHING ? ruledEdge(x, y) : null
+}
+
+export const readInsetEdge = (value: string): InsetEdge | null => {
   const layers = value.match(SHADOW_LAYERS) ?? []
   for (const [index, layer] of layers.entries()) {
     const cast = castShadow(layer)
     if (!cast?.inset || cast.colour === null || readLab(cast.colour) === null) continue
-    const [x, y, blur, spread] = cast.lengths
-    if (x !== NOTHING || y !== NOTHING || blur !== NOTHING || spread === undefined || spread <= NOTHING) continue
-    return {width: spread, colour: cast.colour, remaining: layers.toSpliced(index, ONCE).join(',') || 'none'}
+    const drawn = drawnInset(cast.lengths)
+    if (drawn === null) continue
+    const remaining = layers.toSpliced(index, ONCE).join(',') || 'none'
+    return {width: drawn.width, colour: cast.colour, remaining, sides: drawn.sides}
   }
   return null
 }

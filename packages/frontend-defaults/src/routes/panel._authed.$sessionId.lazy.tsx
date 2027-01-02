@@ -1,6 +1,6 @@
 import {Link} from '../lib/link.js'
-import {useQuery} from '@conciv/client'
 import {Key} from '@solid-primitives/keyed'
+import {useQuery} from '@conciv/client/solid'
 import {useRpc} from '../app/engine-provider.js'
 import {PaneContext} from '../app/pane-context.js'
 import {createMemo, type JSX, Show} from 'solid-js'

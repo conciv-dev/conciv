@@ -981,6 +981,26 @@ const QualitySchema = z.strictObject({
   decided: z.number().min(0).max(1).nullable(),
 })
 
+const MeasuresSchema = z.strictObject({
+  closeness: z.string().min(1),
+  verdict: z.string().min(1),
+  departures: z.string().min(1),
+  unpaired: z.string().min(1),
+})
+
+export type Measures = z.infer<typeof MeasuresSchema>
+
+export const WHAT_THIS_ANSWER_MEASURES: Measures = {
+  closeness:
+    'pixels.compared.differing, read together with pixels.compared.text.differing, is the one figure of this answer that says how far the page is from the design, and it is the figure to rank two builds of one region by: the weighed pixels of the region the two pictures share that the comparison found to differ, plus the glyph pixels it leaves out of itself and counts there instead. Two readings of it rank each other only where both cover the same region at the same scale and read the same design through the same design source and document, and where outside says left: out the figure covers the corner the two pictures share alone, so it is a floor that can fall while the page moves further from the design, and the rows and columns named outside that corner are read beside it and never folded into it. Where pixels.compared is null the pass compared nothing and this answer carries no closeness figure at all, which pending states rather than a zero standing in for one. It is a distance and names nothing to fix: what to edit is departures, readings and unexplained, and how much of the design the pairing seated is quality.',
+  verdict:
+    'The verdict is the one word the check stands behind over the whole region, read off the departures it scored and the standings of the pairing, and it is not a distance: two builds of one region whose differing pixels stand orders of magnitude apart commonly answer the same word, and a word puts nothing in an order. Read it for whether the region is done, and pixels.compared.differing for how far from the design the page is.',
+  departures:
+    'departures counts the statements this check read as violated, one entry per cause, and it is what the check stood behind and never a distance: no statement it weighs compares where a node sits, a growth or a reach that tells the two sides apart nowhere is advisory and no departure, and every reading taken through a doubted pair is held to advisory, so a page far from the design can answer none of them and a page near it many. Measured over six sections built two ways each, it ordered the two builds as pixels.compared.differing did on four, tied on one and ordered them the other way round on one. Read these entries for what to edit, and pixels.compared.differing for how far from the design the page is.',
+  unpaired:
+    'unpaired counts the design nodes this pairing seated nowhere, which is how much of the design the pairing reached and never how close the page is to it: a node seated on the wrong element leaves this list exactly as a node seated on the right one does, and a node the page draws faithfully under a level the pairing could not match stands in it. Measured over five sections built two ways each, it ordered the two builds as pixels.compared.differing did on two, tied on two and ordered them the other way round on one. Read pixels.compared.differing for how far from the design the page is.',
+}
+
 const UnsentFieldSchema = z.enum([
   'departures',
   'outscored',
@@ -1035,6 +1055,7 @@ export const CheckOutputSchema = z
     verdict: VerdictSchema,
     pairing: PairingReadSchema,
     quality: QualitySchema.nullable(),
+    measures: MeasuresSchema,
     behind: BehindSchema.nullable(),
     unsent: z.array(UnsentSchema),
     departures: z.array(DepartureSchema),
