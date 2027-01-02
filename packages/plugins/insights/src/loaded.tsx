@@ -1,5 +1,6 @@
 import type {Range} from './rpc.js'
 import {rangeLabel} from './format.js'
+import {errorMessage} from '@conciv/errors'
 import type {DetailsDeps} from './details-deps.js'
 import type {InsightsData} from './insights-data.js'
 import type {IconName} from '@conciv/frontend-plugin-api'
@@ -17,16 +18,12 @@ type LoadedProps = {
   readonly children: JSX.Element
 }
 
-function readMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 export function Loaded(props: LoadedProps): JSX.Element {
   return (
     <ErrorBoundary
       fallback={(error, reset) => (
         <div class="py-2 flex flex-col gap-2 items-start">
-          <props.ui.ErrorMessage label={`The ${props.what} could not load`} message={readMessage(error)} />
+          <props.ui.ErrorMessage label={`The ${props.what} could not load`} message={errorMessage(error)} />
           <props.ui.Button size="small" variant="neutral" icon="rotate-cw" onClick={() => reset()}>
             Try again
           </props.ui.Button>

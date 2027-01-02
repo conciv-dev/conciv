@@ -3214,6 +3214,9 @@ importers:
 
   packages/bundle-size:
     devDependencies:
+      '@conciv/errors':
+        specifier: workspace:*
+        version: link:../errors
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
@@ -4508,6 +4511,9 @@ importers:
 
   packages/plugins/design-experimental:
     dependencies:
+      '@conciv/errors':
+        specifier: workspace:^
+        version: link:../../errors
       '@conciv/plugin-tanstack':
         specifier: workspace:^
         version: link:../tanstack
@@ -4665,6 +4671,9 @@ importers:
 
   packages/plugins/insights:
     dependencies:
+      '@conciv/errors':
+        specifier: workspace:^
+        version: link:../../errors
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
@@ -5370,6 +5379,9 @@ importers:
 
   packages/plugins/test-runner:
     dependencies:
+      '@conciv/errors':
+        specifier: workspace:^
+        version: link:../../errors
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
@@ -5889,6 +5901,9 @@ importers:
       '@clack/prompts':
         specifier: 'catalog:'
         version: 1.8.1
+      '@conciv/errors':
+        specifier: workspace:*
+        version: link:../errors
       '@internal/brand':
         specifier: workspace:*
         version: link:../brand

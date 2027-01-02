@@ -1,5 +1,6 @@
 import type {Model} from '../model/ref.js'
 import {Clock, Effect, Layer} from 'effect'
+import {errorMessage} from '@conciv/errors'
 import {alias} from 'drizzle-orm/sqlite-core'
 import {reuseMachine} from './code-machine.js'
 import type {SeenNode} from '../model/nodes.js'
@@ -76,8 +77,6 @@ import {
   StoredRowSchemas,
   type StoredRun,
 } from '../model/row.js'
-
-const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
 const NO_RUN = 0
 
@@ -229,7 +228,7 @@ const readRevision = (db: StoreDatabase, target: number, revision: Revision): Ef
     const fingerprints = carriedFingerprints({edges: edgeRows, prints})
     const stored = yield* Effect.try({
       try: () => mappingOfRows({edges: edgeRows, ballots: ballotRows, revision, fingerprints}),
-      catch: (cause) => designErrors.STORE({detail: readDetail(cause)}),
+      catch: (cause) => designErrors.STORE({detail: errorMessage(cause)}),
     })
     return reviveMapping(stored)
   })
@@ -827,7 +826,7 @@ export const mappingStoreLayer = (project: string) =>
           .where(and(eq(targets.project, project), eq(targets.route, route)))
           .orderBy(desc(targets.id))
           .pipe(
-            Effect.mapError((cause) => designErrors.STORE({detail: readDetail(cause)})),
+            Effect.mapError((cause) => designErrors.STORE({detail: errorMessage(cause)})),
             Effect.map((found) => found.map((one) => ({file: one.file, node: one.node}))),
           )
 
@@ -951,7 +950,7 @@ export const mappingStoreLayer = (project: string) =>
           const objectScope: ObjectTarget = {project, route: input.route, design: input.design}
           const rows = yield* Effect.try({
             try: () => rowsOfMapping(input.mapping, objectScope),
-            catch: (cause) => designErrors.STORE({detail: readDetail(cause)}),
+            catch: (cause) => designErrors.STORE({detail: errorMessage(cause)}),
           })
           const known = objectWrites({target: objectScope, nodes: input.nodes, mapping: input.mapping})
           const revision = yield* db

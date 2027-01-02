@@ -1,3 +1,4 @@
+import {errorMessage} from '@conciv/errors'
 import type {Context} from '@conciv/frontend-plugin-api'
 import {DesignOverlay, type Scene} from '../overlay-rpc.js'
 import {type LiveRects, readLiveRects} from './live-page.js'
@@ -11,8 +12,6 @@ export type SceneHeld =
 export type SceneRead = {readonly scene: SceneHeld; readonly rects?: LiveRects}
 
 const UNREADABLE = 'the engine answered something these boxes could not read'
-
-const sayFailure = (error: unknown): string => (error instanceof Error ? error.message : UNREADABLE)
 
 export const readBoxesScene = async (input: {
   readonly ctx: Context
@@ -35,6 +34,6 @@ export const readBoxesScene = async (input: {
       action: 'design-boxes',
       error,
     })
-    input.wrote({scene: {status: 'failed', reason: sayFailure(error)}})
+    input.wrote({scene: {status: 'failed', reason: errorMessage(error, UNREADABLE)}})
   }
 }

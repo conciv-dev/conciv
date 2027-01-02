@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {readFile} from 'node:fs/promises'
+import {errorMessage} from '@conciv/errors'
 import {FetchHttpClient} from 'effect/http'
 import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
@@ -59,8 +60,6 @@ const UNPICTURED = 'it reads the open document and cannot export a node as an im
 
 const DESKTOP_OPTION = 'figmaDesktopServer'
 
-const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
-
 const namesInTheFile = (designSource: string, call: string): BoundNames => ({
   names: NO_VARIABLE_NAMES,
   designSource,
@@ -105,7 +104,7 @@ const grow = (
   return Effect.tap(
     Effect.try({
       try: () => readFomTree(frame, pickStyleNames(document, ref.node), named),
-      catch: (cause) => designErrors.UNPARSED({file, detail: readDetail(cause)}),
+      catch: (cause) => designErrors.UNPARSED({file, detail: errorMessage(cause)}),
     }),
     (tree) => {
       const rungs = countRungs(tree.root)
@@ -209,7 +208,7 @@ const parseDesignDocument = (input: {
   Effect.flatMap(
     Effect.try({
       try: (): unknown => JSON.parse(input.body),
-      catch: (cause) => designErrors.DESIGN_SOURCE_REFUSED({path: input.path, detail: readDetail(cause)}),
+      catch: (cause) => designErrors.DESIGN_SOURCE_REFUSED({path: input.path, detail: errorMessage(cause)}),
     }),
     (body) => {
       const parsed = FigmaNodesDocumentSchema.safeParse(body)
@@ -223,7 +222,7 @@ const readDesignDocument = (path: string): Effect.Effect<FigmaNodesDocument, Des
   Effect.flatMap(
     Effect.tryPromise({
       try: () => readFile(path, 'utf8'),
-      catch: (cause) => designErrors.DESIGN_SOURCE_REFUSED({path, detail: readDetail(cause)}),
+      catch: (cause) => designErrors.DESIGN_SOURCE_REFUSED({path, detail: errorMessage(cause)}),
     }),
     (body) => parseDesignDocument({path, body}),
   )

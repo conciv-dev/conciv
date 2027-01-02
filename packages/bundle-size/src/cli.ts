@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {formatCliError} from './errors/format.ts'
+import {formatCliError} from '@conciv/errors'
 import {appendFileSync, existsSync, readFileSync, writeFileSync} from 'node:fs'
 import {
   formatWorkerOverBudget,

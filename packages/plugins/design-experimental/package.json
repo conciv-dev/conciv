@@ -33,6 +33,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@conciv/errors": "workspace:^",
     "@conciv/plugin-tanstack": "workspace:^",
     "@conciv/plugin-viewport": "workspace:^",
     "@conciv/protocol": "workspace:^",

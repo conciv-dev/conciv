@@ -3,6 +3,7 @@ import {dirname} from 'node:path'
 import {promisify} from 'node:util'
 import {randomUUID} from 'node:crypto'
 import {createRequire} from 'node:module'
+import {errorMessage} from '@conciv/errors'
 import {execFile} from 'node:child_process'
 import {checkouts} from './store-schema.js'
 import {Clock, Effect, Result} from 'effect'
@@ -32,7 +33,7 @@ const NOT_A_CHECKOUT = 'the directory the engine was started in is not inside a 
 const git = (cwd: string, args: readonly string[]): Effect.Effect<string, DesignError> =>
   Effect.tryPromise({
     try: () => run('git', [...args], {cwd, maxBuffer: GIT_BUFFER}),
-    catch: (cause) => designErrors.STORE({detail: cause instanceof Error ? cause.message : String(cause)}),
+    catch: (cause) => designErrors.STORE({detail: errorMessage(cause)}),
   }).pipe(Effect.map(({stdout}) => stdout.trim()))
 
 const asked = <Value>(reading: Effect.Effect<Value, DesignError>): Effect.Effect<Value | null> =>
@@ -188,7 +189,7 @@ const readOwnPackage = (): Effect.Effect<{readonly root: string; readonly versio
     },
     catch: (cause) =>
       designErrors.STORE({
-        detail: `this plugin could not read its own package: ${cause instanceof Error ? cause.message : String(cause)}`,
+        detail: `this plugin could not read its own package: ${errorMessage(cause)}`,
       }),
   })
 

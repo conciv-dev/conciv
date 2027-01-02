@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {Effect} from 'effect'
+import {errorMessage} from '@conciv/errors'
 import type {RouteSeed} from '../model/route.js'
 import type {ModuleComponents} from './read-module.js'
 import {type DesignError, designErrors} from '../errors/errors.js'
@@ -21,8 +22,6 @@ type Graph = {
   readonly seeds: readonly string[]
 }
 
-const readDetail = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
-
 const byName = (one: string, other: string): number => one.localeCompare(other)
 
 export const readRanking = (options: unknown): Ranking => RankingOptionsSchema.parse(options ?? {}).ranking
@@ -30,7 +29,7 @@ export const readRanking = (options: unknown): Ranking => RankingOptionsSchema.p
 export const rankingOptions = (options: unknown): Effect.Effect<Ranking, DesignError> =>
   Effect.try({
     try: () => readRanking(options),
-    catch: (cause) => designErrors.RANKING_REFUSED({detail: readDetail(cause)}),
+    catch: (cause) => designErrors.RANKING_REFUSED({detail: errorMessage(cause)}),
   })
 
 const declaredKeys = (module: ModuleComponents): readonly string[] =>

@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {errorMessage} from '@conciv/errors'
 import {DOCUMENT_SOURCES} from '../model/tree.js'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
@@ -74,11 +75,9 @@ const CONNECTION_CLOSED = '-32000'
 const unreachable = (designSource: string, detail: string) =>
   designErrors.SOURCE_UNREACHABLE({ref: `${designSource}: ${detail}`})
 
-const spoken = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
+const lostSession = (cause: unknown): boolean => errorMessage(cause).includes(SESSION_GONE)
 
-const lostSession = (cause: unknown): boolean => spoken(cause).includes(SESSION_GONE)
-
-const closedConnection = (cause: unknown): boolean => spoken(cause).includes(CONNECTION_CLOSED)
+const closedConnection = (cause: unknown): boolean => errorMessage(cause).includes(CONNECTION_CLOSED)
 
 const carried = (part: z.infer<typeof ReplySchema>['content'][number]): readonly string[] => {
   if ('text' in part && typeof part.text === 'string') return [part.text]
@@ -128,7 +127,7 @@ const refused = (session: Session, used: Client, tool: McpTool, cause: unknown):
     Effect.fail(
       lostSession(cause) || (gone && closedConnection(cause))
         ? designErrors.FIGMA_SESSION_LOST()
-        : unreachable(session.connection.designSource, `${tool} failed: ${spoken(cause)}`),
+        : unreachable(session.connection.designSource, `${tool} failed: ${errorMessage(cause)}`),
     ),
   )
 
@@ -206,7 +205,7 @@ const connected = (connection: FigmaConnection) =>
       await client.connect(new StreamableHTTPClientTransport(new URL(connection.server)))
       return client
     },
-    catch: (cause) => unreachable(connection.designSource, spoken(cause)),
+    catch: (cause) => unreachable(connection.designSource, errorMessage(cause)),
   }).pipe(
     Effect.timeoutOrElse({
       duration: connection.handshake,
