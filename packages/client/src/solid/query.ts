@@ -1,0 +1,18 @@
+export {
+  QueryClient,
+  QueryClientProvider,
+  isCancelledError,
+  keepPreviousData,
+  mutationOptions,
+  queryOptions,
+  MutationObserver as QueryMutationObserver,
+  useInfiniteQuery,
+  useIsFetching,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+  type CreateMutationResult,
+  type QueryKey,
+  type UseQueryResult,
+} from '@tanstack/solid-query'

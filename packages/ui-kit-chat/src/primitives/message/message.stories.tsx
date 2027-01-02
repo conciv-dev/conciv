@@ -1,6 +1,6 @@
 import {Message} from './message.js'
 import {Thread} from '../thread/thread.js'
-import {createChat} from '@conciv/client/chat'
+import {createChat} from '@conciv/client/solid'
 import {storyConnection} from '@internal/test-utils'
 import {expect, waitFor, within} from 'storybook/test'
 import {Attachment} from '../attachment/attachment.js'

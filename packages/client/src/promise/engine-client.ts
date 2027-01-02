@@ -1,19 +1,15 @@
 import {engineErrors} from '@conciv/errors'
 import {contract, contractCode} from '@conciv/protocol'
 import {createORPCClient, ORPCError} from '@orpc/client'
+import {engineTarget, type RouteFetch} from './route.js'
 import {CONCIV_VERSION_HEADER} from '@conciv/types/rpc-types'
+import {engineUnreachable} from './connection/unreachable.js'
 import {RPCLink, type RPCLinkOptions} from '@orpc/client/fetch'
-import {engineTarget, type RouteFetch} from './plugin-route.js'
+import type {EngineConnection} from './connection/connection.js'
 import {ResponseValidationLinkPlugin} from '@orpc/contract/plugins'
 import {type RouterContractClient, ValidationError} from '@orpc/contract'
 import contractManifest from '../../../protocol/package.json' with {type: 'json'}
-import {
-  callHeaders,
-  type EngineConnection,
-  engineUnreachable,
-  type RpcClientContext,
-  type SessionAccessor,
-} from './engine-connection.js'
+import {callHeaders, type RpcClientContext, type SessionAccessor} from './connection/link.js'
 
 export type EngineClient = RouterContractClient<typeof contract, RpcClientContext>
 

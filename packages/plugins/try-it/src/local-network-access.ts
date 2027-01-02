@@ -1,4 +1,4 @@
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/client/solid'
 import {type Accessor, createMemo} from 'solid-js'
 import {causeFrom, tryItErrors} from './errors/errors.js'
 import {createEventSignal} from '@solid-primitives/event-listener'

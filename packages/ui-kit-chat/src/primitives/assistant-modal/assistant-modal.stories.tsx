@@ -1,5 +1,5 @@
 import {type JSX} from 'solid-js'
-import {createChat} from '@conciv/client/chat'
+import {createChat} from '@conciv/client/solid'
 import {AssistantModal} from './assistant-modal.js'
 import {ChatProvider} from '../../store/chat-context.js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'

@@ -8,7 +8,7 @@ import {createMemo, from, onCleanup, untrack} from 'solid-js'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import {createSimpleContext} from '@conciv/frontend-plugin-api'
 import {type ParsedLocation, redirect} from '@tanstack/solid-router'
-import {mutationOptions, QueryMutationObserver, useQueryClient} from '@conciv/client'
+import {mutationOptions, QueryMutationObserver, useQueryClient} from '@conciv/client/solid'
 
 const loginContext = createSimpleContext({
   name: 'Login',

@@ -1,5 +1,5 @@
-import {minDelay} from '../../src/min-delay.js'
 import {describe, expect, test, vi} from 'vitest'
+import {minDelay} from '../../src/promise/min-delay.js'
 import {MIN_DELAY, type MinDelayTiming} from '@conciv/types/min-delay'
 
 describe('min delay timing', () => {

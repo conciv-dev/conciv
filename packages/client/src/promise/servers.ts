@@ -1,4 +1,4 @@
-import type {ConcivClient} from './conciv.js'
+import type {ConcivClient} from './client.js'
 
 export interface ServerRef {
   readonly id: string

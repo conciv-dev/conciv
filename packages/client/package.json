@@ -23,10 +23,12 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./dist/index.js",
-    "./chat": "./dist/chat.js",
+    "./effect": "./dist/effect/index.js",
     "./magic-link": "./dist/magic-link.js",
-    "./package.json": "./package.json"
+    "./promise": "./dist/promise/index.js",
+    "./solid": "./dist/solid/index.js",
+    "./package.json": "./package.json",
+    ".": "./dist/promise/index.js"
   },
   "publishConfig": {
     "access": "public"
@@ -44,12 +46,10 @@
     "@conciv/types": "workspace:^",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
-    "@orpc/effect": "catalog:",
     "@orpc/openapi": "catalog:",
     "@orpc/tanstack-query": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/scheduled": "catalog:",
-    "@standard-server/peer": "catalog:",
     "@tanstack/ai-client": "catalog:",
     "@tanstack/ai-solid": "catalog:",
     "@tanstack/pacer": "catalog:",
@@ -62,8 +62,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@effect/vitest": "catalog:",
-    "@internal/log": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
@@ -79,7 +77,7 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 13
+    "testBudget": 12
   },
   "inlinedDependencies": {
     "@ag-ui/core": "1.0.0",

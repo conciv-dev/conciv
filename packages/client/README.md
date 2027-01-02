@@ -22,7 +22,7 @@ is `@internal/test-utils`. It ships `dist` and `skills`.
 
 - `type: module` (`package.json`): ESM only, attw profile esm-only
 - `description` (`package.json`): internal to @conciv/it, not installed directly
-- One TanStack Query copy at runtime: this bundle is it, carrying the TanStack/query#11230 patch from `patches/`. Everything outside packages/client imports TanStack Query from `@conciv/client` (`no-restricted-imports` in `.oxlintrc.json`); a direct import would resolve a second, unpatched copy with its own QueryClient context and onlineManager
+- One TanStack Query copy at runtime: this bundle is it, carrying the TanStack/query#11230 patch from `patches/`. Everything outside packages/client imports TanStack Query from `@conciv/client/solid` (`no-restricted-imports` in `.oxlintrc.json`); a direct import would resolve a second, unpatched copy with its own QueryClient context and onlineManager
 
 ## Side Effects
 
