@@ -1,4 +1,3 @@
-import {z} from 'zod'
 import type {ConcivSettingsInit, ConcivSurface, TriggerPosition} from '@conciv/types/config-types'
 
 export type Launcher = 'native' | 'mascot' | false
@@ -14,53 +13,27 @@ export type ConcivSettings = {
 
 const DEFAULT_POSITION: TriggerPosition = 'bottom-right'
 
-const PositionSchema = z.enum(['top-left', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-right'])
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
+function readPosition(modal: ConcivSettingsInit['modal']): TriggerPosition {
+  return typeof modal === 'object' ? (modal.position ?? DEFAULT_POSITION) : DEFAULT_POSITION
 }
 
-function parsePosition(modal: unknown): TriggerPosition {
-  if (!isRecord(modal)) return DEFAULT_POSITION
-  const parsed = PositionSchema.safeParse(modal.position)
-  return parsed.success ? parsed.data : DEFAULT_POSITION
-}
-
-function parseLauncher(launcher: unknown): Launcher {
-  if (launcher === false) return false
-  if (launcher === 'native') return 'native'
-  return 'mascot'
-}
-
-function parseHotkeys(quickTerminal: unknown): string[] | null {
-  if (!isRecord(quickTerminal)) return null
+function readHotkeys(quickTerminal: ConcivSettingsInit['quickTerminal']): string[] | null {
+  if (typeof quickTerminal !== 'object') return null
   const hotkey = quickTerminal.hotkey
-  if (Array.isArray(hotkey)) return hotkey.map(String)
-  return hotkey ? [String(hotkey)] : null
-}
-
-function parseConfig(raw: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(raw || '{}')
-    return isRecord(parsed) ? parsed : {}
-  } catch {
-    return {}
-  }
-}
-
-export function readSettingsInit(raw: string): ConcivSettingsInit {
-  return parseConfig(raw)
+  if (hotkey === undefined) return null
+  if (Array.isArray(hotkey)) return hotkey
+  return hotkey === '' ? null : [hotkey]
 }
 
 export function parseConcivSettings(cfg: ConcivSettingsInit): ConcivSettings {
   const modal = cfg.modal
   const quickTerminal = cfg.quickTerminal
   return {
-    modal: {enabled: modal !== false, position: parsePosition(modal)},
-    quickTerminal: {enabled: quickTerminal !== false, hotkeys: parseHotkeys(quickTerminal)},
+    modal: {enabled: modal !== false, position: readPosition(modal)},
+    quickTerminal: {enabled: quickTerminal !== false, hotkeys: readHotkeys(quickTerminal)},
     defaultOpen: cfg.defaultOpen === true,
-    launcher: parseLauncher(cfg.launcher),
+    launcher: cfg.launcher === false ? false : (cfg.launcher ?? 'mascot'),
     fromHost: {defaultOpen: Object.hasOwn(cfg, 'defaultOpen'), launcher: Object.hasOwn(cfg, 'launcher')},
-    surface: cfg.surface === 'dock' ? 'dock' : 'page',
+    surface: cfg.surface ?? 'page',
   }
 }

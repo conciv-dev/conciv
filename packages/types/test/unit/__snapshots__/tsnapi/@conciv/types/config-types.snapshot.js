@@ -8,14 +8,17 @@ export function parseRetention(_) {}
 export function readLogEnv(_) {}
 export function readLogLevel(_) {}
 export function readLogRedact(_) {}
+export function readSettingsInit(_) {}
 // #endregion
 
 // #region Variables
 export var ConcivConfigSchema /* const */
+export var ConcivSettingsInitSchema /* const */
 export var EffectiveLogsSchema /* const */
 export var LogChoiceSchema /* const */
 export var LogLevelSchema /* const */
 export var LogRedactSchema /* const */
 export var LogSettingSourceSchema /* const */
 export var LogSettingsSchema /* const */
+export var WidgetConfigSchema /* const */
 // #endregion

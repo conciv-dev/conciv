@@ -153,21 +153,42 @@ const ModalConfigSchema = z.object({position: TriggerPositionSchema.optional()})
 
 const QuickTerminalConfigSchema = z.object({hotkey: z.union([z.string(), z.array(z.string())]).optional()})
 
-export type ConcivSurface = 'page' | 'dock'
+const ConcivSurfaceSchema = z.enum(['page', 'dock'])
 
-const WidgetConfigSchema = z.object({
+export type ConcivSurface = z.infer<typeof ConcivSurfaceSchema>
+
+export const WidgetConfigSchema = z.object({
   modal: z.union([z.boolean(), ModalConfigSchema]).optional(),
   quickTerminal: z.union([z.boolean(), QuickTerminalConfigSchema]).optional(),
 })
 
 export type WidgetConfig = z.infer<typeof WidgetConfigSchema>
 
-export interface ConcivSettingsInit extends WidgetConfig {
-  defaultOpen?: boolean
+export const ConcivSettingsInitSchema = WidgetConfigSchema.extend({
+  defaultOpen: z.boolean().optional(),
+  launcher: z.union([z.enum(['native', 'mascot']), z.literal(false)]).optional(),
+  surface: ConcivSurfaceSchema.optional(),
+})
 
-  launcher?: 'native' | 'mascot' | false
+export type ConcivSettingsInit = z.infer<typeof ConcivSettingsInitSchema>
 
-  surface?: ConcivSurface
+export type SettingsInitRead =
+  | {readonly ok: true; readonly settings: ConcivSettingsInit}
+  | {readonly ok: false; readonly detail: string}
+
+function settingsJson(raw: string): {ok: true; value: unknown} | {ok: false; detail: string} {
+  try {
+    return {ok: true, value: JSON.parse(raw === '' ? '{}' : raw)}
+  } catch (error) {
+    return {ok: false, detail: error instanceof Error ? error.message : String(error)}
+  }
+}
+
+export function readSettingsInit(raw: string): SettingsInitRead {
+  const json = settingsJson(raw)
+  if (!json.ok) return {ok: false, detail: json.detail}
+  const parsed = ConcivSettingsInitSchema.safeParse(json.value)
+  return parsed.success ? {ok: true, settings: parsed.data} : {ok: false, detail: z.prettifyError(parsed.error)}
 }
 
 const PolicyStatementSchema = z.object({
