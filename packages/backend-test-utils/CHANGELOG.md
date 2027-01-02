@@ -1,5 +1,19 @@
 # @conciv/backend-test-utils
 
+## 0.0.27
+
+### Patch Changes
+
+- Updated dependencies [[`26baa2d`](https://github.com/conciv-dev/conciv/commit/26baa2dfbc2b43ae11fbd8fb5b406190ce2ed5e5), [`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`c683588`](https://github.com/conciv-dev/conciv/commit/c683588a826649638cb24a53e3bccee3270a2b09), [`edaff00`](https://github.com/conciv-dev/conciv/commit/edaff00b8a047b9aaaf4006ac085418c006f9f13), [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50), [`2c3f0b8`](https://github.com/conciv-dev/conciv/commit/2c3f0b88d6d61fc67906e5bfe0f7ff475233d772), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`fd6008e`](https://github.com/conciv-dev/conciv/commit/fd6008ed38b3e8fc0daf4b8ec65e3b2328cc6791), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`d4e6bc4`](https://github.com/conciv-dev/conciv/commit/d4e6bc4865d24568b60f7d835b54bae2547186c7), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`f2ed75f`](https://github.com/conciv-dev/conciv/commit/f2ed75f49fe7bc1cb6742418d18625210e02e343), [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`d6222dc`](https://github.com/conciv-dev/conciv/commit/d6222dc9b8a68cf5f1cbf9dfcef4ffd13344d657), [`d8c4b73`](https://github.com/conciv-dev/conciv/commit/d8c4b736ca16fe612b9f235d864a3640bbf6cc4d), [`ece2193`](https://github.com/conciv-dev/conciv/commit/ece2193c44f6005f5adcff31d473b8c5c2f561aa), [`ecf3066`](https://github.com/conciv-dev/conciv/commit/ecf3066b04417aaf1d250b88a47d2cff87e1027b)]:
+  - @conciv/backend-defaults@0.0.27
+  - @conciv/errors@0.0.27
+  - @conciv/client@0.0.27
+  - @conciv/backend-plugin-api@0.0.27
+  - @conciv/types@0.0.27
+  - @conciv/protocol@0.0.27
+  - @conciv/simulation@0.0.27
+  - @conciv/harness@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

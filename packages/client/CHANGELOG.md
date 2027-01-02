@@ -1,5 +1,72 @@
 # @conciv/client
 
+## 0.0.27
+
+### Patch Changes
+
+- [#2009](https://github.com/conciv-dev/conciv/pull/2009) [`c683588`](https://github.com/conciv-dev/conciv/commit/c683588a826649638cb24a53e3bccee3270a2b09) Thanks [@omridevk](https://github.com/omridevk)! - A stream returned before its first read now lets go of its source. Two places in the client acquired work before the
+  caller had begun iterating, so a consumer that subscribed and then changed its mind left that work running.
+
+  A restarted settings feed could be orphaned outright. `mirroredState.follow` reads the first snapshot by hand, and if
+  an existing listener threw while accepting a newer one, the catch cleared the follower while the stream was already
+  suspended after its first yield — before `drain` enters the loop that would close it — so nothing returned the
+  iterator and the peer subscription stayed live. Each restart with a newer snapshot left another. The failed first
+  notification now returns the stream before propagating the original error, and a failure to close is reported rather
+  than masking the error the listener raised. Throws from later notifications already closed the iterator through the
+  drain loop and are unchanged.
+
+  The chat connection built its readable eagerly. Merging started all four pumps, and relaying attached its sink or
+  handover listener, behind a generator the caller had not begun — so a `return()` before the first `next()` completed
+  without entering the body, leaving those sources running with the caller believing the stream had ended. Both
+  functions are now async generators that construct the readable on first read and delegate, so a return or throw
+  before that point acquires nothing. A side effect worth knowing: subscribing to chat events without reading them no
+  longer buffers.
+
+- [#2013](https://github.com/conciv-dev/conciv/pull/2013) [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e) Thanks [@omridevk](https://github.com/omridevk)! - Allow callers to pass an abort signal to `minDelay` so cancelled plugin listings release their display timers immediately.
+
+- [#2026](https://github.com/conciv-dev/conciv/pull/2026) [`fd6008e`](https://github.com/conciv-dev/conciv/commit/fd6008ed38b3e8fc0daf4b8ec65e3b2328cc6791) Thanks [@omridevk](https://github.com/omridevk)! - `@conciv/client` now ships one client in three flavours, one entry each: `.` and `./promise` carry the base
+  TypeScript surface over the oRPC contract, `./solid` carries the Solid layer and the single patched TanStack
+  Query copy the widget and every plugin share, and `./effect` carries the Effect-typed rpc types only. `./chat`
+  is gone: its chat-session pieces are on `./solid` and its stream pieces on `.`. TanStack Query, the chat
+  session and engine reachability are imported from `@conciv/client/solid`, and plugins may require that entry
+  too. The engine connection is now one retry loop with one lifetime instead of a socket state machine, so a
+  socket that reaches `closed` and a graceful 1001 close can no longer park a call or the connection forever; a
+  named trust reducer survives as the connection's only state. The client imports no logger of its own and
+  takes an optional `evlog` `Log` instead, which the widget hands in.
+
+- [#1988](https://github.com/conciv-dev/conciv/pull/1988) [`d4e6bc4`](https://github.com/conciv-dev/conciv/commit/d4e6bc4865d24568b60f7d835b54bae2547186c7) Thanks [@omridevk](https://github.com/omridevk)! - The composer is ready again once an outside call ends: a mirrored agent or CLI call leaves the chat stream open with no run to close it, so the session stopped treating itself as answering only while such a call was still running. It now does so for the call that just ended too, which is what left the composer offering Stop — and, after a Stop, refusing Enter for good.
+
+- [#2027](https://github.com/conciv-dev/conciv/pull/2027) [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f) Thanks [@omridevk](https://github.com/omridevk)! - A plugin asks the plugin API for a query key and cannot write one. `ctx.query(name, {input, queryFn})` returns
+  options whose `queryKey` carries the platform prefix and the identity of the instance the host bound, as a
+  branded type only that factory produces, and plugin-facing options declare `queryKey?: never`, so writing a key
+  is a type error rather than a convention.
+
+  The query surface reaches a plugin through `@conciv/frontend-plugin-api` — `useQuery`, `useMutation`,
+  `useInfiniteQuery`, `queryOptions`, `useQueryClient`, `isCancelledError` — and `@conciv/client` leaves plugin
+  dependencies, so the unbranded hooks are unreachable. Each plugin instance keeps its own query cache, and
+  disposing it cancels and clears that cache rather than searching it for the plugin's own prefix.
+
+- [#2011](https://github.com/conciv-dev/conciv/pull/2011) [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167) Thanks [@omridevk](https://github.com/omridevk)! - Disabling or reloading a plugin cancels its pending queries before removing cached results. Closing a toast or
+  letting it expire now releases its cleanup while the plugin stays active.
+
+  The widget cancels pending `ctx.desktop?.launch(path, {line: 12})` requests when the plugin stops.
+
+  Import query hooks from `@conciv/frontend-plugin-api`. For local queries, pass `ctx.query(name, {input, queryFn})`
+  to `useQuery`. The cache belongs to the plugin instance.
+
+- [#1965](https://github.com/conciv-dev/conciv/pull/1965) [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9) Thanks [@omridevk](https://github.com/omridevk)! - The engine emits `conciv.message-received` on the chat stream once the user message is in the transcript.
+  If the receipt goes missing, `ChatSession` checks the transcript before returning the message. Reloading
+  the same tab can recover an interrupted send ahead of any new draft. A later run error leaves a delivered
+  question in the conversation.
+
+  A same-page refusal returns the original files even when the stored copy could not keep them.
+  Embedders need `ChatSession` for recovery across reloads.
+
+- Updated dependencies [[`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`ecf3066`](https://github.com/conciv-dev/conciv/commit/ecf3066b04417aaf1d250b88a47d2cff87e1027b)]:
+  - @conciv/errors@0.0.27
+  - @conciv/types@0.0.27
+  - @conciv/protocol@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

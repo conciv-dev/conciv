@@ -1,5 +1,21 @@
 # @conciv/harness
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1939](https://github.com/conciv-dev/conciv/pull/1939) [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc) Thanks [@omridevk](https://github.com/omridevk)! - Codex and OpenCode say they take an image. Each writes an attached image into the images folder of its session and names its path in the last user message, the way Claude Code already does, so the composer offers the attach affordance for them.
+
+- [#1939](https://github.com/conciv-dev/conciv/pull/1939) [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc) Thanks [@omridevk](https://github.com/omridevk)! - An attached image no longer stays in the project forever. One writer puts it under `.conciv/images/<session>/`, beside the temporary directory the engine hands to every spawned process rather than inside it, for every harness that takes a file reference, a deleted session keeps its images until the retention has passed so a restore still finds them, and an engine start removes the images of a session this project no longer records. A page screenshot moves out of that temporary directory the same way: it is saved under `.conciv/screenshots/` and its tool result names that path, so nothing that tidies the engine's temporary directory takes a screenshot the agent can still open.
+
+- [#2025](https://github.com/conciv-dev/conciv/pull/2025) [`d6222dc`](https://github.com/conciv-dev/conciv/commit/d6222dc9b8a68cf5f1cbf9dfcef4ffd13344d657) Thanks [@omridevk](https://github.com/omridevk)! - The bundled dependencies move above their advisory floors: `@hono/node-server` 2.2.0,
+  `es-toolkit` 1.54.0 and `cross-spawn` 7.1.2, the last closing a command-injection
+  advisory. No API changes.
+- Updated dependencies [[`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`5a716ae`](https://github.com/conciv-dev/conciv/commit/5a716aeaf740a2e12a5872d25ed4a8551af5f5ba)]:
+  - @conciv/errors@0.0.27
+  - @conciv/types@0.0.27
+  - @conciv/home@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

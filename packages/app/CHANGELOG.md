@@ -1,5 +1,320 @@
 # @conciv/embed
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1784](https://github.com/conciv-dev/conciv/pull/1784) [`6d3b3b9`](https://github.com/conciv-dev/conciv/commit/6d3b3b935930f91aea6b9311ae71d7f81c44746e) Thanks [@omridevk](https://github.com/omridevk)! - A value an agent reads from the page says when it was cut. `dehydrate` clamps a string to `stringCap` (200 characters
+  by default) and used to append a bare `…`, so a `page_eval` answer gave no sign that 4,800 characters were missing and
+  a caller silently read the short string as the whole value. The marker now names the characters it dropped
+  (`… +4800 more chars`), the way a clamped array already reports its remaining items, and the value stays a plain string
+  for every reader, an `Error`'s message included.
+
+- [#1772](https://github.com/conciv-dev/conciv/pull/1772) [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b) Thanks [@omridevk](https://github.com/omridevk)! - The widget's accessibility snapshot stopped being quadratic. `snapshot()` resolved the deeply focused element once per node and read every element's role twice; it now reads each role once into a map keyed by element and looks the focused element up once per snapshot, and `state()` hoists the same lookup out of its per-element map. The nodes it describes are unchanged.
+
+- [#1772](https://github.com/conciv-dev/conciv/pull/1772) [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b) Thanks [@omridevk](https://github.com/omridevk)! - Switching the session view tab no longer scrolls the page the widget is embedded in. The tab strip's reveal called `scrollIntoView`, which by default scrolls every scrollable ancestor of the element — and across a frame boundary that chain continues into the embedding document, so each boot dragged the host page down by however far the iframe sat from being fully visible. The reveal now scrolls the strip's own viewport directly, by the amount of the tab that is hidden past either edge and no more, so it cannot reach outside the widget on any engine.
+
+- [#1772](https://github.com/conciv-dev/conciv/pull/1772) [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b) Thanks [@omridevk](https://github.com/omridevk)! - A widget that goes away stops pinning the one before it. The accessor behind the host page watched the window, the document and the Navigation API through `createEventSignal`, which is `createSignal` plus a listener that stores the event, so each widget held the last `focus`, `focusin` and `currententrychange` event for its whole life. A `focusin` is dispatched from deep inside the panel and carries an event path naming every node it passed, so a kept one held the DOM of the widget it came through — on a docs page whose playground loops, five earlier widgets' hosts stayed in the heap. The three now bump the counter the `<head>` observer already bumps, and the memo reads that instead; it never read an event.
+
+- [#1992](https://github.com/conciv-dev/conciv/pull/1992) [`36e9d5a`](https://github.com/conciv-dev/conciv/commit/36e9d5a093cfc35e589c63cfe164a71fa1cd698f) Thanks [@omridevk](https://github.com/omridevk)! - A padding utility sets padding, and a gap has a utility of its own. `pad-optical-<n>` also set
+  `gap: var(--optical-px)`, so every flex or grid element that asked for optical padding silently got an optical gap
+  between all of its children, which nothing in its class list said and the preset's own docs never mentioned. The rule
+  now sets only `--optical-py`, `--optical-px`, `padding-block` and `padding-inline`.
+
+  Two sibling rules say the gap out loud: `row-optical-<n>` sets that padding and `gap`, and `row-x-optical-<n>` sets
+  it and `column-gap`, both from the same `--optical-px` the padding publishes, so one class carries a whole row and
+  its halves cannot drift apart. Every element that wanted the gap now writes one of them in place of its
+  `pad-optical-<n>`, the value is unchanged, and those rows look exactly as before; where a gap was never asked for it
+  is gone, starting with the quick terminal header, whose six children were pushed apart and whose badge wrapped to
+  two lines.
+
+- [#1721](https://github.com/conciv-dev/conciv/pull/1721) [`4a79ab4`](https://github.com/conciv-dev/conciv/commit/4a79ab40624dc26449586223f932b4b6f14dec27) Thanks [@omridevk](https://github.com/omridevk)! - `createSimpleContext` is a plugin API primitive. A context with its provider and its `use` hook — the provider runs `init(props)` once under its own owner, gates its children on the value's `ready`, and `use` throws `use<name> called outside <name>` — was an app-private helper, so a plugin that needed a context hand-rolled `createContext`, `useContext` and a throw. It now sits beside `createKeyed` and `createVisitState`, and the widget's own providers import it from there.
+
+  The whiteboard's browser half asks for its parts instead of being handed them. The room, the rpc client and the catch-up delay are one provider at the level where the room becomes known; the compose driver is one provider both the canvas and the comment popover read, instead of one half reaching each; the live cursors are provided around the island that uses them; and the canvas background comes from the store that already holds it. No behaviour changes.
+
+- [#1772](https://github.com/conciv-dev/conciv/pull/1772) [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b) Thanks [@omridevk](https://github.com/omridevk)! - A plugin's tab in the pane's status bar is offered once the panel it points at can open. The tab was listed as soon as the session had a region, while the panel waited for the shell to know its plugin set, so between the two a reader could click a tab and get a selected control over empty space. Both now read the same condition, and until it holds the status bar offers Chat.
+
+- [#1772](https://github.com/conciv-dev/conciv/pull/1772) [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b) Thanks [@omridevk](https://github.com/omridevk)! - The session picker and the address bar's suggestions now fit the panel they open in. Both capped themselves at a fixed 384px, so in a short panel — an embedded widget, a small browser window, the docs playground's 341px-tall demo frame — the list ran past the edge and the rows below it could not be reached. Each now caps itself at the smaller of that design height and the room the popover actually has, so the panel always ends inside the frame, its search field and filters stay in view, and the list below them scrolls. On a tall panel nothing changes: the 384px design height still wins.
+
+- [#1772](https://github.com/conciv-dev/conciv/pull/1772) [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b) Thanks [@omridevk](https://github.com/omridevk)! - The session view strip now keeps the selected tab in sight when the tabs change width under it. The reveal measured the tab once, in an effect that runs in the same task as the tab's first render — which is always before a `@font-face` registered at boot can load. When the faces land, every tab is laid out again at the real metrics: where they come out wider the strip's content grows, nothing clamps a scroll position upward, and the tab the widget opened on is left hanging past the strip's edge with nothing to correct it, while a runner whose faces come out narrower never saw it because the browser clamps the scroll down to the smaller maximum for free. The reveal now watches the size of the tab row it sits in and measures again whenever it changes, inside the resize notification, which is delivered with the new layout already in place — unlike the font set's own `loadingdone`, which says the faces finished loading, not that the document has been laid out with them.
+
+- [#1772](https://github.com/conciv-dev/conciv/pull/1772) [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b) Thanks [@omridevk](https://github.com/omridevk)! - Revealing a session view tab now scrolls the strip by the right amount when the widget is embedded
+  under a CSS transform. The reveal measured how far the tab sat past the strip's edge with
+  `getBoundingClientRect`, which reports visual pixels, and then handed that number to `scrollBy`,
+  which consumes the strip's own unscaled layout pixels. Under a half-scale stage a tab overflowing by
+  100 layout pixels scrolled only 50 and stayed clipped. The distance is converted into the strip's
+  layout pixels first, and the strip's own `scroll-padding` — already a layout length — is applied
+  after the conversion rather than mixed into the visual measurement.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - The thread hands the virtualizer one snapshot of its turn keys, so a row's identity and the row count come from the same list and a row can never be keyed by its index — an index names a different message after older history is prepended.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - A turn's key is the id of the message that opened it, carried forward when the engine replaces that message, instead of being decided by comparing the turn's position with the previous turn's. Older history paged in at the start no longer re-decides every turn's identity.
+
+- [#1957](https://github.com/conciv-dev/conciv/pull/1957) [`d46af1b`](https://github.com/conciv-dev/conciv/commit/d46af1bc797310e4558d70430044f0713ec168f1) Thanks [@omridevk](https://github.com/omridevk)! - The widget now uses a mutex from es-toolkit to run agent history changes one at a time. Listing entries still
+  works while a change is in progress.
+
+- [#1772](https://github.com/conciv-dev/conciv/pull/1772) [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b) Thanks [@omridevk](https://github.com/omridevk)! - An open chat panel no longer overrules the page that embeds it. The panel's open state declared
+  `visibility: visible` outright, which beat any `visibility: hidden` an embedder had set on an
+  ancestor, and because the panel is `position: fixed` it then painted over whatever was really on
+  screen. It now inherits its visibility, so an embedder that hides the subtree it mounted the widget
+  into gets a hidden panel, and the open and close transitions — including the panel staying painted
+  for the full 240ms slide-and-fade out — are unchanged.
+
+- [#1937](https://github.com/conciv-dev/conciv/pull/1937) [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50) Thanks [@omridevk](https://github.com/omridevk)! - Register early or late bundler hooks from a plugin's engine part with `editor.add(hooks, {enforce: 'pre'})` or `{enforce: 'post'}`. The browser plugin no longer has a registration phase before setup.
+
+  A plugin that needs code in the page before the app's own answers the published `PREAMBLE` id from its `load` hook, and the dev server serves it as one module script per plugin, ordered the same way. The page plugin uses it to keep the renderers React Refresh's hook would otherwise drop, so its prop, hook and context overrides work again.
+
+- [#2026](https://github.com/conciv-dev/conciv/pull/2026) [`fd6008e`](https://github.com/conciv-dev/conciv/commit/fd6008ed38b3e8fc0daf4b8ec65e3b2328cc6791) Thanks [@omridevk](https://github.com/omridevk)! - `@conciv/client` now ships one client in three flavours, one entry each: `.` and `./promise` carry the base
+  TypeScript surface over the oRPC contract, `./solid` carries the Solid layer and the single patched TanStack
+  Query copy the widget and every plugin share, and `./effect` carries the Effect-typed rpc types only. `./chat`
+  is gone: its chat-session pieces are on `./solid` and its stream pieces on `.`. TanStack Query, the chat
+  session and engine reachability are imported from `@conciv/client/solid`, and plugins may require that entry
+  too. The engine connection is now one retry loop with one lifetime instead of a socket state machine, so a
+  socket that reaches `closed` and a graceful 1001 close can no longer park a call or the connection forever; a
+  named trust reducer survives as the connection's only state. The client imports no logger of its own and
+  takes an optional `evlog` `Log` instead, which the widget hands in.
+
+- [#1902](https://github.com/conciv-dev/conciv/pull/1902) [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c) Thanks [@omridevk](https://github.com/omridevk)! - The composer no longer swallows a message. The box empties the moment you press send, so anything typed during a
+  slow upload is a new draft and is kept whole, even when it starts with the text that just went out; if the upload
+  or the send fails, the unsent message comes back once, in front of it. An attachment you remove while it is still
+  uploading stays out of that message and out of the box, whether the upload then fails or succeeds: the removal is
+  your edit and it wins over the send it arrived during.
+
+  A message still on its way is also kept where a closed page cannot take it with it. The saved draft now carries the
+  message in flight beside the box's own text, so a reload after the tab dies mid-upload finds that message waiting in
+  front of whatever was typed after it, with its attachment, exactly as a failed send leaves it. A delivery that
+  succeeds takes the saved copy with it, so nothing comes back twice.
+
+  A removal survives the reload too. The saved copy of a message in flight no longer carries an attachment you took
+  off it, so a tab that dies between your removal and the end of the upload comes back with the message and without
+  that attachment, the same message the send itself would have carried; and a send lost after the upload finished
+  puts that message back in the box without it as well.
+
+  The saved copy is let go the moment the message leaves the box, not when the answer is finished. Reloading in the
+  middle of a long answer no longer puts the question back in the box as an unsent draft while the agent is already
+  answering it; only a message the box is still holding is kept, and a send that fails after it left still comes back
+  once, from the box's own text.
+
+  Nothing the composer refuses goes quiet. A pasted, picked or dropped file no adapter accepts now says why, in the
+  place the composer already reports a failed send, and the accepted files in the same paste still land; a paste of
+  five refused images says so once, with the count, instead of five times or not at all. This was worst where it was
+  most likely: with an agent that takes no images, the paperclip is still there and every screenshot you pasted
+  vanished into nothing.
+
+  The saved draft also says what it could not keep. Its attachment budget exists because a browser's local storage is
+  about 5 MB, so it belongs there and nowhere else: conciv's own pane keeps your images in a store with no such limit
+  and no longer drops a 5 MB screenshot from the copy it sends on, which until now left that screenshot off your
+  other devices without a word. Where the budget does apply, the image that does not fit is named once, not again at
+  every keystroke, and an image that fits still comes back with the draft after a reload.
+
+  An attachment waiting on its upload is charged to that budget once, not twice. The box and the message in flight
+  hold the same image while it uploads, and the saved copy used to encode it for each of them, so a picture well
+  inside the budget could be reported as one the draft could not keep even though it was saved and came back. Each
+  image is now stored once and named only when it is really dropped.
+
+  Two large images in one draft no longer take the engine connection down with them. Each image is small enough on
+  its own to cross the socket, and the copy sent to the engine held every one of them, so two 7 MiB screenshots in
+  one draft made a frame the engine refuses and the whole widget's connection closed with it, before any send. The
+  engine copy now takes the images that fit one frame, the bytes of the one it leaves out stay in this browser's
+  draft store, and that file is named in the same notice as an image the saved draft could not keep.
+
+  Files handed to a composer that has not opened yet, and an image that comes back when Stop cancels a queued
+  message, now report a refusal like any other attachment instead of disappearing.
+
+  What you typed survives the pane closing under a running upload. A composer taken off screen while its message is
+  on its way used to leave that message's text nowhere once the upload failed; the chat it was typed in now keeps it
+  and shows it again when the composer comes back.
+
+- [#1772](https://github.com/conciv-dev/conciv/pull/1772) [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b) Thanks [@omridevk](https://github.com/omridevk)! - Typing driven into the widget stays inside the field it names, and refuses anything that is not one
+
+- [#1994](https://github.com/conciv-dev/conciv/pull/1994) [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71) Thanks [@omridevk](https://github.com/omridevk)! - Escape dismisses the top open layer and leaves the chat panel open, including when an agent opened the layer with focus in the composer.
+
+- [#1922](https://github.com/conciv-dev/conciv/pull/1922) [`3f44510`](https://github.com/conciv-dev/conciv/commit/3f445102b9a5551df2f867a968d2f0b938d0cadf) Thanks [@omridevk](https://github.com/omridevk)! - Every floating surface in the kit opens in the widget's layer, not beside its trigger. A menu already
+  did; a popover, a select, a combobox, a hover card and a colour picker did not, so any of them opened
+  inside a thread row, whose `transform` makes it a stacking context no `z-index` can leave: the next
+  turn painted across the open surface. `Select` and `Combobox` re-exported Ark's own positioner, so
+  nothing in the kit stood between a caller and the defect; each namespace now carries its own
+  `Positioner` part and every call site gets the layer without changing. A surface keeps its box and
+  its placement; only its paint order changes.
+
+  One wrapper does the portalling, so the next surface added to the kit cannot forget it: a namespace's
+  `Positioner` part is that wrapper applied to its Ark component, and no file repeats the portal by hand.
+  `FloatingPanel` was the last namespace without the part, so a panel opened inside whatever box held it
+  and a story had to portal it by hand; it has the part now, and the hand-rolled portal is gone. Lint
+  holds the line with nothing excused from it: rendering Ark's own positioner is an error, and one file
+  renders it. The three surfaces that portal their own layer take the same wrapper without the portal —
+  a dialog, whose backdrop and positioner travel as one subtree so a plugin can redirect both, a drawer,
+  which stays in its box when it is contained, and the tooltip provider, which portals one root for every
+  tooltip on the page. Each keeps the class merge and places itself, so no surface moves and no file asks
+  lint to look away.
+
+  The layer is now a place the widget owns rather than the page's body. Mounted in a shadow root it
+  already was; mounted into a page it is the widget's own root, so a surface sits above whatever the
+  widget sits above and a click inside one is a click inside the widget — with "Close on outside
+  click" on, choosing from a dropdown no longer closed the panel.
+
+  A click inside one is a click inside the widget; so is focus inside one. The panel's focus trap read
+  focus inside a layered surface as focus taken by the host page, so opening a dropdown switched the
+  trap off and closing it switched the trap back on — and arming the trap puts focus in the composer.
+  It now counts the layer as the panel's own place, so a surface keeps focus while it is open and the
+  composer is left alone when it closes.
+
+  Which place that is only the host provider knows, and it told only the page-mounted path. Mounted in
+  a shadow root — how the widget mounts in a host page — nothing named the layer, so the four focus
+  predicates still read a surface's focus as the host page's: an armed trap pulled focus out of an open
+  menu on the first Tab, and the keyboard could not reach the menu's own items. The shadow root is now
+  the layer there, and the trap keeps its host element, so focus inside a surface is the panel's own in
+  every host kind.
+
+  The panel is not the only trap the widget arms. A plugin's page overlay has its own, and nothing told
+  it about the layer either, so a plugin's floating surface lost the focus the widget used to give it:
+  the field a plugin marks `autofocus` was found by scanning the trap's own box, and a layered surface
+  is no longer in that box, so a comment popover opened with nothing focused and the user had to click
+  before typing; a surface that did focus its own field had that focus pulled straight back to the pin
+  that opened it, because the trap read the layer as somewhere else on the page. The plugin overlay's
+  trap now counts the layer as its own in both senses — it looks there for the field to focus first, and
+  it leaves focus alone once a surface holds it.
+
+  The layer is the widget's own place, but it was not a themed one. It is a sibling of the element that
+  carries the colour scheme and the skin, so with the terminal skin chosen a dropdown opened in the
+  default skin: the conciv red where the panel reads green, rounded corners where the panel is square,
+  and the panel's font nowhere — mounted in a page the surfaces fell back to whatever the page sets, and
+  mounted in a shadow root to the reset the host puts on itself, so a menu rendered in a serif face
+  beside a monospace panel. The widget now gives the layer the resolved theme the same way it already
+  gives it to the shadow host, so a surface opens in the skin the panel is wearing and follows a skin
+  the user changes while it is open. `data-chat-width` stays off it: it sizes thread turns, and no
+  thread turn opens in the layer.
+
+  A themed layer is a place to stand, not a face of one's own. `Popover` was the one kit surface whose
+  content set no font: a select, a hover card, a dialog, a drawer and the list panel behind the menu and
+  the combobox each named the skin's body face, and a popover took whatever the box it landed in happened
+  to set. Inside the panel that was right by accident, and in a plain story it was not — a popover opened
+  on the page's own face while a select beside it opened on the skin's, which in the terminal skin is the
+  difference between a proportional face and JetBrains Mono. The popover's content now names the same
+  face its siblings name, so it stands on its own wherever it opens and the layer's font is a floor rather
+  than the only thing holding it up.
+
+- [#2027](https://github.com/conciv-dev/conciv/pull/2027) [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f) Thanks [@omridevk](https://github.com/omridevk)! - A plugin asks the plugin API for a query key and cannot write one. `ctx.query(name, {input, queryFn})` returns
+  options whose `queryKey` carries the platform prefix and the identity of the instance the host bound, as a
+  branded type only that factory produces, and plugin-facing options declare `queryKey?: never`, so writing a key
+  is a type error rather than a convention.
+
+  The query surface reaches a plugin through `@conciv/frontend-plugin-api` — `useQuery`, `useMutation`,
+  `useInfiniteQuery`, `queryOptions`, `useQueryClient`, `isCancelledError` — and `@conciv/client` leaves plugin
+  dependencies, so the unbranded hooks are unreachable. Each plugin instance keeps its own query cache, and
+  disposing it cancels and clears that cache rather than searching it for the plugin's own prefix.
+
+- [#1782](https://github.com/conciv-dev/conciv/pull/1782) [`0d3a852`](https://github.com/conciv-dev/conciv/commit/0d3a852d1b6501f3f24cb392f88125ff75f0433c) Thanks [@omridevk](https://github.com/omridevk)! - The title bar folds without moving the thread, and follows the reader's direction: scrolling down collapses it, scrolling up expands it, and arriving at the end of the thread no longer expands it.
+
+- [#2011](https://github.com/conciv-dev/conciv/pull/2011) [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167) Thanks [@omridevk](https://github.com/omridevk)! - Disabling or reloading a plugin cancels its pending queries before removing cached results. Closing a toast or
+  letting it expire now releases its cleanup while the plugin stays active.
+
+  The widget cancels pending `ctx.desktop?.launch(path, {line: 12})` requests when the plugin stops.
+
+  Import query hooks from `@conciv/frontend-plugin-api`. For local queries, pass `ctx.query(name, {input, queryFn})`
+  to `useQuery`. The cache belongs to the plugin instance.
+
+- [#1872](https://github.com/conciv-dev/conciv/pull/1872) [`5eb386d`](https://github.com/conciv-dev/conciv/commit/5eb386d691432f6e80069cd3ec983bd15fb8b2f2) Thanks [@omridevk](https://github.com/omridevk)! - A select, combobox, menu or mention listbox now caps its height at the room it actually has, not at a fixed design height, so the rows below the fold stay reachable through the panel's own scroller instead of running off the edge of a short frame.
+
+- [#2014](https://github.com/conciv-dev/conciv/pull/2014) [`5cc840d`](https://github.com/conciv-dev/conciv/commit/5cc840d2e950f4ecbba27e63ea9159ef6f878880) Thanks [@omridevk](https://github.com/omridevk)! - The connect panel says what the routed server is actually doing instead of claiming it is connecting. A
+  registered server that draws its own pane (try-it, while it waits for you to run the connect command) no
+  longer renders a spinner behind that pane, a failed or incompatible server says so and says what to do, and
+  only a handshake that is genuinely in flight keeps a spinner.
+
+- [#1980](https://github.com/conciv-dev/conciv/pull/1980) [`ba6b930`](https://github.com/conciv-dev/conciv/commit/ba6b930fae5717b528f0df078778e3f358f42d94) Thanks [@omridevk](https://github.com/omridevk)! - The React tab reads every React root on the page, not only the first one it finds. A Next.js development page renders its own root and the Next dev overlay's, so whichever came first in the document decided what the panel showed; when the overlay won, the page's own components were missing from the tree.
+
+- [#1886](https://github.com/conciv-dev/conciv/pull/1886) [`8851173`](https://github.com/conciv-dev/conciv/commit/8851173c7a4f01161e82600169100d8b0d5fa5a9) Thanks [@omridevk](https://github.com/omridevk)! - React DevTools sit in a pane tab beside Chat and Terminal on a page that has React, showing the real React DevTools frontend against the page's own React: the component tree, props, hooks and source locations, in the widget's own theme. A row on the general settings page governs it, on by default where React is found, and off means off — no hook touched, no backend loaded, no bundle fetched and no tab. The page plugin's own tools answer exactly as they did either way.
+
+- [#1986](https://github.com/conciv-dev/conciv/pull/1986) [`2c1b5b0`](https://github.com/conciv-dev/conciv/commit/2c1b5b0b4ab3aeeea2050dfccec7745279b87482) Thanks [@omridevk](https://github.com/omridevk)! - The React tab keeps a root that rendered before the panel began watching for renders. It followed React's commits and listed only the roots that committed after it subscribed, so on a Next.js development page the dev overlay's root could be the only one it held and the page's own components were missing from the tree.
+
+- [#1965](https://github.com/conciv-dev/conciv/pull/1965) [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9) Thanks [@omridevk](https://github.com/omridevk)! - The engine emits `conciv.message-received` on the chat stream once the user message is in the transcript.
+  If the receipt goes missing, `ChatSession` checks the transcript before returning the message. Reloading
+  the same tab can recover an interrupted send ahead of any new draft. A later run error leaves a delivered
+  question in the conversation.
+
+  A same-page refusal returns the original files even when the stored copy could not keep them.
+  Embedders need `ChatSession` for recovery across reloads.
+
+- [#1790](https://github.com/conciv-dev/conciv/pull/1790) [`27cb556`](https://github.com/conciv-dev/conciv/commit/27cb5568e35a4d59ffdc8758549ab04aae989232) Thanks [@omridevk](https://github.com/omridevk)! - The page plugin reads a Solid host the way it already reads a React one: the component tree, the component that rendered an element with its source location, props and signal values, and a live signal write. A plugin reaches it through the new `SolidTree` contract, beside `ReactTree`.
+
+  Solid exposes no global devtools hook, so the host's own `solid-js` module is reached through the URL its dev server served - only a URL on the page's own origin that arrived as a script, never one the page merely fetched as an image or a stylesheet - and the connection answers which major replied: Solid 1 is read through the owner that runs each component's body, Solid 2 through its `DEV` getters, `_devElement` and `_loc`. Nothing loads on a page that was served no Solid module.
+
+  On a host whose own `solid-js` is not on the 1.x line, the widget now keeps the Solid copy that ships beside its bundle instead of resolving the host's, which on a Solid 2 host had no `./web` export and stopped the widget mounting at all.
+
+  On a Vite host whose own `solid-js` is not on the 1.x line, the widget's own files — its entry, the chunks it loads, that copy's own modules, and the ones the host prebundled — resolve `solid-js` and its subpaths to the copy beside the widget's bundle instead of the host's, which has different exports.
+
+  A host whose own `solid-js` major is not the widget's now gets a self-contained widget build that carries its own Solid, Ark and ui kits, because the host's compiler would otherwise compile the dependencies we externalize — `@ark-ui/solid` ships raw JSX — against its own Solid. The default build is unchanged and still externalizes them, so a plugin the widget loads keeps sharing one Solid and one Ark with it.
+
+- [#1745](https://github.com/conciv-dev/conciv/pull/1745) [`7210157`](https://github.com/conciv-dev/conciv/commit/72101571cdb468bec93080434053344956b9e8f6) Thanks [@omridevk](https://github.com/omridevk)! - Two corrections to how the widget's detached roots are owned.
+
+  The plugin composer slot owns nothing. It had been given a disposer that ran when the session or the composer
+  binding changed, which tears down a write already queued for the slot being replaced. The only thing in the slot
+  that needed an owner was a resource over the draft promise, read once to decide whether a composer write must
+  wait and never tracked; reading that promise directly removes the need for a root at all.
+
+  The reduced-motion media query's root is explicitly detached. A `createRoot` callback that takes its disposer but
+  passes no owner inherits the caller's, so this page-lifetime signal would have belonged to whichever component
+  asked for it first, context included.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - The title bar's fold now follows a trackpad instead of trailing it. Every scroll event carried the same 150ms transition, and a trackpad delivers an event every few milliseconds, so the transition was re-aimed about twenty-five times before it could finish and the bar stayed a transition-length behind the finger — a third of its travel on fine deltas. The fold now animates only when a single scroll event moves it further than its own settle would move it in one frame, read off the easing the settle actually runs on rather than off a linear clock, and then for the share of the settle that distance is, so fine deltas are written straight through at any panel width and a coarse wheel notch or a fling is still smoothed. Reduced motion still writes no transition at all.
+
+- [#2037](https://github.com/conciv-dev/conciv/pull/2037) [`ece2193`](https://github.com/conciv-dev/conciv/commit/ece2193c44f6005f5adcff31d473b8c5c2f561aa) Thanks [@omridevk](https://github.com/omridevk)! - The plugin API no longer carries Effect. It stops re-exporting `Log`, `LogFailure` and `LogFields`, the widget
+  log it hands a plugin is `{log, write}` rather than `{log, layer}`, and `effect` leaves its dependencies.
+
+  `@internal/log` splits by flavour the way `@conciv/client` does: the base entry is the plain one, `./effect`
+  carries `Log`, `evlogLoggerLayer` and `EvlogLogger`, `./client` is free of Effect, and `./server` keeps it.
+
+- [#2005](https://github.com/conciv-dev/conciv/pull/2005) [`02029e7`](https://github.com/conciv-dev/conciv/commit/02029e7a830b0a5d911c16b4471fd98c7c3f339c) Thanks [@omridevk](https://github.com/omridevk)! - The iOS widget starts its bridge with `builtins(rpc, signal)` and releases it after unmount. The browser bridge now uses plain callbacks and promises, keeps working across back-forward cache restores, and reports warnings even before widget setup.
+
+- [#1992](https://github.com/conciv-dev/conciv/pull/1992) [`36e9d5a`](https://github.com/conciv-dev/conciv/commit/36e9d5a093cfc35e589c63cfe164a71fa1cd698f) Thanks [@omridevk](https://github.com/omridevk)! - The quick terminal's header stops crowding itself. Its row is spaced by `pad-optical-3.5`, which sets a gap as wide as
+  its own padding, and that gap applied between every child — including between the pop-out, split and close buttons,
+  which are meant to read as one cluster. Nearly 89px of a 380px header went to gaps, so at the width a docked panel
+  actually has there was no room left: the `quick terminal` badge wrapped to two lines inside a pill drawn for one, and
+  the three buttons were squeezed below their own size. The buttons are now one group, spaced from the rest of the
+  header but flush with each other, and the badge holds a single line and gives up characters to an ellipsis only once
+  the header really runs out of room, rather than taking that room from the controls beside it.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - The title bar's fade over the thread now ends exactly where the thread's first line starts, so no readable text ever renders inside it. The fade used to ramp to full opacity 20px below the bar's own edge while the scrollport reserved only the bar's height, which washed out the top of the first message whenever the bar was open, and at a narrow panel in every fold state. The fade is also no longer a function of the fold, so folding the bar stops repainting the whole thread's mask on every frame.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - The title bar now glides as the thread scrolls instead of jumping between a handful of values. Scroll-driven folding wrote the fold raw, once per scroll event, and the bar's whole travel is only the height it loses, so a coarse wheel finished the fold in two or three events and the bar looked like it ran at a few frames a second. The fold carries a short transition while it tracks the scroll and keeps the longer one for the folds the bar decides on its own, and nothing cancels a running fold any more.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - The title bar keeps its own anatomy when the panel is movable. The drag handle no longer carries the launcher's panel part attributes onto whatever element it is spread on — the panel part belongs to the panel element, which already carries it — and every title-bar part now states its own `data-scope`/`data-part` last, so a caller's props can add behaviour to a part without taking over its identity.
+
+- [#1772](https://github.com/conciv-dev/conciv/pull/1772) [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b) Thanks [@omridevk](https://github.com/omridevk)! - The widget now takes the visibility of the element you mounted it into. Its shadow host reset every
+  property to its initial value, which turned `visibility` back to `visible` and cut the widget off
+  from the one property an embedder uses to hide a subtree, so the launcher and the panel kept painting
+  inside a `visibility: hidden` container. The host inherits that property again; everything else it
+  resets is untouched.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - The thread paints its own scrollbar, inset below the panel's address bar, so the track no longer runs up behind the overlaying bar and does not move when the bar folds.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - A turn's estimated height now matches the shape the turn actually draws: the answer action bar and its gap are counted only for a turn that has a text answer, so a turn that is only a collapsed trace no longer claims 29px it never uses, and the gap the markdown renderer puts around a code fence is counted between the fence and the prose around it.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - The thread hands its scroll to the virtualizer: following a new turn, holding the reader's place across an older page and keeping a streaming reply pinned are virtual-core's own `followOnAppend` and `scrollEndThreshold`, and a row that changes size no longer moves a reader who is scrolling up.
+
+- [#1978](https://github.com/conciv-dev/conciv/pull/1978) [`cb9e152`](https://github.com/conciv-dev/conciv/commit/cb9e152943f6e683472bbfff95298bcc9a1f0600) Thanks [@omridevk](https://github.com/omridevk)! - Load plugin bundles and report failures through each widget’s own logger without starting an Effect runtime for the loader.
+
+- [#1790](https://github.com/conciv-dev/conciv/pull/1790) [`27cb556`](https://github.com/conciv-dev/conciv/commit/27cb5568e35a4d59ffdc8758549ab04aae989232) Thanks [@omridevk](https://github.com/omridevk)! - The widget ships a second bundle that carries its own Solid, Ark and ui kits, and a host whose own `solid-js` is not on the widget's major line is served that one. On such a host the previous bundle still asked the host to resolve and compile the widget's shared packages, and `@ark-ui/solid` ships raw JSX, so the host's own Solid compiler emitted Solid 2 JSX inside the widget's tree and the widget died on a missing `getListener`. The standalone bundle leaves the host nothing of the widget's to resolve or compile; a 1.x host keeps the default bundle, with the shared packages external.
+
+- [#1873](https://github.com/conciv-dev/conciv/pull/1873) [`ecf3066`](https://github.com/conciv-dev/conciv/commit/ecf3066b04417aaf1d250b88a47d2cff87e1027b) Thanks [@omridevk](https://github.com/omridevk)! - A simulated typing instruction can now say where it types: `ui.type` and `ui.press` take an optional `target` element, the way `ui.click` already does. A driver that names a target no longer has to send `ui.focus` first, so driving a widget inside an iframe no longer takes the reader's keyboard away from the page around it. Instructions that name no target keep going to whatever holds focus.
+- Updated dependencies [[`d738975`](https://github.com/conciv-dev/conciv/commit/d738975e74861ec1008b26c4f98cd3b1eb20f110), [`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`75358fe`](https://github.com/conciv-dev/conciv/commit/75358fe88ddbc3a35ee15706574801bd578103df), [`36e9d5a`](https://github.com/conciv-dev/conciv/commit/36e9d5a093cfc35e589c63cfe164a71fa1cd698f), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`4a79ab4`](https://github.com/conciv-dev/conciv/commit/4a79ab40624dc26449586223f932b4b6f14dec27), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`c683588`](https://github.com/conciv-dev/conciv/commit/c683588a826649638cb24a53e3bccee3270a2b09), [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`fd6008e`](https://github.com/conciv-dev/conciv/commit/fd6008ed38b3e8fc0daf4b8ec65e3b2328cc6791), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`d4e6bc4`](https://github.com/conciv-dev/conciv/commit/d4e6bc4865d24568b60f7d835b54bae2547186c7), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d), [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71), [`3f44510`](https://github.com/conciv-dev/conciv/commit/3f445102b9a5551df2f867a968d2f0b938d0cadf), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f), [`2c3f0b8`](https://github.com/conciv-dev/conciv/commit/2c3f0b88d6d61fc67906e5bfe0f7ff475233d772), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`1873218`](https://github.com/conciv-dev/conciv/commit/1873218834818b7f3d75b07b1ea0e27ce6b85c36), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71), [`27cb556`](https://github.com/conciv-dev/conciv/commit/27cb5568e35a4d59ffdc8758549ab04aae989232), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`8bec0bd`](https://github.com/conciv-dev/conciv/commit/8bec0bdaa6592f0373142c7db75920b9e5624f8e), [`ece2193`](https://github.com/conciv-dev/conciv/commit/ece2193c44f6005f5adcff31d473b8c5c2f561aa), [`02029e7`](https://github.com/conciv-dev/conciv/commit/02029e7a830b0a5d911c16b4471fd98c7c3f339c), [`09f1a24`](https://github.com/conciv-dev/conciv/commit/09f1a24ac26fba1254d156810940ebe1c3188b4a), [`79207a0`](https://github.com/conciv-dev/conciv/commit/79207a0381c41b308e927a87f3df3c55a80ab7c0), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`ecf3066`](https://github.com/conciv-dev/conciv/commit/ecf3066b04417aaf1d250b88a47d2cff87e1027b)]:
+  - @conciv/frontend-plugin-api@0.0.27
+  - @conciv/errors@0.0.27
+  - @conciv/ui-kit-system@0.0.27
+  - @conciv/ui-kit-chat@0.0.27
+  - @conciv/ui-kit-chat-tools@0.0.27
+  - @conciv/ui-kit-terminal@0.0.27
+  - @conciv/client@0.0.27
+  - @conciv/backend-plugin-api@0.0.27
+  - @conciv/types@0.0.27
+  - @conciv/protocol@0.0.27
+  - @conciv/plugin-ios@0.0.27
+  - @conciv/grab@0.0.27
+  - @conciv/mascot@0.0.27
+  - @conciv/solid-streamdown@0.0.27
+  - @conciv/ui-kit-tap@0.0.27
+  - @conciv/solid-diffs@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

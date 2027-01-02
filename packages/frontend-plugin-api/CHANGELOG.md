@@ -1,5 +1,73 @@
 # @conciv/frontend-plugin-api
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1747](https://github.com/conciv-dev/conciv/pull/1747) [`d738975`](https://github.com/conciv-dev/conciv/commit/d738975e74861ec1008b26c4f98cd3b1eb20f110) Thanks [@omridevk](https://github.com/omridevk)! - A context built with `createSimpleContext` can hold a value that is legitimately falsy. The `use` hook decided
+  whether a provider was above it by testing the value's truthiness, so a `createSimpleContext<boolean>` whose
+  provider supplied `false` threw `use<Name> called outside <Name>` from inside its own provider, sending a plugin
+  author to look for a provider that was already there. The provider now hands the context a box that holds the
+  value, and the hook throws only where no provider put a box above it, so `false`, `0`, `''` and `NaN` reach the
+  hook as themselves. The error, its message and its arguments are unchanged.
+
+  For the same reason a gated provider no longer reads `ready` off a value that cannot have one: a context whose
+  value is `null` or `undefined` used to fail while rendering the provider, before the hook was ever called.
+
+- [#1721](https://github.com/conciv-dev/conciv/pull/1721) [`4a79ab4`](https://github.com/conciv-dev/conciv/commit/4a79ab40624dc26449586223f932b4b6f14dec27) Thanks [@omridevk](https://github.com/omridevk)! - `createSimpleContext` is a plugin API primitive. A context with its provider and its `use` hook — the provider runs `init(props)` once under its own owner, gates its children on the value's `ready`, and `use` throws `use<name> called outside <name>` — was an app-private helper, so a plugin that needed a context hand-rolled `createContext`, `useContext` and a throw. It now sits beside `createKeyed` and `createVisitState`, and the widget's own providers import it from there.
+
+  The whiteboard's browser half asks for its parts instead of being handed them. The room, the rpc client and the catch-up delay are one provider at the level where the room becomes known; the compose driver is one provider both the canvas and the comment popover read, instead of one half reaching each; the live cursors are provided around the island that uses them; and the canvas background comes from the store that already holds it. No behaviour changes.
+
+- [#1937](https://github.com/conciv-dev/conciv/pull/1937) [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50) Thanks [@omridevk](https://github.com/omridevk)! - Register early or late bundler hooks from a plugin's engine part with `editor.add(hooks, {enforce: 'pre'})` or `{enforce: 'post'}`. The browser plugin no longer has a registration phase before setup.
+
+  A plugin that needs code in the page before the app's own answers the published `PREAMBLE` id from its `load` hook, and the dev server serves it as one module script per plugin, ordered the same way. The page plugin uses it to keep the renderers React Refresh's hook would otherwise drop, so its prop, hook and context overrides work again.
+
+- [#2027](https://github.com/conciv-dev/conciv/pull/2027) [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f) Thanks [@omridevk](https://github.com/omridevk)! - A plugin asks the plugin API for a query key and cannot write one. `ctx.query(name, {input, queryFn})` returns
+  options whose `queryKey` carries the platform prefix and the identity of the instance the host bound, as a
+  branded type only that factory produces, and plugin-facing options declare `queryKey?: never`, so writing a key
+  is a type error rather than a convention.
+
+  The query surface reaches a plugin through `@conciv/frontend-plugin-api` — `useQuery`, `useMutation`,
+  `useInfiniteQuery`, `queryOptions`, `useQueryClient`, `isCancelledError` — and `@conciv/client` leaves plugin
+  dependencies, so the unbranded hooks are unreachable. Each plugin instance keeps its own query cache, and
+  disposing it cancels and clears that cache rather than searching it for the plugin's own prefix.
+
+- [#1958](https://github.com/conciv-dev/conciv/pull/1958) [`1873218`](https://github.com/conciv-dev/conciv/commit/1873218834818b7f3d75b07b1ea0e27ce6b85c36) Thanks [@omridevk](https://github.com/omridevk)! - The page plugin now uses Solid owners for page commands, capture and the agent cursor. The browser plugin API removes `createScopedRuntime`. To migrate, register cleanup with Solid’s `onCleanup` and pass `ctx.signal` to asynchronous work.
+
+- [#2011](https://github.com/conciv-dev/conciv/pull/2011) [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167) Thanks [@omridevk](https://github.com/omridevk)! - Disabling or reloading a plugin cancels its pending queries before removing cached results. Closing a toast or
+  letting it expire now releases its cleanup while the plugin stays active.
+
+  The widget cancels pending `ctx.desktop?.launch(path, {line: 12})` requests when the plugin stops.
+
+  Import query hooks from `@conciv/frontend-plugin-api`. For local queries, pass `ctx.query(name, {input, queryFn})`
+  to `useQuery`. The cache belongs to the plugin instance.
+
+- [#1994](https://github.com/conciv-dev/conciv/pull/1994) [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71) Thanks [@omridevk](https://github.com/omridevk)! - Share the Solid context helper between the plugin API and the layer stack. Plugins keep their existing import, and standalone positioners still render without a layer stack provider.
+
+- [#1790](https://github.com/conciv-dev/conciv/pull/1790) [`27cb556`](https://github.com/conciv-dev/conciv/commit/27cb5568e35a4d59ffdc8758549ab04aae989232) Thanks [@omridevk](https://github.com/omridevk)! - The page plugin reads a Solid host the way it already reads a React one: the component tree, the component that rendered an element with its source location, props and signal values, and a live signal write. A plugin reaches it through the new `SolidTree` contract, beside `ReactTree`.
+
+  Solid exposes no global devtools hook, so the host's own `solid-js` module is reached through the URL its dev server served - only a URL on the page's own origin that arrived as a script, never one the page merely fetched as an image or a stylesheet - and the connection answers which major replied: Solid 1 is read through the owner that runs each component's body, Solid 2 through its `DEV` getters, `_devElement` and `_loc`. Nothing loads on a page that was served no Solid module.
+
+  On a host whose own `solid-js` is not on the 1.x line, the widget now keeps the Solid copy that ships beside its bundle instead of resolving the host's, which on a Solid 2 host had no `./web` export and stopped the widget mounting at all.
+
+  On a Vite host whose own `solid-js` is not on the 1.x line, the widget's own files — its entry, the chunks it loads, that copy's own modules, and the ones the host prebundled — resolve `solid-js` and its subpaths to the copy beside the widget's bundle instead of the host's, which has different exports.
+
+  A host whose own `solid-js` major is not the widget's now gets a self-contained widget build that carries its own Solid, Ark and ui kits, because the host's compiler would otherwise compile the dependencies we externalize — `@ark-ui/solid` ships raw JSX — against its own Solid. The default build is unchanged and still externalizes them, so a plugin the widget loads keeps sharing one Solid and one Ark with it.
+
+- [#1942](https://github.com/conciv-dev/conciv/pull/1942) [`8bec0bd`](https://github.com/conciv-dev/conciv/commit/8bec0bdaa6592f0373142c7db75920b9e5624f8e) Thanks [@omridevk](https://github.com/omridevk)! - `createSimpleContext`'s implementation moves out of the package's `src/` root into `src/reactive/`, beside the entry that re-exports it. A package's `src/` root holds only its public entry files, one per `exports` entry, and this one is an internal reached through `reactive.ts`. Nothing about what it does or what it exports changes.
+
+- [#2037](https://github.com/conciv-dev/conciv/pull/2037) [`ece2193`](https://github.com/conciv-dev/conciv/commit/ece2193c44f6005f5adcff31d473b8c5c2f561aa) Thanks [@omridevk](https://github.com/omridevk)! - The plugin API no longer carries Effect. It stops re-exporting `Log`, `LogFailure` and `LogFields`, the widget
+  log it hands a plugin is `{log, write}` rather than `{log, layer}`, and `effect` leaves its dependencies.
+
+  `@internal/log` splits by flavour the way `@conciv/client` does: the base entry is the plain one, `./effect`
+  carries `Log`, `evlogLoggerLayer` and `EvlogLogger`, `./client` is free of Effect, and `./server` keeps it.
+
+- Updated dependencies [[`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`c683588`](https://github.com/conciv-dev/conciv/commit/c683588a826649638cb24a53e3bccee3270a2b09), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`fd6008e`](https://github.com/conciv-dev/conciv/commit/fd6008ed38b3e8fc0daf4b8ec65e3b2328cc6791), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`d4e6bc4`](https://github.com/conciv-dev/conciv/commit/d4e6bc4865d24568b60f7d835b54bae2547186c7), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`ecf3066`](https://github.com/conciv-dev/conciv/commit/ecf3066b04417aaf1d250b88a47d2cff87e1027b)]:
+  - @conciv/errors@0.0.27
+  - @conciv/client@0.0.27
+  - @conciv/types@0.0.27
+  - @conciv/protocol@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

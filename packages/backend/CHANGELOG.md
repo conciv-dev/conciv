@@ -1,5 +1,21 @@
 # @conciv/core
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1937](https://github.com/conciv-dev/conciv/pull/1937) [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50) Thanks [@omridevk](https://github.com/omridevk)! - Register early or late bundler hooks from a plugin's engine part with `editor.add(hooks, {enforce: 'pre'})` or `{enforce: 'post'}`. The browser plugin no longer has a registration phase before setup.
+
+  A plugin that needs code in the page before the app's own answers the published `PREAMBLE` id from its `load` hook, and the dev server serves it as one module script per plugin, ordered the same way. The page plugin uses it to keep the renderers React Refresh's hook would otherwise drop, so its prop, hook and context overrides work again.
+
+- [#1939](https://github.com/conciv-dev/conciv/pull/1939) [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc) Thanks [@omridevk](https://github.com/omridevk)! - An attached image no longer stays in the project forever. One writer puts it under `.conciv/images/<session>/`, beside the temporary directory the engine hands to every spawned process rather than inside it, for every harness that takes a file reference, a deleted session keeps its images until the retention has passed so a restore still finds them, and an engine start removes the images of a session this project no longer records. A page screenshot moves out of that temporary directory the same way: it is saved under `.conciv/screenshots/` and its tool result names that path, so nothing that tidies the engine's temporary directory takes a screenshot the agent can still open.
+- Updated dependencies [[`26baa2d`](https://github.com/conciv-dev/conciv/commit/26baa2dfbc2b43ae11fbd8fb5b406190ce2ed5e5), [`edaff00`](https://github.com/conciv-dev/conciv/commit/edaff00b8a047b9aaaf4006ac085418c006f9f13), [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50), [`2c3f0b8`](https://github.com/conciv-dev/conciv/commit/2c3f0b88d6d61fc67906e5bfe0f7ff475233d772), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d), [`f2ed75f`](https://github.com/conciv-dev/conciv/commit/f2ed75f49fe7bc1cb6742418d18625210e02e343), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`d6222dc`](https://github.com/conciv-dev/conciv/commit/d6222dc9b8a68cf5f1cbf9dfcef4ffd13344d657), [`d8c4b73`](https://github.com/conciv-dev/conciv/commit/d8c4b736ca16fe612b9f235d864a3640bbf6cc4d), [`ece2193`](https://github.com/conciv-dev/conciv/commit/ece2193c44f6005f5adcff31d473b8c5c2f561aa), [`ecf3066`](https://github.com/conciv-dev/conciv/commit/ecf3066b04417aaf1d250b88a47d2cff87e1027b)]:
+  - @conciv/backend-defaults@0.0.27
+  - @conciv/backend-plugin-api@0.0.27
+  - @conciv/types@0.0.27
+  - @conciv/protocol@0.0.27
+  - @conciv/simulation@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

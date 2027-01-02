@@ -1,5 +1,134 @@
 # @conciv/ui-kit-system
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1912](https://github.com/conciv-dev/conciv/pull/1912) [`75358fe`](https://github.com/conciv-dev/conciv/commit/75358fe88ddbc3a35ee15706574801bd578103df) Thanks [@omridevk](https://github.com/omridevk)! - A menu's surface is rendered into the widget's layer instead of beside its trigger, so it paints
+  above everything around it. A thread row is positioned with a transform, which makes it a stacking
+  context, so an open menu could not rise above its own row: the message action bar's "..." menu
+  opened over the next turn and that turn's text was painted across it, which read as the message's
+  own words sitting in the menu as a row. Ark composes every menu as a portalled positioner, and the
+  kit already renders its dialogs, drawers and tooltips through the same layer.
+
+  The message action bar's menu is also denser now that it can be read: its rows take one optical step
+  less (`pad-optical-1.5`), its surface the same `p-1` every other list panel uses, and their icons the
+  `icon-lg` step, so an icon is as tall as the words beside it instead of two thirds of their line.
+  The row keeps its one-line box: the icon preflight gives the icon the block margin its step leaves
+  over, so a bigger icon never moves the line it sits on.
+
+- [#1992](https://github.com/conciv-dev/conciv/pull/1992) [`36e9d5a`](https://github.com/conciv-dev/conciv/commit/36e9d5a093cfc35e589c63cfe164a71fa1cd698f) Thanks [@omridevk](https://github.com/omridevk)! - A padding utility sets padding, and a gap has a utility of its own. `pad-optical-<n>` also set
+  `gap: var(--optical-px)`, so every flex or grid element that asked for optical padding silently got an optical gap
+  between all of its children, which nothing in its class list said and the preset's own docs never mentioned. The rule
+  now sets only `--optical-py`, `--optical-px`, `padding-block` and `padding-inline`.
+
+  Two sibling rules say the gap out loud: `row-optical-<n>` sets that padding and `gap`, and `row-x-optical-<n>` sets
+  it and `column-gap`, both from the same `--optical-px` the padding publishes, so one class carries a whole row and
+  its halves cannot drift apart. Every element that wanted the gap now writes one of them in place of its
+  `pad-optical-<n>`, the value is unchanged, and those rows look exactly as before; where a gap was never asked for it
+  is gone, starting with the quick terminal header, whose six children were pushed apart and whose badge wrapped to
+  two lines.
+
+- [#1994](https://github.com/conciv-dev/conciv/pull/1994) [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71) Thanks [@omridevk](https://github.com/omridevk)! - Escape dismisses the top open layer and leaves the chat panel open, including when an agent opened the layer with focus in the composer.
+
+- [#1922](https://github.com/conciv-dev/conciv/pull/1922) [`3f44510`](https://github.com/conciv-dev/conciv/commit/3f445102b9a5551df2f867a968d2f0b938d0cadf) Thanks [@omridevk](https://github.com/omridevk)! - Every floating surface in the kit opens in the widget's layer, not beside its trigger. A menu already
+  did; a popover, a select, a combobox, a hover card and a colour picker did not, so any of them opened
+  inside a thread row, whose `transform` makes it a stacking context no `z-index` can leave: the next
+  turn painted across the open surface. `Select` and `Combobox` re-exported Ark's own positioner, so
+  nothing in the kit stood between a caller and the defect; each namespace now carries its own
+  `Positioner` part and every call site gets the layer without changing. A surface keeps its box and
+  its placement; only its paint order changes.
+
+  One wrapper does the portalling, so the next surface added to the kit cannot forget it: a namespace's
+  `Positioner` part is that wrapper applied to its Ark component, and no file repeats the portal by hand.
+  `FloatingPanel` was the last namespace without the part, so a panel opened inside whatever box held it
+  and a story had to portal it by hand; it has the part now, and the hand-rolled portal is gone. Lint
+  holds the line with nothing excused from it: rendering Ark's own positioner is an error, and one file
+  renders it. The three surfaces that portal their own layer take the same wrapper without the portal —
+  a dialog, whose backdrop and positioner travel as one subtree so a plugin can redirect both, a drawer,
+  which stays in its box when it is contained, and the tooltip provider, which portals one root for every
+  tooltip on the page. Each keeps the class merge and places itself, so no surface moves and no file asks
+  lint to look away.
+
+  The layer is now a place the widget owns rather than the page's body. Mounted in a shadow root it
+  already was; mounted into a page it is the widget's own root, so a surface sits above whatever the
+  widget sits above and a click inside one is a click inside the widget — with "Close on outside
+  click" on, choosing from a dropdown no longer closed the panel.
+
+  A click inside one is a click inside the widget; so is focus inside one. The panel's focus trap read
+  focus inside a layered surface as focus taken by the host page, so opening a dropdown switched the
+  trap off and closing it switched the trap back on — and arming the trap puts focus in the composer.
+  It now counts the layer as the panel's own place, so a surface keeps focus while it is open and the
+  composer is left alone when it closes.
+
+  Which place that is only the host provider knows, and it told only the page-mounted path. Mounted in
+  a shadow root — how the widget mounts in a host page — nothing named the layer, so the four focus
+  predicates still read a surface's focus as the host page's: an armed trap pulled focus out of an open
+  menu on the first Tab, and the keyboard could not reach the menu's own items. The shadow root is now
+  the layer there, and the trap keeps its host element, so focus inside a surface is the panel's own in
+  every host kind.
+
+  The panel is not the only trap the widget arms. A plugin's page overlay has its own, and nothing told
+  it about the layer either, so a plugin's floating surface lost the focus the widget used to give it:
+  the field a plugin marks `autofocus` was found by scanning the trap's own box, and a layered surface
+  is no longer in that box, so a comment popover opened with nothing focused and the user had to click
+  before typing; a surface that did focus its own field had that focus pulled straight back to the pin
+  that opened it, because the trap read the layer as somewhere else on the page. The plugin overlay's
+  trap now counts the layer as its own in both senses — it looks there for the field to focus first, and
+  it leaves focus alone once a surface holds it.
+
+  The layer is the widget's own place, but it was not a themed one. It is a sibling of the element that
+  carries the colour scheme and the skin, so with the terminal skin chosen a dropdown opened in the
+  default skin: the conciv red where the panel reads green, rounded corners where the panel is square,
+  and the panel's font nowhere — mounted in a page the surfaces fell back to whatever the page sets, and
+  mounted in a shadow root to the reset the host puts on itself, so a menu rendered in a serif face
+  beside a monospace panel. The widget now gives the layer the resolved theme the same way it already
+  gives it to the shadow host, so a surface opens in the skin the panel is wearing and follows a skin
+  the user changes while it is open. `data-chat-width` stays off it: it sizes thread turns, and no
+  thread turn opens in the layer.
+
+  A themed layer is a place to stand, not a face of one's own. `Popover` was the one kit surface whose
+  content set no font: a select, a hover card, a dialog, a drawer and the list panel behind the menu and
+  the combobox each named the skin's body face, and a popover took whatever the box it landed in happened
+  to set. Inside the panel that was right by accident, and in a plain story it was not — a popover opened
+  on the page's own face while a select beside it opened on the skin's, which in the terminal skin is the
+  difference between a proportional face and JetBrains Mono. The popover's content now names the same
+  face its siblings name, so it stands on its own wherever it opens and the layer's font is a floor rather
+  than the only thing holding it up.
+
+- [#1929](https://github.com/conciv-dev/conciv/pull/1929) [`2c3f0b8`](https://github.com/conciv-dev/conciv/commit/2c3f0b88d6d61fc67906e5bfe0f7ff475233d772) Thanks [@omridevk](https://github.com/omridevk)! - A confirm region can name the steps it covers, and typing in conciv's own composer no longer needs a person.
+
+  `data-agent-confirm="<sentence>"` marked everything inside it as needing the person, so the wrapper around the
+  composer's editor made `setValue` ask with the sentence "Sends this message as you" — a sentence about sending, on a
+  step that sends nothing. An agent could not type a message at all without an answer to that ask, while the step it
+  was really about, the submit, asked with the same words.
+
+  A region may now carry `data-agent-confirm-on="<actions>"` beside its sentence, space separated, and then asks only
+  for the actions it names; a region without it asks for every step, as before. The composer's editor carries
+  `data-agent-confirm-on="submit"`, so an agent types and clears the draft on its own and the person is asked about
+  the send. Send and the starter prompts keep their blanket mark: every step on them is a press that sends. A step's
+  ask walks outward past a region that does not cover it, so an inner scoped region never weakens an outer one, and in
+  development a `data-agent-confirm-on` with no `data-agent-confirm` on the same element reports itself.
+
+- [#1994](https://github.com/conciv-dev/conciv/pull/1994) [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71) Thanks [@omridevk](https://github.com/omridevk)! - Share the Solid context helper between the plugin API and the layer stack. Plugins keep their existing import, and standalone positioners still render without a layer stack provider.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - Mounting an agent-aware component costs the same whatever else is on the page. The registry's indices are written in place instead of being copied entry by entry on every mount and unmount, a component kind's anatomy is read once instead of twice per instance, recording a part's events no longer rebuilds its prop object, and reading one value off a part's api no longer copies the whole api into a Map. Over 25 frames of scrolling a thread with 250 live parts: map entries copied 113,115 to 148, regex replaces 46,142 to 1,166, object keys enumerated 262,646 to 9,054.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - A component's anatomy is read once by the module that defines it, not cached in a module-level map: each machine package carries the reading of its own anatomy, so the scope name and the part selector are computed when the component's module loads and never per mount.
+
+- [#2040](https://github.com/conciv-dev/conciv/pull/2040) [`09f1a24`](https://github.com/conciv-dev/conciv/commit/09f1a24ac26fba1254d156810940ebe1c3188b4a) Thanks [@omridevk](https://github.com/omridevk)! - `prefersReducedMotion()` answers from a signal again, so a component that reads it inside a memo or uses it as
+  a reactive timer delay follows the OS preference when it changes. It keeps the one listener and no reactive
+  root: a single `matchMedia` listener writes a signal, created the first time the question is asked.
+
+- [#2035](https://github.com/conciv-dev/conciv/pull/2035) [`79207a0`](https://github.com/conciv-dev/conciv/commit/79207a0381c41b308e927a87f3df3c55a80ab7c0) Thanks [@omridevk](https://github.com/omridevk)! - `prefersReducedMotion()` reads the media query when it is asked instead of keeping a reactive one alive.
+  It used to build a `createMediaQuery` inside a `createRoot` whose disposer was discarded and cache it in a
+  module-level object, so the listener it registered lived for as long as the page and could never be
+  released. Every caller asks it at the moment it is about to animate, so the answer is read then.
+- Updated dependencies [[`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`ecf3066`](https://github.com/conciv-dev/conciv/commit/ecf3066b04417aaf1d250b88a47d2cff87e1027b)]:
+  - @conciv/errors@0.0.27
+  - @conciv/types@0.0.27
+  - @conciv/protocol@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

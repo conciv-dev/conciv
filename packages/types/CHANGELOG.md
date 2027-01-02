@@ -1,5 +1,24 @@
 # @conciv/protocol
 
+## 0.0.27
+
+### Patch Changes
+
+- [#2013](https://github.com/conciv-dev/conciv/pull/2013) [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e) Thanks [@omridevk](https://github.com/omridevk)! - Allow callers to pass an abort signal to `minDelay` so cancelled plugin listings release their display timers immediately.
+
+- [#1979](https://github.com/conciv-dev/conciv/pull/1979) [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981) Thanks [@omridevk](https://github.com/omridevk)! - parseRetention returns a plain `{ok, value}` or `{ok, error}` result instead of an Effect Result.
+
+- [#1965](https://github.com/conciv-dev/conciv/pull/1965) [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9) Thanks [@omridevk](https://github.com/omridevk)! - The engine emits `conciv.message-received` on the chat stream once the user message is in the transcript.
+  If the receipt goes missing, `ChatSession` checks the transcript before returning the message. Reloading
+  the same tab can recover an interrupted send ahead of any new draft. A later run error leaves a delivered
+  question in the conversation.
+
+  A same-page refusal returns the original files even when the stored copy could not keep them.
+  Embedders need `ChatSession` for recovery across reloads.
+
+- Updated dependencies [[`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc)]:
+  - @conciv/errors@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes
