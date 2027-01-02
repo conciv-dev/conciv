@@ -133,36 +133,6 @@ export declare const ChatMetadataSchema: z.ZodObject<{
     harnessId: z.ZodString;
   }, z.core.$strip>]>>;
 }, z.core.$loose>;
-export declare const ChatPartMetadataSchema: z.ZodObject<{
-  conciv: z.ZodOptional<z.ZodObject<{
-    origin: z.ZodLiteral<"hub">;
-    client: z.ZodNullable<z.ZodString>;
-    run: z.ZodOptional<z.ZodString>;
-  }, z.core.$strip>>;
-  time: z.ZodOptional<z.ZodObject<{
-    start: z.ZodOptional<z.ZodNumber>;
-    end: z.ZodOptional<z.ZodNumber>;
-  }, z.core.$strip>>;
-  permission: z.ZodOptional<z.ZodObject<{
-    always: z.ZodOptional<z.ZodBoolean>;
-    reply: z.ZodOptional<z.ZodEnum<{
-      always: "always";
-      once: "once";
-    }>>;
-  }, z.core.$strip>>;
-  parentToolCallId: z.ZodOptional<z.ZodString>;
-  sandboxObserved: z.ZodOptional<z.ZodLiteral<true>>;
-  modelOnly: z.ZodOptional<z.ZodBoolean>;
-}, z.core.$loose>;
-export declare const ChatPartResultMetadataSchema: z.ZodObject<{
-  conciv: z.ZodOptional<z.ZodObject<{
-    stopped: z.ZodLiteral<true>;
-  }, z.core.$strip>>;
-  time: z.ZodOptional<z.ZodObject<{
-    start: z.ZodOptional<z.ZodNumber>;
-    end: z.ZodOptional<z.ZodNumber>;
-  }, z.core.$strip>>;
-}, z.core.$loose>;
 export declare const ChatPartsSchema: z.ZodArray<z.ZodPipe<z.ZodPipe<z.ZodUnknown, z.ZodObject<{
   metadata: z.ZodOptional<z.ZodObject<{
     conciv: z.ZodOptional<z.ZodObject<{
@@ -226,16 +196,6 @@ export declare const ChatPartsSchema: z.ZodArray<z.ZodPipe<z.ZodPipe<z.ZodUnknow
     } | undefined;
   } | undefined;
 }>>>;
-export declare const CompactionMetadataSchema: z.ZodObject<{
-  conciv: z.ZodObject<{
-    compaction: z.ZodLiteral<true>;
-  }, z.core.$strip>;
-}, z.core.$strip>;
-export declare const ImportedHarnessMetadataSchema: z.ZodObject<{
-  conciv: z.ZodObject<{
-    harnessId: z.ZodString;
-  }, z.core.$strip>;
-}, z.core.$strip>;
 export declare const NoteCommentSchema: z.ZodObject<{
   type: z.ZodLiteral<"note">;
   origin: z.ZodString;
@@ -265,81 +225,9 @@ export declare const PartPermissionSchema: z.ZodObject<{
     once: "once";
   }>>;
 }, z.core.$strip>;
-export declare const PromptPresentationSchema: z.ZodObject<{
-  displayText: z.ZodString;
-  comments: z.ZodPipe<z.ZodArray<z.ZodCatch<z.ZodNullable<z.ZodObject<{
-    type: z.ZodLiteral<"note">;
-    origin: z.ZodString;
-    label: z.ZodString;
-    title: z.ZodCatch<z.ZodOptional<z.ZodString>>;
-    subtitle: z.ZodCatch<z.ZodOptional<z.ZodString>>;
-    icon: z.ZodString;
-    subject: z.ZodString;
-    href: z.ZodCatch<z.ZodOptional<z.ZodString>>;
-    live: z.ZodCatch<z.ZodOptional<z.ZodObject<{
-      subject: z.ZodString;
-      href: z.ZodCatch<z.ZodOptional<z.ZodString>>;
-    }, z.core.$strip>>>;
-    comment: z.ZodString;
-  }, z.core.$strip>>>>, z.ZodTransform<{
-    type: "note";
-    origin: string;
-    label: string;
-    title?: string | undefined;
-    subtitle?: string | undefined;
-    icon: string;
-    subject: string;
-    href?: string | undefined;
-    live?: {
-      subject: string;
-      href?: string | undefined;
-    } | undefined;
-    comment: string;
-  }[], ({
-    type: "note";
-    origin: string;
-    label: string;
-    title?: string | undefined;
-    subtitle?: string | undefined;
-    icon: string;
-    subject: string;
-    href?: string | undefined;
-    live?: {
-      subject: string;
-      href?: string | undefined;
-    } | undefined;
-    comment: string;
-  } | null)[]>>;
-  attachments: z.ZodCatch<z.ZodPipe<z.ZodArray<z.ZodCatch<z.ZodNullable<z.ZodObject<{
-    name: z.ZodString;
-    mime: z.ZodString;
-    path: z.ZodString;
-  }, z.core.$strip>>>>, z.ZodTransform<{
-    name: string;
-    mime: string;
-    path: string;
-  }[], ({
-    name: string;
-    mime: string;
-    path: string;
-  } | null)[]>>>;
-}, z.core.$strip>;
-export declare const SyntheticMetadataSchema: z.ZodObject<{
-  conciv: z.ZodObject<{
-    synthetic: z.ZodObject<{
-      description: z.ZodOptional<z.ZodString>;
-      metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-    }, z.core.$strip>;
-  }, z.core.$strip>;
-}, z.core.$strip>;
 export declare const ToolCallTimeSchema: z.ZodObject<{
   start: z.ZodOptional<z.ZodNumber>;
   end: z.ZodOptional<z.ZodNumber>;
-}, z.core.$strip>;
-export declare const UiAgentOriginMetadataSchema: z.ZodObject<{
-  conciv: z.ZodObject<{
-    origin: z.ZodLiteral<"ui-agent">;
-  }, z.core.$strip>;
 }, z.core.$strip>;
 // #endregion
 

@@ -36,9 +36,9 @@ export type AttachmentDocumentPart = {type: 'document'; source: {type: 'data'; m
 
 export type SendContent = {content: string | ContentPart[]; id?: string; metadata?: ChatMetadata}
 
-export const CompactionMetadataSchema = z.object({conciv: z.object({compaction: z.literal(true)})})
+const CompactionMetadataSchema = z.object({conciv: z.object({compaction: z.literal(true)})})
 
-export const SyntheticMetadataSchema = z.object({
+const SyntheticMetadataSchema = z.object({
   conciv: z.object({
     synthetic: z.object({
       description: z.string().optional(),
@@ -51,9 +51,9 @@ export const OutsideCallMetadataSchema = z.object({
   conciv: z.object({origin: z.literal('hub'), client: z.string().nullable(), run: z.string().optional()}),
 })
 
-export const UiAgentOriginMetadataSchema = z.object({conciv: z.object({origin: z.literal('ui-agent')})})
+const UiAgentOriginMetadataSchema = z.object({conciv: z.object({origin: z.literal('ui-agent')})})
 
-export const ImportedHarnessMetadataSchema = z.object({conciv: z.object({harnessId: z.string()})})
+const ImportedHarnessMetadataSchema = z.object({conciv: z.object({harnessId: z.string()})})
 
 export type OutsideCallMetadata = z.infer<typeof OutsideCallMetadataSchema>
 
@@ -104,7 +104,7 @@ function decodedList<Item extends z.ZodType>(item: Item) {
   return z.array(item.nullable().catch(null)).transform((items) => items.filter((entry) => entry !== null))
 }
 
-export const PromptPresentationSchema = z.object({
+const PromptPresentationSchema = z.object({
   displayText: z.string(),
   comments: decodedList(NoteCommentSchema),
   attachments: decodedList(PromptAttachmentReferenceSchema).catch([]),
@@ -132,7 +132,7 @@ export const PartPermissionSchema = z.object({
   reply: z.enum(['once', 'always']).optional(),
 })
 
-export const ChatPartMetadataSchema = z.looseObject({
+const ChatPartMetadataSchema = z.looseObject({
   conciv: OutsideCallMetadataSchema.shape.conciv.optional(),
   time: ToolCallTimeSchema.optional(),
   permission: PartPermissionSchema.optional(),
@@ -141,7 +141,7 @@ export const ChatPartMetadataSchema = z.looseObject({
   modelOnly: z.boolean().optional(),
 })
 
-export const ChatPartResultMetadataSchema = z.looseObject({
+const ChatPartResultMetadataSchema = z.looseObject({
   conciv: z.object({stopped: z.literal(true)}).optional(),
   time: ToolCallTimeSchema.optional(),
 })

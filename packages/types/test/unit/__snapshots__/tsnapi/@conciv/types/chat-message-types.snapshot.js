@@ -16,18 +16,11 @@ export function withoutImages(_) {}
 
 // #region Variables
 export var ChatMetadataSchema /* const */
-export var ChatPartMetadataSchema /* const */
-export var ChatPartResultMetadataSchema /* const */
 export var ChatPartsSchema /* const */
-export var CompactionMetadataSchema /* const */
-export var ImportedHarnessMetadataSchema /* const */
 export var NoteCommentSchema /* const */
 export var OutsideCallMetadataSchema /* const */
 export var PartPermissionSchema /* const */
-export var PromptPresentationSchema /* const */
-export var SyntheticMetadataSchema /* const */
 export var ToolCallTimeSchema /* const */
-export var UiAgentOriginMetadataSchema /* const */
 // #endregion
 
 // #region Other
