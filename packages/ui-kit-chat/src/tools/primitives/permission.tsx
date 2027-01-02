@@ -3,7 +3,7 @@ import {chatKitErrors} from '@conciv/errors'
 import type {PermissionReply} from '@conciv/types/chat-types'
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCallPart} from '@conciv/types/chat-message-types'
-import {type Accessor, createContext, createSignal, type JSX, useContext} from 'solid-js'
+import {type Accessor, createContext, createMemo, createSignal, type JSX, useContext} from 'solid-js'
 
 const PermissionMetadataSchema = z.object({permission: z.object({always: z.boolean()})})
 
@@ -40,7 +40,9 @@ function Root(props: {part: ToolCallPart; ctx: ToolViewCtx; children: JSX.Elemen
     props.part.state === 'approval-requested' &&
     approval() !== undefined &&
     Boolean(props.ctx.respondApproval)
-  const savable = () => PermissionMetadataSchema.safeParse(props.part.metadata).data?.permission.always ?? false
+  const savable = createMemo(
+    () => PermissionMetadataSchema.safeParse(props.part.metadata).data?.permission.always ?? false,
+  )
   const decide = (reply: PermissionReply) => {
     const id = approval()?.id
     if (!id) return

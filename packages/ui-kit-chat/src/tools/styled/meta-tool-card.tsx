@@ -4,8 +4,8 @@ import {JsonTree} from './json-tree.js'
 import {ErrorBlock} from './error-block.js'
 import {ShapedValue} from './shaped-content.js'
 import {cardHeader, CardShell} from './card-shell.js'
-import {type JSX, Match, Show, Switch} from 'solid-js'
 import {namedArgument} from '../primitives/tool-row.js'
+import {createMemo, type JSX, Match, Show, Switch} from 'solid-js'
 import {clip, displayValue} from '../primitives/tool-presentation.js'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {parseInput, parseResultPayload, resultText} from '../primitives/tool-util.js'
@@ -89,7 +89,7 @@ function ResultBlock(props: {contents: string; name: string}): JSX.Element {
 }
 
 function ResultView(props: {outputSchema: unknown; payload: unknown; raw: string}): JSX.Element {
-  const view = () => pickResultView(props.outputSchema)
+  const view = createMemo(() => pickResultView(props.outputSchema))
   const list = () => (Array.isArray(props.payload) ? props.payload : undefined)
   const decoded = () => (typeof props.payload === 'string' ? props.payload : props.raw)
   return (
@@ -125,7 +125,7 @@ export function metaToolHasEmbeddedBody(
 
 export function MetaToolCard(props: ToolCardProps): JSX.Element {
   const {meta, title} = cardHeader(props)
-  const input = (): Record<string, unknown> => parseInput(InputRecord, props.part) ?? {}
+  const input = createMemo((): Record<string, unknown> => parseInput(InputRecord, props.part) ?? {})
   const positionalValue = (): string | undefined => {
     const key = meta()?.positional
     if (key === undefined) return undefined
@@ -136,9 +136,9 @@ export function MetaToolCard(props: ToolCardProps): JSX.Element {
     const value = positionalValue()
     return value === undefined ? title() : `${title()} ${value}`
   }
-  const errorMessage = (): string | undefined => failureText(props.result, meta()?.errors)
-  const raw = () => resultText(props.result)
-  const payload = (): unknown => {
+  const errorMessage = createMemo((): string | undefined => failureText(props.result, meta()?.errors))
+  const raw = createMemo(() => resultText(props.result))
+  const payload = createMemo((): unknown => {
     const text = raw()
     if (!text) return undefined
     try {
@@ -146,7 +146,7 @@ export function MetaToolCard(props: ToolCardProps): JSX.Element {
     } catch {
       return text
     }
-  }
+  })
   const accent = () => CATEGORY_ACCENT[meta()?.category ?? ''] ?? NEUTRAL_ACCENT
   const bodySummary = () => summaryLine(props.part, meta())
   const ownBody = (): JSX.Element => (

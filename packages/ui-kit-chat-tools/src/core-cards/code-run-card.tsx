@@ -1,8 +1,8 @@
 import {z} from 'zod'
 import {compact} from 'es-toolkit'
-import {type JSX, Match, Show, Switch, untrack} from 'solid-js'
 import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import type {EmbeddedBody, ToolCardEntry} from '@conciv/ui-kit-chat/tools'
+import {createMemo, type JSX, Match, Show, Switch, untrack} from 'solid-js'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {readRunTranscript, type RunTranscript} from '@conciv/types/code-mode-rows'
 import {CodeRunTranscript, failedCallCount, readShownTranscript} from '../styled/tools/code-run-transcript.js'
@@ -249,9 +249,9 @@ function RunSections(props: RunView): JSX.Element {
 }
 
 export function CodeRunCard(props: ToolCardProps): JSX.Element {
-  const code = (): string => readCode(props.part)
-  const output = (): ExecuteResult | null => parseOutput(props.result)
-  const transcript = (): RunTranscript | null => readRunTranscript(props.part)
+  const code = createMemo((): string => readCode(props.part))
+  const output = createMemo((): ExecuteResult | null => parseOutput(props.result))
+  const transcript = createMemo((): RunTranscript | null => readRunTranscript(props.part))
   const reported = (): ToolStatus => readRunStatus(props, transcript())
   const failed = (): boolean => isFailed(output(), reported())
   const status = (): ToolStatus => (failed() ? 'error' : reported())
