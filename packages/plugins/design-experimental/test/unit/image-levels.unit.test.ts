@@ -746,6 +746,28 @@ describe('three levels of looking attribute a difference to the node whose box o
       readArtworkRegions({frames: frames(), dom: marked, fom: null, region: '1:0', designScale: ACTUAL_SIZE}),
       'a region whose design side was not read states that it was not read, and leaves nothing out on either side',
     ).toMatchObject({read: 'unread'})
+
+    const wrapping = (key: string, box: Box, drawn: Box): DomNode => ({
+      ...element(key, box),
+      children: [{...element(`${key}-drawn`, drawn), marks: [mark(STATED)]}],
+    })
+    const candidateKeys = (page: DomNode) =>
+      readArtworkRegions({
+        frames: sideFrames(fom).frames,
+        dom: {...dom, byKey: {...dom.byKey, left: page, right: framed('right', RIGHT, [mark(STATED)])}},
+        fom,
+        region: '1:0',
+        designScale: ACTUAL_SIZE,
+      })
+
+    expect(
+      candidateKeys(wrapping('left', LEFT, LEFT)),
+      'an element that draws no asset of its own, whose descendant draws one over its whole box, is the artwork the design node is paired to',
+    ).toMatchObject({read: 'candidates', candidates: [{design: {key: '1:1'}}, {design: {key: '1:2'}}]})
+    expect(
+      candidateKeys(wrapping('left', LEFT, {...LEFT, w: LEFT.w + INSIDE_STROKE})),
+      'a descendant whose box is not the paired box to the pixel draws over part of it and no more, so the element it sits in is no artwork of this channel',
+    ).toMatchObject({read: 'candidates', candidates: [{design: {key: '1:2'}}]})
   })
 })
 

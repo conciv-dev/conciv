@@ -594,12 +594,13 @@ const LookedArtworkSeenSchema = z.strictObject({
   agrees: z.discriminatedUnion('read', [
     z.strictObject({
       read: z.literal('contours'),
+      onTheContours: z.number().int().nonnegative(),
       differing: z.number().int().nonnegative(),
+      weighed: z.number().int().nonnegative(),
       apartFromTheContours: z.number().int().nonnegative(),
     }),
     z.strictObject({read: z.literal('unread'), reason: z.string().min(1)}),
   ]),
-  left: z.enum(['out', 'in']),
 })
 
 const LookedArtworkSchema = z.discriminatedUnion('left', [
@@ -626,16 +627,14 @@ const artworkLeftOutIsNoMoreThanWhatWasCompared = (compared: {
   )
 }
 
-const NOTHING_AWAY_FROM_A_CONTOUR = 0
-
-const artworkLeftOutDiffersNowhereButItsContours = (compared: {artwork: LookedArtwork}) => {
+const artworkCountsNameAPartOfWhatTheyCount = (compared: {artwork: LookedArtwork}) => {
   const {artwork} = compared
   return (
     artwork.left === 'unread' ||
     artwork.seen.every(
       (seen) =>
-        seen.left === 'in' ||
-        (seen.agrees.read === 'contours' && seen.agrees.apartFromTheContours === NOTHING_AWAY_FROM_A_CONTOUR),
+        seen.agrees.read === 'unread' ||
+        (seen.agrees.differing <= seen.agrees.onTheContours && seen.agrees.apartFromTheContours <= seen.agrees.weighed),
     )
   )
 }
@@ -678,8 +677,8 @@ const LookedComparedSchema = z
     'the artwork pixels a comparison left out of itself are pixels it covered, and the differing ones among them are a part of them',
   )
   .refine(
-    artworkLeftOutDiffersNowhereButItsContours,
-    'an interior is left out of the comparison only where the two sides were read against the contours the design states and differ at none of its pixels away from them, so artwork the channel could not read, or read as differing elsewhere, is artwork the comparison weighed',
+    artworkCountsNameAPartOfWhatTheyCount,
+    'what an interior left out of the comparison differs in is a part of what it left out, and what it differs in away from every contour is a part of what it weighed, so neither count of an entry can exceed the pixels it is counted out of',
   )
   .refine(
     everyDifferingPixelIsOwnedOrUnattributed,

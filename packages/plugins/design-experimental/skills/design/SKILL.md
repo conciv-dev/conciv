@@ -366,13 +366,14 @@ Read it under its own conditions, which are in `references/check-answer.md`:
   two builds only where both readings left nothing outside.
 - Where `pixels.compared` is null the pass compared nothing and there is no closeness figure to read;
   `pending` names the pass rather than a zero standing in for it.
-- The figure leaves out the glyph pixels of every text node and the interior of every box the page draws
-  from an asset that the two sides agree over away from its contours, on both sides, because Figma hints
-  type and rasterises paths its own way and the browser the operating system's. `pixels.compared.text` and
-  `pixels.compared.artwork` carry what each of them left out, and `artwork.seen` says for each box what the
-  page drew against what the design states. A page that draws another picture, or the right one at another
-  box or scale, differs away from those contours and is weighed in `differing` as before, so the figure is
-  never closed by drawing the wrong artwork.
+- The figure leaves out the glyph pixels of every text node, and, of every box the page draws from an
+  asset, the pixels sitting on a contour the design states — on both sides, because Figma hints type and
+  rasterises paths its own way and the browser the operating system's. Every flat pixel of that artwork is
+  still weighed, so a page that draws another picture, or the right one at another scale, differs where the
+  channel never looks away and the figure cannot be closed by drawing the wrong artwork.
+  `pixels.compared.text` and `pixels.compared.artwork` carry what each channel left out, and `artwork.seen`
+  says for each box what the page drew against what the design states, with `agrees.apartFromTheContours`
+  the difference the channel refused to explain away.
 
 It ranks and it names nothing to fix. What to edit is `departures`, `readings` and `unexplained`, in the
 order `readings` comes back in. Do not rank two builds by `verdict`, which is one word both of them commonly

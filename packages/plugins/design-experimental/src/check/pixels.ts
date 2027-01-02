@@ -180,7 +180,6 @@ const artworkLeftOutOfTheComparison = (looking: Looking): LookedArtwork => {
           box: {page: seen.candidate.inPage, design: seen.candidate.inDesign},
           interior: seen.candidate.interior,
           agrees: seen.agrees,
-          left: seen.left,
         })),
       }
 }
@@ -640,7 +639,7 @@ const comparedLooked = (input: {
                 pictures: {page: pictures.page, design: pictures.design, difference: painted},
                 reading,
                 scales: {page: pageScale, design: designScale},
-                leftOut: [...weighed.text, ...weighed.artwork],
+                leftOut: weighed.text,
               }),
               (held) => ({reading, held}),
             ),
