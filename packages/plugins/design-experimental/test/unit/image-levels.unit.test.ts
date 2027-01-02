@@ -8,7 +8,9 @@ import type {Bitmap, Compare, Render} from '../../src/check/renders.js'
 import type {DomNode, FomEffect, FomNode, FomShadow, Mark} from '../../src/model/nodes.js'
 import {
   A_CROP_IS_UNMARKED,
+  type ArtworkRegions,
   type Look,
+  readArtworkRegions,
   readAssetCandidates,
   readImageLevels,
   readPairedFrames,
@@ -128,12 +130,24 @@ describe('three levels of looking attribute a difference to the node whose box o
 
   const TEXT_UNREAD: TextRegions = {read: 'unread', reason: 'the design side of this region was not read here'}
 
-  const rendered = (page: Render, design: Render, text: TextRegions = NO_TEXT): Look => ({
+  const NO_ARTWORK: ArtworkRegions = {
+    read: 'candidates',
+    candidates: [],
+    reason: 'no node of the page region draws a box of its own from an asset',
+  }
+
+  const rendered = (
+    page: Render,
+    design: Render,
+    text: TextRegions = NO_TEXT,
+    artwork: ArtworkRegions = NO_ARTWORK,
+  ): Look => ({
     level: 'shot',
     at: {model: 'fom', key: '1:0'},
     origin: ORIGIN,
     frames: frames(),
     text,
+    artwork,
     taken: {took: 'rendered', page, design},
   })
 
@@ -654,6 +668,145 @@ describe('three levels of looking attribute a difference to the node whose box o
         loaded: '/art/placeholder.png',
       },
     ])
+  })
+
+  it('names as artwork only what the page draws from an asset and the design states artwork at, leaves the stroke the design states inside it in, and names a box the two sides state apart as apart', () => {
+    const STATED = '/art/hero.png'
+    const INSIDE_STROKE = 2
+    const BOTH_EDGES = 2
+    const FULLY = 1
+    const AWAY = 5
+    const mark = (source: string): Mark => ({kind: 'image', source, natural: {w: 60, h: 60}, decorative: false})
+    const framed = (key: string, box: Box, marks: readonly Mark[]): DomNode => ({...element(key, box), marks})
+    const drawnArtwork = (key: string, box: Box): FomNode => ({
+      ...designFrame(key, box),
+      kind: 'image',
+      fills: [{layer: 'image', source: STATED, fit: 'cover', repeat: false}],
+      stroke: {
+        align: 'inside',
+        weight: INSIDE_STROKE,
+        sides: null,
+        paints: [{layer: 'solid', color: {r: NONE, g: NONE, b: NONE, a: FULLY, token: null}}],
+      },
+    })
+    const held = (box: Box): Box => ({x: DESIGN_ORIGIN.x + box.x, y: DESIGN_ORIGIN.y + box.y, w: box.w, h: box.h})
+    const left = drawnArtwork('1:1', held(LEFT))
+    const right = drawnArtwork('1:2', held({...RIGHT, x: RIGHT.x + AWAY}))
+    const region = {...designFrame('1:0', {...DESIGN_ORIGIN, w: SIDE, h: SIDE}), children: [left, right]}
+    const fom: Tree<FomNode> = {root: region, byKey: {'1:0': region, '1:1': left, '1:2': right}}
+    const marked: Tree<DomNode> = {
+      ...dom,
+      byKey: {
+        ...dom.byKey,
+        left: framed('left', LEFT, [mark(STATED)]),
+        right: framed('right', RIGHT, [mark(STATED)]),
+      },
+    }
+    const reading = readArtworkRegions({
+      frames: sideFrames(fom).frames,
+      dom: marked,
+      fom,
+      region: '1:0',
+      origin: ORIGIN,
+      pageScale: ACTUAL_SIZE,
+      designScale: ACTUAL_SIZE,
+    })
+
+    expect(
+      reading.read,
+      'the design was read, so the channel states what it found rather than that it read nothing',
+    ).toBe('candidates')
+    expect(
+      reading.read === 'candidates' ? reading.candidates.map((one) => [one.design.key, one.boxes, one.interior]) : [],
+      'the interior left out is the page box inset by the stroke the design states inside it, and a box the two sides state apart is named apart',
+    ).toEqual([
+      [
+        '1:1',
+        'one',
+        {
+          x: LEFT.x + INSIDE_STROKE,
+          y: LEFT.y + INSIDE_STROKE,
+          w: LEFT.w - INSIDE_STROKE - INSIDE_STROKE,
+          h: LEFT.h - INSIDE_STROKE - INSIDE_STROKE,
+        },
+      ],
+      [
+        '1:2',
+        'apart',
+        {
+          x: RIGHT.x + INSIDE_STROKE,
+          y: RIGHT.y + INSIDE_STROKE,
+          w: RIGHT.w - INSIDE_STROKE - INSIDE_STROKE,
+          h: RIGHT.h - INSIDE_STROKE - INSIDE_STROKE,
+        },
+      ],
+    ])
+    expect(
+      readArtworkRegions({
+        frames: sideFrames(fom).frames,
+        dom,
+        fom,
+        region: '1:0',
+        origin: ORIGIN,
+        pageScale: ACTUAL_SIZE,
+        designScale: ACTUAL_SIZE,
+      }),
+      'a node the page paints with a fill of its own and draws no asset at is no artwork of this channel, so nothing of it is left out of the comparison',
+    ).toMatchObject({read: 'candidates', candidates: []})
+    expect(
+      readArtworkRegions({
+        frames: frames(),
+        dom: marked,
+        fom: null,
+        region: '1:0',
+        origin: ORIGIN,
+        pageScale: ACTUAL_SIZE,
+        designScale: ACTUAL_SIZE,
+      }),
+      'a region whose design side was not read states that it was not read, and leaves nothing out on either side',
+    ).toMatchObject({read: 'unread'})
+
+    const wrapping = (key: string, box: Box, drawn: Box): DomNode => ({
+      ...element(key, box),
+      children: [{...element(`${key}-drawn`, drawn), marks: [mark(STATED)]}],
+    })
+    const candidateKeys = (page: DomNode) =>
+      readArtworkRegions({
+        frames: sideFrames(fom).frames,
+        dom: {...dom, byKey: {...dom.byKey, left: page, right: framed('right', RIGHT, [mark(STATED)])}},
+        fom,
+        region: '1:0',
+        origin: ORIGIN,
+        pageScale: ACTUAL_SIZE,
+        designScale: ACTUAL_SIZE,
+      })
+
+    expect(
+      candidateKeys(wrapping('left', LEFT, LEFT)),
+      'an element that draws no asset of its own, whose descendant draws one over its whole box, is the artwork the design node is paired to',
+    ).toMatchObject({read: 'candidates', candidates: [{design: {key: '1:1'}}, {design: {key: '1:2'}}]})
+    expect(
+      candidateKeys(wrapping('left', LEFT, {...LEFT, w: LEFT.w - INSIDE_STROKE})),
+      'a descendant painting over part of the paired box and no more leaves the element it sits in no artwork of this channel, whatever the design states there',
+    ).toMatchObject({read: 'candidates', candidates: [{design: {key: '1:2'}}]})
+
+    const wide = {x: LEFT.x, y: LEFT.y, w: LEFT.w * BOTH_EDGES, h: LEFT.h * BOTH_EDGES}
+    const oversized = framed('left', wide, [mark(STATED)])
+    const clip: DomNode = {...element('clip', LEFT), children: [oversized]}
+    const root: DomNode = {...element('page', {x: NONE, y: NONE, w: SIDE, h: SIDE}), children: [clip]}
+
+    expect(
+      readArtworkRegions({
+        frames: sideFrames(fom).frames,
+        dom: {root, byKey: {page: root, clip, left: oversized, right: framed('right', RIGHT, [])}},
+        fom,
+        region: '1:0',
+        origin: ORIGIN,
+        pageScale: ACTUAL_SIZE,
+        designScale: ACTUAL_SIZE,
+      }),
+      'an asset drawn at its own size inside a box that clips it is read at the box it paints into, which is its own box narrowed to the ancestors it sits in',
+    ).toMatchObject({read: 'candidates', candidates: [{design: {key: '1:1'}, inPage: LEFT, boxes: 'one'}]})
   })
 })
 

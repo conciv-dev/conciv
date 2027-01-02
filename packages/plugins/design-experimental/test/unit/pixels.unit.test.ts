@@ -5,7 +5,13 @@ import {comparePixels} from '../../src/raster/compare.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {maskedBy, whatWasCompared} from '../../src/check/pixels.js'
 import {FILL, flat, INK, painted, WHITE} from '../utils/raster-fixture.js'
-import {type Look, readImageLevels, type SideFrame, type TextRegions} from '../../src/check/image-levels.js'
+import {
+  type ArtworkRegions,
+  type Look,
+  readImageLevels,
+  type SideFrame,
+  type TextRegions,
+} from '../../src/check/image-levels.js'
 
 describe('the mask the pixel pass hands the levels', () => {
   const SIDE = 8
@@ -107,14 +113,25 @@ describe('what the comparison says of itself', () => {
     reason: 'the boxes the page stated for the glyphs of each node’s own text were left out of the comparison',
   }
 
-  const compared = (page: Pixels, text: TextRegions) => {
-    const design = flat({side: SIDE, colour: WHITE})
+  const NO_ARTWORK: ArtworkRegions = {
+    read: 'candidates',
+    candidates: [],
+    reason: 'no node of the page region draws a box of its own from an asset',
+  }
+
+  const compared = (
+    page: Pixels,
+    text: TextRegions,
+    artwork: ArtworkRegions = NO_ARTWORK,
+    design: Pixels = flat({side: SIDE, colour: WHITE}),
+  ) => {
     const look: Look = {
       level: 'shot',
       at: {model: 'fom', key: '1:0'},
       origin: ORIGIN,
       frames: [seat],
       text,
+      artwork,
       taken: {
         took: 'rendered',
         page: {bitmap: page, scale: ACTUAL_SIZE},
@@ -191,5 +208,97 @@ describe('what the comparison says of itself', () => {
     ).toBe(PATCH + PATCH)
     expect(said?.unattributed).toBe(PATCH)
     expect(said?.text).toMatchObject({left: 'out', differing: PATCH})
+  })
+
+  it('leaves the pixels of an artwork interior that sit on a contour the design states out of the comparison, and weighs every pixel of it the two sides differ in anywhere else', () => {
+    const ART: Box = {x: 40, y: 40, w: 16, h: 16}
+    const A_COLUMN_SHORT: Box = {x: ART.x, y: ART.y, w: ART.w - STEP, h: ART.h}
+    const ANOTHER_PICTURE: Box = {x: 44, y: 44, w: 8, h: 8}
+    const design = paintedIn([ART])
+    const drawingArtwork = (): ArtworkRegions => ({
+      read: 'candidates',
+      candidates: [
+        {
+          target: {model: 'dom', key: 'seated'},
+          design: {model: 'fom', key: '1:1'},
+          inPage: ART,
+          inDesign: ART,
+          interior: ART,
+          drawn: {kind: 'svg', source: '', natural: {w: ART.w, h: ART.h}},
+          stated: {kind: 'vector', source: null, fit: null},
+          boxes: 'one',
+        },
+      ],
+      reason:
+        'of the interior of each box the page draws from an asset of its own the comparison left out the pixels that sit on a contour',
+    })
+    const readBand = (said: ReturnType<typeof whatWasCompared>) => {
+      const artwork = said?.artwork
+      const agrees = artwork?.left === 'out' ? artwork.seen[0]?.agrees : undefined
+      if (agrees === undefined || agrees.read !== 'contours')
+        throw new Error('the channel read no interior against the contours')
+      return agrees
+    }
+
+    const alongTheContour = compared(paintedIn([A_COLUMN_SHORT]), NO_TEXT, drawingArtwork(), design)
+    const band = readBand(alongTheContour.said)
+
+    expect(
+      band.onTheContours + band.weighed,
+      'the interior is accounted for pixel by pixel between the band that left the comparison and the flat area that stayed in it',
+    ).toBe(ART.w * ART.h)
+    expect(
+      {differing: band.differing, apart: band.apartFromTheContours},
+      'a difference confined to the ink of one picture is counted in the band and nothing of it is left weighed',
+    ).toEqual({differing: ART.h, apart: NONE})
+    expect(
+      alongTheContour.said?.artwork,
+      'the channel counts the pixels it left out and the differing ones among them, as the text channel does',
+    ).toMatchObject({left: 'out', pixels: band.onTheContours, differing: ART.h})
+    expect(
+      alongTheContour.said?.differing,
+      'the figure a builder reads for closeness is left without the contour difference two rasterisers of one picture make',
+    ).toBe(NONE)
+
+    const elsewhere = compared(paintedIn([ANOTHER_PICTURE]), NO_TEXT, drawingArtwork(), design)
+    const apart = readBand(elsewhere.said)
+    const differingInTheInterior = ART.w * ART.h - ANOTHER_PICTURE.w * ANOTHER_PICTURE.h
+
+    expect(
+      apart.differing + apart.apartFromTheContours,
+      'every pixel the two sides differ in inside the interior is counted once, in the band or away from it',
+    ).toBe(differingInTheInterior)
+    expect(
+      apart.apartFromTheContours,
+      'a page that draws another picture inside one box differs in the flat interior, which is what the channel never leaves out',
+    ).toBeGreaterThan(NONE)
+    expect(
+      elsewhere.said?.differing,
+      'what the comparison still weighs of a page that draws another picture is exactly the difference away from the contours, so the defect survives the channel',
+    ).toBe(apart.apartFromTheContours)
+
+    const typeOverTheArtwork: TextRegions = {
+      read: 'boxes',
+      inPicture: [ART],
+      reason: 'the boxes the page stated for the glyphs of each node’s own text were left out of the comparison',
+    }
+    const underType = compared(paintedIn([A_COLUMN_SHORT]), typeOverTheArtwork, drawingArtwork(), design)
+    const ceded = readBand(underType.said)
+
+    expect(
+      {
+        asText: ceded.leftOutAsText,
+        onTheContours: ceded.onTheContours,
+        weighed: ceded.weighed,
+        differing: ceded.differing,
+      },
+      'a pixel of the interior the type channel has already left out is ceded to it and counted by neither side of this one',
+    ).toEqual({asText: ART.w * ART.h, onTheContours: NONE, weighed: NONE, differing: NONE})
+    expect(
+      (underType.said?.differing ?? NONE) +
+        (underType.said?.text.left === 'out' ? underType.said.text.differing : NONE) +
+        (underType.said?.artwork.left === 'out' ? underType.said.artwork.differing : NONE),
+      'the two channels partition what they leave out, so the three counts of an answer count every differing pixel of the region once between them',
+    ).toBe(ART.h)
   })
 })
