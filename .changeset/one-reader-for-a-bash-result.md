@@ -14,3 +14,5 @@ The reader now lives once, in `@conciv/ui-kit-chat/tools` beside the other resul
 value from it. `parseBashOutput` and `BashOutput` are still exported from `@conciv/ui-kit-chat-tools`, now from that
 one definition. The exit code a rollup reads is unchanged: every payload the two schemas judged differently carries no
 exit code either way.
+
+`parseBashOutput` and the `BashOutput` type now live in `@conciv/ui-kit-chat` and are re-exported from `@conciv/ui-kit-chat-tools` beside `humanToolName`, `nowTitle` and `schemaParams`, which already came from there. That changes their type identity for anyone importing them from `@conciv/ui-kit-chat-tools`, which the API snapshot records as a breaking change to that package's surface.

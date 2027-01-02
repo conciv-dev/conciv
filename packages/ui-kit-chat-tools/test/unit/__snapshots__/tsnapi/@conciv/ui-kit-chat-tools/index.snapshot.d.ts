@@ -12,7 +12,6 @@ export type ApplyPatchInfo = {
   added: number;
   removed: number;
 };
-export type BashOutput = z.infer<typeof BashOutputSchema>;
 export type FileEditDiff = {
   oldText: string;
   newText: string;
@@ -40,7 +39,6 @@ export declare function FileEditCard(_: ToolCardProps): JSX.Element;
 export declare function FileReadCard(_: ToolCardProps): JSX.Element;
 export declare function inlineTool(_: string | readonly string[], _?: (_: string) => string): ToolUIComponent;
 export declare function inlineValue(_: ToolCallPart, _: readonly string[]): string;
-export declare function parseBashOutput(_: ToolResultPart | undefined): BashOutput;
 export declare function parseClaudePatchBlocks(_: string): ApplyPatchBlock[];
 export declare function patchInfo(_: string): ApplyPatchInfo;
 export declare function readPatchText(_: ToolCallPart): string;
@@ -106,7 +104,7 @@ type ApplyPatchContextValue = {
 type BashContextValue = {
   command: Accessor<string>;
   summary: Accessor<string>;
-  output: Accessor<BashOutput>;
+  output: Accessor<BashOutput$1>;
   status: Accessor<ToolStatus>;
   isError: Accessor<boolean>;
   hasOutput: Accessor<boolean>;
@@ -149,7 +147,9 @@ type TodoContextValue = {
 // #endregion
 
 // #region Other
+export { BashOutput }
 export { humanToolName }
 export { nowTitle }
+export { parseBashOutput }
 export { schemaParams }
 // #endregion

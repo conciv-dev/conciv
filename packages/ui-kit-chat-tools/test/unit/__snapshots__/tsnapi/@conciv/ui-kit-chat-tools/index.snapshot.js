@@ -12,7 +12,6 @@ export function FileEditCard(_) {}
 export function FileReadCard(_) {}
 export function inlineTool(_, _) {}
 export function inlineValue(_, _) {}
-export function parseBashOutput(_) {}
 export function parseClaudePatchBlocks(_) {}
 export function patchInfo(_) {}
 export function readPatchText(_) {}
@@ -57,5 +56,6 @@ export var WriteInline /* const */
 // #region Other
 export { humanToolName }
 export { nowTitle }
+export { parseBashOutput }
 export { schemaParams }
 // #endregion

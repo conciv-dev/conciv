@@ -4,6 +4,7 @@
 // #region Other
 export { ActionButton }
 export { ActionRow }
+export { BashOutput }
 export { BasicTool }
 export { BasicToolProps }
 export { CARD_HEADLINE_TEXT }
@@ -57,6 +58,7 @@ export { MUTATING_BADGE }
 export { NoteRow }
 export { NoteRowTone }
 export { nowTitle }
+export { parseBashOutput }
 export { parseInput }
 export { parseResultMedia }
 export { parseResultPayload }
