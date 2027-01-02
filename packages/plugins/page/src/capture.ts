@@ -40,12 +40,14 @@ export type SnapshotLibrary = {
 }
 
 export function memoizeImport<A>(load: () => Promise<A>) {
-  const read = memoize((): Promise<A> =>
-    Promise.try(load).catch((cause: unknown) => {
+  const read = memoize(async (): Promise<A> => {
+    try {
+      return await load()
+    } catch (cause) {
       read.cache.clear()
       throw cause
-    }),
-  )
+    }
+  })
   return read
 }
 

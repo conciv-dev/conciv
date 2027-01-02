@@ -936,32 +936,35 @@ function consoleBuffer(view: Page['window']): {entries: ConsoleEntry[]; dispose:
     if (buf.length > CONSOLE_CAP) buf.shift()
     return text
   }
+  const release = () => {
+    for (const step of undo.toReversed()) step()
+    undo.length = 0
+  }
   const sink = view.console
-  for (const level of CONSOLE_LEVELS) {
-    const original = sink[level]
-    const wrapper = (...args: unknown[]) => {
-      const text = push(level, args)
-      if (!FORWARD_MARKER.test(text)) original.apply(sink, args)
+  try {
+    for (const level of CONSOLE_LEVELS) {
+      const original = sink[level]
+      const wrapper = (...args: unknown[]) => {
+        const text = push(level, args)
+        if (!FORWARD_MARKER.test(text)) original.apply(sink, args)
+      }
+      sink[level] = wrapper
+      undo.push(() => {
+        if (sink[level] === wrapper) sink[level] = original
+      })
     }
-    sink[level] = wrapper
-    undo.push(() => {
-      if (sink[level] === wrapper) sink[level] = original
-    })
+    const onThrown = (event: ErrorEvent) => push('uncaught', [thrownText(event.error, event.message)])
+    const onRejected = (event: PromiseRejectionEvent) =>
+      push('unhandled', [thrownText(event.reason, String(event.reason))])
+    view.addEventListener('error', onThrown)
+    view.addEventListener('unhandledrejection', onRejected)
+    undo.push(() => view.removeEventListener('error', onThrown))
+    undo.push(() => view.removeEventListener('unhandledrejection', onRejected))
+  } catch (cause) {
+    release()
+    throw cause
   }
-  const onThrown = (event: ErrorEvent) => push('uncaught', [thrownText(event.error, event.message)])
-  const onRejected = (event: PromiseRejectionEvent) =>
-    push('unhandled', [thrownText(event.reason, String(event.reason))])
-  view.addEventListener('error', onThrown)
-  view.addEventListener('unhandledrejection', onRejected)
-  undo.push(() => view.removeEventListener('error', onThrown))
-  undo.push(() => view.removeEventListener('unhandledrejection', onRejected))
-  return {
-    entries: buf,
-    dispose: () => {
-      for (const step of undo.toReversed()) step()
-      undo.length = 0
-    },
-  }
+  return {entries: buf, dispose: release}
 }
 
 type Capture = {
