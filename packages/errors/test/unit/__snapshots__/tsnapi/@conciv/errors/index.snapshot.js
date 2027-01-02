@@ -5,6 +5,7 @@
 export function catalogError(_) {}
 export function causeFrom(_, _) {}
 export function declaredText(_) {}
+export function errorCode(_) {}
 export function formatCliError(_) {}
 export function relayRunError(_) {}
 // #endregion

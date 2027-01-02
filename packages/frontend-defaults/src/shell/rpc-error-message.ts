@@ -1,13 +1,10 @@
-import {z} from 'zod'
 import {EvlogError} from 'evlog'
 import {ORPCError} from '@orpc/client'
-import {engineErrors} from '@conciv/errors'
+import {engineErrors, errorCode} from '@conciv/errors'
 import {isReachabilityError} from '@conciv/client/solid'
 import {contractCode, ErrorDetailSchema} from '@conciv/protocol'
 
 export const SESSION_NOT_FOUND_MESSAGE = 'This session no longer exists.'
-
-const CodedErrorSchema = z.object({code: z.string()})
 
 export type RpcErrorClassification = {
   message: string
@@ -32,7 +29,7 @@ export function classifyRpcError(
 }
 
 export function rpcErrorCode(error: unknown): string | null {
-  return CodedErrorSchema.safeParse(error).data?.code ?? null
+  return errorCode(error) ?? null
 }
 
 const SESSION_GONE_CODES: readonly string[] = [contractCode(engineErrors.NOT_FOUND), contractCode(engineErrors.DELETED)]
