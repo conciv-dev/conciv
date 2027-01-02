@@ -45,9 +45,12 @@ function AdvancedSettings(): JSX.Element {
   return (
     <div class="flex flex-col gap-3">
       <PreferencesForm label="Agent">
-        {(form) => (
+        {({form, persist}) => (
           <Group title="Agent" description="What the agent may look at">
-            <form.AppField name="inspectable">
+            <form.AppField
+              name="inspectable"
+              listeners={{onChange: ({fieldApi, value}) => persist(fieldApi.name, value)}}
+            >
               {(field) => (
                 <field.SwitchField
                   label="Let the agent inspect conciv"

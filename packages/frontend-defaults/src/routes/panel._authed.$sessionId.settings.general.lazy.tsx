@@ -49,10 +49,13 @@ function GeneralSettings(): JSX.Element {
     preferences.launcher() === 'native' ? [{value: 'native', label: 'Native'}, ...WEB_LAUNCHERS] : WEB_LAUNCHERS
   return (
     <PreferencesForm label="General">
-      {(form) => (
+      {({form, persist}) => (
         <>
           <Group title="Appearance" description="How the panel looks in this browser">
-            <form.AppField name="colorScheme">
+            <form.AppField
+              name="colorScheme"
+              listeners={{onChange: ({fieldApi, value}) => persist(fieldApi.name, value)}}
+            >
               {(field) => (
                 <field.SegmentField
                   label="Color mode"
@@ -61,7 +64,7 @@ function GeneralSettings(): JSX.Element {
                 />
               )}
             </form.AppField>
-            <form.AppField name="skin">
+            <form.AppField name="skin" listeners={{onChange: ({fieldApi, value}) => persist(fieldApi.name, value)}}>
               {(field) => (
                 <field.SkinField
                   label="Skin"
@@ -72,7 +75,10 @@ function GeneralSettings(): JSX.Element {
                 />
               )}
             </form.AppField>
-            <form.AppField name="chatWidth">
+            <form.AppField
+              name="chatWidth"
+              listeners={{onChange: ({fieldApi, value}) => persist(fieldApi.name, value)}}
+            >
               {(field) => (
                 <field.SegmentField
                   label="Chat width"
@@ -83,7 +89,11 @@ function GeneralSettings(): JSX.Element {
             </form.AppField>
           </Group>
           <Group title="Panel" description="How conciv opens on the page">
-            <form.AppField name="launcher" defaultValue={preferences.launcher()}>
+            <form.AppField
+              name="launcher"
+              listeners={{onChange: ({fieldApi, value}) => persist(fieldApi.name, value)}}
+              defaultValue={preferences.launcher()}
+            >
               {(field) => (
                 <field.SelectField
                   label="Launcher"
@@ -93,10 +103,17 @@ function GeneralSettings(): JSX.Element {
                 />
               )}
             </form.AppField>
-            <form.AppField name="openOnLoad" defaultValue={preferences.openOnLoad()}>
+            <form.AppField
+              name="openOnLoad"
+              listeners={{onChange: ({fieldApi, value}) => persist(fieldApi.name, value)}}
+              defaultValue={preferences.openOnLoad()}
+            >
               {(field) => <field.SwitchField label="Open on page load" lock={preferences.lock('openOnLoad')} />}
             </form.AppField>
-            <form.AppField name="closeOnOutsideClick">
+            <form.AppField
+              name="closeOnOutsideClick"
+              listeners={{onChange: ({fieldApi, value}) => persist(fieldApi.name, value)}}
+            >
               {(field) => (
                 <field.SwitchField label="Close on outside click" hint="Clicking the page closes the panel." />
               )}
@@ -111,7 +128,7 @@ function GeneralSettings(): JSX.Element {
             </Show>
           </Group>
           <Group title="Logs" description="What conciv records while it runs">
-            <form.AppField name="logLevel">
+            <form.AppField name="logLevel" listeners={{onChange: ({fieldApi, value}) => persist(fieldApi.name, value)}}>
               {(field) => (
                 <field.SelectField
                   label="Log level"
@@ -121,7 +138,10 @@ function GeneralSettings(): JSX.Element {
                 />
               )}
             </form.AppField>
-            <form.AppField name="logRedact">
+            <form.AppField
+              name="logRedact"
+              listeners={{onChange: ({fieldApi, value}) => persist(fieldApi.name, value)}}
+            >
               {(field) => (
                 <field.SwitchField
                   label="Redact logs"
