@@ -9,20 +9,13 @@ import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {type ClientLink, type ClientOptions, createORPCClient} from '@orpc/client'
 import {getAsyncIteratorObjectSchemasDetails, reconcileORPCError} from '@orpc/contract'
 import {type AnyProcedure, type AnyRouter, call as callProcedure, ORPCError, Procedure} from '@orpc/server'
+import {createTrustState, engineUnreachable, transitionTrust, type TrustEvent, type TrustState} from '@conciv/client'
 import type {
   BrowserEngineConnection,
   EngineTrust,
   ReachabilityListener,
   RpcClientContext,
   TrustListener,
-} from '@conciv/client'
-import {
-  type ConnectionEvent,
-  type ConnectionState,
-  createConnectionState,
-  engineUnreachable,
-  REVOKED_SOCKET_CLOSE_CODE,
-  transitionConnection,
 } from '@conciv/client'
 
 const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
@@ -87,7 +80,7 @@ export function fakeConnection(
   version: () => string | null,
   options: FakeConnectOptions,
 ): FakeConnection {
-  const state: {current: ConnectionState} = {current: {...createConnectionState(options.token), socket: 'open'}}
+  const state: {current: TrustState} = {current: createTrustState(options.token)}
   const shown: {holder: BrowserTabHolder | null; hide: (() => void) | null; gone: boolean} = {
     holder: null,
     hide: null,
@@ -119,15 +112,13 @@ export function fakeConnection(
   }
   const trustListeners = new Set<TrustListener>()
   const reachabilityListeners = new Set<ReachabilityListener>()
-  const dispatch = (event: ConnectionEvent): void => {
-    const next = transitionConnection(state.current, event)
-    state.current = {...next.state, socket: 'open'}
+  const dispatch = (event: TrustEvent): void => {
+    const next = transitionTrust(state.current, event)
+    state.current = next.state
     reconcilePage()
     for (const effect of next.effects) {
-      if (effect.type !== 'publish') continue
-      const signal = effect.signal
-      if (signal.type === 'status') trustListeners.forEach((listener) => listener(signal.status, signal.previous))
-      else reachabilityListeners.forEach((listener) => listener(signal.reachable))
+      if (effect.type !== 'status') continue
+      trustListeners.forEach((listener) => listener(effect.status, effect.previous))
     }
   }
   const invoke = async (path: readonly string[], input: unknown, signal: AbortSignal | undefined): Promise<unknown> => {
@@ -269,7 +260,7 @@ export function fakeConnection(
       version: async () => version(),
     },
     revoke: () => {
-      dispatch({type: 'socket-closed', attempt: state.current.attempt, code: REVOKED_SOCKET_CLOSE_CODE})
+      dispatch({type: 'revoked'})
       hidePage()
     },
     reachable: (reachable) => {

@@ -376,7 +376,7 @@ describe('a border and a shadow the design states are read against the page', ()
     ])
   })
 
-  it('distinguishes an unread border, a ring with zero border width and a matching border', () => {
+  it('distinguishes an unread border, a ring, an inward outline or a one-sided rule with zero border width, and a matching border', () => {
     const stroke: FomStroke = {...EDGE, align: 'outside', weight: 2}
     const built = read({stroke, properties: {}})
 
@@ -445,6 +445,19 @@ describe('a border and a shadow the design states are read against the page', ()
     const layered = `rgba(0, 0, 0, 0) 0px 0px 0px 0px, ${inset}, ${cast}`
     const painted = (value: string) => ({...properties, 'box-shadow': value})
     expect(read({stroke: inside, effects: [SHADOW], properties: painted(layered)}).hints).toEqual([])
+
+    const outlined = (width: string, offset: string) => ({
+      ...properties,
+      'outline-style': 'solid',
+      'outline-width': width,
+      'outline-offset': offset,
+      'outline-color': colour,
+    })
+    expect(read({stroke: inside, properties: outlined('2px', '-2px')}).hints).toEqual([])
+    expect(read({stroke: inside, declarations, properties: outlined('2px', '0px')}).deltas).toMatchObject([
+      {honoured: 'violated', observed: '0px'},
+    ])
+
     expect(read({stroke: inside, declarations, properties: painted(ring)}).deltas).toMatchObject([
       {honoured: 'violated'},
     ])
@@ -458,6 +471,17 @@ describe('a border and a shadow the design states are read against the page', ()
       {honoured: 'violated', observed: '2px'},
     ])
     expect(ringedCard(inset)).toMatchObject([{honoured: 'violated', observed: '2px'}])
+
+    const ruled: FomStroke = {...EDGE, sides: {top: 1, right: 0, bottom: 0, left: 0}}
+    const rule = `${colour} 0px 1px 0px 0px inset`
+    const asksFor = (value: string) => read({stroke: ruled, properties: painted(value)}).hints
+    expect(asksFor(rule)).toEqual([])
+    expect(read({stroke: ruled, effects: [SHADOW], properties: painted(`${rule}, ${cast}`)}).hints).toEqual([])
+    const departs = [{kind: 'stroke', align: 'inside', weight: {utility: 'border'}, sides: []}]
+    expect(asksFor(`${colour} 0px -1px 0px 0px inset`)).toMatchObject(departs)
+    expect(asksFor(`${colour} 0px 1px 2px 0px inset`), 'a blur makes it a shadow, not a rule').toMatchObject(departs)
+    expect(asksFor(`${colour} 0px 1px 0px 2px inset`), 'and so does a spread').toMatchObject(departs)
+    expect(asksFor(`${colour} 1px 1px 0px 0px inset`), 'and so does a second offset').toMatchObject(departs)
   })
 
   it('lets a border and a shadow one notation of one token off pass where the design binds a variable, and reports both where it binds nothing', () => {

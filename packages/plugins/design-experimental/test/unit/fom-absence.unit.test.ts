@@ -133,6 +133,49 @@ describe('a reading the Figma answer carries states what it read and no more', (
       mixed: ['lineHeight'],
       runs: [metrics, {lineHeight: {px: 36}}],
     })
+
+    const face = {fontFamily: 'Inter', fontStyle: 'Regular', fontWeight: 400}
+    const overridden = {
+      ...headline,
+      characterStyleOverrides: [...Array.from(first, () => 1), ...Array.from(second, () => 7)],
+      styleOverrideTable: {1: face, 7: {...face, fontStyle: 'Semi Bold', fontWeight: 600}},
+    }
+    expect(
+      stated(overridden).text,
+      'every character is overridden, so the face the node defaults to draws no glyph of it',
+    ).toMatchObject({
+      family: 'Inter',
+      weight: null,
+      mixed: ['style', 'weight'],
+      defaults: {family: 'Google Sans', weight: 500},
+    })
+    expect(
+      stated({...overridden, styleOverrideTable: {1: face, 7: face}}).text,
+      'and where the runs agree, what they agree on is what the node states',
+    ).toMatchObject({family: 'Inter', style: 'Regular', weight: 400, mixed: []})
+  })
+
+  it('states no gap for a frame that spaces its children between, where the spacing Figma reports is the room left over', () => {
+    const row = (between: boolean) => ({
+      layoutMode: 'HORIZONTAL',
+      primaryAxisAlignItems: between ? 'SPACE_BETWEEN' : 'MIN',
+      itemSpacing: 354,
+      paddingLeft: 40,
+      paddingRight: 60,
+      children: [
+        {id: '1:3', name: 'Left', type: 'FRAME', absoluteBoundingBox: {x: 40, y: 0, width: 722, height: 60}},
+        {id: '1:4', name: 'Right', type: 'FRAME', absoluteBoundingBox: {x: 1116, y: 0, width: 24, height: 26}},
+      ],
+    })
+
+    expect(
+      read(row(true)).autoLayout,
+      'space-between lays the children out on the room left over, so the spacing beside it states nothing the page must write',
+    ).toMatchObject({justify: 'between', gap: null})
+    expect(
+      read(row(false)).autoLayout,
+      'and a frame that does not space between states the spacing it was authored with',
+    ).toMatchObject({justify: 'start', gap: 354})
   })
 
   it('states distinct gradient kinds for identical handles and leaves an unread stroke radius null', () => {
@@ -323,6 +366,94 @@ describe('a reading the Figma answer carries states what it read and no more', (
     expect(untabled.unread?.[0]?.reason).toContain('denial is not a defect of the instrument')
     expect(untabled.unread?.[0]?.reason).toContain('instead.calls')
     expect(untabled.unread?.[0]?.reason).toContain('verbatim in document')
+  })
+
+  it('states no paint at all for a vector whose fillOverrideTable paints its regions apart, and names it unread', () => {
+    const wordmark = (table: Record<string, unknown>) => ({
+      children: [
+        {
+          id: '1:3',
+          name: 'shadcnspace.',
+          type: 'VECTOR',
+          absoluteBoundingBox: {x: 0, y: 0, width: 119, height: 17},
+          fills: [{type: 'SOLID', color: {r: 0.011_726, g: 0.027_338_8, b: 0.070_274, a: 1}}],
+          fillOverrideTable: table,
+        },
+      ],
+    })
+
+    const apart = grown(
+      wordmark({'2': null, '1': {fills: [{type: 'SOLID', color: {r: 1, g: 1, b: 1, a: 1}}]}}),
+      bound({}),
+    )
+
+    expect(
+      apart.root.children[0]?.fills,
+      'the node states one colour and its regions another, so it states no one paint',
+    ).toEqual([])
+    expect(apart.unread).toEqual([
+      {
+        facts: ['fills'],
+        how: 'unshaped',
+        shape: 'a geometry node whose fillOverrideTable paints its regions apart',
+        designSource: REST_DESIGN_SOURCE,
+        call: VARIABLES_CALL,
+        nodes: ['1:3'],
+        reason: expect.stringContaining('fillOverrideTable'),
+      },
+    ])
+
+    const together = grown(wordmark({'2': null}), bound({}))
+
+    expect(
+      together.root.children[0]?.fills,
+      'a table naming no region of its own leaves the node painting its own colour',
+    ).toEqual([{layer: 'solid', color: {r: 3, g: 7, b: 18, a: 1, token: null}}])
+    expect(together.unread, 'so there is nothing for this read to declare unread').toBeUndefined()
+
+    const green = [{type: 'SOLID', color: {r: 0.195_889, g: 0.818_55, b: 0.427_268, a: 1}}]
+    const orange = [{type: 'SOLID', color: {r: 0.992_157, g: 0.435_294, b: 0.254_902, a: 1}}]
+    const caption = (table: Record<string, unknown>) => ({
+      children: [
+        {
+          id: '1:4',
+          name: '2.1% vs last week',
+          type: 'TEXT',
+          absoluteBoundingBox: {x: 0, y: 0, width: 108, height: 13},
+          characters: 'up down',
+          style: {fontFamily: 'Poppins', fontSize: 13},
+          fills: green,
+          characterStyleOverrides: [1, 1, 7, 7, 7, 7, 7],
+          styleOverrideTable: table,
+        },
+      ],
+    })
+
+    const runsApart = grown(caption({1: {fills: orange}, 7: {fills: green}}), bound({}))
+
+    expect(
+      runsApart.root.children[0]?.fills,
+      'every character is painted by an entry of its own, so the node states no one paint either',
+    ).toEqual([])
+    expect(runsApart.unread).toEqual([
+      {
+        facts: ['fills'],
+        how: 'unshaped',
+        shape: 'a text node whose styleOverrideTable paints its runs apart',
+        designSource: REST_DESIGN_SOURCE,
+        call: VARIABLES_CALL,
+        nodes: ['1:4'],
+        reason: expect.stringContaining('styleOverrideTable'),
+      },
+    ])
+
+    const runsUnpainted = grown(caption({1: {fontWeight: 600}, 7: {fontWeight: 400}}), bound({}))
+
+    expect(
+      runsUnpainted.root.children[0]?.fills,
+      'an override table that paints nothing leaves every glyph the paint the node states',
+    ).toEqual([{layer: 'solid', color: {r: 50, g: 209, b: 109, a: 1, token: null}}])
+    expect(runsUnpainted.unread, 'so there is nothing for this read to declare unread').toBeUndefined()
   })
 
   it('carries the box a node is laid out in and the box its ink covers apart, at the fraction each states, and says nothing of an ink box where the node paints nothing', () => {

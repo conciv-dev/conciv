@@ -96,7 +96,7 @@ token is a fact about the project, not a failure to read.
 ### dialect, and tier
 
 A **dialect** is the set of tokens a project states; production builds it with `readDialect`
-(`src/vocabulary/css-harvest.ts:311`). `spokenDialect` in `test/utils/design-run.ts` is test-only.
+(`src/vocabulary/css-harvest.ts:311`).
 
 A reader resolves a stated value through **tiers** and reaches the escape tier when no tier above
 claims it.
@@ -156,6 +156,20 @@ Where it lives: `src/tools/departures.ts`, `src/tools/schemas.ts`.
 
 The answer is joined, not reduced: no signal is dropped or collapsed into another.
 
+### measures, and closeness
+
+What the counts of the check's answer measure and what they do not, one prose entry per field a reader
+reaches for to rank two builds of one region, carrying no number of its own.
+Where it lives: `src/tools/schemas.ts`, `WHAT_THIS_ANSWER_MEASURES`; `quality` carries the same statement
+about itself in `quality.measures` (`src/check/pairing-quality.ts`).
+
+**Closeness is `pixels.compared.differing` read with `pixels.compared.text.differing`, and nothing else.**
+It is a measurement of the two pictures, so no seat taken or refused and no statement declined can invert
+it. `verdict`, `departures`, `unpaired` and `quality.score` are each read off the pairing or off what the
+check stood behind, and measured over four sections of one design built two ways each of them ranked the
+two builds the other way round from the pixels at least once — which is why `measures` states it in the
+answer rather than in documentation alone.
+
 ### measured, sampling, transportCut, unserved, unanswered
 
 `measured` lists the sampled widths returned to the call. As `sampling` explains, get and check select
@@ -209,7 +223,8 @@ second-best outcome; the best is that they stop colliding.
 ## `Channel` — a name reused by accident
 
 `src/model/stated.ts:4` is the dimension a comparison is measured along: `position | length | angle |
-area | color | text`. `test/utils/design-run.ts` is the seventeen thesis case names.
+area | color | text`. `Channels` (`src/model/paint.ts:72`) is an RGB triple, and `ChannelOrderSchema`
+(`src/model/nodes.ts:260`) is the order a picture states its bytes in.
 
 Nothing about either suggests the other. **The production type is referenced in exactly one place —
 the field that declares it** — and is imported by name nowhere, while the thesis one is the word

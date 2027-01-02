@@ -1,6 +1,6 @@
 import type {JSX} from 'solid-js'
 import {Link} from '../lib/link.js'
-import {useMutation} from '@conciv/client'
+import {useMutation} from '@conciv/client/solid'
 import {useWidgetAddress} from '../lib/navigate.js'
 import {useAnnounce} from '../shell/notice-context.js'
 import {SCOPE_NAMES} from '../settings/scope-names.js'

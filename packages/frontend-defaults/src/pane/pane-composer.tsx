@@ -3,7 +3,6 @@ import {Tooltip} from '@conciv/ui-kit-system'
 import {SENDS_AS_YOU} from '../agent/ui-agent.js'
 import Ellipsis from 'lucide-solid/icons/ellipsis'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
-import type {WebStorage} from '@internal/storage-history'
 import {useReportFailure} from '../shell/notice-context.js'
 import {usePreferences} from '../app/preferences-provider.js'
 import {lockedMessage} from '../shell/engine-lock-messages.js'
@@ -22,13 +21,14 @@ import {
   ComposerAttachment,
   type ComposerDraftWriter,
   ComposerPrimitive,
+  type DraftStorage,
   useChatContext,
   useComposer,
   useComposerContext,
 } from '@conciv/ui-kit-chat'
 
 type PaneComposerProps = {
-  draftStorage: WebStorage
+  draftStorage: DraftStorage
   draftWriter?: ComposerDraftWriter
   draftKey: string
   placeholder: string

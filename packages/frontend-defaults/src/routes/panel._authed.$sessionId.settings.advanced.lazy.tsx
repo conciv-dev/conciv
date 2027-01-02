@@ -1,5 +1,5 @@
 import {Link} from '../lib/link.js'
-import {useMutation} from '@conciv/client'
+import {useMutation} from '@conciv/client/solid'
 import {createMemo, For, type JSX} from 'solid-js'
 import {usePlacement} from '../shell/placement.js'
 import RotateCcw from 'lucide-solid/icons/rotate-ccw'

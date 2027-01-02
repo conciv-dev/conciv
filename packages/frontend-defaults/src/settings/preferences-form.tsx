@@ -1,7 +1,7 @@
 import {type JSX, Show} from 'solid-js'
-import {useMutation} from '@conciv/client'
 import {SettingsLoad} from './settings-ui.js'
 import {SettingNote} from './setting-note.js'
+import {useMutation} from '@conciv/client/solid'
 import {getRouteApi} from '@tanstack/solid-router'
 import type {SettingsScope} from '@conciv/protocol'
 import {useAnnounce} from '../shell/notice-context.js'

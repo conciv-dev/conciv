@@ -131,7 +131,7 @@
     "testBudget": 157
   },
   "inlinedDependencies": {
-    "@hono/node-server": "2.1.5",
+    "@hono/node-server": "2.2.0",
     "@opentelemetry/core": "2.8.0",
     "@opentelemetry/exporter-metrics-otlp-http": "0.219.0",
     "@opentelemetry/otlp-exporter-base": "0.219.0",

@@ -1,5 +1,5 @@
 import {expect, test} from 'vitest'
-import {transitionHandoff} from '../../src/chat/handoff-machine.js'
+import {transitionHandoff} from '../../src/solid/handoff-machine.js'
 
 test('only a matching receipt or a successful history check settles the held message', () => {
   const held = transitionHandoff({type: 'hold', id: 'one', message: 'first'}, null)

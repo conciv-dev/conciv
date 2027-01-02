@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
 import {readLengthPx} from '../model/length.js'
-import {readInsetRing} from './declared-and-measured.js'
+import {readInsetEdge} from './declared-and-measured.js'
 import type {CssomNode, FomNode} from '../model/nodes.js'
 import {INSET_SIDES, type InsetSide} from '../model/geometry.js'
 import {AmountSchema, authoredAs, TokenSchema} from './amount.js'
@@ -47,7 +47,7 @@ export const STROKE_WIDTH = 'stroke-width'
 
 export const STROKE_PAINT = 'stroke'
 
-const PAINTS_NO_STROKE = 'none'
+const DRAWS_NOTHING = 'none'
 
 const DRAWS_ITS_EDGE_AS_A_VECTOR: readonly string[] = [
   'svg',
@@ -70,26 +70,69 @@ export const readVectorStroke = (properties: Readonly<Record<string, string>>): 
   const painted = properties[STROKE_PAINT]
   const drawn = properties[STROKE_WIDTH]
   if (painted === undefined || drawn === undefined) return null
-  if (painted.trim() === PAINTS_NO_STROKE) return {width: NOTHING_DRAWN, colour: null}
+  if (painted.trim() === DRAWS_NOTHING) return {width: NOTHING_DRAWN, colour: null}
   const px = readLengthPx(drawn)
   return px === null ? null : {width: px, colour: painted}
 }
+
+const BOX_SHADOW = 'box-shadow'
+
+const OUTLINE_WIDTH = 'outline-width'
+
+const OUTLINE_STYLE = 'outline-style'
+
+const OUTLINE_COLOUR = 'outline-color'
+
+const OUTLINE_OFFSET = 'outline-offset'
+
+const NO_WIDTH = '0px'
+
+const readPropertyLength = (properties: Readonly<Record<string, string>>, property: string): number | null => {
+  const value = properties[property]
+  return value === undefined ? null : readLengthPx(value)
+}
+
+type InsideEdge = {
+  readonly width: number
+  readonly colour: string
+  readonly shadow: string | null
+  readonly sides: readonly InsetSide[]
+}
+
+const edgeOfTheShadow = (properties: Readonly<Record<string, string>>): InsideEdge | null => {
+  const shadow = properties[BOX_SHADOW]
+  if (shadow === undefined || shadow.trim() === DRAWS_NOTHING) return null
+  const edge = readInsetEdge(shadow)
+  return edge === null ? null : {width: edge.width, colour: edge.colour, shadow: edge.remaining, sides: edge.sides}
+}
+
+const outlineDrawnInward = (properties: Readonly<Record<string, string>>): InsideEdge | null => {
+  const drawn = properties[OUTLINE_STYLE]
+  const colour = properties[OUTLINE_COLOUR]
+  if (drawn === undefined || colour === undefined || drawn.trim() === DRAWS_NOTHING) return null
+  const width = readPropertyLength(properties, OUTLINE_WIDTH)
+  const offset = readPropertyLength(properties, OUTLINE_OFFSET)
+  if (width === null || offset === null || width <= NOTHING_DRAWN) return null
+  return width + offset === NOTHING_DRAWN ? {width, colour, shadow: null, sides: INSET_SIDES} : null
+}
+
+const drawsEverySide = (sides: readonly InsetSide[]): boolean => INSET_SIDES.every((side) => sides.includes(side))
 
 export const readEdgeStyle = <Style extends CssomNode | null | undefined>(
   style: Style,
   input: {readonly node: FomNode | null; readonly tag: string},
 ): CssomNode | Style => {
   if (!style || input.node?.stroke?.align !== 'inside' || drawsItsEdgeAsAVector(input.tag)) return style
-  const shadow = style.properties['box-shadow']
-  if (!shadow || shadow === 'none') return style
-  if (!INSET_SIDES.every((side) => style.properties[borderWidthProperty(side)] === '0px')) return style
-  const ring = readInsetRing(shadow)
-  if (ring === null) return style
-  const width = `${ring.width}px`
-  const properties: Record<string, string> = {...style.properties, 'border-width': width, 'box-shadow': ring.remaining}
-  for (const side of INSET_SIDES) {
+  if (!INSET_SIDES.every((side) => style.properties[borderWidthProperty(side)] === NO_WIDTH)) return style
+  const edge = edgeOfTheShadow(style.properties) ?? outlineDrawnInward(style.properties)
+  if (edge === null) return style
+  const width = `${edge.width}px`
+  const properties: Record<string, string> = {...style.properties}
+  if (drawsEverySide(edge.sides)) properties['border-width'] = width
+  if (edge.shadow !== null) properties[BOX_SHADOW] = edge.shadow
+  for (const side of edge.sides) {
     properties[borderWidthProperty(side)] = width
-    properties[borderColourProperty(side)] = ring.colour
+    properties[borderColourProperty(side)] = edge.colour
   }
   return {...style, properties}
 }
