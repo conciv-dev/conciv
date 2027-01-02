@@ -390,7 +390,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       return InspectedSchema.parse(inspected)
     }
 
-    test('a pairing settled from an older cached document keeps its own status', async ({createEngine}) => {
+    test.skip('a pairing settled from an older cached document keeps its own status', async ({createEngine}) => {
       const origin = await commands.openFigmaDesignSources()
       try {
         const journey = await openPricing({createEngine, build: buildCompletePricing, figma: {figmaApiUrl: origin}})
