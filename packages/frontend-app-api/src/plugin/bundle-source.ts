@@ -1,5 +1,4 @@
 import {z} from 'zod'
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import {minDelay} from '@conciv/client'
 import {createManager} from './manager'
@@ -8,6 +7,7 @@ import type {ConcivClient} from '@conciv/client'
 import {widgetPluginErrors} from '@conciv/errors'
 import type {EngineConnection} from '@conciv/client'
 import type {PluginExperimentalSource} from './plugins'
+import {evlogLoggerLayer, Log} from '@internal/log/effect'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import {type Accessor, observable, untrack, useContext} from 'solid-js'
 import {type Entry, useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
@@ -588,7 +588,7 @@ export function createBundleSource(input: {
           input.connection,
         ),
       ),
-      Layer.provideMerge(useContext(WidgetLogContext).layer),
+      Layer.provideMerge(evlogLoggerLayer({}, useContext(WidgetLogContext).write)),
     ),
   )
   const driver = runtime.runSync(

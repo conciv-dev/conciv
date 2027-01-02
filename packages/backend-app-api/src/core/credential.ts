@@ -1,6 +1,6 @@
 import * as Bus from './bus.js'
 import {EvlogError} from 'evlog'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {coreErrors} from '@conciv/errors'
 import * as Database from './database/database.js'
 import {EffectFlock} from '../util/effect-flock.js'

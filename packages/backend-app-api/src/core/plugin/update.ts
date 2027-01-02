@@ -1,5 +1,5 @@
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import * as Npm from '../../util/npm.js'
 import * as KeyedMutex from '../effect/keyed-mutex.js'
 import {Clock, Context, Effect, Exit, Layer, Option, PubSub, Stream} from 'effect'

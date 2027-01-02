@@ -26,7 +26,7 @@ tester.run('one-way-to-log', rule, {
   valid: [
     {
       name: 'the Log API',
-      code: "import {Log} from '@internal/log'\nLog.info('started', {port})",
+      code: "import {Log} from '@internal/log/effect'\nLog.info('started', {port})",
       filename: engine,
       options,
     },
@@ -59,7 +59,7 @@ tester.run('one-way-to-log', rule, {
     },
     {
       name: 'constant messages',
-      code: "import {Log} from '@internal/log'\nimport {log} from 'evlog'\nLog.warn('a job could not reach its session', {jobId})\nlog.info({message: `the engine started`})\nctx.log.error({message: 'the canvas failed to open', error})\nlog.info({message: ok ? 'an act ran' : 'an act failed'})\nlog.info({action: 'start'})",
+      code: "import {Log} from '@internal/log/effect'\nimport {log} from 'evlog'\nLog.warn('a job could not reach its session', {jobId})\nlog.info({message: `the engine started`})\nctx.log.error({message: 'the canvas failed to open', error})\nlog.info({message: ok ? 'an act ran' : 'an act failed'})\nlog.info({action: 'start'})",
       filename: source,
       options,
     },
@@ -240,7 +240,7 @@ tester.run('one-way-to-log', rule, {
     },
     {
       name: 'messages that hold data',
-      code: "import {Log} from '@internal/log'\nimport {log} from 'evlog'\nimport {Log as PluginLog} from '@conciv/backend-plugin-api/effect'\nLog.warn(`Job ${id} could not reach its session`)\nlog.error({message})\nctx.log.warn({message: error.message, cause})\ncapture.log.info({message: `[ai] ${message}`})\nlog[level](message)",
+      code: "import {Log} from '@internal/log/effect'\nimport {log} from 'evlog'\nimport {Log as PluginLog} from '@conciv/backend-plugin-api/effect'\nLog.warn(`Job ${id} could not reach its session`)\nlog.error({message})\nctx.log.warn({message: error.message, cause})\ncapture.log.info({message: `[ai] ${message}`})\nlog[level](message)",
       filename: engine,
       options,
       errors: [
@@ -280,10 +280,10 @@ tester.run('one-way-to-log', rule, {
     },
     {
       name: 'the log package in a plugin',
-      code: "import {Log} from '@internal/log'",
+      code: "import {Log} from '@internal/log/effect'",
       filename: '/repo/packages/plugins/page/src/page.ts',
       options,
-      errors: [{messageId: 'logInPlugin', data: {source: '@internal/log'}}],
+      errors: [{messageId: 'logInPlugin', data: {source: '@internal/log/effect'}}],
     },
   ],
 })
@@ -295,7 +295,7 @@ dotTester.run('one-way-to-log in a checkout under a dot directory', rule, {
   valid: [
     {
       name: 'the Log API in an engine file',
-      code: "import {Log} from '@internal/log'\nLog.info('started', {port})",
+      code: "import {Log} from '@internal/log/effect'\nLog.info('started', {port})",
       filename: `${dotCwd}/packages/backend-defaults/src/engine/app.ts`,
       options,
     },

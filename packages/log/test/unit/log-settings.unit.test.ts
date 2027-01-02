@@ -1,5 +1,5 @@
 import {Effect} from 'effect'
-import {Log} from '../../src/index.js'
+import {Log} from '../../src/effect.js'
 import {describe, expect, it} from 'vitest'
 import {createRequestLogger, type LogLevel, type WideEvent} from 'evlog'
 import {engineLogLayer, LogSettings, unit} from '../../src/server/index.js'

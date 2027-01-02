@@ -54,9 +54,6 @@ export { LinkHandler }
 export { Links }
 export { listenForPortals }
 export { Live }
-export { Log }
-export { LogFailure }
-export { LogFields }
 export { MIN_DELAY }
 export { minDelay }
 export { MinDelayTiming }

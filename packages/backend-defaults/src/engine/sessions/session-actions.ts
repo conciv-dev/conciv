@@ -1,7 +1,7 @@
 import {eq} from 'drizzle-orm'
-import {Log} from '@internal/log'
 import {Cause, Effect} from 'effect'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import type {ChatPlane} from '../../index.js'
 import type {RowStore} from '../../db/connection.js'
 import {causeFrom, engineErrors} from '@conciv/errors'

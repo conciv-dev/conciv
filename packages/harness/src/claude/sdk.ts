@@ -1,5 +1,5 @@
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {onPath} from '../_shared/on-path.js'
 import {claudePluginDir} from './plugin-dir.js'
 import {interruptedBy} from '../_shared/contract.js'

@@ -3,7 +3,7 @@ export type {Definition, EventPayload, Failure} from '@conciv/protocol/schema/rp
 
 import * as Bus from './bus.js'
 import {EvlogError} from 'evlog'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {coreErrors} from '@conciv/errors'
 import * as Location from './location.js'
 import {optional, statics} from './schema.js'

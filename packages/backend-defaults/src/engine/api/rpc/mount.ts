@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import {Log} from '@internal/log'
 import type {McpVars} from '../mcp.js'
+import {Log} from '@internal/log/effect'
 import type {Tracer} from '../../../ai.js'
 import {hubOrigin} from '../call-trace.js'
 import type {ChatPlane} from '../../../index.js'

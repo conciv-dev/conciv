@@ -40,7 +40,6 @@ export var ToolRegistry /* const */
 // #region Other
 export { createSimpleContext }
 export { isCancelledError }
-export { Log }
 export { MIN_DELAY }
 export { minDelay }
 // #endregion

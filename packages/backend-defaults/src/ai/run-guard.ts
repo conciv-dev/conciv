@@ -1,5 +1,5 @@
-import {Log} from '@internal/log'
 import {EventType} from '@tanstack/ai'
+import {Log} from '@internal/log/effect'
 import {Cause, Effect, Stream} from 'effect'
 import {aborted} from '../engine/lib/aborted.js'
 import type {TextAdapter} from '@conciv/harness/adapters'

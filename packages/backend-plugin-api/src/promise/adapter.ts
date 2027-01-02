@@ -1,7 +1,7 @@
 import {EvlogError} from 'evlog'
 import type {Scope} from 'effect'
-import {Log} from '@internal/log'
 import type {Info} from './tool.js'
+import {Log} from '@internal/log/effect'
 import type * as Plugin from './plugin.js'
 import {define} from '../effect/plugin.js'
 import {AssertInput} from '../permission.js'

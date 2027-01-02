@@ -116,7 +116,7 @@ import {
   Stream,
 } from 'effect'
 
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import type {OpenInEditor} from './editor/open.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {EvlogError, type RequestLogger} from 'evlog'

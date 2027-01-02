@@ -36,7 +36,7 @@ import type {BrowserGrant, GrantedBrowser} from '@conciv/home/engine-trust'
 import {defaultDevEndpointDir, removeDevEndpoint, writeDevEndpoint, writePrivateFile} from './lib/dev-endpoint.js'
 
 import {join} from 'node:path'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {contextUnitRuntime, unit, unitLog} from '@internal/log/server'
 import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 

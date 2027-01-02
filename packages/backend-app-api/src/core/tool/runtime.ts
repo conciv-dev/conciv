@@ -1,4 +1,4 @@
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {toolErrors} from '@conciv/errors'
 import {isRecord} from '../../util/record.js'
 import {$ZodType, toJSONSchema} from 'zod/v4/core'

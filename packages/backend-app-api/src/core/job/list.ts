@@ -1,7 +1,7 @@
 import {asc} from 'drizzle-orm'
-import {Log} from '@internal/log'
 import {JobTable} from './sql.js'
 import type {Info} from '../job.js'
+import {Log} from '@internal/log/effect'
 import * as Job from '@conciv/protocol/schema/job'
 import {Effect, Schema, SynchronizedRef} from 'effect'
 import type * as Database from '../database/database.js'

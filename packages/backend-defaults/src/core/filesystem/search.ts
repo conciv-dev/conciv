@@ -1,7 +1,7 @@
 import path from 'path'
 import * as Fff from '#fff'
 import fuzzysort from 'fuzzysort'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import * as Ripgrep from '../ripgrep.js'
 import * as Protected from './protected.js'
 import {RelativePath} from '@conciv/protocol/schema'

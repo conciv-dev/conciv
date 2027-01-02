@@ -1,5 +1,5 @@
 import {Effect} from 'effect'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {drizzle} from 'drizzle-orm/node-sqlite'
 import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {openDatabase, takeMigrationLock} from '../migration-lock.js'

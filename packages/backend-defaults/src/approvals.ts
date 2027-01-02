@@ -1,5 +1,5 @@
-import {Log} from '@internal/log'
 import {Deferred, Effect} from 'effect'
+import {Log} from '@internal/log/effect'
 import type {EngineRuntime} from './engine/lib/logging.js'
 import {type UiAnswer, UiAnswerValueSchema} from '@conciv/types/ui-types'
 

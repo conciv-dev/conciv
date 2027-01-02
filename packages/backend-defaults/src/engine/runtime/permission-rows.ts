@@ -1,6 +1,6 @@
 import {keyBy} from 'es-toolkit'
-import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {Effect, Ref, Schema} from 'effect'
 import {SessionId} from '@conciv/types/chat-types'
 import {Bus, Permission} from '@conciv/backend-app-api'

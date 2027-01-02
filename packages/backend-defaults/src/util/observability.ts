@@ -1,5 +1,5 @@
-import {Log} from '@internal/log'
 import type {DrainContext} from 'evlog'
+import {Log} from '@internal/log/effect'
 import {observabilityErrors} from '@conciv/errors'
 import {forkRetentionCleanup} from './retention.js'
 import {Effect, Layer, Option, Schema} from 'effect'

@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {Hono} from 'hono'
 import {join} from 'node:path'
-import {Log} from '@internal/log'
+import {Log} from '@internal/log/effect'
 import {Effect, FileSystem} from 'effect'
 import type {EngineRuntime} from '../lib/logging.js'
 import {causeFrom, engineRuntimeErrors} from '@conciv/errors'

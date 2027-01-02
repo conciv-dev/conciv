@@ -3,7 +3,8 @@ import {useContext} from 'solid-js'
 import {makeEngineRpcClient} from '@conciv/client'
 import {cdp, page, userEvent} from 'vitest/browser'
 import {OpaqueEngine} from '@internal/frontend-app-api'
-import {Command, Log, Plugin} from '@conciv/frontend-plugin-api'
+import {evlogLoggerLayer, Log} from '@internal/log/effect'
+import {Command, Plugin} from '@conciv/frontend-plugin-api'
 import {compose, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
 import {PANEL_EVENT, type WidgetPanelCommand} from '@conciv/types/event-bus'
 import {test as baseTest, describe, expect, onTestFinished, vi} from 'vitest'
@@ -178,7 +179,7 @@ describe('the host page hands the widget an engine', () => {
     function notesPlugin(widget: string): PluginEntry[] {
       const setup: Plugin.Setup = (ctx) => {
         widgetLogs.set(widget, ctx.log)
-        const {layer} = useContext(WidgetLogContext)
+        const {write} = useContext(WidgetLogContext)
         ctx.add(Command, {
           id: 'note',
           title: 'Note',
@@ -187,7 +188,9 @@ describe('the host page hands the widget an engine', () => {
           run: () => {
             ctx.log.error({message: 'a note from the plugin', action: 'note', from: widget})
             void Effect.runPromise(
-              Log.error('a note from its runtime', {action: 'note', from: widget}).pipe(Effect.provide(layer)),
+              Log.error('a note from its runtime', {action: 'note', from: widget}).pipe(
+                Effect.provide(evlogLoggerLayer({}, write)),
+              ),
             )
           },
         })
