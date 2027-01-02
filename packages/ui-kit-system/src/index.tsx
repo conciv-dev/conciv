@@ -80,7 +80,8 @@ export {VirtualJsonTree, type VirtualJsonTreeProps} from './virtual-json-tree.js
 export {VirtualList, type VirtualListProps} from './virtual-list.js'
 export {createResizable, type Grow} from './resize.js'
 export {readStorage, writeStorage} from './storage.js'
-export {prefersReducedMotion, springEasing, type Point} from './motion.js'
+export {springEasing, type Point} from './motion.js'
+export {prefersReducedMotion, ReducedMotionProvider} from './reduced-motion.js'
 export {
   DEFAULT_SKIN_NAME,
   SKIN_NAMES,

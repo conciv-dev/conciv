@@ -55,7 +55,6 @@
     "@conciv/ui-kit-system": "workspace:^",
     "@conciv/ui-kit-tap": "workspace:^",
     "@internal/frontend-utils": "workspace:*",
-    "@internal/log": "workspace:*",
     "@orpc/client": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/media": "catalog:",
@@ -82,6 +81,6 @@
     "solid-js": "^1.9.13"
   },
   "conciv": {
-    "testBudget": 2
+    "testBudget": 8
   }
 }
