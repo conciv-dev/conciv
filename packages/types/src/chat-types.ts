@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {INIT_HARNESS_IDS} from './harness-types.js'
 import {UsageSnapshotSchema} from './usage-types.js'
 import {WS_RPC_PAYLOAD_BUDGET_BYTES} from './rpc-types.js'
-import {type ChatMessage, ChatMetadataSchema} from './chat-message-types.js'
+import {type ChatMessage, ChatMetadataSchema, ChatPartsSchema} from './chat-message-types.js'
 
 export const CONCIV_SESSION_HEADER = 'x-conciv-session-id'
 
@@ -237,7 +237,7 @@ export const ChatToolsSchema = z.object({tools: z.array(ChatToolSchema)})
 export type ChatTool = z.infer<typeof ChatToolSchema>
 
 export const ChatMessageSchema = z
-  .looseObject({metadata: ChatMetadataSchema.optional()})
+  .looseObject({metadata: ChatMetadataSchema.optional(), parts: ChatPartsSchema.optional()})
   .pipe(z.custom<ChatMessage>((v) => v !== null && typeof v === 'object'))
 
 export const ChatHistorySchema = z.array(ChatMessageSchema)
