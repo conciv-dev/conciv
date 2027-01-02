@@ -127,7 +127,7 @@ export type ChatMetadata = z.infer<typeof ChatMetadataSchema>
 
 export const ToolCallTimeSchema = z.object({start: z.number().optional(), end: z.number().optional()})
 
-export const PartPermissionSchema = z.object({
+const PartPermissionSchema = z.object({
   always: z.boolean().optional(),
   reply: z.enum(['once', 'always']).optional(),
 })
