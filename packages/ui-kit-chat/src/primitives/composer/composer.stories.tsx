@@ -15,7 +15,11 @@ import {expect, fn, userEvent, waitFor, within} from 'storybook/test'
 import {createTextChunks, storyConnection} from '@internal/test-utils'
 import {createMemo, For, type JSX, onMount, Show, untrack} from 'solid-js'
 import {type ChatEvent, messageReceivedEvent} from '@conciv/types/chat-event-types'
-import {type DraftStorage, jsonDraftStorage, readComposerDraft} from '../../behaviors/composer-draft-storage.js'
+import {
+  type DraftStorage,
+  type PersistedComposerDraft,
+  readComposerDraft,
+} from '../../behaviors/composer-draft-storage.js'
 import {
   type AttachmentAdapter,
   createSimpleImageAttachmentAdapter,
@@ -571,13 +575,13 @@ function KilledPageComposerApp(props: {lose?: boolean}): JSX.Element {
   const adapter = heldImageAdapter(upload)
   const sessionId = crypto.randomUUID()
   const [page, setPage] = createStore<{open: boolean}>({open: true})
-  const [saved, setSaved] = createStore<Record<string, string>>({})
+  const [saved, setSaved] = createStore<Record<string, PersistedComposerDraft>>({})
   const refusals = useRefusals()
   const handlers = untrack(() => ({onAttachmentError: refusals.onAttachmentError}))
-  const storage: DraftStorage = jsonDraftStorage({
+  const storage: DraftStorage = {
     getItem: (key) => saved[key] ?? null,
-    setItem: (key, value) => setSaved(key, value),
-  })
+    setItem: (key, draft) => setSaved(key, () => draft),
+  }
   const savedDraft = createMemo(() => readComposerDraft(storage, STORY_DRAFT_KEY))
   return (
     <ComposerHandlersProvider value={handlers}>

@@ -37,14 +37,6 @@ export type PersistedComposerDraft = z.infer<typeof PersistedMessageSchema>
 
 type PersistedAttachment = z.infer<typeof PersistedAttachmentSchema>
 
-function parseJson(raw: string): unknown {
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return undefined
-  }
-}
-
 function decodeBytes(data: string): Uint8Array<ArrayBuffer> | null {
   try {
     const binary = atob(data)
@@ -94,20 +86,6 @@ export function mergeUnsentMessage(current: ComposerDraft, unsent: ComposerDraft
     ...mergeStaged(current, unsent),
     draft: [unsent.draft, current.draft].filter((value) => value !== '').join('\n'),
     quote: current.quote ?? unsent.quote,
-  }
-}
-
-export function jsonDraftStorage(storage: Pick<Storage, 'getItem' | 'setItem'>): DraftStorage {
-  return {
-    getItem: (key) => {
-      const raw = storage.getItem(key)
-      if (!raw) return null
-      const parsed = PersistedMessageSchema.safeParse(parseJson(raw))
-      if (parsed.success) return parsed.data
-      reportError(parsed.error)
-      return null
-    },
-    setItem: (key, draft) => storage.setItem(key, JSON.stringify(draft)),
   }
 }
 
