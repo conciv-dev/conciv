@@ -673,6 +673,7 @@ describe('three levels of looking attribute a difference to the node whose box o
   it('names as artwork only what the page draws from an asset and the design states artwork at, leaves the stroke the design states inside it in, and names a box the two sides state apart as apart', () => {
     const STATED = '/art/hero.png'
     const INSIDE_STROKE = 2
+    const BOTH_EDGES = 2
     const FULLY = 1
     const AWAY = 5
     const mark = (source: string): Mark => ({kind: 'image', source, natural: {w: 60, h: 60}, decorative: false})
@@ -706,6 +707,8 @@ describe('three levels of looking attribute a difference to the node whose box o
       dom: marked,
       fom,
       region: '1:0',
+      origin: ORIGIN,
+      pageScale: ACTUAL_SIZE,
       designScale: ACTUAL_SIZE,
     })
 
@@ -739,11 +742,27 @@ describe('three levels of looking attribute a difference to the node whose box o
       ],
     ])
     expect(
-      readArtworkRegions({frames: sideFrames(fom).frames, dom, fom, region: '1:0', designScale: ACTUAL_SIZE}),
+      readArtworkRegions({
+        frames: sideFrames(fom).frames,
+        dom,
+        fom,
+        region: '1:0',
+        origin: ORIGIN,
+        pageScale: ACTUAL_SIZE,
+        designScale: ACTUAL_SIZE,
+      }),
       'a node the page paints with a fill of its own and draws no asset at is no artwork of this channel, so nothing of it is left out of the comparison',
     ).toMatchObject({read: 'candidates', candidates: []})
     expect(
-      readArtworkRegions({frames: frames(), dom: marked, fom: null, region: '1:0', designScale: ACTUAL_SIZE}),
+      readArtworkRegions({
+        frames: frames(),
+        dom: marked,
+        fom: null,
+        region: '1:0',
+        origin: ORIGIN,
+        pageScale: ACTUAL_SIZE,
+        designScale: ACTUAL_SIZE,
+      }),
       'a region whose design side was not read states that it was not read, and leaves nothing out on either side',
     ).toMatchObject({read: 'unread'})
 
@@ -757,6 +776,8 @@ describe('three levels of looking attribute a difference to the node whose box o
         dom: {...dom, byKey: {...dom.byKey, left: page, right: framed('right', RIGHT, [mark(STATED)])}},
         fom,
         region: '1:0',
+        origin: ORIGIN,
+        pageScale: ACTUAL_SIZE,
         designScale: ACTUAL_SIZE,
       })
 
@@ -768,6 +789,24 @@ describe('three levels of looking attribute a difference to the node whose box o
       candidateKeys(wrapping('left', LEFT, {...LEFT, w: LEFT.w + INSIDE_STROKE})),
       'a descendant whose box is not the paired box to the pixel draws over part of it and no more, so the element it sits in is no artwork of this channel',
     ).toMatchObject({read: 'candidates', candidates: [{design: {key: '1:2'}}]})
+
+    const wide = {x: LEFT.x, y: LEFT.y, w: LEFT.w * BOTH_EDGES, h: LEFT.h * BOTH_EDGES}
+    const oversized = framed('left', wide, [mark(STATED)])
+    const clip: DomNode = {...element('clip', LEFT), children: [oversized]}
+    const root: DomNode = {...element('page', {x: NONE, y: NONE, w: SIDE, h: SIDE}), children: [clip]}
+
+    expect(
+      readArtworkRegions({
+        frames: sideFrames(fom).frames,
+        dom: {root, byKey: {page: root, clip, left: oversized, right: framed('right', RIGHT, [])}},
+        fom,
+        region: '1:0',
+        origin: ORIGIN,
+        pageScale: ACTUAL_SIZE,
+        designScale: ACTUAL_SIZE,
+      }),
+      'an asset drawn at its own size inside a box that clips it is read at the box it paints into, which is its own box narrowed to the ancestors it sits in',
+    ).toMatchObject({read: 'candidates', candidates: [{design: {key: '1:1'}, inPage: LEFT, boxes: 'one'}]})
   })
 })
 

@@ -7,8 +7,16 @@ import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Bitmap, Compare, Mask, Render} from './renders.js'
 import {paintedOutside, type PaintedOutside} from './outside.js'
-import type {DomNode, FomKind, FomNode, Mark, Tolerances} from '../model/nodes.js'
 import {type Components, deltaE2000, type FomPaint, readLab} from '../model/paint.js'
+import {
+  type Ancestry,
+  type DomNode,
+  type FomKind,
+  type FomNode,
+  type Mark,
+  readDomParents,
+  type Tolerances,
+} from '../model/nodes.js'
 
 export type Level = 'asset' | 'shot' | 'screen'
 
@@ -104,6 +112,7 @@ export type ArtworkAgreement =
       readonly differing: number
       readonly weighed: number
       readonly apartFromTheContours: number
+      readonly leftOutAsText: number
     }
   | {readonly read: 'unread'; readonly reason: string}
 
@@ -818,8 +827,13 @@ const readLook = (input: {
   const {scale} = scaled.page
   const boxes = look.frames.map((frame) => clipTo(frame.inPage, mask))
   const leftOutBoxes = look.text.read === 'boxes' ? look.text.inPicture.map((box) => clipTo(box, mask)) : []
-  const artwork = readArtworkBand({artwork: look.artwork, design: scaled.design.bitmap, mask})
   const excludedText = markExcluded(mask, leftOutBoxes)
+  const artwork = readArtworkBand({
+    artwork: look.artwork,
+    design: scaled.design.bitmap,
+    mask,
+    text: excludedText,
+  })
   const excluded = eitherExcluded(excludedText, artwork.band)
   const leftOut = countLeftOut(mask, excludedText)
   const artworkLeftOut = countLeftOut(mask, artwork.band)
@@ -982,11 +996,14 @@ const WHY_ARTWORK_IS_LEFT_OUT =
   'because Figma rasterises a path its own way and the browser the operating system\u2019s, so a picture stated identically still differs at every contour, and what each side states about its artwork is compared in the artwork channel instead'
 
 const AN_ASSET_A_DESCENDANT_DRAWS =
-  'an element draws from an asset where it carries one of its own, and where it carries none and a descendant of it whose box is its box to the pixel carries one, since a page commonly wraps the one picture it draws; a descendant whose box is anything else draws over a part of the box and no more, and the element it sits in is no artwork of this channel'
+  'the box an element draws an asset into is its own box narrowed to every ancestor box it sits in, which is what a page states of an asset it sizes to the picture and clips to the box it paints into, and an element draws from an asset where it carries a mark of its own or where a descendant sharing that box to the pixel carries one, since a page commonly wraps the one picture it draws; a descendant over a part of the box and no more leaves the element it sits in no artwork of this channel. Where a page paints an asset outside an ancestor rather than being clipped by it, the narrowed box is the smaller of the two, so less of it is left out and never more'
 
-const THE_INTERIORS_THE_PAGE_DREW = `${AN_ASSET_A_DESCENDANT_DRAWS}. Of the interior of each box the page draws from an asset, and the design states artwork at, the comparison left out the pixels that sit on or beside a contour the design crop itself states, and weighed every pixel of it that sits anywhere else: two rasterisers of one picture disagree along its ink and agree in its flat interiors, so what leaves the picture here is the ink the two of them draw differently, and what stays is every flat area, where a difference is a page drawing another picture, or the same picture at another scale, or a wrong colour. The interior is the page box inset by any stroke the design states inside it, so the edge it draws is still weighed, and nothing more of the nodes that hold them is left out, so what is painted behind that artwork is still weighed; and nothing at all is left out of a box the two sides state apart, or of one no pixel of the comparison falls in. Those pixels were left out ${WHY_ARTWORK_IS_LEFT_OUT}`
+const WHAT_THIS_CHANNEL_CANNOT_RANK =
+  'Because this channel leaves pixels out only where the page states the design node\u2019s own box for the asset it draws there, how much it leaves out is a fact about how a page marks its artwork and not about how close that page is to the design: a build authored to the design\u2019s node boxes has more of its artwork recognised than one that draws the same pictures into boxes of its own, measured at 3580 pixels against 105 over two builds of one screen. differing is therefore not a figure to rank two builds of one design by while this channel is active. It ranks edits of one page, whose markup is the same on both readings, and it reports at every node what it left out and why.'
 
-const NO_ARTWORK_ON_THE_PAGE = `no node of the page region draws a box of its own from an asset, so nothing was left out of the comparison on either side and every pixel of whatever artwork the design states here was weighed, ${WHY_ARTWORK_IS_LEFT_OUT}`
+const THE_INTERIORS_THE_PAGE_DREW = `${AN_ASSET_A_DESCENDANT_DRAWS}. Of the interior of each box the page draws from an asset, and the design states artwork at, the comparison left out the pixels that sit on or beside a contour the design crop itself states and that the type channel had not already left out, and weighed every pixel of it that sits anywhere else: two rasterisers of one picture disagree along its ink and agree in its flat interiors, so what leaves the picture here is the ink the two of them draw differently, and what stays is every flat area, where a difference is a page drawing another picture, or the same picture at another scale, or a wrong colour. The interior is the page box inset by any stroke the design states inside it, so the edge it draws is still weighed, and nothing more of the nodes that hold them is left out, so what is painted behind that artwork is still weighed; and nothing at all is left out of a box the two sides state apart, or of one no pixel of the comparison falls in. Those pixels were left out ${WHY_ARTWORK_IS_LEFT_OUT}. ${WHAT_THIS_CHANNEL_CANNOT_RANK}`
+
+const NO_ARTWORK_ON_THE_PAGE = `no node of the page region draws a box of its own from an asset, so nothing was left out of the comparison on either side and every pixel of whatever artwork the design states here was weighed, ${WHY_ARTWORK_IS_LEFT_OUT}. ${WHAT_THIS_CHANNEL_CANNOT_RANK}`
 
 const ARTWORK_DESIGN_UNREAD =
   'the design side of this region was not read here, so no node of it is known to state artwork and nothing was left out of the comparison on either side'
@@ -1044,32 +1061,66 @@ const readArtworkAt = (input: {
   readonly frame: SideFrame
   readonly page: DomNode | undefined
   readonly design: FomNode | undefined
+  readonly parents: Ancestry
+  readonly origin: Point
+  readonly pageScale: number
   readonly designScale: number
 }): readonly ArtworkCandidate[] => {
   const {design, frame, page} = input
-  const mark = page === undefined ? undefined : markDrawnOver(page)
-  if (design === undefined || mark === undefined || !statesOnlyArtwork(design)) return []
+  if (page === undefined || design === undefined || !statesOnlyArtwork(design)) return []
   if (frame.inDesign.states !== 'box') return []
+  const paints = scaleBox(boxItPaintsInto({node: page, parents: input.parents}), input.origin, input.pageScale)
+  const mark = markDrawnOver({node: page, box: paints, parents: input.parents})
+  if (mark === undefined) return []
   const inDesign = frame.inDesign.box
   const fill = readImageFill(design)
   return [
     {
       target: frame.target,
       design: frame.design,
-      inPage: frame.inPage,
+      inPage: paints,
       inDesign,
-      interior: insetBy(frame.inPage, statedInsideStroke(design, input.designScale)),
+      interior: insetBy(paints, statedInsideStroke(design, input.designScale)),
       drawn: {kind: mark.kind, source: mark.source, natural: mark.natural},
       stated: {kind: design.kind, source: fill?.source ?? null, fit: fill?.fit ?? null},
-      boxes: atOneBox(frame.inPage, inDesign) ? 'one' : 'apart',
+      boxes: atOneBox(paints, inDesign) ? 'one' : 'apart',
     },
   ]
 }
 
-const markDrawnOver = (node: DomNode): Mark | undefined =>
-  node.marks[NOTHING] ??
-  node.children.reduce<Mark | undefined>(
-    (held, child) => held ?? (atOneBox(child.box, node.box) ? markDrawnOver(child) : undefined),
+const narrowedTo = (one: Box, within: Box): Box => {
+  const x = Math.max(one.x, within.x)
+  const y = Math.max(one.y, within.y)
+  return {
+    x,
+    y,
+    w: Math.max(NOTHING, Math.min(one.x + one.w, within.x + within.w) - x),
+    h: Math.max(NOTHING, Math.min(one.y + one.h, within.y + within.h) - y),
+  }
+}
+
+const boxItPaintsInto = (input: {readonly node: DomNode; readonly parents: Ancestry}): Box => {
+  let box = input.node.box
+  let above = input.parents.get(input.node.key)
+  while (above !== undefined) {
+    box = narrowedTo(box, above.box)
+    above = input.parents.get(above.key)
+  }
+  return box
+}
+
+const markDrawnOver = (input: {
+  readonly node: DomNode
+  readonly box: Box
+  readonly parents: Ancestry
+}): Mark | undefined =>
+  input.node.marks[NOTHING] ??
+  input.node.children.reduce<Mark | undefined>(
+    (held, child) =>
+      held ??
+      (atOneBox(boxItPaintsInto({node: child, parents: input.parents}), input.box)
+        ? markDrawnOver({node: child, box: input.box, parents: input.parents})
+        : undefined),
     undefined,
   )
 
@@ -1078,16 +1129,22 @@ export const readArtworkRegions = (input: {
   readonly dom: Tree<DomNode>
   readonly fom: Tree<FomNode> | null
   readonly region: string
+  readonly origin: Point
+  readonly pageScale: number
   readonly designScale: number
 }): ArtworkRegions => {
   const tree = input.fom
   if (tree === null) return {read: 'unread', reason: ARTWORK_DESIGN_UNREAD}
   if (readNode(tree, input.region) === undefined) return {read: 'unread', reason: ARTWORK_REGION_UNSTATED}
+  const parents = readDomParents(input.dom)
   const candidates = input.frames.flatMap((frame) =>
     readArtworkAt({
       frame,
       page: readNode(input.dom, frame.target.key),
       design: readNode(tree, frame.design.key),
+      parents,
+      origin: input.origin,
+      pageScale: input.pageScale,
       designScale: input.designScale,
     }),
   )
@@ -1103,6 +1160,48 @@ type Banded = {
   readonly differing: number
   readonly weighed: number
   readonly apartFromTheContours: number
+  readonly leftOutAsText: number
+}
+
+type BandPixel = 'text' | 'contour' | 'flat'
+
+type BandTally = {
+  onTheContours: number
+  differing: number
+  weighed: number
+  apartFromTheContours: number
+  leftOutAsText: number
+}
+
+const bandPixelAt = (input: {
+  readonly design: Sized
+  readonly marks: Uint8Array
+  readonly text: Uint8Array
+  readonly at: number
+  readonly x: number
+  readonly y: number
+}): BandPixel => {
+  if (input.text[input.at] === EXCLUDED) return 'text'
+  return markedNear({marks: input.marks, within: input.design, x: input.x, y: input.y}) ? 'contour' : 'flat'
+}
+
+const countOneBandPixel = (input: {
+  readonly tally: BandTally
+  readonly where: BandPixel
+  readonly differs: boolean
+}): void => {
+  const {differs, tally, where} = input
+  if (where === 'text') {
+    tally.leftOutAsText += STEP
+    return
+  }
+  if (where === 'contour') {
+    tally.onTheContours += STEP
+    if (differs) tally.differing += STEP
+    return
+  }
+  tally.weighed += STEP
+  if (differs) tally.apartFromTheContours += STEP
 }
 
 const markTheContourBand = (input: {
@@ -1110,27 +1209,25 @@ const markTheContourBand = (input: {
   readonly design: Sized
   readonly marks: Uint8Array
   readonly band: Uint8Array
+  readonly text: Uint8Array
   readonly box: Box
 }): Banded => {
-  const {band, box, design, marks, mask} = input
-  let onTheContours = NOTHING
-  let differing = NOTHING
-  let weighed = NOTHING
-  let apart = NOTHING
+  const {band, box, design, marks, mask, text} = input
+  const tally: BandTally = {
+    onTheContours: NOTHING,
+    differing: NOTHING,
+    weighed: NOTHING,
+    apartFromTheContours: NOTHING,
+    leftOutAsText: NOTHING,
+  }
   for (let y = box.y; y < box.y + box.h; y += STEP)
     for (let x = box.x; x < box.x + box.w; x += STEP) {
       const at = y * mask.width + x
-      const differs = mask.differs[at] !== NOTHING
-      if (markedNear({marks, within: design, x, y})) {
-        band[at] = EXCLUDED
-        onTheContours += STEP
-        if (differs) differing += STEP
-        continue
-      }
-      weighed += STEP
-      if (differs) apart += STEP
+      const where = bandPixelAt({design, marks, text, at, x, y})
+      if (where === 'contour') band[at] = EXCLUDED
+      countOneBandPixel({tally, where, differs: mask.differs[at] !== NOTHING})
     }
-  return {onTheContours, differing, weighed, apartFromTheContours: apart}
+  return tally
 }
 
 type ArtworkBand = {readonly band: Uint8Array; readonly seen: readonly ArtworkSeen[]}
@@ -1139,6 +1236,7 @@ const readArtworkBand = (input: {
   readonly artwork: ArtworkRegions
   readonly design: Bitmap
   readonly mask: Mask
+  readonly text: Uint8Array
 }): ArtworkBand => {
   const {artwork, mask} = input
   const band = new Uint8Array(mask.width * mask.height)
@@ -1153,7 +1251,7 @@ const readArtworkBand = (input: {
       candidate,
       agrees: {
         read: 'contours',
-        ...markTheContourBand({mask, design: input.design, marks, band, box}),
+        ...markTheContourBand({mask, design: input.design, marks, band, text: input.text, box}),
       },
     }
   })

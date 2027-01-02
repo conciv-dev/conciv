@@ -276,5 +276,29 @@ describe('what the comparison says of itself', () => {
       elsewhere.said?.differing,
       'what the comparison still weighs of a page that draws another picture is exactly the difference away from the contours, so the defect survives the channel',
     ).toBe(apart.apartFromTheContours)
+
+    const typeOverTheArtwork: TextRegions = {
+      read: 'boxes',
+      inPicture: [ART],
+      reason: 'the boxes the page stated for the glyphs of each node’s own text were left out of the comparison',
+    }
+    const underType = compared(paintedIn([A_COLUMN_SHORT]), typeOverTheArtwork, drawingArtwork(), design)
+    const ceded = readBand(underType.said)
+
+    expect(
+      {
+        asText: ceded.leftOutAsText,
+        onTheContours: ceded.onTheContours,
+        weighed: ceded.weighed,
+        differing: ceded.differing,
+      },
+      'a pixel of the interior the type channel has already left out is ceded to it and counted by neither side of this one',
+    ).toEqual({asText: ART.w * ART.h, onTheContours: NONE, weighed: NONE, differing: NONE})
+    expect(
+      (underType.said?.differing ?? NONE) +
+        (underType.said?.text.left === 'out' ? underType.said.text.differing : NONE) +
+        (underType.said?.artwork.left === 'out' ? underType.said.artwork.differing : NONE),
+      'the two channels partition what they leave out, so the three counts of an answer count every differing pixel of the region once between them',
+    ).toBe(ART.h)
   })
 })

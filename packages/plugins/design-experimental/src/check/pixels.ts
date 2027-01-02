@@ -603,6 +603,8 @@ const comparedLooked = (input: {
         dom: input.dom,
         fom: input.fom,
         region: region.key,
+        origin: input.origin,
+        pageScale,
         designScale,
       }),
       taken: {

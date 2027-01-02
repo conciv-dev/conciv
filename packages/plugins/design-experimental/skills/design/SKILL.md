@@ -371,9 +371,16 @@ Read it under its own conditions, which are in `references/check-answer.md`:
   rasterises paths its own way and the browser the operating system's. Every flat pixel of that artwork is
   still weighed, so a page that draws another picture, or the right one at another scale, differs where the
   channel never looks away and the figure cannot be closed by drawing the wrong artwork.
-  `pixels.compared.text` and `pixels.compared.artwork` carry what each channel left out, and `artwork.seen`
-  says for each box what the page drew against what the design states, with `agrees.apartFromTheContours`
-  the difference the channel refused to explain away.
+  `pixels.compared.text` and `pixels.compared.artwork` carry what each channel left out, partitioned between
+  them, and `artwork.seen` says for each box what the page drew against what the design states, with
+  `agrees.apartFromTheContours` the difference the channel refused to explain away.
+- **It ranks edits of one page, not two builds of one design.** The artwork channel leaves pixels out only
+  where the page states the design node's own box for the asset it draws there, so how much it leaves out is
+  a fact about how a page marks its artwork rather than about how close it is: over two builds of one screen
+  it removed 3,580 differing pixels from one and 105 from the other, with neither page edited, and it favours
+  the build authored to the design's node boxes. Comparing two builds, read `pixels.compared.differing` with
+  that deduction added back — plus `pixels.compared.artwork.differing` — on both of them, and say which
+  figure you read.
 
 It ranks and it names nothing to fix. What to edit is `departures`, `readings` and `unexplained`, in the
 order `readings` comes back in. Do not rank two builds by `verdict`, which is one word both of them commonly
