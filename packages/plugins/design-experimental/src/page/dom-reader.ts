@@ -1,5 +1,5 @@
-import type {PageElement} from './walk.js'
 import type {Box, Size} from '../model/geometry.js'
+import {CONCIV_UI, type PageElement} from './walk.js'
 import type {DomReader} from '../services/measurer.js'
 import {type KeyedElement, readKeyedElements} from './keys.js'
 import {type DomNode, type Mark, mintDomIdentity, type StatedElement} from '../model/nodes.js'
@@ -57,10 +57,38 @@ const readTextBoxes = (element: PageElement): readonly Box[] | null => {
   })
 }
 
-const readRendered = (input: {readonly element: PageElement; readonly painted: string}): string | null => {
-  const {element} = input
+const NOTHING_EXCLUDED: readonly string[] = []
+
+const shownText = (element: Element): string => {
   const view = element.ownerDocument.defaultView
-  const shown = view !== null && element instanceof view.HTMLElement ? element.innerText : (element.textContent ?? '')
+  return view !== null && element instanceof view.HTMLElement ? element.innerText : (element.textContent ?? '')
+}
+
+const withoutOne = (text: string, part: string): string => ` ${text} `.replace(` ${part} `, ' ')
+
+const excludedTextsAbove = (root: PageElement): ReadonlyMap<Element, readonly string[]> => {
+  const above = new Map<Element, string[]>()
+  for (const excluded of root.querySelectorAll(CONCIV_UI)) {
+    const parent = excluded.parentElement
+    if (parent === null || parent.closest(CONCIV_UI) !== null) continue
+    const text = collapsed(shownText(excluded))
+    if (text === NOTHING_PAINTED) continue
+    for (let holder: Element | null = parent; holder !== null; holder = holder.parentElement) {
+      const held = above.get(holder)
+      if (held === undefined) above.set(holder, [text])
+      else held.push(text)
+      if (holder === root) break
+    }
+  }
+  return above
+}
+
+const readRendered = (input: {
+  readonly element: PageElement
+  readonly painted: string
+  readonly excluded: readonly string[]
+}): string | null => {
+  const shown = input.excluded.reduce(withoutOne, collapsed(shownText(input.element)))
   const whole = collapsed(`${shown} ${input.painted}`)
   return whole === NOTHING_PAINTED ? null : whole
 }
@@ -117,6 +145,7 @@ const readBox = (element: PageElement): Box => {
 export const readDom: DomReader = (input) => {
   const byKey: Record<string, DomNode> = {}
   const paintedUnder = new Map<string, string>()
+  const excludedAbove = excludedTextsAbove(input.root)
   const grow = (keyed: KeyedElement): DomNode => {
     const {element} = keyed
     const children = keyed.children.map(grow)
@@ -127,7 +156,7 @@ export const readDom: DomReader = (input) => {
     const stated: StatedElement = {
       tag: element.tagName.toLowerCase(),
       text: readText(element),
-      rendered: readRendered({element, painted}),
+      rendered: readRendered({element, painted, excluded: excludedAbove.get(element) ?? NOTHING_EXCLUDED}),
       marks: readMarks(element),
       role: element.getAttribute('role'),
       label: element.getAttribute('aria-label'),
