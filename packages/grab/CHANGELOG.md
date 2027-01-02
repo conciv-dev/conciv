@@ -1,5 +1,12 @@
 # @conciv/grab
 
+## 0.0.27
+
+### Patch Changes
+
+- Updated dependencies [[`d738975`](https://github.com/conciv-dev/conciv/commit/d738975e74861ec1008b26c4f98cd3b1eb20f110), [`4a79ab4`](https://github.com/conciv-dev/conciv/commit/4a79ab40624dc26449586223f932b4b6f14dec27), [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50), [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f), [`1873218`](https://github.com/conciv-dev/conciv/commit/1873218834818b7f3d75b07b1ea0e27ce6b85c36), [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167), [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71), [`27cb556`](https://github.com/conciv-dev/conciv/commit/27cb5568e35a4d59ffdc8758549ab04aae989232), [`8bec0bd`](https://github.com/conciv-dev/conciv/commit/8bec0bdaa6592f0373142c7db75920b9e5624f8e), [`ece2193`](https://github.com/conciv-dev/conciv/commit/ece2193c44f6005f5adcff31d473b8c5c2f561aa)]:
+  - @conciv/frontend-plugin-api@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

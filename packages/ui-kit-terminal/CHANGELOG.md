@@ -1,5 +1,26 @@
 # @conciv/ui-kit-terminal
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1992](https://github.com/conciv-dev/conciv/pull/1992) [`36e9d5a`](https://github.com/conciv-dev/conciv/commit/36e9d5a093cfc35e589c63cfe164a71fa1cd698f) Thanks [@omridevk](https://github.com/omridevk)! - A padding utility sets padding, and a gap has a utility of its own. `pad-optical-<n>` also set
+  `gap: var(--optical-px)`, so every flex or grid element that asked for optical padding silently got an optical gap
+  between all of its children, which nothing in its class list said and the preset's own docs never mentioned. The rule
+  now sets only `--optical-py`, `--optical-px`, `padding-block` and `padding-inline`.
+
+  Two sibling rules say the gap out loud: `row-optical-<n>` sets that padding and `gap`, and `row-x-optical-<n>` sets
+  it and `column-gap`, both from the same `--optical-px` the padding publishes, so one class carries a whole row and
+  its halves cannot drift apart. Every element that wanted the gap now writes one of them in place of its
+  `pad-optical-<n>`, the value is unchanged, and those rows look exactly as before; where a gap was never asked for it
+  is gone, starting with the quick terminal header, whose six children were pushed apart and whose badge wrapped to
+  two lines.
+
+- Updated dependencies [[`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`75358fe`](https://github.com/conciv-dev/conciv/commit/75358fe88ddbc3a35ee15706574801bd578103df), [`36e9d5a`](https://github.com/conciv-dev/conciv/commit/36e9d5a093cfc35e589c63cfe164a71fa1cd698f), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71), [`3f44510`](https://github.com/conciv-dev/conciv/commit/3f445102b9a5551df2f867a968d2f0b938d0cadf), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`2c3f0b8`](https://github.com/conciv-dev/conciv/commit/2c3f0b88d6d61fc67906e5bfe0f7ff475233d772), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`09f1a24`](https://github.com/conciv-dev/conciv/commit/09f1a24ac26fba1254d156810940ebe1c3188b4a), [`79207a0`](https://github.com/conciv-dev/conciv/commit/79207a0381c41b308e927a87f3df3c55a80ab7c0)]:
+  - @conciv/errors@0.0.27
+  - @conciv/ui-kit-system@0.0.27
+  - @conciv/types@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

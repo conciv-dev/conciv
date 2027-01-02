@@ -1,5 +1,80 @@
 # @conciv/errors
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1961](https://github.com/conciv-dev/conciv/pull/1961) [`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262) Thanks [@omridevk](https://github.com/omridevk)! - A tab-liveness pre-flight that cannot be answered no longer costs the call behind it. Before handing a
+  call to a dev server, the hub asks every engine whether it holds the named tab or session, with a fixed
+  2 s budget, while the call it guards carries no timeout at all. One engine busy with a heavy call would
+  miss that 2 s window, the hub would find no owner, and the call was refused before it reached any
+  socket, so a caller that had just sent tens of kilobytes of payload had no way to know whether any of
+  it had arrived.
+
+  An engine whose lookup could not be answered is now asked once more, and only when no engine answered
+  that it holds the tab, so the fast path is untouched and a momentarily busy engine costs the call
+  nothing. The lookup carries its three answers apart in its own type: it holds the tab, it does not, or
+  it could not be asked. When the second ask fails too, `TAB_LOOKUP_FAILED` now states what became of the
+  call — that it was sent to no engine, so nothing it carried was received and nothing acted on it — which
+  is the fact the caller needed to send it again without first probing for its own payload.
+
+- [#2013](https://github.com/conciv-dev/conciv/pull/2013) [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e) Thanks [@omridevk](https://github.com/omridevk)! - Export `sameFailure` and use it to suppress repeated plugin errors when retries produce fresh cause objects.
+
+- [#1902](https://github.com/conciv-dev/conciv/pull/1902) [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c) Thanks [@omridevk](https://github.com/omridevk)! - The composer no longer swallows a message. The box empties the moment you press send, so anything typed during a
+  slow upload is a new draft and is kept whole, even when it starts with the text that just went out; if the upload
+  or the send fails, the unsent message comes back once, in front of it. An attachment you remove while it is still
+  uploading stays out of that message and out of the box, whether the upload then fails or succeeds: the removal is
+  your edit and it wins over the send it arrived during.
+
+  A message still on its way is also kept where a closed page cannot take it with it. The saved draft now carries the
+  message in flight beside the box's own text, so a reload after the tab dies mid-upload finds that message waiting in
+  front of whatever was typed after it, with its attachment, exactly as a failed send leaves it. A delivery that
+  succeeds takes the saved copy with it, so nothing comes back twice.
+
+  A removal survives the reload too. The saved copy of a message in flight no longer carries an attachment you took
+  off it, so a tab that dies between your removal and the end of the upload comes back with the message and without
+  that attachment, the same message the send itself would have carried; and a send lost after the upload finished
+  puts that message back in the box without it as well.
+
+  The saved copy is let go the moment the message leaves the box, not when the answer is finished. Reloading in the
+  middle of a long answer no longer puts the question back in the box as an unsent draft while the agent is already
+  answering it; only a message the box is still holding is kept, and a send that fails after it left still comes back
+  once, from the box's own text.
+
+  Nothing the composer refuses goes quiet. A pasted, picked or dropped file no adapter accepts now says why, in the
+  place the composer already reports a failed send, and the accepted files in the same paste still land; a paste of
+  five refused images says so once, with the count, instead of five times or not at all. This was worst where it was
+  most likely: with an agent that takes no images, the paperclip is still there and every screenshot you pasted
+  vanished into nothing.
+
+  The saved draft also says what it could not keep. Its attachment budget exists because a browser's local storage is
+  about 5 MB, so it belongs there and nowhere else: conciv's own pane keeps your images in a store with no such limit
+  and no longer drops a 5 MB screenshot from the copy it sends on, which until now left that screenshot off your
+  other devices without a word. Where the budget does apply, the image that does not fit is named once, not again at
+  every keystroke, and an image that fits still comes back with the draft after a reload.
+
+  An attachment waiting on its upload is charged to that budget once, not twice. The box and the message in flight
+  hold the same image while it uploads, and the saved copy used to encode it for each of them, so a picture well
+  inside the budget could be reported as one the draft could not keep even though it was saved and came back. Each
+  image is now stored once and named only when it is really dropped.
+
+  Two large images in one draft no longer take the engine connection down with them. Each image is small enough on
+  its own to cross the socket, and the copy sent to the engine held every one of them, so two 7 MiB screenshots in
+  one draft made a frame the engine refuses and the whole widget's connection closed with it, before any send. The
+  engine copy now takes the images that fit one frame, the bytes of the one it leaves out stay in this browser's
+  draft store, and that file is named in the same notice as an image the saved draft could not keep.
+
+  Files handed to a composer that has not opened yet, and an image that comes back when Stop cancels a queued
+  message, now report a refusal like any other attachment instead of disappearing.
+
+  What you typed survives the pane closing under a running upload. A composer taken off screen while its message is
+  on its way used to leave that message's text nowhere once the upload failed; the chat it was typed in now keeps it
+  and shows it again when the composer comes back.
+
+- [#1772](https://github.com/conciv-dev/conciv/pull/1772) [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b) Thanks [@omridevk](https://github.com/omridevk)! - Typing driven into the widget stays inside the field it names, and refuses anything that is not one
+
+- [#1939](https://github.com/conciv-dev/conciv/pull/1939) [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc) Thanks [@omridevk](https://github.com/omridevk)! - Codex and OpenCode say they take an image. Each writes an attached image into the images folder of its session and names its path in the last user message, the way Claude Code already does, so the composer offers the attach affordance for them.
+
 ## 0.0.26
 
 ### Patch Changes

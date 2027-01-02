@@ -1,5 +1,88 @@
 # @internal/plugin-whiteboard
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1992](https://github.com/conciv-dev/conciv/pull/1992) [`36e9d5a`](https://github.com/conciv-dev/conciv/commit/36e9d5a093cfc35e589c63cfe164a71fa1cd698f) Thanks [@omridevk](https://github.com/omridevk)! - A padding utility sets padding, and a gap has a utility of its own. `pad-optical-<n>` also set
+  `gap: var(--optical-px)`, so every flex or grid element that asked for optical padding silently got an optical gap
+  between all of its children, which nothing in its class list said and the preset's own docs never mentioned. The rule
+  now sets only `--optical-py`, `--optical-px`, `padding-block` and `padding-inline`.
+
+  Two sibling rules say the gap out loud: `row-optical-<n>` sets that padding and `gap`, and `row-x-optical-<n>` sets
+  it and `column-gap`, both from the same `--optical-px` the padding publishes, so one class carries a whole row and
+  its halves cannot drift apart. Every element that wanted the gap now writes one of them in place of its
+  `pad-optical-<n>`, the value is unchanged, and those rows look exactly as before; where a gap was never asked for it
+  is gone, starting with the quick terminal header, whose six children were pushed apart and whose badge wrapped to
+  two lines.
+
+- [#1721](https://github.com/conciv-dev/conciv/pull/1721) [`4a79ab4`](https://github.com/conciv-dev/conciv/commit/4a79ab40624dc26449586223f932b4b6f14dec27) Thanks [@omridevk](https://github.com/omridevk)! - `createSimpleContext` is a plugin API primitive. A context with its provider and its `use` hook — the provider runs `init(props)` once under its own owner, gates its children on the value's `ready`, and `use` throws `use<name> called outside <name>` — was an app-private helper, so a plugin that needed a context hand-rolled `createContext`, `useContext` and a throw. It now sits beside `createKeyed` and `createVisitState`, and the widget's own providers import it from there.
+
+  The whiteboard's browser half asks for its parts instead of being handed them. The room, the rpc client and the catch-up delay are one provider at the level where the room becomes known; the compose driver is one provider both the canvas and the comment popover read, instead of one half reaching each; the live cursors are provided around the island that uses them; and the canvas background comes from the store that already holds it. No behaviour changes.
+
+- [#2027](https://github.com/conciv-dev/conciv/pull/2027) [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f) Thanks [@omridevk](https://github.com/omridevk)! - A plugin asks the plugin API for a query key and cannot write one. `ctx.query(name, {input, queryFn})` returns
+  options whose `queryKey` carries the platform prefix and the identity of the instance the host bound, as a
+  branded type only that factory produces, and plugin-facing options declare `queryKey?: never`, so writing a key
+  is a type error rather than a convention.
+
+  The query surface reaches a plugin through `@conciv/frontend-plugin-api` — `useQuery`, `useMutation`,
+  `useInfiniteQuery`, `queryOptions`, `useQueryClient`, `isCancelledError` — and `@conciv/client` leaves plugin
+  dependencies, so the unbranded hooks are unreachable. Each plugin instance keeps its own query cache, and
+  disposing it cancels and clears that cache rather than searching it for the plugin's own prefix.
+
+- [#2011](https://github.com/conciv-dev/conciv/pull/2011) [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167) Thanks [@omridevk](https://github.com/omridevk)! - Disabling or reloading a plugin cancels its pending queries before removing cached results. Closing a toast or
+  letting it expire now releases its cleanup while the plugin stays active.
+
+  The widget cancels pending `ctx.desktop?.launch(path, {line: 12})` requests when the plugin stops.
+
+  Import query hooks from `@conciv/frontend-plugin-api`. For local queries, pass `ctx.query(name, {input, queryFn})`
+  to `useQuery`. The cache belongs to the plugin instance.
+
+- [#1721](https://github.com/conciv-dev/conciv/pull/1721) [`4a79ab4`](https://github.com/conciv-dev/conciv/commit/4a79ab40624dc26449586223f932b4b6f14dec27) Thanks [@omridevk](https://github.com/omridevk)! - The whiteboard's browser half now runs on Solid alone. The canvas, the comments, the pins, the cursor following, the
+  pending drain and the SVG conversion all behave as before; what changed is underneath. The plugin no longer starts an
+  Effect runtime in the window, so the whiteboard holds its state in Solid signals, awaits promises, and binds every
+  listener, timer and in-flight request to the Solid owner that created it. Each of those is now cancelled the moment the
+  canvas closes, where before a few could outlive it.
+
+  The rpc gains `whiteboard.position`, which answers where the change feed's head is. The browser used to ask for that by
+  calling `since` with `Number.MAX_SAFE_INTEGER` as the cursor, so the engine scanned for changes after a cursor nothing
+  could follow and returned the head alongside an empty list. `since` now only ever answers "what changed after this
+  cursor", and its cursor input is always a real cursor.
+
+  The change feed's hand-written retry loop is gone, because the engine connection already retries and resumes an rpc,
+  and its catch-up read keeps a retry of its own, TanStack Query's, with the same jittered backoff as before. One
+  consequence is worth knowing: a structured error raised by the engine itself, as opposed to a lost connection, is no
+  longer retried once a second forever.
+
+  The cursor feed keeps a loop, because there is one thing the connection cannot undo: a subscriber that falls more than
+  its event capacity behind is dropped on its own, while the socket stays up. A whiteboard that fell that far behind used
+  to stop showing cursors until the canvas was reopened. It now follows again a second after its subscriber ends, and the
+  log names an overflow drop as what it is rather than as a generic stop. Any event that arrives clears the count, and
+  ten attempts in a row that deliver none end the following with one error in the log. Closing the canvas still ends it
+  at once.
+
+  The pending drain retries a failed removal on its own clock rather than waiting for the collection to change again. A
+  removal that failed while the board was otherwise idle used to sit untouched, because the only thing that started
+  another attempt was a fresh sighting of the row, and a recovered connection produces none; an engine commit waiting
+  for that row to disappear then timed out. The machine now asks for the next attempt itself and the drain makes it a
+  second later, still within the same bound of three tries. Reaching that bound leaves the row behind with one error in
+  the log saying so, a sighting that arrives first takes over the attempt instead of adding a second one, and closing
+  the canvas cancels a waiting retry at once.
+
+  A cancelled catch-up read is no longer reported as a failed one. Closing the canvas cancels the read in flight and the
+  rpc's own cancellation is left intact; only a genuine read failure is wrapped with its cause. Each read is now cached
+  under the question it asks — the room and the cursor — rather than under a per-attempt key, so asking the same
+  question twice joins the request already in flight instead of racing it. The rows a table loads and re-reads are
+  cancelled with the collection rather than loaded and discarded.
+
+  Publishing a draft no longer loses track of the rest of the batch when one element fails to save: every element is
+  awaited, and the failure names the elements that did not land.
+
+- Updated dependencies [[`d738975`](https://github.com/conciv-dev/conciv/commit/d738975e74861ec1008b26c4f98cd3b1eb20f110), [`4a79ab4`](https://github.com/conciv-dev/conciv/commit/4a79ab40624dc26449586223f932b4b6f14dec27), [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50), [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d), [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f), [`1873218`](https://github.com/conciv-dev/conciv/commit/1873218834818b7f3d75b07b1ea0e27ce6b85c36), [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71), [`27cb556`](https://github.com/conciv-dev/conciv/commit/27cb5568e35a4d59ffdc8758549ab04aae989232), [`8bec0bd`](https://github.com/conciv-dev/conciv/commit/8bec0bdaa6592f0373142c7db75920b9e5624f8e), [`ece2193`](https://github.com/conciv-dev/conciv/commit/ece2193c44f6005f5adcff31d473b8c5c2f561aa), [`ecf3066`](https://github.com/conciv-dev/conciv/commit/ecf3066b04417aaf1d250b88a47d2cff87e1027b)]:
+  - @conciv/frontend-plugin-api@0.0.27
+  - @conciv/backend-plugin-api@0.0.27
+  - @conciv/protocol@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

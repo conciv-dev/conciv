@@ -1,5 +1,59 @@
 # @conciv/plugin-recorder
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1992](https://github.com/conciv-dev/conciv/pull/1992) [`36e9d5a`](https://github.com/conciv-dev/conciv/commit/36e9d5a093cfc35e589c63cfe164a71fa1cd698f) Thanks [@omridevk](https://github.com/omridevk)! - A padding utility sets padding, and a gap has a utility of its own. `pad-optical-<n>` also set
+  `gap: var(--optical-px)`, so every flex or grid element that asked for optical padding silently got an optical gap
+  between all of its children, which nothing in its class list said and the preset's own docs never mentioned. The rule
+  now sets only `--optical-py`, `--optical-px`, `padding-block` and `padding-inline`.
+
+  Two sibling rules say the gap out loud: `row-optical-<n>` sets that padding and `gap`, and `row-x-optical-<n>` sets
+  it and `column-gap`, both from the same `--optical-px` the padding publishes, so one class carries a whole row and
+  its halves cannot drift apart. Every element that wanted the gap now writes one of them in place of its
+  `pad-optical-<n>`, the value is unchanged, and those rows look exactly as before; where a gap was never asked for it
+  is gone, starting with the quick terminal header, whose six children were pushed apart and whose badge wrapped to
+  two lines.
+
+- [#1736](https://github.com/conciv-dev/conciv/pull/1736) [`496c0dd`](https://github.com/conciv-dev/conciv/commit/496c0dde4ee2c77eb20223a93a52a64ae35a715e) Thanks [@omridevk](https://github.com/omridevk)! - A snapshot asked for while the capture is paused no longer throws. The page hides, the capture session pauses and
+  rrweb stops, but the page still held a snapshot function wired straight to the stopped recorder, so the next
+  `{type: 'snapshot'}` control called `takeFullSnapshot` on it and raised `please take full snapshot after start
+  recording`. The request now goes through the capture session, whose machine already knows whether recording is
+  live: it takes the snapshot while capturing and logs the snapshot it could not take otherwise, the same way a
+  snapshot asked for while no capture is open is logged.
+
+  `recording_start` no longer acknowledges on any append. It waited for the tab's ring to grow past the cursor it
+  read when the capture started, and the flush queue outlives a capture session by design, so events a previous
+  session had failed to send could satisfy the wait and return a captureId over a window that held no snapshot at
+  all. It now waits for a full snapshot appended after that cursor, which is the event the recording window needs to
+  render, and its tool description says so.
+
+- [#2027](https://github.com/conciv-dev/conciv/pull/2027) [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f) Thanks [@omridevk](https://github.com/omridevk)! - A plugin asks the plugin API for a query key and cannot write one. `ctx.query(name, {input, queryFn})` returns
+  options whose `queryKey` carries the platform prefix and the identity of the instance the host bound, as a
+  branded type only that factory produces, and plugin-facing options declare `queryKey?: never`, so writing a key
+  is a type error rather than a convention.
+
+  The query surface reaches a plugin through `@conciv/frontend-plugin-api` — `useQuery`, `useMutation`,
+  `useInfiniteQuery`, `queryOptions`, `useQueryClient`, `isCancelledError` — and `@conciv/client` leaves plugin
+  dependencies, so the unbranded hooks are unreachable. Each plugin instance keeps its own query cache, and
+  disposing it cancels and clears that cache rather than searching it for the plugin's own prefix.
+
+- [#1907](https://github.com/conciv-dev/conciv/pull/1907) [`ead072b`](https://github.com/conciv-dev/conciv/commit/ead072b8391753cd788a9b3def3e421cce102575) Thanks [@omridevk](https://github.com/omridevk)! - The recorder's Solid machine driver writes its state and runs the transition's effects in one update, so a reader cannot observe the new state before the effects that belong to it have run, and two effects that each dispatch no longer produce separate updates. Every recorder driver goes through that one helper, so this covers the flusher, the visibility pause, the panel and the capture session. The panel reads one memo over the machine's status rather than reaching into the state at six call sites.
+
+- [#2011](https://github.com/conciv-dev/conciv/pull/2011) [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167) Thanks [@omridevk](https://github.com/omridevk)! - Disabling or reloading a plugin cancels its pending queries before removing cached results. Closing a toast or
+  letting it expire now releases its cleanup while the plugin stays active.
+
+  The widget cancels pending `ctx.desktop?.launch(path, {line: 12})` requests when the plugin stops.
+
+  Import query hooks from `@conciv/frontend-plugin-api`. For local queries, pass `ctx.query(name, {input, queryFn})`
+  to `useQuery`. The cache belongs to the plugin instance.
+
+- Updated dependencies [[`d738975`](https://github.com/conciv-dev/conciv/commit/d738975e74861ec1008b26c4f98cd3b1eb20f110), [`4a79ab4`](https://github.com/conciv-dev/conciv/commit/4a79ab40624dc26449586223f932b4b6f14dec27), [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50), [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d), [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f), [`1873218`](https://github.com/conciv-dev/conciv/commit/1873218834818b7f3d75b07b1ea0e27ce6b85c36), [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71), [`27cb556`](https://github.com/conciv-dev/conciv/commit/27cb5568e35a4d59ffdc8758549ab04aae989232), [`8bec0bd`](https://github.com/conciv-dev/conciv/commit/8bec0bdaa6592f0373142c7db75920b9e5624f8e), [`ece2193`](https://github.com/conciv-dev/conciv/commit/ece2193c44f6005f5adcff31d473b8c5c2f561aa), [`ecf3066`](https://github.com/conciv-dev/conciv/commit/ecf3066b04417aaf1d250b88a47d2cff87e1027b)]:
+  - @conciv/frontend-plugin-api@0.0.27
+  - @conciv/backend-plugin-api@0.0.27
+  - @conciv/protocol@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

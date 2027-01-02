@@ -1,5 +1,97 @@
 # @conciv/chat
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1918](https://github.com/conciv-dev/conciv/pull/1918) [`26baa2d`](https://github.com/conciv-dev/conciv/commit/26baa2dfbc2b43ae11fbd8fb5b406190ce2ed5e5) Thanks [@omridevk](https://github.com/omridevk)! - A chat turn now says what the model did. Every turn runs through TanStack AI's `chat()` pipeline, and the engine
+  collected almost none of what that pipeline reports: a successful turn stored no row at all, token counts and cost
+  never reached a log event, tool timing was measured and thrown away, and raising the engine's log level changed
+  nothing for the AI pipeline. The new `conciv-ai-event` middleware accumulates the turn in its closure and writes one
+  `[ai] a chat turn ran` line at whichever terminal hook runs, onto the open `chat.turn` unit: the model and provider,
+  the number of model calls and agent-loop steps, the retries, the input, output, cache and reasoning tokens, the
+  provider's cost and context window, the per-step usage, the finish reason and duration, each tool call with its
+  duration and outcome, and, for a turn that ended early, the abort reason and whether a cancel was asked for. The
+  field names are evlog's own `AIEventData`, so an evlog drain and its `analyze-logs` skill read these rows as they
+  read their own. A field whose source reported nothing is left out rather than written as a zero. No prompt, no
+  completion and no tool input is captured, behind no option: the transcript already holds the turn's text. The line
+  also gives the turn's event something to say, so a successful run is a row instead of being discarded.
+
+  The debug categories the engine hands `chat()` follow its effective log level instead of being off for good:
+  `request`, `tools`, `agentLoop` and `config` turn on at `debug`, `provider` and `output` join them at `trace`, and
+  the SDK's own `debug` and `info` messages are stored as lines the way its warnings and errors already were.
+
+  A sandbox that cannot start says so. The `sandbox.status` activity row is still dropped before it reaches the stream
+  or the store, but a `failed` status is logged first, with the run, the thread, the provider and the sandbox's own
+  error, so a boot failure is no longer silent.
+
+  The engine also exports metrics now. `otelMiddleware` was already recording `gen_ai.*` spans wherever a tracer is
+  configured, but it was called without a meter, so the two GenAI histograms it can record —
+  `gen_ai.client.operation.duration` and `gen_ai.client.token.usage` — were dropped. The engine's OTLP setup gained a
+  metrics pipeline beside its tracing one: with `OTEL_EXPORTER_OTLP_ENDPOINT` set it builds a `MeterProvider` whose
+  periodic reader exports to `${endpoint}/v1/metrics` every 60 s, carrying the same resource attributes as the
+  traces, and shuts the reader down with the engine. Without an endpoint nothing is built and no meter exists, as
+  before.
+
+- [#1913](https://github.com/conciv-dev/conciv/pull/1913) [`edaff00`](https://github.com/conciv-dev/conciv/commit/edaff00b8a047b9aaaf4006ac085418c006f9f13) Thanks [@omridevk](https://github.com/omridevk)! - An `mcp.request` log event names the tool the request carried. The event used to hold only `{"action": "mcp.request"}`, so `conciv logs query 'data.action == "mcp.request"'` could count that an agent made five MCP calls and could not say which tools it called — the one thing anybody asks the logs about an agent session. The handler now reads the JSON-RPC envelope off a clone of the request (the same clone `readMcpBody` already took for the unavailable-tool reply, so the body the MCP server reads is untouched) and writes `data.mcp` on the unit: `{method, tool}` for a `tools/call`, `{method}` for `initialize` or `tools/list`, `notification: true` for a message with no id, and `{batch: [...]}` naming every call in a JSON-RPC array, since one event naming one tool of a batch would be a lie. `logs query 'data.mcp.tool == "execute_typescript"'`, `logs query --group-by data.mcp.tool` and `logs fields --key data.mcp.tool` now group MCP calls by tool the way they already group `data.rpc.method`, and the event carries its `status` and `durationMs` with them. Only the name is logged, never the arguments: a tool's arguments can carry a secret and masking is a value-level guess, while a tool's name is a literal from conciv's own tool list. The name reaches the event through one `debug` line inside the unit, which also keeps the unit from being discarded as a request with nothing to say, so MCP calls now leave one event each at `debug` and nothing extra at `info` and above. That silence was not a property of MCP the engine relies on: an rpc call is judged by `discardBelowLevel`, which asks only for the level and always stores its row with `data.rpc.method`, while the MCP route alone went through `discardUnitWithNothingToSay`, which also demands a kept line — so a successful MCP call, which logs nothing, left no trace of itself at all. A request that logs nothing still stores no row at `info` and above, where the engine's default `error` level lives; only `debug` and `trace`, which an operator asks for, now carry one row per MCP request. The same envelope reading backs the tracing span's `rpc.method` and `conciv.tool.name`, which no longer carry a second schema of their own.
+
+- [#1929](https://github.com/conciv-dev/conciv/pull/1929) [`2c3f0b8`](https://github.com/conciv-dev/conciv/commit/2c3f0b88d6d61fc67906e5bfe0f7ff475233d772) Thanks [@omridevk](https://github.com/omridevk)! - A widget step the page asks a person about says so when the call that asked for it ends first. The engine used to
+  answer every such step with one sentence, "<action> on <ref> was cancelled.", for all three of its cases — the call
+  already dropped, the call stopped, the ask interrupted — with no code and no fix, and the widget rethrew it as a
+  plain error, so `agent_act` read it as an ordinary step failure and appended its retry advice: "Send it again with
+  the step after it, 2 steps in one call." A caller that had already sent every step in one call was told to do what
+  it had just done, and re-sending ends the same way, since what ended is the call itself.
+
+  The allow answer now carries `ended` with which of the three it was, the widget raises it as `agent.CALL_ENDED`,
+  and the step reads: the call that asked for it ended while the page was asking the person about it, so nobody
+  answered it, and the fix is to tell the person what the step does and ask them to make the change themselves. No
+  retry advice is appended to it. The widget also logs which case ended the call.
+
+- [#1997](https://github.com/conciv-dev/conciv/pull/1997) [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d) Thanks [@omridevk](https://github.com/omridevk)! - Move `answerCatalogErrors` from `@conciv/protocol` to `@conciv/backend-app-api/core/rpc-errors` so the browser's shared error schemas no longer import the Effect error handler.
+
+- [#1948](https://github.com/conciv-dev/conciv/pull/1948) [`f2ed75f`](https://github.com/conciv-dev/conciv/commit/f2ed75f49fe7bc1cb6742418d18625210e02e343) Thanks [@omridevk](https://github.com/omridevk)! - Next.js development hosts now run plugin preambles before hydration with Turbopack and webpack. This lets React DevTools inspect and edit the host page's components.
+
+- [#1965](https://github.com/conciv-dev/conciv/pull/1965) [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9) Thanks [@omridevk](https://github.com/omridevk)! - The engine emits `conciv.message-received` on the chat stream once the user message is in the transcript.
+  If the receipt goes missing, `ChatSession` checks the transcript before returning the message. Reloading
+  the same tab can recover an interrupted send ahead of any new draft. A later run error leaves a delivered
+  question in the conversation.
+
+  A same-page refusal returns the original files even when the stored copy could not keep them.
+  Embedders need `ChatSession` for recovery across reloads.
+
+- [#1939](https://github.com/conciv-dev/conciv/pull/1939) [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc) Thanks [@omridevk](https://github.com/omridevk)! - An attached image no longer stays in the project forever. One writer puts it under `.conciv/images/<session>/`, beside the temporary directory the engine hands to every spawned process rather than inside it, for every harness that takes a file reference, a deleted session keeps its images until the retention has passed so a restore still finds them, and an engine start removes the images of a session this project no longer records. A page screenshot moves out of that temporary directory the same way: it is saved under `.conciv/screenshots/` and its tool result names that path, so nothing that tidies the engine's temporary directory takes a screenshot the agent can still open.
+
+- [#2025](https://github.com/conciv-dev/conciv/pull/2025) [`d6222dc`](https://github.com/conciv-dev/conciv/commit/d6222dc9b8a68cf5f1cbf9dfcef4ffd13344d657) Thanks [@omridevk](https://github.com/omridevk)! - The bundled dependencies move above their advisory floors: `@hono/node-server` 2.2.0,
+  `es-toolkit` 1.54.0 and `cross-spawn` 7.1.2, the last closing a command-injection
+  advisory. No API changes.
+
+- [#2010](https://github.com/conciv-dev/conciv/pull/2010) [`d8c4b73`](https://github.com/conciv-dev/conciv/commit/d8c4b736ca16fe612b9f235d864a3640bbf6cc4d) Thanks [@omridevk](https://github.com/omridevk)! - The editor opener forgets where it has been. Each opener kept one entry per distinct file, line and column for the
+  life of its engine: expiry, a successful launch and a failure all left the key in place, and the four-second window
+  only decided whether to skip a launch, so a stream of distinct locations grew the map without bound. Opening a failed
+  test, editing the file so the failure moves to a new line, running again and opening the new location added an entry
+  every round, and the engine process is the longest-lived thing in the system.
+
+  Entries older than the window are now dropped before a new one is recorded, so the map holds only what was written
+  inside the window and is bounded by launch rate rather than by locations ever seen. Measured against the shipped
+  suppression window: 100,000 distinct locations opened one per second settle at four entries, where previously all
+  100,000 were retained.
+
+  The location is now recorded after the launch rather than before it, which is the order the code should have had.
+  This changes nothing a user can observe today, because the only launch implementation is asynchronous and the
+  underlying editor library reports every failure through a callback rather than by throwing.
+
+- Updated dependencies [[`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`c683588`](https://github.com/conciv-dev/conciv/commit/c683588a826649638cb24a53e3bccee3270a2b09), [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`fd6008e`](https://github.com/conciv-dev/conciv/commit/fd6008ed38b3e8fc0daf4b8ec65e3b2328cc6791), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`d4e6bc4`](https://github.com/conciv-dev/conciv/commit/d4e6bc4865d24568b60f7d835b54bae2547186c7), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`d6222dc`](https://github.com/conciv-dev/conciv/commit/d6222dc9b8a68cf5f1cbf9dfcef4ffd13344d657), [`5a716ae`](https://github.com/conciv-dev/conciv/commit/5a716aeaf740a2e12a5872d25ed4a8551af5f5ba), [`ece2193`](https://github.com/conciv-dev/conciv/commit/ece2193c44f6005f5adcff31d473b8c5c2f561aa), [`087ec49`](https://github.com/conciv-dev/conciv/commit/087ec49097d480e67f789c70ffd1b77c99131e86), [`d743c17`](https://github.com/conciv-dev/conciv/commit/d743c172226d88cd33d3a6b07742cc8e1565565b), [`ecf3066`](https://github.com/conciv-dev/conciv/commit/ecf3066b04417aaf1d250b88a47d2cff87e1027b)]:
+  - @conciv/errors@0.0.27
+  - @conciv/client@0.0.27
+  - @conciv/backend-app-api@0.0.27
+  - @conciv/backend-plugin-api@0.0.27
+  - @conciv/types@0.0.27
+  - @conciv/protocol@0.0.27
+  - @conciv/simulation@0.0.27
+  - @conciv/harness@0.0.27
+  - @conciv/home@0.0.27
+  - @conciv/serve@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

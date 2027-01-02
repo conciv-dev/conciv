@@ -1,5 +1,29 @@
 # @conciv/home
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1939](https://github.com/conciv-dev/conciv/pull/1939) [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc) Thanks [@omridevk](https://github.com/omridevk)! - An attached image no longer stays in the project forever. One writer puts it under `.conciv/images/<session>/`, beside the temporary directory the engine hands to every spawned process rather than inside it, for every harness that takes a file reference, a deleted session keeps its images until the retention has passed so a restore still finds them, and an engine start removes the images of a session this project no longer records. A page screenshot moves out of that temporary directory the same way: it is saved under `.conciv/screenshots/` and its tool result names that path, so nothing that tidies the engine's temporary directory takes a screenshot the agent can still open.
+
+- [#1953](https://github.com/conciv-dev/conciv/pull/1953) [`5a716ae`](https://github.com/conciv-dev/conciv/commit/5a716aeaf740a2e12a5872d25ed4a8551af5f5ba) Thanks [@omridevk](https://github.com/omridevk)! - The cleanup of a project's attached images stays inside the project. Both of its doors removed paths the engine never
+  wrote: `sweepSessionImages` listed `.conciv/images` through whatever it pointed at, so a harness that made that folder
+  a symbolic link had every unrecorded entry of the link's target removed on the next engine start; and
+  `removeSessionImages` joined a recorded session id onto the images folder without reading it as an id, so a row
+  carrying `../../../.ssh` named a folder outside the project and the startup cleanup removed it recursively.
+
+  One check now stands where both doors go through. The images folder is read with `lstat`, which does not follow a
+  link, and is refused unless it is a real directory whose canonical path is `<canonical project root>/.conciv/images`,
+  so a linked folder and a linked ancestor are both refused. Each entry is then decoded with the `SessionId` schema, so
+  only a `ses_…` name is removed, and the path it joins onto the canonical images folder can be nothing but a direct
+  child of it: the images folder itself, `.conciv/tmp` and `.conciv/screenshots` are unreachable. A refusal is a
+  decision, not a failure: the run keeps going and logs one warning with a count and an example, and a missing folder
+  stays the miss it was.
+
+- Updated dependencies [[`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9)]:
+  - @conciv/errors@0.0.27
+  - @conciv/types@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

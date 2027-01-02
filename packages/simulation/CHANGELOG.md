@@ -1,5 +1,18 @@
 # @conciv/harness-testkit
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1997](https://github.com/conciv-dev/conciv/pull/1997) [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d) Thanks [@omridevk](https://github.com/omridevk)! - Move `answerCatalogErrors` from `@conciv/protocol` to `@conciv/backend-app-api/core/rpc-errors` so the browser's shared error schemas no longer import the Effect error handler.
+- Updated dependencies [[`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`e5932d6`](https://github.com/conciv-dev/conciv/commit/e5932d6eba92db018e027b24d17fee81e7f68e0d), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`d6222dc`](https://github.com/conciv-dev/conciv/commit/d6222dc9b8a68cf5f1cbf9dfcef4ffd13344d657), [`ece2193`](https://github.com/conciv-dev/conciv/commit/ece2193c44f6005f5adcff31d473b8c5c2f561aa), [`087ec49`](https://github.com/conciv-dev/conciv/commit/087ec49097d480e67f789c70ffd1b77c99131e86), [`d743c17`](https://github.com/conciv-dev/conciv/commit/d743c172226d88cd33d3a6b07742cc8e1565565b), [`ecf3066`](https://github.com/conciv-dev/conciv/commit/ecf3066b04417aaf1d250b88a47d2cff87e1027b)]:
+  - @conciv/errors@0.0.27
+  - @conciv/backend-app-api@0.0.27
+  - @conciv/backend-plugin-api@0.0.27
+  - @conciv/types@0.0.27
+  - @conciv/protocol@0.0.27
+  - @conciv/harness@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes

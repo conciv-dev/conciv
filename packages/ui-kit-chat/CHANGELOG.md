@@ -1,5 +1,126 @@
 # @conciv/ui-kit-chat
 
+## 0.0.27
+
+### Patch Changes
+
+- [#1912](https://github.com/conciv-dev/conciv/pull/1912) [`75358fe`](https://github.com/conciv-dev/conciv/commit/75358fe88ddbc3a35ee15706574801bd578103df) Thanks [@omridevk](https://github.com/omridevk)! - A menu's surface is rendered into the widget's layer instead of beside its trigger, so it paints
+  above everything around it. A thread row is positioned with a transform, which makes it a stacking
+  context, so an open menu could not rise above its own row: the message action bar's "..." menu
+  opened over the next turn and that turn's text was painted across it, which read as the message's
+  own words sitting in the menu as a row. Ark composes every menu as a portalled positioner, and the
+  kit already renders its dialogs, drawers and tooltips through the same layer.
+
+  The message action bar's menu is also denser now that it can be read: its rows take one optical step
+  less (`pad-optical-1.5`), its surface the same `p-1` every other list panel uses, and their icons the
+  `icon-lg` step, so an icon is as tall as the words beside it instead of two thirds of their line.
+  The row keeps its one-line box: the icon preflight gives the icon the block margin its step leaves
+  over, so a bigger icon never moves the line it sits on.
+
+- [#1992](https://github.com/conciv-dev/conciv/pull/1992) [`36e9d5a`](https://github.com/conciv-dev/conciv/commit/36e9d5a093cfc35e589c63cfe164a71fa1cd698f) Thanks [@omridevk](https://github.com/omridevk)! - A padding utility sets padding, and a gap has a utility of its own. `pad-optical-<n>` also set
+  `gap: var(--optical-px)`, so every flex or grid element that asked for optical padding silently got an optical gap
+  between all of its children, which nothing in its class list said and the preset's own docs never mentioned. The rule
+  now sets only `--optical-py`, `--optical-px`, `padding-block` and `padding-inline`.
+
+  Two sibling rules say the gap out loud: `row-optical-<n>` sets that padding and `gap`, and `row-x-optical-<n>` sets
+  it and `column-gap`, both from the same `--optical-px` the padding publishes, so one class carries a whole row and
+  its halves cannot drift apart. Every element that wanted the gap now writes one of them in place of its
+  `pad-optical-<n>`, the value is unchanged, and those rows look exactly as before; where a gap was never asked for it
+  is gone, starting with the quick terminal header, whose six children were pushed apart and whose badge wrapped to
+  two lines.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - A reply's plain-text placeholder now renders in the same typography as the markdown it stands in
+  for, so swapping one for the other does not change the row's height. The placeholder inherited the
+  answer column's 16px/1.625 text while the renderer sets prose at 14px/1.45, which made every reply
+  row 29px taller until its renderer arrived; the thread recorded the placeholder's height as the
+  row's own and then moved the reader's scroll by the difference when the markdown landed.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - A thread row is measured when it mounts rather than a microtask later. A row's answer column is
+  empty for part of the time its markdown renderer is still loading, and the deferred measurement
+  landed in that window: a row that draws 280px was recorded as the 36px of chrome left around an
+  empty column, and the thread moved the reader's scroll by the difference both times.
+
+- [#1902](https://github.com/conciv-dev/conciv/pull/1902) [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c) Thanks [@omridevk](https://github.com/omridevk)! - The composer no longer swallows a message. The box empties the moment you press send, so anything typed during a
+  slow upload is a new draft and is kept whole, even when it starts with the text that just went out; if the upload
+  or the send fails, the unsent message comes back once, in front of it. An attachment you remove while it is still
+  uploading stays out of that message and out of the box, whether the upload then fails or succeeds: the removal is
+  your edit and it wins over the send it arrived during.
+
+  A message still on its way is also kept where a closed page cannot take it with it. The saved draft now carries the
+  message in flight beside the box's own text, so a reload after the tab dies mid-upload finds that message waiting in
+  front of whatever was typed after it, with its attachment, exactly as a failed send leaves it. A delivery that
+  succeeds takes the saved copy with it, so nothing comes back twice.
+
+  A removal survives the reload too. The saved copy of a message in flight no longer carries an attachment you took
+  off it, so a tab that dies between your removal and the end of the upload comes back with the message and without
+  that attachment, the same message the send itself would have carried; and a send lost after the upload finished
+  puts that message back in the box without it as well.
+
+  The saved copy is let go the moment the message leaves the box, not when the answer is finished. Reloading in the
+  middle of a long answer no longer puts the question back in the box as an unsent draft while the agent is already
+  answering it; only a message the box is still holding is kept, and a send that fails after it left still comes back
+  once, from the box's own text.
+
+  Nothing the composer refuses goes quiet. A pasted, picked or dropped file no adapter accepts now says why, in the
+  place the composer already reports a failed send, and the accepted files in the same paste still land; a paste of
+  five refused images says so once, with the count, instead of five times or not at all. This was worst where it was
+  most likely: with an agent that takes no images, the paperclip is still there and every screenshot you pasted
+  vanished into nothing.
+
+  The saved draft also says what it could not keep. Its attachment budget exists because a browser's local storage is
+  about 5 MB, so it belongs there and nowhere else: conciv's own pane keeps your images in a store with no such limit
+  and no longer drops a 5 MB screenshot from the copy it sends on, which until now left that screenshot off your
+  other devices without a word. Where the budget does apply, the image that does not fit is named once, not again at
+  every keystroke, and an image that fits still comes back with the draft after a reload.
+
+  An attachment waiting on its upload is charged to that budget once, not twice. The box and the message in flight
+  hold the same image while it uploads, and the saved copy used to encode it for each of them, so a picture well
+  inside the budget could be reported as one the draft could not keep even though it was saved and came back. Each
+  image is now stored once and named only when it is really dropped.
+
+  Two large images in one draft no longer take the engine connection down with them. Each image is small enough on
+  its own to cross the socket, and the copy sent to the engine held every one of them, so two 7 MiB screenshots in
+  one draft made a frame the engine refuses and the whole widget's connection closed with it, before any send. The
+  engine copy now takes the images that fit one frame, the bytes of the one it leaves out stay in this browser's
+  draft store, and that file is named in the same notice as an image the saved draft could not keep.
+
+  Files handed to a composer that has not opened yet, and an image that comes back when Stop cancels a queued
+  message, now report a refusal like any other attachment instead of disappearing.
+
+  What you typed survives the pane closing under a running upload. A composer taken off screen while its message is
+  on its way used to leave that message's text nowhere once the upload failed; the chat it was typed in now keeps it
+  and shows it again when the composer comes back.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - The thread keeps its own top padding under an overlaid title bar: the bar now contributes
+  `--thread-inset-block-start` instead of overwriting the scrollport's `padding-block-start`, so the
+  first message no longer sits flush against the bar's bottom edge.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - A thread watches its root for the viewport leaving the document through `@zag-js/dom-query`'s shared mutation observer, so several threads on one page share one native observer per root instead of each keeping its own, and a listener that throws no longer stops the others from being called.
+
+- [#1965](https://github.com/conciv-dev/conciv/pull/1965) [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9) Thanks [@omridevk](https://github.com/omridevk)! - The engine emits `conciv.message-received` on the chat stream once the user message is in the transcript.
+  If the receipt goes missing, `ChatSession` checks the transcript before returning the message. Reloading
+  the same tab can recover an interrupted send ahead of any new draft. A later run error leaves a delivered
+  question in the conversation.
+
+  A same-page refusal returns the original files even when the stored copy could not keep them.
+  Embedders need `ChatSession` for recovery across reloads.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - Grabbing the thread's scrollbar takes the scroll: the thumb and its track are read as the scrollport's own surface, so a drag cancels a glide in flight, marks the reader as having taken over, and holds the thread off following the end while the pointer is down — a reply streaming in no longer snaps a thumb dragged near the end back to the bottom.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - A wheel with the pointer over the thread's scrollbar scrolls the thread again: the track forwards it to the scrollport, by the same pixel reading the thread uses for its own wheels, instead of landing on an overlay nothing can scroll.
+
+- [#1881](https://github.com/conciv-dev/conciv/pull/1881) [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c) Thanks [@omridevk](https://github.com/omridevk)! - The thread re-reads how far its rows sit below the scroll origin when the scrollport's padding
+  changes without its size changing. An overlaid title bar swaps its reserve from the wrapper's
+  padding to the scrollport's own, which leaves the scrollport's content box identical, so a
+  content-box resize observer never fired and the virtualizer kept mapping rows to the old offset.
+- Updated dependencies [[`d738975`](https://github.com/conciv-dev/conciv/commit/d738975e74861ec1008b26c4f98cd3b1eb20f110), [`e697dd3`](https://github.com/conciv-dev/conciv/commit/e697dd354b76febb37065d5c9fcf111ed6ee9262), [`75358fe`](https://github.com/conciv-dev/conciv/commit/75358fe88ddbc3a35ee15706574801bd578103df), [`36e9d5a`](https://github.com/conciv-dev/conciv/commit/36e9d5a093cfc35e589c63cfe164a71fa1cd698f), [`4a79ab4`](https://github.com/conciv-dev/conciv/commit/4a79ab40624dc26449586223f932b4b6f14dec27), [`5d97f76`](https://github.com/conciv-dev/conciv/commit/5d97f7696b8facaa71019bbc8a1d28513290ea50), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`556a9a4`](https://github.com/conciv-dev/conciv/commit/556a9a4111ff6a3a96d4b5059730d4f8bf5ca29e), [`b8a0705`](https://github.com/conciv-dev/conciv/commit/b8a0705efd9cb9b144ca916e7bb1747255ede98c), [`ea5cac7`](https://github.com/conciv-dev/conciv/commit/ea5cac7261d13ffb4d2792b2d1c9aa7ee5b5ee6b), [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71), [`3f44510`](https://github.com/conciv-dev/conciv/commit/3f445102b9a5551df2f867a968d2f0b938d0cadf), [`5d991ff`](https://github.com/conciv-dev/conciv/commit/5d991ffa72b05ba338f99f8bbd1847cb9c0d2adc), [`6de6982`](https://github.com/conciv-dev/conciv/commit/6de698230028a09bdf994cf4b2f03cf843afde0f), [`2c3f0b8`](https://github.com/conciv-dev/conciv/commit/2c3f0b88d6d61fc67906e5bfe0f7ff475233d772), [`1873218`](https://github.com/conciv-dev/conciv/commit/1873218834818b7f3d75b07b1ea0e27ce6b85c36), [`2bc0f19`](https://github.com/conciv-dev/conciv/commit/2bc0f199766d7ec0720880668a934d9f50d47981), [`196bbcb`](https://github.com/conciv-dev/conciv/commit/196bbcba4a33b385ef955dd23e4dc6cb1d07a167), [`4f62403`](https://github.com/conciv-dev/conciv/commit/4f62403cf518cbba56ee42fb281289e63a568fe9), [`0d4ea1a`](https://github.com/conciv-dev/conciv/commit/0d4ea1ad5fda38e149e19b77d3370cf887e79c71), [`27cb556`](https://github.com/conciv-dev/conciv/commit/27cb5568e35a4d59ffdc8758549ab04aae989232), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`069b27c`](https://github.com/conciv-dev/conciv/commit/069b27cac3037267bb33c7725379cf7166aa8c2c), [`8bec0bd`](https://github.com/conciv-dev/conciv/commit/8bec0bdaa6592f0373142c7db75920b9e5624f8e), [`ece2193`](https://github.com/conciv-dev/conciv/commit/ece2193c44f6005f5adcff31d473b8c5c2f561aa), [`09f1a24`](https://github.com/conciv-dev/conciv/commit/09f1a24ac26fba1254d156810940ebe1c3188b4a), [`79207a0`](https://github.com/conciv-dev/conciv/commit/79207a0381c41b308e927a87f3df3c55a80ab7c0)]:
+  - @conciv/frontend-plugin-api@0.0.27
+  - @conciv/errors@0.0.27
+  - @conciv/ui-kit-system@0.0.27
+  - @conciv/types@0.0.27
+  - @conciv/solid-streamdown@0.0.27
+  - @conciv/solid-diffs@0.0.27
+
 ## 0.0.26
 
 ### Patch Changes
