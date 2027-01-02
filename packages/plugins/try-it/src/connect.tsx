@@ -3,7 +3,7 @@ import type {TryItProbe} from './probe.js'
 import {tryItErrors} from './errors/errors.js'
 import {TryItConnectMachine} from './connect-machine.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
+import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client/solid'
 import {createLocalNetworkAccess, type LocalNetworkAccessState} from './local-network-access.js'
 import {type Accessor, createContext, createSignal, type JSX, onCleanup, untrack, useContext} from 'solid-js'
 

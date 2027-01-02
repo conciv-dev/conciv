@@ -1,6 +1,6 @@
 import {Icon} from '@conciv/ui-kit-chat'
-import {useMutation} from '@conciv/client'
 import {usePane} from '../app/pane-context.js'
+import {useMutation} from '@conciv/client/solid'
 import {SessionId} from '@conciv/types/chat-types'
 import {Button, Empty} from '@conciv/ui-kit-system'
 import {useAnnounce} from '../shell/notice-context.js'

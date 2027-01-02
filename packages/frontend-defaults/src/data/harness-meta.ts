@@ -1,4 +1,4 @@
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/client/solid'
 import {useRpc} from '../app/engine-provider.js'
 import {type Accessor, createMemo} from 'solid-js'
 import type {ChatModels} from '@conciv/types/chat-types'

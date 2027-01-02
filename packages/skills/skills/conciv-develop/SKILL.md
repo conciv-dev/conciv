@@ -295,9 +295,9 @@ leaves it open, and `browserTab` (`packages/frontend-plugin-api/src/host-apis.ts
 `experimental()` from `@conciv/frontend-plugin-api/vite` builds `src/plugin-experimental.tsx` into
 `dist/plugin-experimental.cjs` by default; `entry` and `outFile` change both
 (`packages/frontend-plugin-api/src/vite.ts:7-44`). The widget provides `effect`, `zod`, `solid-js`,
-`solid-js/web`, `solid-js/store`, `@conciv/client`, `@conciv/frontend-plugin-api`,
+`solid-js/web`, `solid-js/store`, `@conciv/client`, `@conciv/client/solid`, `@conciv/frontend-plugin-api`,
 `@conciv/frontend-plugin-api/page`, `@conciv/frontend-plugin-api/grab` and
-`@conciv/protocol/schema/rpc` (`packages/frontend-plugin-api/src/modules.ts:1-16`). The build keeps
+`@conciv/protocol/schema/rpc` (`packages/frontend-plugin-api/src/modules.ts:1-17`). The build keeps
 them external and fails on any other `effect`, `solid-js` or `@conciv` import.
 
 ## Testing

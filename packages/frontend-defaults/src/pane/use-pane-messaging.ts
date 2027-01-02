@@ -10,8 +10,8 @@ import type {UiAnswerValue} from '@conciv/types/ui-types'
 import type {EngineNotices} from '../shell/notice-context.js'
 import {SESSION_DELETED_MESSAGE, sessionDeleted} from './run-error-row.js'
 import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
-import {type ChatSession, type CreateMutationResult, useMutation} from '@conciv/client'
 import {checkSend, checkSendState, type SendState, type SendVerdict} from './send-checks.js'
+import {type ChatSession, type CreateMutationResult, useMutation} from '@conciv/client/solid'
 import {errorFix, SESSION_NOT_FOUND_MESSAGE, sessionGone} from '../shell/rpc-error-message.js'
 
 const RefusalToneSchema = z.enum(['info', 'warn']).catch('warn')

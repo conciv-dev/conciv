@@ -1,6 +1,6 @@
 import {keepDraftImage} from './draft-storage.js'
+import type {QueuedMessage} from '@conciv/client'
 import {noteItem} from '../composer/note-schema.js'
-import type {QueuedMessage} from '@conciv/client/chat'
 import type {DraftItem} from '@conciv/types/chat-types'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
 import type {ContentPart, NoteComment} from '@conciv/types/chat-message-types'

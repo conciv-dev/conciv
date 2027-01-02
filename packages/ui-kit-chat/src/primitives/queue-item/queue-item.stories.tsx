@@ -1,5 +1,5 @@
 import {QueueItem} from './queue-item.js'
-import {createChat} from '@conciv/client/chat'
+import {createChat} from '@conciv/client/solid'
 import {Composer} from '../composer/composer.js'
 import {type JSX, onMount, untrack} from 'solid-js'
 import {ChatProvider} from '../../store/chat-context.js'

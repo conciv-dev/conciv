@@ -1,7 +1,7 @@
 import {Thread} from './thread.js'
 import {Message} from '../message/message.js'
 import {ChatProvider} from '../../store/chat-context.js'
-import {type Chat, createChat} from '@conciv/client/chat'
+import {type Chat, createChat} from '@conciv/client/solid'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import {createSignal, type JSX, onMount, untrack} from 'solid-js'
