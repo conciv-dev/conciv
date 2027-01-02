@@ -22,10 +22,10 @@ import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path'
 import {type GrantedBrowser, revokeBrowsers} from '@conciv/home/engine-trust'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {type ConcivConfig, ConcivConfigSchema} from '@conciv/types/config-types'
-import {causeFrom, errorCode, relayRunError, testKitErrors} from '@conciv/errors'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
 import {type HarnessEngineClock, type HeldClock, holdTestClock, realClock} from './clock.js'
 import {mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync} from 'node:fs'
+import {causeFrom, errorCode, errorMessage, relayRunError, testKitErrors} from '@conciv/errors'
 import {type ChatEvent, ChatEventType, runLifecycleEvent} from '@conciv/types/chat-event-types'
 import {connectDrive, type DriveEndpoints, type EngineDrive, writeDriveManifest} from './drive.js'
 import {replyScript, type ReplyScript, type ScriptedHarness} from '@conciv/simulation/scripted-harness'
@@ -272,7 +272,7 @@ function failedTool(name: string, call: Promise<unknown>): Promise<HarnessEngine
     (output) => {
       throw testKitErrors.TOOL_ANSWERED({name, output: JSON.stringify(output)})
     },
-    (error: unknown) => ({tool: name, message: error instanceof Error ? error.message : String(error)}),
+    (error: unknown) => ({tool: name, message: errorMessage(error)}),
   )
 }
 
@@ -599,7 +599,7 @@ async function bootOnConnectPort(boot: Boot, port: number, refused: unknown): Pr
     throw testKitErrors.NO_FREE_PORT({
       first: CONNECT_FIRST_PORT,
       last: CONNECT_LAST_PORT,
-      reason: refused instanceof Error ? refused.message : String(refused),
+      reason: errorMessage(refused),
       ...causeFrom(refused),
     })
   }

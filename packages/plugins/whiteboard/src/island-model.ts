@@ -114,7 +114,7 @@ async function buildSkeletons(row: PendingRow, log: BaseContext['log']): Promise
 
 function readFailureReason(failure: unknown): string {
   if (EvlogError.isEvlogError(failure) && failure.fix) return `${failure.message}: ${failure.fix}`
-  return failure instanceof Error ? failure.message : String(failure)
+  return errorMessage(failure)
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -290,3 +290,4 @@ export function createCanvasPending(db: WhiteboardDb, canvas: CanvasPort, input:
     see: (rows: readonly PendingRow[]) => drain.see(rows.filter((row) => handlers[row.kind] !== undefined)),
   }
 }
+import {errorMessage} from '@conciv/errors'

@@ -1,8 +1,8 @@
 import {join} from 'node:path'
-import {cliErrors} from '@conciv/errors'
 import {captureFile} from '../interrupt.js'
 import type {ManualCard} from '../ledger.js'
 import {detectPackageManagerName} from '../detect.js'
+import {cliErrors, errorMessage} from '@conciv/errors'
 import type {InitStep, SpawnBin} from '../pipeline.js'
 import {addDependencyCommand, addDevDependency} from 'nypm'
 import {hasDependency, type PackageJson, readManifest} from './manifest.js'
@@ -59,7 +59,7 @@ export function installItStep(add: AddDep, packageManager: string): InitStep {
       ctx.backup(await captureFile(join(ctx.cwd, 'package.json')))
       const failure = await add(itName, {cwd: ctx.cwd, signal: ctx.signal}).then(
         () => null,
-        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+        (error: unknown) => errorMessage(error),
       )
       if (failure === null) return {status: 'done'}
       return {status: 'manual', cards: [await installCard(ctx.cwd)], detail: failure}

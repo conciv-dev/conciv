@@ -2,8 +2,8 @@ import {Log} from '@internal/log'
 import * as State from '../state.js'
 import type {EvlogError} from 'evlog'
 import type * as Plugin from '@conciv/backend-plugin-api/effect/plugin'
-import {catalogError, causeFrom, pluginHostErrors} from '@conciv/errors'
 import {Cause, Effect, type Latch, Option, PubSub, Schema, Stream} from 'effect'
+import {catalogError, causeFrom, errorMessage, pluginHostErrors} from '@conciv/errors'
 import type {BundlerCode, BundlerHooks} from '@conciv/backend-plugin-api/effect/plugin'
 import type {BundlerHook, BundlerRegistration, BundlerRegistry, TransformedCode} from './service.js'
 
@@ -156,7 +156,7 @@ function runHook<Answer>(hook: BundlerHook, plugin: string, module: string, run:
       const failure = Cause.squash(cause)
       const known = catalogError(failure)
       if (known) return Effect.fail(known)
-      const reason = failure instanceof Error ? failure.message : String(failure)
+      const reason = errorMessage(failure)
       return Effect.fail(
         pluginHostErrors.BUNDLER_HOOK_FAILED({
           hook,

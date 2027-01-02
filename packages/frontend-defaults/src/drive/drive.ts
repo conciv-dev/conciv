@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {errorMessage} from '@conciv/errors'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {usePluginClient} from '../app/engine-provider.js'
 import {createWidgetDom, type WidgetDom} from './widget-dom.js'
@@ -37,7 +38,7 @@ async function answer(dom: WidgetDom, request: WidgetRequest): Promise<WidgetOut
   try {
     return {type: 'success', value: z.json().parse(await perform(dom, request))}
   } catch (error) {
-    return {type: 'failure', message: error instanceof Error ? error.message : String(error)}
+    return {type: 'failure', message: errorMessage(error)}
   }
 }
 

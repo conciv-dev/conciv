@@ -2,10 +2,10 @@ import {z} from 'zod'
 import type {Log} from 'evlog'
 import {Mutex} from 'es-toolkit'
 import {EvlogError} from 'evlog'
-import {agentErrors, toolErrors} from '@conciv/errors'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {usePluginClient} from '../app/engine-provider.js'
 import {usePluginAttachment} from '../runtime/plugin/attachment.js'
+import {agentErrors, errorMessage, toolErrors} from '@conciv/errors'
 import {createContext, onCleanup, type ParentProps, useContext} from 'solid-js'
 import {AgentActionSchema, type AgentOutcome, type AgentRequest, UiAgent} from '@conciv/protocol/ui-agent'
 import {
@@ -36,7 +36,7 @@ export const SENDS_AS_YOU = 'Sends this message as you'
 
 const toJson = (value: unknown) => z.json().parse(JSON.parse(JSON.stringify(value ?? null)))
 
-const messageFrom = (error: unknown) => (error instanceof Error ? error.message : String(error))
+const messageFrom = (error: unknown) => errorMessage(error)
 
 const jsonFields = ({value, previous}: {value: unknown; previous: unknown}) => ({
   ...(value !== undefined && {value: toJson(value)}),

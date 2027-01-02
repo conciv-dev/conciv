@@ -15,11 +15,11 @@ import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import {cloneDeepWith, isPlainObject, keyBy, takeWhile} from 'es-toolkit'
 import {makeTextAdapter, type TextAdapter} from '@conciv/harness/adapters'
 import {defineLock, InMemoryLockStore, withLocks} from '@tanstack/ai/locks'
-import {aiErrors, catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {otelMiddleware, type OtelSpanInfo} from '@tanstack/ai/middlewares/otel'
 import {askingToolProvisioner, type AskPermission} from './tool-bridge-server.js'
 import {executeOutcomes, withoutUnansweredOutsideCalls} from './execute-outcomes.js'
 import {type ChatDelivery, createDelivery, endsTheRun, type Turn} from './delivery.js'
+import {aiErrors, catalogError, causeFrom, engineErrors, errorMessage} from '@conciv/errors'
 import {inSpan, type Meter, type SpanAttributes, streamInSpan, type Tracer} from './spans.js'
 import {Cause, Deferred, Effect, Exit, RcMap, Ref, Result, Scope, Semaphore, Stream} from 'effect'
 import {GROUP_EXIT_TIMEOUT_MS, localSandbox, NATIVE_FILE_WATCH} from '@conciv/harness/local-sandbox'
@@ -414,7 +414,7 @@ function originalFailure(error: Error) {
 }
 
 function failedPlan(error: unknown): TurnPlan {
-  const message = error instanceof Error ? error.message : String(error)
+  const message = errorMessage(error)
   return {
     launchFailed: true,
     adapter: makeTextAdapter('failed-launch', async function* () {

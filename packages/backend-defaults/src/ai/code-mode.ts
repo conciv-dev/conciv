@@ -16,8 +16,16 @@ import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {type CodeDriver, quickJSThreadDriver} from './quickjs-thread.js'
 import {type ChatContentPart, ChatContentPartSchema} from '@conciv/types/chat-types'
 import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/chat-types'
-import {aiErrors, catalogError, causeFrom, engineErrors, engineRuntimeErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {type CodeModeTool, createCodeMode, createCodeModeTool, jsonSchemaToTypeScript} from '@tanstack/ai-code-mode'
+import {
+  aiErrors,
+  catalogError,
+  causeFrom,
+  engineErrors,
+  engineRuntimeErrors,
+  errorMessage,
+  SECRET_REFUSAL,
+} from '@conciv/errors'
 import {
   codeModeActivity,
   codeModeCallEvent,
@@ -394,7 +402,7 @@ function runChildCall(
     } catch (error) {
       context?.emitCustomEvent(codeModeErrorEvent.name, {
         callId,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
         ...(parts.code === undefined ? {} : {code: parts.code}),
         ...childOutcome(error),
       })

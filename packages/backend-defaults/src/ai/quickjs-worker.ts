@@ -9,7 +9,7 @@ import type {MessagePort} from 'node:worker_threads'
 import {setTimeout as delay} from 'node:timers/promises'
 import {createQuickJSIsolateDriver} from '@tanstack/ai-isolate-quickjs'
 import type {ExecutionResult, ToolBinding} from '@tanstack/ai-code-mode'
-import {catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineRuntimeErrors, errorMessage} from '@conciv/errors'
 
 type Host = RouterClient<ToolRouter>
 
@@ -152,7 +152,7 @@ function failedRun(error: unknown): ExecutionResult {
     success: false,
     error: {
       name: error instanceof Error ? error.name : 'Error',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     },
     logs: [],
   }

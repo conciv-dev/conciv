@@ -10,10 +10,6 @@ import {causeFrom, tanstackErrors} from './errors/errors.js'
 
 const Options = z.object({bundlerWaitMs: z.number().int().positive().default(10_000)})
 
-function failureMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
-}
-
 function readOptions(input: unknown) {
   const parsed = Options.safeParse(input)
   if (parsed.success) return Effect.succeed(parsed.data)
@@ -43,7 +39,7 @@ export default Plugin.define({
         .pipe(
           Effect.mapError((cause) =>
             tanstackErrors.RPC_REGISTER_FAILED({
-              detail: failureMessage(cause),
+              detail: errorMessage(cause),
               ...causeFrom(cause),
             }),
           ),
@@ -52,3 +48,4 @@ export default Plugin.define({
       yield* ctx.bundler.transform((editor) => editor.add(devtoolsHooks(ctx.location.directory)))
     }),
 })
+import {errorMessage} from '@conciv/errors'

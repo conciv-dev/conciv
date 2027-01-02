@@ -4,12 +4,12 @@ import {runClick} from '../util/run-click.js'
 import {Primitive} from '../util/primitive.js'
 import {differenceWith, isEqual} from 'es-toolkit'
 import type {DraftItem} from '@conciv/types/chat-types'
-import {causeFrom, chatKitErrors} from '@conciv/errors'
 import {useSendFromUser} from '../thread/viewport-context.js'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {AttachmentProvider} from '../attachment/attachment.js'
 import type {SendContent} from '@conciv/types/chat-message-types'
 import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
+import {causeFrom, chatKitErrors, errorMessage} from '@conciv/errors'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
 import {reportUnsent, useComposerHandlers} from './composer-handlers.js'
 import {type QueuedMessage, QueueItemProvider} from '../queue-item/queue-item.js'
@@ -111,10 +111,6 @@ function requireAttachmentAdapter(adapter: AttachmentAdapter | undefined): Attac
 function assertAcceptedFile(file: File, adapter: AttachmentAdapter): void {
   if (fileMatchesAccept(file, adapter.accept)) return
   throw chatKitErrors.FILE_TYPE_NOT_ACCEPTED({type: file.type || 'unknown', accept: adapter.accept})
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 function failedAttachment(attachment: PendingAttachment, error: unknown): PendingAttachment {

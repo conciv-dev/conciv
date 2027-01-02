@@ -7,7 +7,7 @@ import {Effect, FileSystem, Result, Schema} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {constants, mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {catalogError, causeFrom, engineErrors, errorCode} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors, errorCode, errorMessage} from '@conciv/errors'
 import type {TtyCommand, TtyCommandFile, TtyServerControl} from '@conciv/types/terminal-types'
 
 const SEQUENCE = /\u001b\]9;4;(\d+)[^\u0007\u001b]*(?:\u0007|\u001b\\)/g
@@ -297,7 +297,7 @@ export function createTtySessions(opts: {
       })
       return {kind: 'running', pty}
     } catch (error) {
-      return {kind: 'failed', message: error instanceof Error ? error.message : String(error)}
+      return {kind: 'failed', message: errorMessage(error)}
     }
   }
 

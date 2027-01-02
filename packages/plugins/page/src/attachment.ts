@@ -24,7 +24,7 @@ const UNSUPPORTED: Outcome = {
 }
 
 function failed(code: string, cause: unknown): Outcome {
-  return {type: 'failure', code, message: (cause instanceof Error ? cause.message : String(cause)).slice(0, 2048)}
+  return {type: 'failure', code, message: errorMessage(cause).slice(0, 2048)}
 }
 
 function caught(cause: unknown) {
@@ -135,3 +135,4 @@ export function answerCommands(input: Answering): Effect.Effect<void> {
     }),
   )
 }
+import {errorMessage} from '@conciv/errors'

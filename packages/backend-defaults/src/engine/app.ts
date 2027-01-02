@@ -126,7 +126,7 @@ import type {SimulationParts} from './lib/simulation.js'
 import {forkRetentionCleanup} from '../util/retention.js'
 import * as LogStore from '../util/observability/log-store.js'
 import {contextUnitRuntime, LogSettings, requestUnits, unit, unitLog} from '@internal/log/server'
-import {catalogError, causeFrom, engineErrors, engineRuntimeErrors, harnessErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors, engineRuntimeErrors, errorMessage, harnessErrors} from '@conciv/errors'
 import {
   cancelCodeModeJobs,
   type CodeModeJob,
@@ -757,7 +757,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     error: unknown,
   ) {
     yield* Log.error('[core] the experimental.idle hook failed', {sessionId, runId, cause: error})
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     yield* plane
       .recordRunError(sessionId, runId, message)
       .pipe(

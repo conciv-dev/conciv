@@ -2,11 +2,11 @@ import {z} from 'zod'
 import {type EvlogError, log} from 'evlog'
 import {isDefinedError, safe} from '@orpc/client'
 import {checkEngines, type EngineRow} from '@conciv/home'
-import {aiErrors, causeFrom, cliErrors} from '@conciv/errors'
 import {type EngineClient, makeRpcClient} from '@conciv/client'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
 import {ListedServer} from '@conciv/protocol/schema/browser-tab'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
+import {aiErrors, causeFrom, cliErrors, errorMessage} from '@conciv/errors'
 
 export const ENGINE_READ_MS = 2_000
 
@@ -219,5 +219,5 @@ function answerText(answer: unknown): string {
 }
 
 export function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  return errorMessage(error)
 }

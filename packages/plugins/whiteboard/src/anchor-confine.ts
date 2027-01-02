@@ -7,7 +7,7 @@ import {sourceErrors} from './errors/source-errors.js'
 const SNIPPET_LIMIT = 2_048
 
 export const unreadable = (file: string) => (error: unknown) =>
-  sourceErrors.UNREADABLE({file, reason: error instanceof Error ? error.message : String(error), ...causeFrom(error)})
+  sourceErrors.UNREADABLE({file, reason: errorMessage(error), ...causeFrom(error)})
 
 const realPath = (path: string, file: string) => Effect.tryPromise({try: () => realpath(path), catch: unreadable(file)})
 
@@ -45,3 +45,4 @@ export function redactSnippet(text: string): string {
   const truncated = text.length > SNIPPET_LIMIT ? text.slice(0, SNIPPET_LIMIT) : text
   return REDACTIONS.reduce((acc, pattern) => acc.replace(pattern, '[redacted]'), truncated)
 }
+import {errorMessage} from '@conciv/errors'

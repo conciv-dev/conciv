@@ -5,10 +5,10 @@ import {minDelay} from '@conciv/client'
 import {createManager} from './manager'
 import {isEqual, uniqBy} from 'es-toolkit'
 import type {ConcivClient} from '@conciv/client'
-import {widgetPluginErrors} from '@conciv/errors'
 import type {EngineConnection} from '@conciv/client'
 import type {PluginExperimentalSource} from './plugins'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
+import {errorMessage, widgetPluginErrors} from '@conciv/errors'
 import {type Accessor, observable, untrack, useContext} from 'solid-js'
 import {type Entry, useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
 import type {BridgePluginExperimental, BridgePluginExperimentals, InstalledSource} from './startup'
@@ -407,7 +407,7 @@ const makeBundleSource = Effect.fn('BundleSource.make')(function* (input: {
         Log.error('[plugin] plugin bundle read failed', {pluginId, cause}).pipe(
           Effect.andThen(
             Effect.sync(() => {
-              if (!previous) unreadable.set(pluginId, cause instanceof Error ? cause.message : String(cause))
+              if (!previous) unreadable.set(pluginId, errorMessage(cause))
             }),
           ),
           Effect.as(previous && ([pluginId, previous] as const)),

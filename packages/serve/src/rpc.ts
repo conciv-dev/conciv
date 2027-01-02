@@ -8,8 +8,8 @@ import type {Context, MiddlewareHandler} from 'hono'
 import type {UnitRuntime} from '@internal/log/server'
 import {Cause, Deferred, Effect, Exit, Scope} from 'effect'
 import type {WSContext, WSEvents, WSMessageReceive} from 'hono/ws'
-import {catalogError, causeFrom, serveErrors} from '@conciv/errors'
 import {type AnyRouter, AsyncIteratorClass, ORPCError} from '@orpc/server'
+import {catalogError, causeFrom, errorMessage, serveErrors} from '@conciv/errors'
 import type {RPCHandlerCodecOptions, StandardHandlerOptions} from '@orpc/server/standard'
 import {type WebSocketLike, RPCHandler as WebsocketRPCHandler} from '@orpc/server/websocket'
 import {type EvlogLoggerContext, type LogSettings, requestLogger, rpcEventsPlugin} from '@internal/log/server'
@@ -128,7 +128,7 @@ function abortedOnLeave(signal: AbortSignal | undefined): AbortSignal | undefine
   const left = new AbortController()
   const leave = (): void => {
     const {reason} = signal
-    left.abort(new DOMException(reason instanceof Error ? reason.message : String(reason), 'AbortError'))
+    left.abort(new DOMException(errorMessage(reason), 'AbortError'))
   }
   if (signal.aborted) leave()
   else signal.addEventListener('abort', leave, {once: true})

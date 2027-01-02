@@ -84,7 +84,7 @@ const decode = <Value>(schema: z.ZodType<Value>, key: string, value: unknown) =>
     catch: (error) =>
       storeErrors.UNREADABLE({
         key,
-        reason: error instanceof Error ? error.message : String(error),
+        reason: errorMessage(error),
         ...causeFrom(error),
       }),
   })
@@ -293,6 +293,7 @@ export function makeWhiteboardStore(storage: PluginContext['storage']) {
     }
   }).pipe(Effect.withSpan('whiteboard.store.make'))
 }
+import {errorMessage} from '@conciv/errors'
 
 export type Store = Effect.Success<ReturnType<typeof makeWhiteboardStore>>
 

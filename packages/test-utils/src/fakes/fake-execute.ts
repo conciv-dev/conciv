@@ -39,6 +39,7 @@ export type ExecuteSink = {
   readonly runId: string | null
   readonly signal: AbortSignal
 }
+import {errorMessage} from '@conciv/errors'
 
 export type ExecuteOutcome =
   | {readonly kind: 'done'; readonly value: unknown}
@@ -149,7 +150,7 @@ async function invoke(tool: FakeTool, input: unknown): Promise<ExecuteOutcome> {
     const value: unknown = (await tool.run?.(input)) ?? {}
     return {kind: 'done', value}
   } catch (error) {
-    return {kind: 'failed', message: error instanceof Error ? error.message : String(error)}
+    return {kind: 'failed', message: errorMessage(error)}
   }
 }
 

@@ -3,7 +3,7 @@ import {Effect, FileSystem} from 'effect'
 import {evlogLoggerLayer} from '@internal/log'
 import {FetchHttpClient, HttpClient} from 'effect/http'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {catalogError, causeFrom, engineErrors, errorCode} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors, errorCode, errorMessage} from '@conciv/errors'
 import {acquireHomeDb, type EngineRow, listEngines, prepareRegistry, retireEngine} from './registry/home-db.js'
 
 export * from './registry/home-db.js'
@@ -104,7 +104,7 @@ const probe = Effect.fn('core.home.probe')(function* (row: EngineRow, timeoutMs:
       const cause = error.cause ?? error
       const verdict: Verdict = RefusedSchema.safeParse(cause).success
         ? retired
-        : {row, kind: 'unreachable', error: cause instanceof Error ? cause.message : String(cause)}
+        : {row, kind: 'unreachable', error: errorMessage(cause)}
       return Effect.succeed(verdict)
     }),
   )

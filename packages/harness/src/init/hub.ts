@@ -6,8 +6,8 @@ import {initContributions} from './registry.js'
 import {evlogLoggerLayer, Log} from '@internal/log'
 import {Deferred, Effect, FileSystem, Result, Scope} from 'effect'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {catalogError, causeFrom, engineErrors, errorCode} from '@conciv/errors'
 import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
+import {catalogError, causeFrom, engineErrors, errorCode, errorMessage} from '@conciv/errors'
 import {
   acquireHomeDb,
   endHubOperation,
@@ -259,7 +259,7 @@ const reachHome = Effect.fn('core.hub.reachHome')(function* (
   )
   if (Result.isSuccess(result)) return {ok: true, home: result.success}
   yield* Log.error('The hub could not prepare the home folder.', {home, cause: result.failure})
-  return {ok: false, message: `conciv could not reach its home db: ${errorText(result.failure)}`}
+  return {ok: false, message: `conciv could not reach its home db: ${errorMessage(result.failure)}`}
 }, Effect.provide(NodeFileSystem.layer))
 
 const underLease = Effect.fn('core.hub.underLease')(function* (
@@ -272,7 +272,7 @@ const underLease = Effect.fn('core.hub.underLease')(function* (
   const operation = {harness: key, pid: process.pid, childPid: null, startedAt: Date.now()}
   const opened = yield* Effect.result(acquireHomeDb(home))
   if (Result.isFailure(opened))
-    return {ok: false, message: `conciv could not reach its home db: ${errorText(opened.failure)}`}
+    return {ok: false, message: `conciv could not reach its home db: ${errorMessage(opened.failure)}`}
   const db = opened.success
   const taken = yield* Effect.acquireRelease(
     Effect.sync(() => takeLease(db, operation)),
@@ -293,7 +293,7 @@ const underLease = Effect.fn('core.hub.underLease')(function* (
         if (markHubOperationChild(db, operation, pid)) return null
         return `conciv lost the ${name} lease to another connect or disconnect; try again`
       } catch (error) {
-        return `conciv could not record the ${name} process in its home db: ${errorText(error)}`
+        return `conciv could not record the ${name} process in its home db: ${errorMessage(error)}`
       }
     }
   return yield* change((argv) => run(argv, {...limits, started: started(argv[0])}))
@@ -304,7 +304,7 @@ function takeLease(db: HomeDb, operation: HubOperation): {ok: true} | {ok: false
     if (takeHubOperation(db, operation, staleFor(operation.startedAt))) return {ok: true}
     return {ok: false, outcome: BUSY}
   } catch (error) {
-    return {ok: false, outcome: {ok: false, message: `conciv could not reach its home db: ${errorText(error)}`}}
+    return {ok: false, outcome: {ok: false, message: `conciv could not reach its home db: ${errorMessage(error)}`}}
   }
 }
 
@@ -386,7 +386,7 @@ const readGeneration = Effect.fn('core.hub.readGeneration')(
   },
   Effect.scoped,
   Effect.catch((cause) =>
-    Effect.succeed({ok: false as const, message: `conciv could not reach its home db: ${errorText(cause)}`}),
+    Effect.succeed({ok: false as const, message: `conciv could not reach its home db: ${errorMessage(cause)}`}),
   ),
 )
 
@@ -406,7 +406,7 @@ const recordSince = Effect.fn('core.hub.recordSince')(
   },
   Effect.scoped,
   Effect.catch((cause) =>
-    Effect.succeed({ok: false as const, message: `conciv could not record the connection: ${errorText(cause)}`}),
+    Effect.succeed({ok: false as const, message: `conciv could not record the connection: ${errorMessage(cause)}`}),
   ),
 )
 
@@ -418,10 +418,6 @@ const forget = Effect.fn('core.hub.forget')(
   },
   Effect.scoped,
   Effect.catch((cause) =>
-    Effect.succeed({ok: false as const, message: `conciv could not forget the connection: ${errorText(cause)}`}),
+    Effect.succeed({ok: false as const, message: `conciv could not forget the connection: ${errorMessage(cause)}`}),
   ),
 )
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}

@@ -1,9 +1,9 @@
 import {join} from 'node:path'
-import {cliErrors} from '@conciv/errors'
 import type {AddDep} from './install-it.js'
 import type {ManualCard} from '../ledger.js'
 import {addDependencyCommand, dlxCommand} from 'nypm'
 import {detectPackageManagerName} from '../detect.js'
+import {cliErrors, errorMessage} from '@conciv/errors'
 import {hasDependency, readManifest} from './manifest.js'
 import {captureFile, readOptionalText} from '../interrupt.js'
 import type {InitContext, InitStep, SpawnBin} from '../pipeline.js'
@@ -17,10 +17,6 @@ type IntentCommands = {
   spawn: [string, ...string[]]
   intentLine: string
   addCommand: string
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 async function intentBlockPresent(cwd: string): Promise<boolean> {
@@ -68,7 +64,7 @@ export function docsPackStep(add: AddDep, spawn: SpawnBin): InitStep {
         ctx.backup(await captureFile(join(ctx.cwd, 'package.json')))
         const addFailure = await add(skillsName, {cwd: ctx.cwd, signal: ctx.signal}).then(
           () => null,
-          (error: unknown) => message(error),
+          (error: unknown) => errorMessage(error),
         )
         if (addFailure !== null)
           return {status: 'manual', cards: [await failureCard(ctx.cwd, depPresent)], detail: addFailure}
@@ -79,7 +75,7 @@ export function docsPackStep(add: AddDep, spawn: SpawnBin): InitStep {
       const [bin, ...args] = commands.spawn
       const outcome = await spawn(bin, args, ctx.cwd, ctx.feed).catch((error: unknown) => ({
         code: -1,
-        output: message(error),
+        output: errorMessage(error),
       }))
       if (outcome.code === 0) return {status: 'done'}
       const reason = outcome.output.trim()

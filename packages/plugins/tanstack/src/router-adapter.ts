@@ -84,7 +84,7 @@ function unknownRecord(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {}
 }
 
-export function failureMessage(cause: unknown): string {
+function failureMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
 }
 
