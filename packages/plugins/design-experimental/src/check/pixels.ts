@@ -1,6 +1,7 @@
 import {Effect, Result} from 'effect'
 import type {Ref} from '../model/ref.js'
 import type {Edge} from '../model/edge.js'
+import type {Subpixel} from './subpixel.js'
 import type {Box} from '../model/geometry.js'
 import type {AssetRole} from '../model/row.js'
 import {decodeImage} from '../raster/decode.js'
@@ -23,6 +24,7 @@ import {comparePixels, type Difference, type Outside, type Uncompared} from '../
 import type {
   DesignRef,
   Looked,
+  LookedArtwork,
   LookedCompared,
   LookedCut,
   LookedDifference,
@@ -40,6 +42,7 @@ import {
   type Looking,
   NO_CROP_TO_MEASURE,
   type PairReading,
+  readArtworkRegions,
   readImageLevels,
   readPairedFrames,
   readRegionExportBox,
@@ -149,12 +152,45 @@ const sayTheDesignBoxFallsOutside = (input: {readonly box: Box; readonly picture
 const UNWEIGHED =
   'the levels weighed no pixels of this region, so nothing is known about how much of it the boxes of text-bearing nodes cover'
 
+const NO_ARTWORK_WEIGHED =
+  'the levels weighed no pixels of this region, so nothing is known about how much of it the interiors of the artwork the page draws cover'
+
+const UNREAD_FOR_HALF_A_PIXEL =
+  'the levels read no difference of this region, so nothing is known about how much of it a displacement of less than one pixel accounts for'
+
 const leftOutOfTheComparison = (looking: Looking): LookedText => {
   const [first] = looking.text
   if (first === undefined) return {left: 'unread', reason: UNWEIGHED}
   return first.left === 'unread'
     ? {left: 'unread', reason: first.reason}
     : {left: 'out', pixels: first.pixels, differing: first.differing, reason: first.reason}
+}
+
+const artworkLeftOutOfTheComparison = (looking: Looking): LookedArtwork => {
+  const [first] = looking.artwork
+  if (first === undefined) return {left: 'unread', reason: NO_ARTWORK_WEIGHED}
+  return first.left === 'unread'
+    ? {left: 'unread', reason: first.reason}
+    : {
+        left: 'out',
+        pixels: first.pixels,
+        differing: first.differing,
+        reason: first.reason,
+        seen: first.seen.map((seen) => ({
+          target: seen.candidate.target,
+          design: seen.candidate.design,
+          drawn: seen.candidate.drawn,
+          stated: seen.candidate.stated,
+          box: {page: seen.candidate.inPage, design: seen.candidate.inDesign},
+          interior: seen.candidate.interior,
+          agrees: seen.agrees,
+        })),
+      }
+}
+
+const halfAPixelOfTheComparison = (looking: Looking): Subpixel => {
+  const [first] = looking.subpixel
+  return first === undefined ? {read: 'unread', reason: UNREAD_FOR_HALF_A_PIXEL} : first.read
 }
 
 const paintedDifference = (mask: Mask): Pixels => {
@@ -302,6 +338,8 @@ export const whatWasCompared = (input: {
     differing: weighed.differing,
     unattributed: weighed.unattributed,
     text: leftOutOfTheComparison(input.looking),
+    artwork: artworkLeftOutOfTheComparison(input.looking),
+    subpixel: halfAPixelOfTheComparison(input.looking),
   }
 }
 
@@ -563,6 +601,15 @@ const comparedLooked = (input: {
       origin: input.origin,
       frames: input.frames.frames,
       text: readTextRegions({
+        dom: input.dom,
+        fom: input.fom,
+        region: region.key,
+        origin: input.origin,
+        pageScale,
+        designScale,
+      }),
+      artwork: readArtworkRegions({
+        frames: input.frames.frames,
         dom: input.dom,
         fom: input.fom,
         region: region.key,

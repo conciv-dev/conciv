@@ -1,5 +1,7 @@
 import {z} from 'zod'
+import type {Log} from 'evlog'
 import {type EngineClient} from './engine-client.js'
+import {reportFault} from './connection/unreachable.js'
 import type {RpcClientContext} from './connection/link.js'
 import {type ChatHistoryWindow, type ChatHydration} from '@conciv/protocol'
 import {type ChatMessage, type ModelMessage} from '@conciv/types/chat-message-types'
@@ -35,7 +37,10 @@ export async function* readingValues<T>(readable: ReadableStream<T>): AsyncGener
 
 type RelaySink<T> = {emit: (value: T) => void; fail: (error: unknown) => void}
 
-function relayedValues<T>(subscribe: (sink: RelaySink<T>) => () => void, abortSignal?: AbortSignal): AsyncGenerator<T> {
+async function* relayedValues<T>(
+  subscribe: (sink: RelaySink<T>) => () => void,
+  abortSignal?: AbortSignal,
+): AsyncGenerator<T> {
   const held = {stop: () => {}}
   const readable = new ReadableStream<T>({
     start: (controller) => {
@@ -62,10 +67,11 @@ function relayedValues<T>(subscribe: (sink: RelaySink<T>) => () => void, abortSi
     },
     cancel: () => held.stop(),
   })
-  return readingValues(readable)
+  yield* readingValues(readable)
 }
 
 export type ChatConnectionOptions = {
+  log?: Log
   onLifecycle?: (lifecycle: RunLifecycle) => void
   onHydrated?: (hydration: ChatHydration) => void
   onRunError?: () => void
@@ -98,7 +104,7 @@ type LinkState =
   | {phase: 'live'}
   | {phase: 'dropped'}
 
-function eventsLink(onLiveAgain: (() => void) | undefined): EventsLink {
+function eventsLink(onLiveAgain: (() => void) | undefined, log: Log | undefined): EventsLink {
   let state: LinkState = {phase: 'idle'}
   const moved = (next: LinkState): LinkState => {
     const before = state
@@ -112,7 +118,12 @@ function eventsLink(onLiveAgain: (() => void) | undefined): EventsLink {
       if (state.phase === 'idle') state = {phase: 'opening', waiting: Promise.withResolvers()}
     },
     live: () => {
-      if (moved({phase: 'live'}).phase === 'dropped') onLiveAgain?.()
+      if (moved({phase: 'live'}).phase !== 'dropped') return
+      try {
+        onLiveAgain?.()
+      } catch (error) {
+        reportFault(log, {message: '[conciv] the reconnect callback failed', action: 'chat', cause: error})
+      }
     },
     reconnecting: () => {
       if (state.phase === 'live') state = {phase: 'dropped'}
@@ -205,7 +216,7 @@ async function pumpInto<T>(
   }
 }
 
-function merged<T>(sources: readonly Source<T>[], abortSignal: AbortSignal | undefined): AsyncGenerator<T> {
+async function* merged<T>(sources: readonly Source<T>[], abortSignal: AbortSignal | undefined): AsyncGenerator<T> {
   const scope = new AbortController()
   const lifetime = AbortSignal.any(abortSignal ? [abortSignal, scope.signal] : [scope.signal])
   const readable = new ReadableStream<T>({
@@ -219,7 +230,7 @@ function merged<T>(sources: readonly Source<T>[], abortSignal: AbortSignal | und
     },
     cancel: () => scope.abort(),
   })
-  return readingValues(readable)
+  yield* readingValues(readable)
 }
 
 async function* announcedRuns(
@@ -257,14 +268,18 @@ async function* joinedOrHandedOver(
   abortSignal: AbortSignal | undefined,
 ): AsyncGenerator<ChatEvent> {
   const joined = turns.joinRun(runId, abortSignal)
-  const first = await joined.next()
-  if (first.done !== true) {
-    yield first.value
-    yield* joined
-    return
+  try {
+    const first = await joined.next()
+    if (first.done !== true) {
+      yield first.value
+      yield* joined
+      return
+    }
+    if (abortSignal?.aborted !== true) return
+    turns.handovers.dispatchEvent(new CustomEvent(HANDOVER, {detail: runId}))
+  } finally {
+    await joined.return(undefined)
   }
-  if (abortSignal?.aborted !== true) return
-  turns.handovers.dispatchEvent(new CustomEvent(HANDOVER, {detail: runId}))
 }
 
 const HANDOVER = 'handover'
@@ -353,7 +368,7 @@ export function chatConnection(
 ): ChatConnection {
   const lifetime = new AbortController()
   const turns = overRpc(rpc, sessionId, lifetime.signal)
-  const link = eventsLink(options.onLiveAgain)
+  const link = eventsLink(options.onLiveAgain, options.log)
   const events: SessionEvents = (abortSignal, watched) =>
     sessionEvents(rpc, sessionId, within(lifetime.signal, abortSignal), watched)
   const fetched = async (threadId: string, window: ChatHistoryWindow): Promise<ChatHydration> => {
