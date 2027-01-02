@@ -88,6 +88,31 @@ describe('the shipped pairing is scored against the design corpus', () => {
       seatsAtLeast: 242,
       misseatsAtMost: 32,
     },
+    {page: 'home-panel', nodes: 'home-nodes', baseline: 0.875, labels: 48, seatsAtLeast: 44, misseatsAtMost: 1},
+    {
+      page: 'article-desktop',
+      nodes: 'article-desktop-nodes',
+      baseline: 0.802,
+      labels: 96,
+      seatsAtLeast: 77,
+      misseatsAtMost: 5,
+    },
+    {
+      page: 'blog-listing',
+      nodes: 'blog-listing-nodes',
+      baseline: 0.927,
+      labels: 55,
+      seatsAtLeast: 51,
+      misseatsAtMost: 1,
+    },
+    {
+      page: 'travel-testimonials',
+      nodes: 'travel-testimonials-nodes',
+      baseline: 0.732,
+      labels: 41,
+      seatsAtLeast: 32,
+      misseatsAtMost: 4,
+    },
   ]
 
   const ROWS = [
