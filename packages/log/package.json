@@ -13,22 +13,26 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
     "./effect": {
-      "types": "./dist/effect.d.ts",
-      "import": "./dist/effect.js"
+      "types": "./dist/effect/index.d.ts",
+      "import": "./dist/effect/index.js"
+    },
+    "./promise": {
+      "types": "./dist/promise/index.d.ts",
+      "import": "./dist/promise/index.js"
     },
     "./client": {
       "types": "./dist/client/index.d.ts",
-      "browser": "./dist/client.js",
-      "import": "./dist/client.js"
+      "browser": "./dist/client/index.js",
+      "import": "./dist/client/index.js"
     },
     "./server": {
       "types": "./dist/server/index.d.ts",
       "node": "./dist/server/index.js"
+    },
+    ".": {
+      "types": "./dist/promise/index.d.ts",
+      "import": "./dist/promise/index.js"
     }
   },
   "scripts": {
