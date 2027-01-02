@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {Result} from 'effect'
 import type {EvlogError} from 'evlog'
 import {LogEvent} from '@conciv/protocol'
-import {engineErrors} from '@conciv/errors'
+import {engineErrors, errorCode} from '@conciv/errors'
 import {type ASTNode, Environment, type ParseResult} from '@marcbachmann/cel-js'
 
 export const LOG_FIELDS: readonly string[] = LogEvent.keyof()
@@ -179,12 +179,8 @@ export type RowOutcome =
   | {readonly kind: 'miss'}
   | {readonly kind: 'skipped'; readonly code: string}
 
-const CodeSchema = z.object({code: z.string()})
-
 function readCode(error: unknown): string {
-  const found = CodeSchema.safeParse(error)
-  if (found.success) return found.data.code
-  return error instanceof Error ? error.name : typeof error
+  return errorCode(error) ?? (error instanceof Error ? error.name : typeof error)
 }
 
 function toCelValue(value: unknown): unknown {

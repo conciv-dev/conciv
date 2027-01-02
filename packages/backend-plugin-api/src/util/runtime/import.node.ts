@@ -1,4 +1,3 @@
-import {z} from 'zod'
 import path from 'node:path'
 import {statSync} from 'node:fs'
 import {Log} from '@internal/log'
@@ -7,7 +6,7 @@ import {pathToFileURL} from 'node:url'
 import {Effect, FileSystem} from 'effect'
 import {registerHooks} from 'node:module'
 import {constants, Script} from 'node:vm'
-import {catalogError, causeFrom, pluginHostErrors} from '@conciv/errors'
+import {catalogError, causeFrom, errorCode, pluginHostErrors} from '@conciv/errors'
 
 export const importModule = Effect.fn('PluginModule.importModule')(function* (
   specifier: string,
@@ -108,15 +107,11 @@ function resolveExisting(specifier: string) {
 
 const extensions = ['.ts', '.tsx', '.js', '.jsx', '.mts', '.mjs', '.cts', '.cjs']
 
-const CodedError = z.object({code: z.unknown()})
-
 function missing(error: unknown) {
-  const parsed = CodedError.safeParse(error)
+  const code = errorCode(error)
   return (
     error instanceof Error &&
-    parsed.success &&
-    ['ENOENT', 'ENOTDIR', 'ERR_MODULE_NOT_FOUND', pluginHostErrors.MODULE_FILE_MISSING.code].includes(
-      String(parsed.data.code),
-    )
+    code !== undefined &&
+    ['ENOENT', 'ENOTDIR', 'ERR_MODULE_NOT_FOUND', pluginHostErrors.MODULE_FILE_MISSING.code].includes(code)
   )
 }

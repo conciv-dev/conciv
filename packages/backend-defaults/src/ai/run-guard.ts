@@ -5,7 +5,7 @@ import {aborted} from '../engine/lib/aborted.js'
 import type {TextAdapter} from '@conciv/harness/adapters'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
-import {catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineRuntimeErrors, errorCode} from '@conciv/errors'
 
 export type RunGuard = {
   runtime: EngineRuntime
@@ -62,9 +62,7 @@ const closeAdapter = Effect.fnUntraced(function* (iterator: AsyncIterator<ChatEv
 
 function guarded(start: () => AsyncIterable<ChatEvent>, guard: RunGuard): AsyncIterable<ChatEvent> {
   const failed = (cause: unknown) =>
-    cause instanceof Error && 'code' in cause && typeof cause.code === 'string' && cause.code
-      ? cause
-      : engineRuntimeErrors.ADAPTER_STREAM_FAILED(causeFrom(cause))
+    cause instanceof Error && errorCode(cause) ? cause : engineRuntimeErrors.ADAPTER_STREAM_FAILED(causeFrom(cause))
   const stream = Stream.unwrap(
     Effect.gen(function* () {
       if (guard.ended.aborted) {
