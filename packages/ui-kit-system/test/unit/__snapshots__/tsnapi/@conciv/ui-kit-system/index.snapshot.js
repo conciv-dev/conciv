@@ -30,6 +30,7 @@ export function prefersReducedMotion() {}
 export function Presence(_) {}
 export function RadioCards(_) {}
 export function readStorage(_, _, _) {}
+export function ReducedMotionProvider(_) {}
 export function RelativeTime(_) {}
 export function springEasing(_) {}
 export function StatusDot(_) {}
@@ -99,7 +100,6 @@ export { FocusTrap }
 export { Highlight }
 export { isSkinName }
 export { Progress }
-export { ReducedMotionProvider }
 export { SKIN_NAMES }
 export { skinDefinition }
 export { SKINS }
