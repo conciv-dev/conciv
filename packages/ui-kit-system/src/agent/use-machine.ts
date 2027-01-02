@@ -1,5 +1,6 @@
 import {readReason} from './reasons.js'
 import {isHTMLElement} from '../realm.js'
+import type {ArgsSchema} from './args.js'
 import {createNormalizer} from '@zag-js/types'
 import type {AnatomyPart} from '@zag-js/anatomy'
 import {useAgentContext} from './agent-context.js'
@@ -83,7 +84,7 @@ type AgentPackage<Schema extends MachineSchema, Api extends object> = {
 }
 
 type AgentKey<Api> = {
-  readonly actions?: readonly MethodName<Api>[]
+  readonly actions?: readonly MethodName<Api>[] | {readonly [Name in MethodName<Api>]?: ArgsSchema | null}
   readonly closed?: boolean
   readonly items?: (api: Api) => unknown
   readonly reveals?: boolean

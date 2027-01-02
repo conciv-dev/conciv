@@ -9,6 +9,7 @@ import {type Band, createBand} from './panel/band.js'
 import {useMachine} from '@conciv/ui-kit-system/agent'
 import {type Place, seedPlace} from './launcher/place.js'
 import {createDock, type DockHost} from './panel/dock.js'
+import {placeActions} from './launcher/place/place.agent.js'
 import type {PlaceApi} from './launcher/place/place.types.js'
 import {tabBox, type TriggerEdge} from './launcher/geometry.js'
 import {createSimpleContext} from '@conciv/frontend-plugin-api'
@@ -171,7 +172,7 @@ function createPlacement(): Placement {
       onValueChangeEnd: ({value}: {value: Place}) => stored.save(value),
       onOpenChange: ({open}: {open: boolean}) => void (open ? panel.verbs.open() : panel.verbs.close()),
     },
-    agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
+    agent: {actions: placeActions},
   })
   const api = createMemo(() => place.connect(service, service.normalize))
   useEscapeOwner(

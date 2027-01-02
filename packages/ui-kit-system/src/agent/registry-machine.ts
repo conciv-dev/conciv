@@ -1,4 +1,5 @@
 import {sameValue} from './support.js'
+import type {ArgsSchema} from './args.js'
 import type {ChangeSource} from './modality.js'
 
 type ObservedChange = {
@@ -18,8 +19,10 @@ type ObservedChange = {
 type Part = {slot: string; key?: string; el: HTMLElement}
 type Bound = Part
 
+type DeclaredActions = Readonly<Record<string, ArgsSchema | null | undefined>>
+
 type AgentDefinition<Api = unknown, State = unknown> = {
-  actions?: readonly string[]
+  actions?: readonly string[] | DeclaredActions
   closed?: boolean
   items?(api: Api): unknown
   reveals?: boolean
@@ -556,6 +559,7 @@ export {
   type AgentDefinition,
   type AgentInstance,
   type Bound,
+  type DeclaredActions,
   type Details,
   type Entry,
   type Listener,

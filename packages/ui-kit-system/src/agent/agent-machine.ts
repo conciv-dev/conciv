@@ -18,6 +18,7 @@ type AgentComponent = {
   confirm?: string
   offPage?: boolean
   actions: string[]
+  takes?: Record<string, string>
 }
 
 type AgentAction = {

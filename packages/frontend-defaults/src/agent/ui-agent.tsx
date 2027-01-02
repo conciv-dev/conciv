@@ -124,6 +124,15 @@ export function UiAgentHost(props: ParentProps) {
 
   const {agent, guarded} = createAgent({
     registry: heard,
+    refusedArgs: ({ref, action, args, expected}) =>
+      log.warn({
+        message: 'an agent step named arguments a component refused',
+        action: 'agent',
+        ref,
+        step: action,
+        expected,
+        args: args.map(toJson),
+      }),
     allow: async (action, {signal, callId}) => {
       if (callId !== undefined) sendingCalls.delete(callId)
       const requestId = requestFor(callId)
