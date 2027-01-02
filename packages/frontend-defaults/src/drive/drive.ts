@@ -1,27 +1,30 @@
-import {z} from 'zod'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {usePluginClient} from '../app/engine-provider.js'
 import {createWidgetDom, type WidgetDom} from './widget-dom.js'
 import {isShadowRoot, useEnvironmentContext} from '@conciv/ui-kit-system'
-import {WidgetDrive, type WidgetOutcome, type WidgetRequest, WidgetRequestSchema} from '@conciv/protocol/simulation'
-
-const CALL: `rpc.${typeof WidgetDrive.id}.call` = `rpc.${WidgetDrive.id}.call`
-
-const CallSchema = z.object({requestId: z.string(), request: WidgetRequestSchema})
+import {
+  type SemanticSnapshot,
+  type UiState,
+  WidgetDrive,
+  type WidgetOutcome,
+  type WidgetRequest,
+} from '@conciv/protocol/simulation'
 
 const ARROW_KEYS = {up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight'} as const
+
+type Performed = UiState | SemanticSnapshot | boolean
 
 function painted(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()))
 }
 
-async function acted(dom: WidgetDom, action: () => void): Promise<unknown> {
+async function acted(dom: WidgetDom, action: () => void): Promise<UiState> {
   action()
   await painted()
   return dom.state()
 }
 
-function perform(dom: WidgetDom, request: WidgetRequest): Promise<unknown> {
+function perform(dom: WidgetDom, request: WidgetRequest): Promise<Performed> {
   if (request.type === 'ui.state') return Promise.resolve(dom.state())
   if (request.type === 'ui.snapshot') return Promise.resolve(dom.snapshot())
   if (request.type === 'ui.matches') return Promise.resolve(dom.matches(request.text))
@@ -35,7 +38,7 @@ function perform(dom: WidgetDom, request: WidgetRequest): Promise<unknown> {
 
 async function answer(dom: WidgetDom, request: WidgetRequest): Promise<WidgetOutcome> {
   try {
-    return {type: 'success', value: z.json().parse(await perform(dom, request))}
+    return {type: 'success', value: await perform(dom, request)}
   } catch (error) {
     return {type: 'failure', message: error instanceof Error ? error.message : String(error)}
   }
@@ -44,16 +47,15 @@ async function answer(dom: WidgetDom, request: WidgetRequest): Promise<WidgetOut
 const drive: Plugin.Setup = (ctx) => {
   const root = useEnvironmentContext()().getRootNode()
   const dom = createWidgetDom(isShadowRoot(root) ? root : document)
-  const client = usePluginClient()
-  const result = client.rpc(WidgetDrive).result
+  const ui = usePluginClient().rpc(WidgetDrive)
   const serve = async (): Promise<void> => {
-    for await (const event of client.event.subscribe({types: [CALL], signal: ctx.signal})) {
-      const call = CallSchema.safeParse(event.data)
-      if (!call.success) continue
+    for await (const call of ui.events.subscribe('call', {signal: ctx.signal})) {
       const outcome = await answer(dom, call.data.request)
-      await result({requestId: call.data.requestId, outcome}).catch((error: unknown) =>
-        ctx.log.warn({message: 'drive could not answer the engine', action: 'drive', cause: error}),
-      )
+      await ui
+        .result({requestId: call.data.requestId, outcome})
+        .catch((error: unknown) =>
+          ctx.log.warn({message: 'drive could not answer the engine', action: 'drive', cause: error}),
+        )
     }
   }
   serve().catch((error: unknown) => {
