@@ -244,6 +244,7 @@ function makeEngineConnection(key: string, setup: EngineConnectionSetup = {}): B
     try {
       if (!(await opened.promise)) return {code: await gone.promise, openedFor: 0}
       clearTimeout(opening)
+      if (superseded(active)) return {code: NORMAL_SOCKET_CLOSE_CODE, openedFor: 0}
       const openedAt = Date.now()
       held = {
         socket,
@@ -421,6 +422,7 @@ function makeEngineConnection(key: string, setup: EngineConnectionSetup = {}): B
     },
     subscribeReachability: (listener) => {
       reachabilityListeners.add(listener)
+      if (reachable !== undefined) listener(reachable)
       return () => reachabilityListeners.delete(listener)
     },
     version: async () => (await fetch(`${key}${HEALTH_PATH}`)).headers.get(CONCIV_VERSION_HEADER),
