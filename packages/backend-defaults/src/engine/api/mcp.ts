@@ -7,6 +7,7 @@ import {callTrace} from './call-trace.js'
 import {HTTPException} from 'hono/http-exception'
 import {loopbackHostAllowlist} from '../lib/cors.js'
 import {defineTool} from '@conciv/types/chat-tool-types'
+import {ListedTabsAnswer} from '@conciv/protocol/schema/browser-tab'
 import {createMCPServer, nestedInput} from '../../ai.js'
 import corePackage from '../../../package.json' with {type: 'json'}
 import {type CodeReply, failureText, safeStringify} from '@conciv/protocol'
@@ -108,6 +109,7 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
     name: LIST_TABS_TOOL_NAME,
     description: LIST_TABS_DESCRIPTION,
     inputSchema: ListTabsToolSchema,
+    outputSchema: ListedTabsAnswer,
   }).server((args) =>
     deps.runtime.runInCurrentUnit(
       Effect.gen(function* () {
