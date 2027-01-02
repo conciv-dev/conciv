@@ -5,8 +5,13 @@ import type {UsageSnapshot} from '@conciv/types/usage-types'
 import type {PermissionReply} from '@conciv/types/chat-types'
 import type {ChatHydration, SessionMeta} from '@conciv/protocol'
 import {aborted, channel, type Channel} from './fake-channel.js'
-import {type ChatMessage, type ChatPart, outsideCallMessageId} from '@conciv/types/chat-message-types'
 import {type PermissionEvent, type PermissionRows, transitionPermission} from '@conciv/types/permission-rows'
+import {
+  type ChatMessage,
+  type ChatMetadata,
+  type ChatPart,
+  outsideCallMessageId,
+} from '@conciv/types/chat-message-types'
 import {
   type AskedCall,
   type ExecuteDeps,
@@ -110,7 +115,7 @@ const OUTSIDE_PHASE: Record<ExecuteOutcome['kind'], Exclude<OutsideCallPhase, 'r
 
 const STOPPED_METADATA = {tanstack: {stopReason: 'aborted'}}
 
-const COMPACTION = {conciv: {compaction: true}}
+const COMPACTION: ChatMetadata = {conciv: {compaction: true}}
 
 function inputRecord(input: unknown): Record<string, unknown> {
   return typeof input === 'object' && input !== null && !Array.isArray(input) ? {...input} : {}

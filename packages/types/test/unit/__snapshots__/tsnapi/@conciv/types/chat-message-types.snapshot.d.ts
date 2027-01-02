@@ -10,11 +10,15 @@ export type AttachmentDocumentPart = {
     value: string;
   };
 };
-export type ChatMessage = UIMessage;
+export type ChatMessage = Omit<UIMessage, 'metadata'> & {
+  metadata?: ChatMetadata;
+};
+export type ChatMetadata = z.infer<typeof ChatMetadataSchema>;
 export type ChatPart = MessagePart;
-export type CompactionMetadata = z.infer<typeof CompactionMetadataSchema>;
 export type ContentPart = ContentPart$1;
-export type ModelMessage = ModelMessage$1;
+export type ModelMessage = Omit<ModelMessage$1, 'metadata'> & {
+  metadata?: ChatMetadata;
+};
 export type NoteComment = z.infer<typeof NoteCommentSchema>;
 export type OutsideCallMetadata = z.infer<typeof OutsideCallMetadataSchema>;
 export type QueuedMessage = {
@@ -25,7 +29,7 @@ export type QueuedMessage = {
 export type SendContent = {
   content: string | ContentPart[];
   id?: string;
-  metadata?: Record<string, unknown>;
+  metadata?: ChatMetadata;
 };
 export type ThinkingPart = ThinkingPart$1;
 export type ToolCallPart = ToolCallPart$1;
@@ -40,20 +44,103 @@ export declare function imageBlocks(_: readonly ImagePart[]): {
   mimeType: string;
 }[];
 export declare function imagesIn(_: unknown): ImagePart[];
-export declare function isCompactionMetadata(_: unknown): value is CompactionMetadata;
 export declare function isContentParts(_: unknown): value is ContentPart[];
 export declare function isMetadataRecord(_: unknown): value is Record<string, unknown>;
 export declare function isOutsideCallMessageId(_: string | undefined): boolean;
 export declare function isOutsideCallMetadata(_: unknown): value is OutsideCallMetadata;
 export declare function outsideCallMessageId(_: string): string;
+export declare function syntheticIn(_: ChatMetadata | undefined): {
+  description?: string | undefined;
+  metadata?: Record<string, unknown> | undefined;
+} | undefined;
 export declare function toModelMessages(_: readonly ChatMessage[]): ModelMessage[];
 export declare function withoutImages(_: unknown): unknown;
 // #endregion
 
 // #region Variables
+export declare const ChatMetadataSchema: z.ZodObject<{
+  displayText: z.ZodOptional<z.ZodString>;
+  comments: z.ZodOptional<z.ZodPipe<z.ZodArray<z.ZodCatch<z.ZodNullable<z.ZodObject<{
+    type: z.ZodLiteral<"note">;
+    origin: z.ZodString;
+    label: z.ZodString;
+    title: z.ZodCatch<z.ZodOptional<z.ZodString>>;
+    subtitle: z.ZodCatch<z.ZodOptional<z.ZodString>>;
+    icon: z.ZodString;
+    subject: z.ZodString;
+    href: z.ZodCatch<z.ZodOptional<z.ZodString>>;
+    live: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+      subject: z.ZodString;
+      href: z.ZodCatch<z.ZodOptional<z.ZodString>>;
+    }, z.core.$strip>>>;
+    comment: z.ZodString;
+  }, z.core.$strip>>>>, z.ZodTransform<{
+    type: "note";
+    origin: string;
+    label: string;
+    title?: string | undefined;
+    subtitle?: string | undefined;
+    icon: string;
+    subject: string;
+    href?: string | undefined;
+    live?: {
+      subject: string;
+      href?: string | undefined;
+    } | undefined;
+    comment: string;
+  }[], ({
+    type: "note";
+    origin: string;
+    label: string;
+    title?: string | undefined;
+    subtitle?: string | undefined;
+    icon: string;
+    subject: string;
+    href?: string | undefined;
+    live?: {
+      subject: string;
+      href?: string | undefined;
+    } | undefined;
+    comment: string;
+  } | null)[]>>>;
+  attachments: z.ZodOptional<z.ZodCatch<z.ZodPipe<z.ZodArray<z.ZodCatch<z.ZodNullable<z.ZodObject<{
+    name: z.ZodString;
+    mime: z.ZodString;
+    path: z.ZodString;
+  }, z.core.$strip>>>>, z.ZodTransform<{
+    name: string;
+    mime: string;
+    path: string;
+  }[], ({
+    name: string;
+    mime: string;
+    path: string;
+  } | null)[]>>>>;
+  conciv: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
+    compaction: z.ZodLiteral<true>;
+  }, z.core.$strip>, z.ZodObject<{
+    synthetic: z.ZodObject<{
+      description: z.ZodOptional<z.ZodString>;
+      metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    }, z.core.$strip>;
+  }, z.core.$strip>, z.ZodObject<{
+    origin: z.ZodLiteral<"hub">;
+    client: z.ZodNullable<z.ZodString>;
+    run: z.ZodOptional<z.ZodString>;
+  }, z.core.$strip>, z.ZodObject<{
+    origin: z.ZodLiteral<"ui-agent">;
+  }, z.core.$strip>, z.ZodObject<{
+    harnessId: z.ZodString;
+  }, z.core.$strip>]>>;
+}, z.core.$loose>;
 export declare const CompactionMetadataSchema: z.ZodObject<{
   conciv: z.ZodObject<{
     compaction: z.ZodLiteral<true>;
+  }, z.core.$strip>;
+}, z.core.$strip>;
+export declare const ImportedHarnessMetadataSchema: z.ZodObject<{
+  conciv: z.ZodObject<{
+    harnessId: z.ZodString;
   }, z.core.$strip>;
 }, z.core.$strip>;
 export declare const NoteCommentSchema: z.ZodObject<{

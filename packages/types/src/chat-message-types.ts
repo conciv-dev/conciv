@@ -16,7 +16,7 @@ export {generateMessageId} from '@tanstack/ai'
 
 export type {ActivityRecord} from '@tanstack/ai'
 
-export type ChatMessage = UIMessage
+export type ChatMessage = Omit<UIMessage, 'metadata'> & {metadata?: ChatMetadata}
 
 export type ChatPart = MessagePart
 
@@ -28,13 +28,13 @@ export type ThinkingPart = LibraryThinkingPart
 
 export type ToolCallState = LibraryToolCallState
 
-export type ModelMessage = LibraryModelMessage
+export type ModelMessage = Omit<LibraryModelMessage, 'metadata'> & {metadata?: ChatMetadata}
 
 export type ContentPart = LibraryContentPart
 
 export type AttachmentDocumentPart = {type: 'document'; source: {type: 'data'; mimeType: string; value: string}}
 
-export type SendContent = {content: string | ContentPart[]; id?: string; metadata?: Record<string, unknown>}
+export type SendContent = {content: string | ContentPart[]; id?: string; metadata?: ChatMetadata}
 
 export const CompactionMetadataSchema = z.object({conciv: z.object({compaction: z.literal(true)})})
 
@@ -53,17 +53,12 @@ export const OutsideCallMetadataSchema = z.object({
 
 export const UiAgentOriginMetadataSchema = z.object({conciv: z.object({origin: z.literal('ui-agent')})})
 
-export type CompactionMetadata = z.infer<typeof CompactionMetadataSchema>
+export const ImportedHarnessMetadataSchema = z.object({conciv: z.object({harnessId: z.string()})})
 
 export type OutsideCallMetadata = z.infer<typeof OutsideCallMetadataSchema>
 
 export function isMetadataRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-export function isCompactionMetadata(value: unknown): value is CompactionMetadata {
-  if (!isMetadataRecord(value) || !('conciv' in value) || !isMetadataRecord(value.conciv)) return false
-  return 'compaction' in value.conciv && value.conciv.compaction === true
 }
 
 export function isOutsideCallMetadata(value: unknown): value is OutsideCallMetadata {
@@ -114,6 +109,26 @@ export const PromptPresentationSchema = z.object({
   comments: decodedList(NoteCommentSchema),
   attachments: decodedList(PromptAttachmentReferenceSchema).catch([]),
 })
+
+export const ChatMetadataSchema = z.looseObject({
+  ...PromptPresentationSchema.partial().shape,
+  conciv: z
+    .union([
+      CompactionMetadataSchema.shape.conciv,
+      SyntheticMetadataSchema.shape.conciv,
+      OutsideCallMetadataSchema.shape.conciv,
+      UiAgentOriginMetadataSchema.shape.conciv,
+      ImportedHarnessMetadataSchema.shape.conciv,
+    ])
+    .optional(),
+})
+
+export type ChatMetadata = z.infer<typeof ChatMetadataSchema>
+
+export function syntheticIn(metadata: ChatMetadata | undefined) {
+  const conciv = metadata?.conciv
+  return conciv !== undefined && 'synthetic' in conciv ? conciv.synthetic : undefined
+}
 
 export type QueuedMessage = {id: string; content: string | SendContent; createdAt: number}
 

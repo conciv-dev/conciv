@@ -42,6 +42,7 @@ import {type AgentActivity, ConnectedAgents} from '../composer/connected-agents.
 import {CompactSpinner, ConversationSkeleton, Divider, Notice} from './indicators.js'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
 import {useConnected, useEngine, useEngineReachability, useRpc} from '../app/engine-provider.js'
+import {type ChatMessage, type ChatMetadata, type SendContent, syntheticIn} from '@conciv/types/chat-message-types'
 import {
   type ChatSession,
   type CreateMutationResult,
@@ -68,12 +69,6 @@ import {
   Suspense,
   untrack,
 } from 'solid-js'
-import {
-  type ChatMessage,
-  type SendContent,
-  SyntheticMetadataSchema,
-  UiAgentOriginMetadataSchema,
-} from '@conciv/types/chat-message-types'
 import {
   createPaneSession,
   SessionComposerBinding,
@@ -284,7 +279,7 @@ function isNotice(synthetic: SyntheticTag): boolean {
 function SyntheticNotice(): JSX.Element {
   const message = useMessage()
   const label = () => {
-    const synthetic = SyntheticMetadataSchema.safeParse(message.message().messages[0]?.metadata).data?.conciv.synthetic
+    const synthetic = syntheticIn(message.message().messages[0]?.metadata)
     if (synthetic === undefined || !isNotice(synthetic)) return undefined
     return (
       synthetic.description ??
@@ -297,7 +292,7 @@ function SyntheticNotice(): JSX.Element {
   return <Show when={label()}>{(text) => <Notice label={text()} />}</Show>
 }
 
-const UI_AGENT_ORIGIN: z.infer<typeof UiAgentOriginMetadataSchema> = {conciv: {origin: 'ui-agent'}}
+const UI_AGENT_ORIGIN: ChatMetadata = {conciv: {origin: 'ui-agent'}}
 
 function createAgentDrafts() {
   const sending = useAgentSending()

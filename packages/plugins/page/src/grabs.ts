@@ -3,7 +3,6 @@ import type {Disk} from './files.js'
 import {GrabId, StoredGrab} from '@conciv/protocol/page'
 import {CONCIV_STATE_DIR} from '@conciv/types/state-types'
 import {GRAB_NOTE_ORIGIN, readGrabId} from './page-helpers.js'
-import {PromptPresentationSchema} from '@conciv/types/chat-message-types'
 import type {SessionPrompt} from '@conciv/backend-plugin-api/effect/session'
 
 export type GrabStore = ReturnType<typeof makeGrabStore>
@@ -31,7 +30,7 @@ export function makeGrabStore({fileSystem, path, root}: Disk) {
 
 export function addPictures(store: GrabStore) {
   return Effect.fn('page.grabs.addPictures')(function* (input: SessionPrompt) {
-    const notes = PromptPresentationSchema.safeParse(input.metadata).data?.comments ?? []
+    const notes = input.metadata?.comments ?? []
     const ids = notes.flatMap((note) => (note.origin === GRAB_NOTE_ORIGIN ? readGrabId(note.href) : []))
     for (const id of ids) {
       const grab = yield* store.get(id)

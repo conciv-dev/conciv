@@ -48,9 +48,13 @@ ask is a tool.
 
 - Another plugin's engine part: `ctx.rpc(Contract)` returns a typed client. The TanStack plugin calls
   the page plugin this way (`ctx.rpc(PageDefinition)`, `packages/plugins/tanstack/src/tools.ts:106-110`).
-- The browser part: `ctx.client.rpc(Contract).method(input, {signal})`. Events arrive on
-  `ctx.client.event.subscribe({types: ['rpc.<id>.<event>']})`, and `server.connected` marks the moment
-  to read the current state again (`packages/plugins/test-runner/src/follow.ts:15-33`).
+- In the browser, await `ctx.client.rpc(Contract).method(input, {signal})`. The test runner uses
+  `const runner = client.rpc(TestRunner)` and passes the same signal to `status` and `current`
+  (`packages/plugins/test-runner/src/follow.ts:30-41`). Subscribe to `rpc.<id>.<event>` with
+  `client.event.subscribe({types: [TEST_EVENT], signal: lifetime})`
+  (`packages/plugins/test-runner/src/follow.ts:13,25-27,76-81`). On each `server.connected`, read
+  the state again. The decoder maps it to `server-connected` and the machine requests a fresh read
+  (`packages/plugins/test-runner/src/follow.ts:15-19`, `packages/plugins/test-runner/src/follow-machine.ts:53-62`).
 - A terminal: `conciv plugin call <rpcId> <method> [--data <json>]`
   (`apps/site/content/docs/plugins/guides/terminal.mdx`).
 
@@ -106,6 +110,7 @@ when nothing matches; no test-ids or class selectors; no mocks and no sleeps; re
 - `packages/plugins/test-runner/src/rpc.ts`
 - `packages/plugins/test-runner/src/index.ts`
 - `packages/plugins/test-runner/src/follow.ts`
+- `packages/plugins/test-runner/src/follow-machine.ts`
 - `packages/plugins/test-runner/test/it/tools.it.test.ts`
 - `packages/plugins/tanstack/src/tools.ts`
 - `packages/backend-test-utils/src/index.ts`

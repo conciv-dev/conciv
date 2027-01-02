@@ -1,5 +1,4 @@
 import {z} from 'zod'
-import {Effect, Exit, Scope} from 'effect'
 import {builtins} from '@conciv/plugin-ios/builtins'
 import {mountConciv, type PluginEntry} from './mount.js'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
@@ -14,13 +13,11 @@ function engineAddress(apiBase: string, search: string): EngineAddress {
   return {apiBase, engineToken: () => Promise.resolve(token)}
 }
 
-const root = document.querySelector<HTMLElement>('[data-conciv-native-root]') ?? document.body
-
 function readLauncher(search: string): 'native' | 'mascot' {
   return new URLSearchParams(search).get('launcher') === 'mascot' ? 'mascot' : 'native'
 }
 
-function composeNative(plugins: typeof native.builtins): PluginEntry[] {
+function composeNative(plugins: ReturnType<typeof builtins>['builtins']): PluginEntry[] {
   return plugins.map(({id, plugin: {setup, ...declarations}}): PluginEntry => [
     {...declarations, id, windowEntry: setup && (async () => ({default: setup}))},
     {},
@@ -34,20 +31,28 @@ function readOpen(event: Event): boolean | undefined {
   return toggled.success ? toggled.data.open : undefined
 }
 
-function nativePanel(host: HTMLElement): PanelDefinition {
+function nativePanel(host: HTMLElement, signal: AbortSignal): PanelDefinition {
   let open = false
-  host.addEventListener(PANEL_TOGGLED_EVENT, (event) => {
-    open = readOpen(event) ?? open
-  })
+  host.addEventListener(
+    PANEL_TOGGLED_EVENT,
+    (event) => {
+      open = readOpen(event) ?? open
+    },
+    {signal},
+  )
   const send = (command: WidgetPanelCommand, settles: (next: boolean) => boolean) =>
     new Promise<void>((resolve) => {
+      if (signal.aborted) return resolve()
+      const finish = () => resolve()
       const follow = (event: Event) => {
         const next = readOpen(event)
         if (next === undefined || !settles(next)) return
         host.removeEventListener(PANEL_TOGGLED_EVENT, follow)
+        signal.removeEventListener('abort', finish)
         resolve()
       }
-      host.addEventListener(PANEL_TOGGLED_EVENT, follow)
+      signal.addEventListener('abort', finish, {once: true})
+      host.addEventListener(PANEL_TOGGLED_EVENT, follow, {signal})
       host.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: command}))
     })
   return {
@@ -57,20 +62,34 @@ function nativePanel(host: HTMLElement): PanelDefinition {
   }
 }
 
-const widget: WidgetApi = {panel: nativePanel(root)}
+function mountNative(root: HTMLElement) {
+  const page = new AbortController()
+  const {signal} = page
+  try {
+    const widget: WidgetApi = {panel: nativePanel(root, signal)}
+    const native = builtins((ref) => widget[ref], signal)
+    const mounted = mountConciv(root, {
+      plugins: composeNative(native.builtins),
+      settings: {launcher: readLauncher(window.location.search)},
+      ...engineAddress(native.apiBase, window.location.search),
+      grabProvider: native.grabProvider,
+    })
+    window.addEventListener(
+      'pagehide',
+      (event) => {
+        if (event.persisted) return
+        try {
+          mounted.unmount()
+        } finally {
+          page.abort()
+        }
+      },
+      {signal},
+    )
+  } catch (cause) {
+    page.abort()
+    throw cause
+  }
+}
 
-const scope = Effect.runSync(Scope.make())
-const native = Effect.runSync(builtins((ref) => widget[ref]).pipe(Scope.provide(scope)))
-
-const mounted = mountConciv(root, {
-  plugins: composeNative(native.builtins),
-  settings: {launcher: readLauncher(window.location.search)},
-  ...engineAddress(native.apiBase, window.location.search),
-  grabProvider: native.grabProvider,
-})
-
-window.addEventListener('pagehide', (event) => {
-  if (event.persisted) return
-  mounted.unmount()
-  void Effect.runPromise(Scope.close(scope, Exit.void))
-})
+mountNative(document.querySelector<HTMLElement>('[data-conciv-native-root]') ?? document.body)
