@@ -17,6 +17,7 @@ import {
   MOST_ENTRIES,
   readWidths,
   RegionSchema,
+  WHAT_THIS_ANSWER_MEASURES,
 } from '../../src/tools/schemas.js'
 
 describe('the page measurement reply', () => {
@@ -71,6 +72,7 @@ describe('the tool schemas', () => {
       verdict: 'not-yet',
       pairing: {read: 'unpaired', reason: 'no pairing names this region yet'},
       quality: null,
+      measures: WHAT_THIS_ANSWER_MEASURES,
       behind: null,
       unsent: [],
       departures: [],
@@ -638,6 +640,7 @@ describe('what an answer that measured every width it asked for does and does no
       fit: 1,
       decided: 1,
     },
+    measures: WHAT_THIS_ANSWER_MEASURES,
     behind: null,
     unsent: [],
     departures: [],
@@ -754,6 +757,7 @@ describe('a check whose pixel pass has not landed', () => {
     verdict: 'done',
     pairing: {read: 'stored', revision: '911', age: 8089},
     quality: null,
+    measures: WHAT_THIS_ANSWER_MEASURES,
     behind: null,
     unsent: [],
     departures: [],
