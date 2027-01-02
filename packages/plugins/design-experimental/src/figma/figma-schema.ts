@@ -57,6 +57,7 @@ const FigmaStyleSchema = z.object({
   textAlignHorizontal: z.string().optional(),
   textAlignVertical: z.string().optional(),
   italic: z.boolean().optional(),
+  fills: z.array(FigmaPaintSchema).optional(),
 })
 
 export type FigmaStyle = z.infer<typeof FigmaStyleSchema>
