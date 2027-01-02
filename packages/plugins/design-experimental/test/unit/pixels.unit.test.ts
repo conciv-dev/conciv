@@ -5,7 +5,13 @@ import {comparePixels} from '../../src/raster/compare.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {maskedBy, whatWasCompared} from '../../src/check/pixels.js'
 import {FILL, flat, INK, painted, WHITE} from '../utils/raster-fixture.js'
-import {type Look, readImageLevels, type SideFrame, type TextRegions} from '../../src/check/image-levels.js'
+import {
+  type ArtworkRegions,
+  type Look,
+  readImageLevels,
+  type SideFrame,
+  type TextRegions,
+} from '../../src/check/image-levels.js'
 
 describe('the mask the pixel pass hands the levels', () => {
   const SIDE = 8
@@ -107,14 +113,25 @@ describe('what the comparison says of itself', () => {
     reason: 'the boxes the page stated for the glyphs of each node’s own text were left out of the comparison',
   }
 
-  const compared = (page: Pixels, text: TextRegions) => {
-    const design = flat({side: SIDE, colour: WHITE})
+  const NO_ARTWORK: ArtworkRegions = {
+    read: 'candidates',
+    candidates: [],
+    reason: 'no node of the page region draws a box of its own from an asset',
+  }
+
+  const compared = (
+    page: Pixels,
+    text: TextRegions,
+    artwork: ArtworkRegions = NO_ARTWORK,
+    design: Pixels = flat({side: SIDE, colour: WHITE}),
+  ) => {
     const look: Look = {
       level: 'shot',
       at: {model: 'fom', key: '1:0'},
       origin: ORIGIN,
       frames: [seat],
       text,
+      artwork,
       taken: {
         took: 'rendered',
         page: {bitmap: page, scale: ACTUAL_SIZE},
@@ -191,5 +208,66 @@ describe('what the comparison says of itself', () => {
     ).toBe(PATCH + PATCH)
     expect(said?.unattributed).toBe(PATCH)
     expect(said?.text).toMatchObject({left: 'out', differing: PATCH})
+  })
+
+  it('leaves the interior of artwork out of itself where the two sides differ only along the contours the design states, and weighs every pixel of it where they differ anywhere else', () => {
+    const ART: Box = {x: 40, y: 40, w: 16, h: 16}
+    const A_COLUMN_SHORT: Box = {x: ART.x, y: ART.y, w: ART.w - STEP, h: ART.h}
+    const ANOTHER_PICTURE: Box = {x: 44, y: 44, w: 8, h: 8}
+    const design = paintedIn([ART])
+    const drawingArtwork = (): ArtworkRegions => ({
+      read: 'candidates',
+      candidates: [
+        {
+          target: {model: 'dom', key: 'seated'},
+          design: {model: 'fom', key: '1:1'},
+          inPage: ART,
+          inDesign: ART,
+          interior: ART,
+          drawn: {kind: 'svg', source: '', natural: {w: ART.w, h: ART.h}},
+          stated: {kind: 'vector', source: null, fit: null},
+          boxes: 'one',
+        },
+      ],
+      reason: 'the interior of each box the page draws from an asset of its own was left out of the comparison',
+    })
+    const alongTheContour = compared(paintedIn([A_COLUMN_SHORT]), NO_TEXT, drawingArtwork(), design)
+
+    expect(
+      alongTheContour.said?.artwork,
+      'the pixels of the interior are counted where they are named, and the differing ones among them with them',
+    ).toMatchObject({left: 'out', pixels: ART.w * ART.h, differing: ART.h})
+    expect(
+      alongTheContour.said?.artwork.left === 'out' ? alongTheContour.said.artwork.seen : [],
+      'the channel names what the page drew, what the design states, the two boxes and what it read of the two crops',
+    ).toMatchObject([
+      {
+        design: {model: 'fom', key: '1:1'},
+        target: {model: 'dom', key: 'seated'},
+        box: {page: ART, design: ART},
+        agrees: {read: 'contours', differing: ART.h, apartFromTheContours: NONE},
+        left: 'out',
+      },
+    ])
+    expect(
+      alongTheContour.said?.differing,
+      'a difference confined to the contours of artwork the design states is left out of the figure a builder reads for closeness',
+    ).toBe(NONE)
+
+    const elsewhere = compared(paintedIn([ANOTHER_PICTURE]), NO_TEXT, drawingArtwork(), design)
+    const differingInTheInterior = ART.w * ART.h - ANOTHER_PICTURE.w * ANOTHER_PICTURE.h
+
+    expect(
+      elsewhere.said?.artwork,
+      'a page that draws another picture inside one box has nothing left out of the comparison there',
+    ).toMatchObject({left: 'out', pixels: NONE, differing: NONE})
+    expect(
+      elsewhere.said?.artwork.left === 'out' ? elsewhere.said.artwork.seen : [],
+      'the channel says it read the two crops against the contours the design states and found them apart away from them',
+    ).toMatchObject([{agrees: {read: 'contours', differing: differingInTheInterior}, left: 'in'}])
+    expect(
+      elsewhere.said?.differing,
+      'every pixel of artwork the two sides disagree over away from its contours is weighed exactly as it was before this channel existed',
+    ).toBe(differingInTheInterior)
   })
 })

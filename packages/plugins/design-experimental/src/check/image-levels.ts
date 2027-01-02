@@ -1,14 +1,14 @@
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
-import type {Box} from '../model/geometry.js'
-import type {Compare, Mask, Render} from './renders.js'
+import type {Box, Size} from '../model/geometry.js'
 import {overlapFromTheCorner} from '../raster/compare.js'
 import {CHANNELS, type Pixels} from '../raster/raster.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import type {Bitmap, Compare, Mask, Render} from './renders.js'
 import {paintedOutside, type PaintedOutside} from './outside.js'
-import {type Components, deltaE2000, readLab} from '../model/paint.js'
-import type {DomNode, FomKind, FomNode, Tolerances} from '../model/nodes.js'
+import type {DomNode, FomKind, FomNode, Mark, Tolerances} from '../model/nodes.js'
+import {type Components, deltaE2000, type FomPaint, readLab} from '../model/paint.js'
 
 export type Level = 'asset' | 'shot' | 'screen'
 
@@ -72,6 +72,45 @@ export type TextRegions =
   | {readonly read: 'boxes'; readonly inPicture: readonly Box[]; readonly reason: string}
   | {readonly read: 'unread'; readonly reason: string}
 
+export type ArtworkFit = Extract<FomPaint, {readonly layer: 'image'}>['fit']
+
+export type ArtworkDrawn = {
+  readonly kind: Mark['kind']
+  readonly source: string
+  readonly natural: Size
+}
+
+export type ArtworkStated = {
+  readonly kind: FomKind
+  readonly source: string | null
+  readonly fit: ArtworkFit | null
+}
+
+export type ArtworkCandidate = {
+  readonly target: Ref
+  readonly design: Ref
+  readonly inPage: Box
+  readonly inDesign: Box
+  readonly interior: Box
+  readonly drawn: ArtworkDrawn
+  readonly stated: ArtworkStated
+  readonly boxes: 'one' | 'apart'
+}
+
+export type ArtworkAgreement =
+  | {readonly read: 'contours'; readonly differing: number; readonly apartFromTheContours: number}
+  | {readonly read: 'unread'; readonly reason: string}
+
+export type ArtworkSeen = {
+  readonly candidate: ArtworkCandidate
+  readonly agrees: ArtworkAgreement
+  readonly left: 'out' | 'in'
+}
+
+export type ArtworkRegions =
+  | {readonly read: 'candidates'; readonly candidates: readonly ArtworkCandidate[]; readonly reason: string}
+  | {readonly read: 'unread'; readonly reason: string}
+
 export type Taken =
   | {readonly took: 'rendered'; readonly page: Render; readonly design: Render}
   | {readonly took: 'unread'; readonly reason: string}
@@ -82,6 +121,7 @@ export type Look = {
   readonly origin: Point
   readonly frames: readonly SideFrame[]
   readonly text: TextRegions
+  readonly artwork: ArtworkRegions
   readonly taken: Taken
 }
 
@@ -117,10 +157,23 @@ export type LevelTextLeftOut =
     }
   | {readonly level: Level; readonly at: Ref | null; readonly left: 'unread'; readonly reason: string}
 
+export type LevelArtworkLeftOut =
+  | {
+      readonly level: Level
+      readonly at: Ref | null
+      readonly left: 'out'
+      readonly pixels: number
+      readonly differing: number
+      readonly reason: string
+      readonly seen: readonly ArtworkSeen[]
+    }
+  | {readonly level: Level; readonly at: Ref | null; readonly left: 'unread'; readonly reason: string}
+
 export type Weighed = {
   readonly level: Level
   readonly mask: Mask
   readonly text: readonly Box[]
+  readonly artwork: readonly Box[]
   readonly differing: number
   readonly unattributed: number
 }
@@ -129,6 +182,7 @@ export type Looking = {
   readonly differences: readonly LevelDifference[]
   readonly readings: readonly PairReading[]
   readonly text: readonly LevelTextLeftOut[]
+  readonly artwork: readonly LevelArtworkLeftOut[]
   readonly weighed: readonly Weighed[]
   readonly unread: readonly UnreadLevel[]
 }
@@ -153,7 +207,7 @@ const UNCLAIMED = -1
 
 const PAINTED_MARKS: readonly string[] = ['image', 'svg']
 
-const NOTHING_LOOKED: Looking = {differences: [], readings: [], text: [], weighed: [], unread: []}
+const NOTHING_LOOKED: Looking = {differences: [], readings: [], text: [], artwork: [], weighed: [], unread: []}
 
 const EXCLUDED = 1
 
@@ -646,6 +700,12 @@ const withoutExcluded = (mask: Mask, excluded: Uint8Array): Mask => {
   return {width: mask.width, height: mask.height, differs}
 }
 
+const countWeighed = (mask: Mask, excluded: Uint8Array): number => {
+  let weighed = NOTHING
+  for (let at = NOTHING; at < excluded.length; at += STEP) if (excluded[at] !== EXCLUDED) weighed += STEP
+  return weighed
+}
+
 const countLeftOut = (mask: Mask, excluded: Uint8Array): LeftOut => {
   let pixels = NOTHING
   let differing = NOTHING
@@ -658,7 +718,7 @@ const countLeftOut = (mask: Mask, excluded: Uint8Array): LeftOut => {
 }
 
 const sayNothingWasWeighed = (pixels: number): string =>
-  `the comparison covered ${String(pixels)} pixels and the boxes of text-bearing nodes covered every one of them, so nothing was weighed here and no difference in this region is either reported or ruled out`
+  `the comparison covered ${String(pixels)} pixels and the boxes of text-bearing nodes, together with the interiors of the artwork it left out, covered every one of them, so nothing was weighed here and no difference in this region is either reported or ruled out`
 
 const sayWhatWasLeftOut = (look: Look, counted: LeftOut): LevelTextLeftOut =>
   look.text.read === 'unread'
@@ -719,6 +779,7 @@ const unreadAt = (look: Look, reason: string): Looking => ({
   differences: [],
   readings: [],
   text: [],
+  artwork: [],
   weighed: [],
   unread: [{level: look.level, at: look.at, reason}],
 })
@@ -750,8 +811,15 @@ const readLook = (input: {
   const {scale} = scaled.page
   const boxes = look.frames.map((frame) => clipTo(frame.inPage, mask))
   const leftOutBoxes = look.text.read === 'boxes' ? look.text.inPicture.map((box) => clipTo(box, mask)) : []
-  const excluded = markExcluded(mask, leftOutBoxes)
-  const leftOut = countLeftOut(mask, excluded)
+  const artworkSeen = readArtworkSeen({artwork: look.artwork, design: scaled.design.bitmap, mask})
+  const artworkBoxes = artworkSeen.flatMap((seen) =>
+    seen.left === 'out' ? [clipTo(seen.candidate.interior, mask)] : [],
+  )
+  const excludedText = markExcluded(mask, leftOutBoxes)
+  const excludedArtwork = markExcluded(mask, artworkBoxes)
+  const excluded = markExcluded(mask, [...leftOutBoxes, ...artworkBoxes])
+  const leftOut = countLeftOut(mask, excludedText)
+  const artworkLeftOut = countLeftOut(mask, excludedArtwork)
   const weighed = withoutExcluded(mask, excluded)
   const owners = assignOwners(mask, boxes)
   const counted = countWhatWasWeighed(weighed, owners)
@@ -759,6 +827,7 @@ const readLook = (input: {
     level: look.level,
     mask: weighed,
     text: leftOutBoxes,
+    artwork: artworkBoxes,
     differing: counted.differing,
     unattributed: counted.unattributed,
   }
@@ -776,17 +845,19 @@ const readLook = (input: {
         cut: cutAtItsOwnBox({inPage: box, frame}),
         pixels: tally.pixels,
         differing: tally.differing,
-        excluded: look.text.read === 'boxes' ? tally.excluded : null,
+        excluded: look.text.read === 'boxes' || look.artwork.read === 'candidates' ? tally.excluded : null,
       },
     ]
   })
-  const weighedPixels = pixels - leftOut.pixels
+  const weighedPixels = countWeighed(mask, excluded)
   const leftOutSaid = sayWhatWasLeftOut(look, leftOut)
+  const artworkSaid = sayWhatArtworkWasLeftOut({look, seen: artworkSeen, counted: artworkLeftOut})
   if (weighedPixels === NOTHING)
     return {
       differences: [],
       readings,
       text: [leftOutSaid],
+      artwork: [artworkSaid],
       weighed: [whatWasWeighed],
       unread: [{level: look.level, at: look.at, reason: sayNothingWasWeighed(pixels)}],
     }
@@ -807,7 +878,7 @@ const readLook = (input: {
       ]
     },
   )
-  return {differences, readings, text: [leftOutSaid], weighed: [whatWasWeighed], unread: []}
+  return {differences, readings, text: [leftOutSaid], artwork: [artworkSaid], weighed: [whatWasWeighed], unread: []}
 }
 
 export const readImageLevels = (input: {
@@ -821,6 +892,7 @@ export const readImageLevels = (input: {
       differences: [...held.differences, ...looked.differences],
       readings: [...held.readings, ...looked.readings],
       text: [...held.text, ...looked.text],
+      artwork: [...held.artwork, ...looked.artwork],
       weighed: [...held.weighed, ...looked.weighed],
       unread: [...held.unread, ...looked.unread],
     }
@@ -901,6 +973,190 @@ export const readTextRegions = (input: {
     read: 'boxes',
     inPicture: [...onThePage, ...inTheDesign],
     reason: sayWhatThePageGaveUp(drawn),
+  }
+}
+
+const WHY_ARTWORK_IS_LEFT_OUT =
+  'because Figma rasterises a path its own way and the browser the operating system\u2019s, so a picture stated identically still differs at every contour, and what each side states about its artwork is compared in the artwork channel instead'
+
+const THE_INTERIORS_THE_PAGE_DREW = `the interior of each box the page draws from an asset of its own, and the design states artwork at, was left out of the comparison: inset by any stroke the design states inside that box so the edge it draws is still weighed, and nothing more of the nodes that hold them, so what is painted behind that artwork is still weighed. An interior was left out only where the two sides state one box for it and every pixel the two of them differ in there sits on or beside a contour the design crop itself states; where one of them differs anywhere else, every pixel of that interior was weighed as before, which is what a page drawing another picture, or the same picture at another box or another scale, reads as, because two rasterisers of one picture disagree along its ink and agree in its flat interiors. They were left out ${WHY_ARTWORK_IS_LEFT_OUT}`
+
+const NO_ARTWORK_ON_THE_PAGE = `no node of the page region draws a box of its own from an asset, so nothing was left out of the comparison on either side and every pixel of whatever artwork the design states here was weighed, ${WHY_ARTWORK_IS_LEFT_OUT}`
+
+const ARTWORK_DESIGN_UNREAD =
+  'the design side of this region was not read here, so no node of it is known to state artwork and nothing was left out of the comparison on either side'
+
+const ARTWORK_REGION_UNSTATED =
+  'the design states no node at the key this region names, so no node of it is known to state artwork and nothing was left out of the comparison on either side'
+
+const TWO_BOXES_FOR_ONE_ARTWORK =
+  'the two sides state two boxes for this artwork, so a crop cut at one of them pictures another place on the other side and there was no one interior of it to read: every pixel of it was weighed, and the box itself is read as the size and the place the design states, not as a pixel this channel left out'
+
+const NOTHING_OF_IT_WAS_READ =
+  'the interior this artwork leaves once the stroke the design states inside it is left in holds no pixel of the comparison, so nothing of it was read against the contours the design states and every pixel of it was weighed'
+
+const ARTWORK_KINDS: readonly FomKind[] = ['vector', 'image']
+
+const BOTH_EDGES = 2
+
+const HALF = 2
+
+const AT_ONE_BOX_WITHIN = 1
+
+type ImagePaint = Extract<FomPaint, {readonly layer: 'image'}>
+
+const readImageFill = (node: FomNode): ImagePaint | null =>
+  node.fills.reduce<ImagePaint | null>((held, fill) => held ?? (fill.layer === 'image' ? fill : null), null)
+
+const paintsArtwork = (node: FomNode): boolean => ARTWORK_KINDS.includes(node.kind) || readImageFill(node) !== null
+
+const statesOnlyArtwork = (node: FomNode): boolean =>
+  paintsArtwork(node) || (node.children.length > NOTHING && node.children.every(statesOnlyArtwork))
+
+const statedInsideStroke = (node: FomNode, scale: number): number => {
+  const {stroke} = node
+  if (stroke === null || stroke.paints.length === NOTHING || stroke.align === 'outside') return NOTHING
+  return (stroke.align === 'inside' ? stroke.weight : stroke.weight / HALF) * scale
+}
+
+const insetBy = (box: Box, by: number): Box =>
+  by <= NOTHING
+    ? box
+    : {
+        x: box.x + by,
+        y: box.y + by,
+        w: Math.max(NOTHING, box.w - by * BOTH_EDGES),
+        h: Math.max(NOTHING, box.h - by * BOTH_EDGES),
+      }
+
+const atOneBox = (page: Box, design: Box): boolean =>
+  Math.abs(page.x - design.x) <= AT_ONE_BOX_WITHIN &&
+  Math.abs(page.y - design.y) <= AT_ONE_BOX_WITHIN &&
+  Math.abs(page.w - design.w) <= AT_ONE_BOX_WITHIN &&
+  Math.abs(page.h - design.h) <= AT_ONE_BOX_WITHIN
+
+const readArtworkAt = (input: {
+  readonly frame: SideFrame
+  readonly page: DomNode | undefined
+  readonly design: FomNode | undefined
+  readonly designScale: number
+}): readonly ArtworkCandidate[] => {
+  const {design, frame} = input
+  const mark = input.page?.marks[NOTHING]
+  if (design === undefined || mark === undefined || !statesOnlyArtwork(design)) return []
+  if (frame.inDesign.states !== 'box') return []
+  const inDesign = frame.inDesign.box
+  const fill = readImageFill(design)
+  return [
+    {
+      target: frame.target,
+      design: frame.design,
+      inPage: frame.inPage,
+      inDesign,
+      interior: insetBy(frame.inPage, statedInsideStroke(design, input.designScale)),
+      drawn: {kind: mark.kind, source: mark.source, natural: mark.natural},
+      stated: {kind: design.kind, source: fill?.source ?? null, fit: fill?.fit ?? null},
+      boxes: atOneBox(frame.inPage, inDesign) ? 'one' : 'apart',
+    },
+  ]
+}
+
+export const readArtworkRegions = (input: {
+  readonly frames: readonly SideFrame[]
+  readonly dom: Tree<DomNode>
+  readonly fom: Tree<FomNode> | null
+  readonly region: string
+  readonly designScale: number
+}): ArtworkRegions => {
+  const tree = input.fom
+  if (tree === null) return {read: 'unread', reason: ARTWORK_DESIGN_UNREAD}
+  if (readNode(tree, input.region) === undefined) return {read: 'unread', reason: ARTWORK_REGION_UNSTATED}
+  const candidates = input.frames.flatMap((frame) =>
+    readArtworkAt({
+      frame,
+      page: readNode(input.dom, frame.target.key),
+      design: readNode(tree, frame.design.key),
+      designScale: input.designScale,
+    }),
+  )
+  return {
+    read: 'candidates',
+    candidates,
+    reason: candidates.length === NOTHING ? NO_ARTWORK_ON_THE_PAGE : THE_INTERIORS_THE_PAGE_DREW,
+  }
+}
+
+const apartFromTheContours = (input: {
+  readonly mask: Mask
+  readonly design: Sized
+  readonly marks: Uint8Array
+  readonly box: Box
+}): {readonly differing: number; readonly apartFromTheContours: number} => {
+  const {box, design, marks, mask} = input
+  let differing = NOTHING
+  let apart = NOTHING
+  for (let y = box.y; y < box.y + box.h; y += STEP)
+    for (let x = box.x; x < box.x + box.w; x += STEP) {
+      if (mask.differs[y * mask.width + x] === NOTHING) continue
+      differing += STEP
+      if (!markedNear({marks, within: design, x, y})) apart += STEP
+    }
+  return {differing, apartFromTheContours: apart}
+}
+
+const readArtworkSeen = (input: {
+  readonly artwork: ArtworkRegions
+  readonly design: Bitmap
+  readonly mask: Mask
+}): readonly ArtworkSeen[] => {
+  const {artwork} = input
+  if (artwork.read === 'unread' || artwork.candidates.length === NOTHING) return []
+  const {marks} = readProfile(input.design)
+  return artwork.candidates.map((candidate): ArtworkSeen => {
+    if (candidate.boxes === 'apart')
+      return {candidate, agrees: {read: 'unread', reason: TWO_BOXES_FOR_ONE_ARTWORK}, left: 'in'}
+    const box = clipTo(candidate.interior, input.mask)
+    if (box.w <= NOTHING || box.h <= NOTHING)
+      return {candidate, agrees: {read: 'unread', reason: NOTHING_OF_IT_WAS_READ}, left: 'in'}
+    const measured = apartFromTheContours({mask: input.mask, design: input.design, marks, box})
+    return {
+      candidate,
+      agrees: {read: 'contours', ...measured},
+      left: measured.apartFromTheContours === NOTHING ? 'out' : 'in',
+    }
+  })
+}
+
+const sayOneWasWeighedInstead = (seen: ArtworkSeen): string =>
+  `${seen.candidate.design.key} against ${seen.candidate.target.key}, ${seen.agrees.read === 'contours' ? `differing at ${String(seen.agrees.differing)} pixels of its interior, ${String(seen.agrees.apartFromTheContours)} of them away from any contour the design states` : seen.agrees.reason}`
+
+const sayWhatWasWeighedInstead = (seen: readonly ArtworkSeen[]): string => {
+  if (seen.length === NOTHING) return ''
+  const kept = seen.filter((one) => one.left === 'in')
+  if (kept.length === NOTHING)
+    return ` All ${String(seen.length)} of the boxes the page draws from an asset here differ nowhere but their contours and were left out.`
+  return ` ${String(kept.length)} of the ${String(seen.length)} boxes the page draws from an asset here were weighed rather than left out, among them ${kept
+    .slice(NOTHING, FEW)
+    .map(sayOneWasWeighedInstead)
+    .join('; ')}.`
+}
+
+const sayWhatArtworkWasLeftOut = (input: {
+  readonly look: Look
+  readonly seen: readonly ArtworkSeen[]
+  readonly counted: LeftOut
+}): LevelArtworkLeftOut => {
+  const {counted, look, seen} = input
+  if (look.artwork.read === 'unread')
+    return {level: look.level, at: look.at, left: 'unread', reason: look.artwork.reason}
+  return {
+    level: look.level,
+    at: look.at,
+    left: 'out',
+    pixels: counted.pixels,
+    differing: counted.differing,
+    reason: `${look.artwork.reason}${sayWhatWasWeighedInstead(seen)}`,
+    seen,
   }
 }
 

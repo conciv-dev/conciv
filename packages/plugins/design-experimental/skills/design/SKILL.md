@@ -352,7 +352,8 @@ every node unpaired. Look in `pending` and `unreached` for partial work.
 One field of the check's answer says how far the page is from the design, and it is the one field to rank
 two builds of one region by: `pixels.compared.differing`, read together with
 `pixels.compared.text.differing`, which carries the differing glyph pixels the comparison leaves out of
-itself. `measures.closeness` names it in the answer, and `measures` states for `verdict`, `departures` and
+itself, and `pixels.compared.artwork.differing`, which carries the differing pixels of the artwork
+interiors it leaves out of itself for the same reason. `measures.closeness` names it in the answer, and `measures` states for `verdict`, `departures` and
 `unpaired` — and `quality.measures` for the score — what each of those counts is and that it ranks nothing.
 
 Read it under its own conditions, which are in `references/check-answer.md`:
@@ -365,6 +366,13 @@ Read it under its own conditions, which are in `references/check-answer.md`:
   two builds only where both readings left nothing outside.
 - Where `pixels.compared` is null the pass compared nothing and there is no closeness figure to read;
   `pending` names the pass rather than a zero standing in for it.
+- The figure leaves out the glyph pixels of every text node and the interior of every box the page draws
+  from an asset that the two sides agree over away from its contours, on both sides, because Figma hints
+  type and rasterises paths its own way and the browser the operating system's. `pixels.compared.text` and
+  `pixels.compared.artwork` carry what each of them left out, and `artwork.seen` says for each box what the
+  page drew against what the design states. A page that draws another picture, or the right one at another
+  box or scale, differs away from those contours and is weighed in `differing` as before, so the figure is
+  never closed by drawing the wrong artwork.
 
 It ranks and it names nothing to fix. What to edit is `departures`, `readings` and `unexplained`, in the
 order `readings` comes back in. Do not rank two builds by `verdict`, which is one word both of them commonly

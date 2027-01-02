@@ -13,6 +13,7 @@ import type {
   Behind,
   Cause,
   Looked,
+  LookedArtwork,
   LookedDifference,
   LookedPair,
   LookedText,
@@ -132,8 +133,12 @@ const whatThePicturesHold = (input: {
   return left?.pictures ?? {pictured: 'unread', reason: UNPICTURED}
 }
 
-const sayNothingWasWeighedAtTheNode = (input: {readonly excluded: number; readonly text: LookedText}): string =>
-  `every one of the ${String(input.excluded)} pixels this pair covers was left out of the comparison, so the pixel channel weighed none of them here and this reading neither reports a difference nor rules one out: ${input.text.reason}`
+const sayNothingWasWeighedAtTheNode = (input: {
+  readonly excluded: number
+  readonly text: LookedText
+  readonly artwork: LookedArtwork
+}): string =>
+  `every one of the ${String(input.excluded)} pixels this pair covers was left out of the comparison, so the pixel channel weighed none of them here and this reading neither reports a difference nor rules one out. What text covers: ${input.text.reason} What artwork covers: ${input.artwork.reason}`
 
 const UNPAIRED_IN_THE_COMPARISON =
   'the pair this finding stands at was not among the pairs the comparison read, so the pixel channel weighed none of this node and this reading neither reports a difference here nor rules one out'
@@ -146,7 +151,7 @@ const sayTheDifferenceWasNotToldFromChance = (pair: {readonly pixels: number; re
 
 const sayNoPixelOfItWasWeighed = (excluded: number | null): string =>
   excluded === null
-    ? 'the comparison read a pair at this node and weighed no pixel of it, and it could not read which pixels text covers, so it cannot say how many of them it left out: this reading neither reports a difference here nor rules one out'
+    ? 'the comparison read a pair at this node and weighed no pixel of it, and it could not read which pixels text or artwork covers, so it cannot say how many of them it left out: this reading neither reports a difference here nor rules one out'
     : 'the comparison read a pair at this node, weighed no pixel of it and left none of it out, so the pair covers no pixel there was anything to weigh in: this reading neither reports a difference here nor rules one out'
 
 const whatThePixelsSaw = (input: {
@@ -191,7 +196,7 @@ const whatThePixelsSaw = (input: {
     saw: 'excluded',
     excluded,
     pixels: NOTHING,
-    reason: sayNothingWasWeighedAtTheNode({excluded, text: compared.text}),
+    reason: sayNothingWasWeighedAtTheNode({excluded, text: compared.text, artwork: compared.artwork}),
     pictures,
   }
 }
