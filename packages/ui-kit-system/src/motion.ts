@@ -1,6 +1,7 @@
 import {isServer} from 'solid-js/web'
 import {resolveView} from './realm.js'
 import {type Accessor, createSignal, onCleanup} from 'solid-js'
+import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
 
 export type Spring = {value: number; velocity: number}
@@ -32,19 +33,22 @@ const TOWARD_TRIGGER: Record<PlacementSide, Point> = {
   right: {x: -1, y: 0},
 }
 
-const reducedMotion: {asked?: Accessor<boolean>} = {}
+const documentReducedMotion = Symbol('conciv.reduced-motion')
+type ReducedMotionDocument = Document & {[documentReducedMotion]?: Accessor<boolean>}
 
-function askReducedMotion(): Accessor<boolean> {
-  const query = window.matchMedia(REDUCED_MOTION_QUERY)
+function askReducedMotion(view: Window & typeof globalThis): Accessor<boolean> {
+  const query = view.matchMedia(REDUCED_MOTION_QUERY)
   const [matches, setMatches] = createSignal(query.matches)
   query.addEventListener('change', (event) => setMatches(event.matches))
   return matches
 }
 
 export function prefersReducedMotion(): boolean {
-  if (isServer || !window.matchMedia) return false
-  reducedMotion.asked ??= askReducedMotion()
-  return reducedMotion.asked()
+  if (isServer) return false
+  const doc: ReducedMotionDocument = useEnvironmentContext()().getDocument()
+  const view = doc.defaultView
+  if (!view?.matchMedia) return false
+  return (doc[documentReducedMotion] ??= askReducedMotion(view))()
 }
 
 export function clamp(options: {value: number; min: number; max: number}): number {
