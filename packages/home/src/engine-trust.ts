@@ -6,7 +6,7 @@ import {createHash, randomBytes} from 'node:crypto'
 import {takeMigrationLock} from './migration-lock.js'
 import {ensureStateDirectory, savePrivateFile} from './state-dir.js'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {causeFrom, engineErrors, engineRuntimeErrors, errorCode} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors, errorCode, errorMessage} from '@conciv/errors'
 
 export const TRUSTED_BROWSERS_FILE = 'trusted-browsers.json'
 
@@ -88,7 +88,7 @@ export const trustedBrowserEntries = Effect.fn('core.home.trustedBrowserEntries'
       () => Effect.succeed(null),
     ),
     Effect.mapError((cause) => {
-      const reason = cause.cause instanceof Error ? cause.cause.message : cause.reason._tag
+      const reason = errorMessage(cause.cause, cause.reason._tag)
       const message = reason.includes(file) ? reason : `Could not read ${file}. ${reason}`
       return engineErrors.TRUST_READ_FAILED({message, ...causeFrom(cause)})
     }),

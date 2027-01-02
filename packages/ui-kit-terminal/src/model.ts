@@ -1,9 +1,9 @@
 import {untrack} from 'solid-js'
 import {FitAddon} from '@xterm/addon-fit'
 import {createStore} from 'solid-js/store'
-import {terminalKitErrors} from '@conciv/errors'
 import {AsyncRetryer} from '@tanstack/pacer/async-retryer'
 import {type ITheme, Terminal as Xterm} from '@xterm/xterm'
+import {errorMessage, terminalKitErrors} from '@conciv/errors'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
 import type {TerminalLink, TerminalListener, TerminalTransport} from './transport.js'
 
@@ -155,7 +155,7 @@ export function createTerminalModel(opts: TerminalModelOpts): TerminalModel {
       await opts.beforeConnect?.(terminal)
       return true
     } catch (error) {
-      giveUp(error instanceof Error ? error.message : COULD_NOT_OPEN)
+      giveUp(errorMessage(error, COULD_NOT_OPEN))
       return false
     }
   }

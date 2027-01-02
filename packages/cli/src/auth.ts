@@ -1,11 +1,11 @@
 import {z} from 'zod'
 import {resolve} from 'node:path'
 import {log} from '@clack/prompts'
-import {cliErrors} from '@conciv/errors'
 import {engineAnswer} from './request.js'
 import {handler} from './router/handler.js'
 import {chmod, writeFile} from 'node:fs/promises'
 import {openBrowser} from '@internal/open-browser'
+import {cliErrors, errorMessage} from '@conciv/errors'
 import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import {type CliOutcome, envelopeFlag} from './envelope.js'
 import {discoveredEngine, localAddress} from './engine-origin.js'
@@ -67,7 +67,7 @@ async function ownerAddress(cwd: string): Promise<{origin: string; token: string
 async function openLink(url: string): Promise<boolean> {
   const failure = await openBrowser(url, process.env).then(
     () => null,
-    (error: unknown) => (error instanceof Error ? error.message : 'the browser command gave no reason'),
+    (error: unknown) => errorMessage(error, 'the browser command gave no reason'),
   )
   if (failure === null) return true
   log.warn(`conciv could not open the link in a browser: ${failure}`, {output: process.stderr})

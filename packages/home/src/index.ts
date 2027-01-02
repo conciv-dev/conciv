@@ -89,7 +89,7 @@ const probe = Effect.fn('core.home.probe')(function* (row: EngineRow, timeoutMs:
     return {
       row,
       kind: 'unreachable',
-      error: cause instanceof Error ? cause.message : root.failure.message,
+      error: errorMessage(cause, root.failure.message),
     } satisfies Verdict
   }
   if (!root.success) return retired

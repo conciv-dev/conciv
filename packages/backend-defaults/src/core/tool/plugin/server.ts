@@ -1,7 +1,7 @@
 import {Effect, Schema} from 'effect'
 import type {EvlogError} from 'evlog'
-import {toolErrors} from '@conciv/errors'
 import * as Tool from '@conciv/protocol/schema/tool'
+import {errorMessage, toolErrors} from '@conciv/errors'
 import * as Rpc from '@conciv/backend-app-api/core/rpc'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {BundlerSource, EditorSource, readBundler} from '@conciv/backend-app-api/core/plugin/host'
@@ -86,8 +86,7 @@ const toolAnswer = <A>(answer: Effect.Effect<A, EvlogError>) =>
     ),
   )
 
-const bundlerMessage = (failure: EvlogError) =>
-  failure.cause instanceof Error ? failure.cause.message : failure.message
+const bundlerMessage = (failure: EvlogError) => errorMessage(failure.cause, failure.message)
 
 const readAnswer = <A, E>(answer: Effect.Effect<A, EvlogError>, toUnavailable: (message: string) => E) =>
   answer.pipe(
