@@ -39,7 +39,7 @@ export function defineChatEvent<Name extends string, Schema extends z.ZodType>(
   }
   return {
     name,
-    create: (value) => ({type: EventType.CUSTOM, name, value: schema.parse(value)}),
+    create: (value) => ({type: EventType.CUSTOM, name, value}),
     parse: (event) => (event.type === EventType.CUSTOM ? read(event.name, event.value) : null),
     read,
   }
