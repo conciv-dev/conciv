@@ -8,10 +8,6 @@ export type UiFormField = z.infer<typeof UiFormFieldSchema>;
 export type UiInput = z.infer<typeof UiInputSchema>;
 // #endregion
 
-// #region Functions
-export declare function aguiSnapshotFor(_: ChatHistory): ChatEvent;
-// #endregion
-
 // #region Variables
 export declare const PLUGIN_OVERLAY_ATTR: string;
 export declare const UiAnswerSchema: z.ZodUnion<readonly [z.ZodObject<{

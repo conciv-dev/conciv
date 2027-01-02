@@ -519,11 +519,6 @@
                 "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"
               },
               {
-                "file": "packages/types/src/ui-types.ts",
-                "sites": 1,
-                "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"
-              },
-              {
                 "file": "packages/types/src/usage-types.ts",
                 "sites": 1,
                 "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"

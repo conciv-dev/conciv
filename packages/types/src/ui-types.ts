@@ -1,6 +1,4 @@
 import {z} from 'zod'
-import type {ChatHistory} from './chat-types.js'
-import {type ChatEvent, ChatEventType} from './chat-event-types.js'
 
 export const PLUGIN_OVERLAY_ATTR = 'data-conciv-overlay'
 
@@ -12,20 +10,6 @@ export const UiFormFieldSchema = z.object({
 })
 
 export type UiFormField = z.infer<typeof UiFormFieldSchema>
-
-const MessagesSnapshotChunkSchema = z.custom<ChatEvent>(
-  (value) =>
-    typeof value === 'object' &&
-    value !== null &&
-    'type' in value &&
-    value.type === ChatEventType.MESSAGES_SNAPSHOT &&
-    'messages' in value &&
-    Array.isArray(value.messages),
-)
-
-export function aguiSnapshotFor(messages: ChatHistory): ChatEvent {
-  return MessagesSnapshotChunkSchema.parse({type: ChatEventType.MESSAGES_SNAPSHOT, messages})
-}
 
 export const UiInputSchema = z.object({
   kind: z.enum(['choices', 'confirm', 'diff', 'form']),
