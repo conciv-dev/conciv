@@ -580,7 +580,7 @@
               },
               {
                 "file": "packages/ui-kit-chat/src/tools/styled/basic-tool.tsx",
-                "sites": 3,
+                "sites": 2,
                 "reason": "a tool call's input, whose shape belongs to that tool's own input schema"
               },
               {

@@ -67,8 +67,8 @@ const DURATION = 'text-cap-box min-w-0 truncate text-xs leading-none font-mono c
 const TAIL_TEXT = 'flex items-center gap-2 min-w-0'
 const ACTION = 'flex-none inline-flex items-center'
 
-function isTriggerTitle(value: unknown): value is TriggerTitle {
-  return !(value instanceof Node) && z.object({title: z.string()}).safeParse(value).success
+function isTriggerTitle(value: TriggerTitle | JSX.Element): value is TriggerTitle {
+  return typeof value === 'object' && value !== null && !(value instanceof Node) && 'title' in value
 }
 
 function ArgumentBoxes(props: {args: string[]; class: string}): JSX.Element {
