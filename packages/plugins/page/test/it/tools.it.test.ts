@@ -3,10 +3,9 @@ import {readFileSync} from 'node:fs'
 import page from '../../src/page.js'
 import {dirname, join} from 'node:path'
 import {describe, expect} from 'vitest'
-import {makeRpcClient} from '@conciv/client'
 import {TestLLM} from '@conciv/backend-test-utils'
 import {test as it} from '@conciv/backend-test-utils'
-import {BrowserTabId, CONCIV_SESSION_HEADER, SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {answerCommands, nextCommand, openPage, REDACTED_URL, SHOT, TAB, widgetClient} from '../utils/page-attachment.js'
 
 describe('with no page open, the agent is offered the page tools and every way in answers the same refusal', () => {
@@ -36,10 +35,7 @@ describe('with no page open, the agent is offered the page tools and every way i
     expect(await engine.outside().call('page_click', {selector: '#buy'})).toMatchObject({
       content: [{type: 'text', text: expect.stringContaining(noPage)}],
     })
-    const terminal = makeRpcClient(engine.address.apiBase, {
-      token: engine.address.token,
-      headers: {[CONCIV_SESSION_HEADER]: engine.session.id},
-    })
+    const terminal = widgetClient(engine, () => engine.session.id)
     await expect(terminal.registry.invoke({name: 'page_route', input: {}})).rejects.toThrow(noPage)
 
     const picture = `data:${SHOT.mime};base64,${SHOT.data}`

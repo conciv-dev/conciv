@@ -3,7 +3,7 @@ import type {Run} from './rpc.js'
 import {partition} from 'es-toolkit'
 import {Cost, Count} from './numbers.js'
 import {RelatedLogs} from './log-details.js'
-import {useQuery} from '@conciv/client/solid'
+import {useQuery} from '@conciv/frontend-plugin-api'
 import {STATUS_LABEL, STATUS_TONE} from './run-rows.js'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {type KindProps, sessionOptions} from './details-deps.js'
@@ -71,9 +71,10 @@ function ContextUsed(props: {ui: InternalUi; used: number; window: number}): JSX
 }
 
 function RunBody(props: KindProps<'run'>): JSX.Element {
-  const runs = useQuery(() =>
-    props.deps.utils().runs.list.queryOptions({input: {sessionId: props.target.run.sessionId, limit: RUNS_SHOWN}}),
-  )
+  const runs = useQuery(() => {
+    const sessionId = props.target.run.sessionId
+    return props.deps.utils().read((api) => api.runs.list.queryOptions({input: {sessionId, limit: RUNS_SHOWN}}))
+  })
   const run = createMemo(
     () =>
       (runs.isSuccess ? runs.data.runs.find((live) => live.runId === props.target.run.runId) : undefined) ??

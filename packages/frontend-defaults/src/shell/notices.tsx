@@ -35,6 +35,7 @@ type NoticeOptions = {
   actions?: readonly NoticeAction[]
   linkAction?: NoticeLinkAction
   persist?: boolean
+  onDismiss?: () => void
 }
 
 type NoticeHandle = {dismiss: () => void}
@@ -154,6 +155,9 @@ export function createNoticeStore(): NoticeStore {
       type: options.loading === true ? 'loading' : TOAST_TYPE[options.tone ?? 'info'],
       duration: noticeDuration(options, actions),
       meta: {notice: extras},
+      onStatusChange({status}) {
+        if (status === 'dismissing') options.onDismiss?.()
+      },
     })
     return {dismiss: () => toaster.remove(id)}
   }

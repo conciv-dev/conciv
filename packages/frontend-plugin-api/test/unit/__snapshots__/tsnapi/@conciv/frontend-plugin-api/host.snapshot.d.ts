@@ -15,6 +15,7 @@ export declare function compose(_: Readonly<Record<string, Omit<Entry, 'id'>>>):
 // #endregion
 
 // #region Other
+export { createPluginQuery }
 export { DrawerContext }
 export { LifetimeContext }
 export { liveAccessor }

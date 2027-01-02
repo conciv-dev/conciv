@@ -37,7 +37,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@conciv/client": "workspace:^",
     "@conciv/errors": "workspace:*",
     "@conciv/types": "workspace:^",
     "@solid-primitives/autofocus": "catalog:",

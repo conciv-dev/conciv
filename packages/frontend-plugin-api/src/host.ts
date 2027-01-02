@@ -37,3 +37,5 @@ export function compose(entries: Readonly<Record<string, Omit<Entry, 'id'>>>): E
 }
 
 export {pluginSharedModules, pluginWindowModules, type PluginModule} from './modules.js'
+
+export {createPluginQuery} from './query.js'

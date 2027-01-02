@@ -2,7 +2,6 @@ import {Insights} from './rpc.js'
 import {createView} from './view-state.js'
 import type {Host} from './details-deps.js'
 import pluginCss from './.generated/css.js'
-import {makeQueryUtils} from '@conciv/client'
 import {InsightsPanel} from './insights-panel.js'
 import {OpaqueUi} from '@internal/frontend-app-api'
 import {Panel, type PanelTab, Plugin, Style} from '@conciv/frontend-plugin-api'
@@ -12,7 +11,7 @@ const definition: Plugin.Definition = Plugin.define({
     ctx.add(Style, pluginCss)
     const ui = OpaqueUi.toInternal(ctx.ui)
     const view = createView()
-    const utils = () => makeQueryUtils(ctx.client)
+    const utils = () => ctx.query.utils(ctx.client)
     const host: Host = {
       current: () => ctx.sessions.current()?.id,
       openSession: (id) => {

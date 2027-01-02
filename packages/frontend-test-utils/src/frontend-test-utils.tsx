@@ -379,7 +379,7 @@ function Notes(props: {app: Created}): JSX.Element {
               <Show when={claimant()} fallback={note.label}>
                 {(found) => (
                   <Contribution plugin={found().plugin}>
-                    {() => found().value.render({note, session: props.app.session})}
+                    {() => found().value.render({note, session: host.session(found().plugin, props.app.session)})}
                   </Contribution>
                 )}
               </Show>

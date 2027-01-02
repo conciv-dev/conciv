@@ -10,6 +10,7 @@ export declare function causeFrom(_: unknown, _?: Record<string, unknown>): {
   internal: Record<string, unknown>;
 };
 export declare function declaredText(_: EvlogError): string;
+export declare function errorCode(_: unknown): string | undefined;
 export declare function formatCliError(_: unknown): string;
 export declare function relayRunError({ code, message }: {
   code: string | undefined;

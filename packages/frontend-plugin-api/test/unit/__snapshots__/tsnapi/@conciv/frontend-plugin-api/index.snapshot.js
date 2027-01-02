@@ -8,10 +8,15 @@ export function createScopedRuntime(_) {}
 export function createVisitState(_) {}
 export function listenForPortals(_, _, _) {}
 export function mountRender(_) {}
+export function queryOptions(_) {}
 export function requestPortal(_, _, _) {}
 export function useDrawer() {}
+export function useInfiniteQuery(_) {}
+export function useMutation(_) {}
 export function usePanel() {}
 export function usePlugin() {}
+export function useQuery(_) {}
+export function useQueryClient() {}
 // #endregion
 
 // #region Variables
@@ -35,6 +40,7 @@ export var ToolRegistry /* const */
 
 // #region Other
 export { createSimpleContext }
+export { isCancelledError }
 export { Log }
 export { MIN_DELAY }
 export { minDelay }

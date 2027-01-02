@@ -15,7 +15,6 @@ import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {makeGrabNotePicker} from './grab-note.js'
 import {Effect, Fiber, Layer, Scope} from 'effect'
 import {makePageOperations} from './operations.js'
-import {useQueryClient} from '@conciv/client/solid'
 import {symbolicateInSession} from './open-source.js'
 import {PageFailedTool, PageToolCard} from './cards.js'
 import {addReactDevtools} from './react-devtools/index.js'
@@ -34,6 +33,7 @@ import {
   Slot,
   Style,
   ToolRegistry,
+  useQueryClient,
 } from '@conciv/frontend-plugin-api'
 
 const PageOptionsSchema = z
@@ -52,7 +52,9 @@ export default Plugin.define({
     const root = () => PageOptionsSchema.parse(ctx.options).root
     const highlight = makeHighlight({
       opener: {symbolicate, desktop: ctx.desktop},
-      toast: (title, variant) => void ctx.toast.show({title, variant}),
+      toast: (title, variant) => {
+        if (!ctx.signal.aborted) ctx.toast.show({title, variant})
+      },
       root,
     })
     const {runtime, scope} = createScopedRuntime(Layer.empty)
