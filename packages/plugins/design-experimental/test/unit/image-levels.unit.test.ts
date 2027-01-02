@@ -786,8 +786,8 @@ describe('three levels of looking attribute a difference to the node whose box o
       'an element that draws no asset of its own, whose descendant draws one over its whole box, is the artwork the design node is paired to',
     ).toMatchObject({read: 'candidates', candidates: [{design: {key: '1:1'}}, {design: {key: '1:2'}}]})
     expect(
-      candidateKeys(wrapping('left', LEFT, {...LEFT, w: LEFT.w + INSIDE_STROKE})),
-      'a descendant whose box is not the paired box to the pixel draws over part of it and no more, so the element it sits in is no artwork of this channel',
+      candidateKeys(wrapping('left', LEFT, {...LEFT, w: LEFT.w - INSIDE_STROKE})),
+      'a descendant painting over part of the paired box and no more leaves the element it sits in no artwork of this channel, whatever the design states there',
     ).toMatchObject({read: 'candidates', candidates: [{design: {key: '1:2'}}]})
 
     const wide = {x: LEFT.x, y: LEFT.y, w: LEFT.w * BOTH_EDGES, h: LEFT.h * BOTH_EDGES}
