@@ -125,6 +125,7 @@ describe('the tool schemas', () => {
             differing: 3,
             unattributed: 0,
             text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
+            artwork: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no artwork here', seen: []},
           },
           unread: [],
         },
@@ -138,6 +139,7 @@ describe('the tool schemas', () => {
       differing: 3,
       unattributed: 0,
       text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
+      artwork: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no artwork here', seen: []},
     }
     const pair = {
       level: 'shot',
@@ -729,6 +731,7 @@ describe('a check whose pixel pass has not landed', () => {
       differing: 85114,
       unattributed: 0,
       text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
+      artwork: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no artwork here', seen: []},
     },
     unread: [],
     pairs: [

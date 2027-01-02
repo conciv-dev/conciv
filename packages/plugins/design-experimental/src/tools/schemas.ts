@@ -576,6 +576,70 @@ const textLeftOutIsNoMoreThanWhatWasCompared = (compared: {
   )
 }
 
+const LookedArtworkSeenSchema = z.strictObject({
+  target: RefSchema,
+  design: RefSchema,
+  drawn: z.strictObject({
+    kind: z.enum(['image', 'svg', 'video']),
+    source: z.string(),
+    natural: z.strictObject({w: z.number(), h: z.number()}),
+  }),
+  stated: z.strictObject({
+    kind: z.enum(['frame', 'group', 'text', 'vector', 'image', 'instance', 'component']),
+    source: z.string().min(1).nullable(),
+    fit: z.enum(['cover', 'contain', 'none']).nullable(),
+  }),
+  box: z.strictObject({page: LookedBoxSchema, design: LookedBoxSchema}),
+  interior: LookedBoxSchema,
+  agrees: z.discriminatedUnion('read', [
+    z.strictObject({
+      read: z.literal('contours'),
+      onTheContours: z.number().int().nonnegative(),
+      differing: z.number().int().nonnegative(),
+      weighed: z.number().int().nonnegative(),
+      apartFromTheContours: z.number().int().nonnegative(),
+      leftOutAsText: z.number().int().nonnegative(),
+    }),
+    z.strictObject({read: z.literal('unread'), reason: z.string().min(1)}),
+  ]),
+})
+
+const LookedArtworkSchema = z.discriminatedUnion('left', [
+  z.strictObject({
+    left: z.literal('out'),
+    pixels: z.number().int().nonnegative(),
+    differing: z.number().int().nonnegative(),
+    reason: z.string().min(1),
+    seen: z.array(LookedArtworkSeenSchema),
+  }),
+  z.strictObject({left: z.literal('unread'), reason: z.string().min(1)}),
+])
+
+export type LookedArtwork = z.infer<typeof LookedArtworkSchema>
+
+const artworkLeftOutIsNoMoreThanWhatWasCompared = (compared: {
+  region: {readonly w: number; readonly h: number}
+  artwork: LookedArtwork
+}) => {
+  const {artwork} = compared
+  return (
+    artwork.left === 'unread' ||
+    (artwork.pixels <= compared.region.w * compared.region.h && artwork.differing <= artwork.pixels)
+  )
+}
+
+const artworkCountsNameAPartOfWhatTheyCount = (compared: {artwork: LookedArtwork}) => {
+  const {artwork} = compared
+  return (
+    artwork.left === 'unread' ||
+    artwork.seen.every(
+      (seen) =>
+        seen.agrees.read === 'unread' ||
+        (seen.agrees.differing <= seen.agrees.onTheContours && seen.agrees.apartFromTheContours <= seen.agrees.weighed),
+    )
+  )
+}
+
 const LookedUncomparedSchema = z.strictObject({
   pixels: z.number().int().nonnegative(),
   rows: z.number().int().nonnegative(),
@@ -603,10 +667,19 @@ const LookedComparedSchema = z
     differing: z.number().int().nonnegative(),
     unattributed: z.number().int().nonnegative(),
     text: LookedTextSchema,
+    artwork: LookedArtworkSchema,
   })
   .refine(
     textLeftOutIsNoMoreThanWhatWasCompared,
     'the pixels a comparison left out of itself are pixels it covered, and the differing ones among them are a part of them',
+  )
+  .refine(
+    artworkLeftOutIsNoMoreThanWhatWasCompared,
+    'the artwork pixels a comparison left out of itself are pixels it covered, and the differing ones among them are a part of them',
+  )
+  .refine(
+    artworkCountsNameAPartOfWhatTheyCount,
+    'what an interior left out of the comparison differs in is a part of what it left out, and what it differs in away from every contour is a part of what it weighed, so neither count of an entry can exceed the pixels it is counted out of',
   )
   .refine(
     everyDifferingPixelIsOwnedOrUnattributed,
@@ -631,12 +704,15 @@ const differenceNamesTheRegionItWasFoundIn = (looked: {
 }) => looked.compared !== null || looked.differences.length + looked.unattributed.length === 0
 
 const pairsSayWhatWasLeftOutOfThem = (looked: {
-  compared: {readonly text: {readonly left: 'out' | 'unread'}} | null
+  compared: {
+    readonly text: {readonly left: 'out' | 'unread'}
+    readonly artwork: {readonly left: 'out' | 'unread'}
+  } | null
   pairs: readonly {readonly excluded: number | null}[]
 }) => {
   const {compared} = looked
   if (compared === null) return true
-  const unread = compared.text.left === 'unread'
+  const unread = compared.text.left === 'unread' || compared.artwork.left === 'unread'
   return looked.pairs.every((pair) => (pair.excluded === null) === unread)
 }
 
@@ -674,7 +750,7 @@ const LookedSchema = z
   )
   .refine(
     pairsSayWhatWasLeftOutOfThem,
-    'a pair states how many of its pixels the comparison left out exactly when the comparison knew which of them text covers, and states that it does not know when the comparison could not read that',
+    'a pair states how many of its pixels the comparison left out exactly when the comparison knew which of them text covers and which of them artwork covers, and states that it does not know where it could read neither, because a count that leaves one of the two unread is no account of what was left out',
   )
 
 export type Looked = z.infer<typeof LookedSchema>
@@ -992,7 +1068,7 @@ export type Measures = z.infer<typeof MeasuresSchema>
 
 export const WHAT_THIS_ANSWER_MEASURES: Measures = {
   closeness:
-    'pixels.compared.differing, read together with pixels.compared.text.differing, is the one figure of this answer that says how far the page is from the design, and it is the figure to rank two builds of one region by: the weighed pixels of the region the two pictures share that the comparison found to differ, plus the glyph pixels it leaves out of itself and counts there instead. Two readings of it rank each other only where both cover the same region at the same scale and read the same design through the same design source and document, and where outside says left: out the figure covers the corner the two pictures share alone, so it is a floor that can fall while the page moves further from the design, and the rows and columns named outside that corner are read beside it and never folded into it. Where pixels.compared is null the pass compared nothing and this answer carries no closeness figure at all, which pending states rather than a zero standing in for one. It is a distance and names nothing to fix: what to edit is departures, readings and unexplained, and how much of the design the pairing seated is quality.',
+    'pixels.compared.differing, read together with pixels.compared.text.differing and pixels.compared.artwork.differing, is the one figure of this answer that says how far the page is from the design: the weighed pixels of the region the two pictures share that the comparison found to differ, plus the glyph pixels and the artwork contours it leaves out of itself and counts there instead, the three of them counting every differing pixel of that region once between them. It is the figure to rank edits of ONE page by, and it is NOT a figure to rank two builds of one design by while the artwork channel is active: that channel leaves pixels out only where a page states the design node\u2019s own box for the asset it draws there, so how much it leaves out is a fact about how a page marks its artwork rather than about how close it is, and it was measured removing 3580 pixels from one build of a screen and 105 from another build of the same screen. To rank two builds, read differing with the artwork deduction added back, which is differing plus artwork.differing, and read both builds the same way. Two readings of it rank each other only where both cover the same region at the same scale and read the same design through the same design source and document, and where outside says left: out the figure covers the corner the two pictures share alone, so it is a floor that can fall while the page moves further from the design, and the rows and columns named outside that corner are read beside it and never folded into it. Where pixels.compared is null the pass compared nothing and this answer carries no closeness figure at all, which pending states rather than a zero standing in for one. It is a distance and names nothing to fix: what to edit is departures, readings and unexplained, and how much of the design the pairing seated is quality.',
   verdict:
     'The verdict is the one word the check stands behind over the whole region, read off the departures it scored and the standings of the pairing, and it is not a distance: two builds of one region whose differing pixels stand orders of magnitude apart commonly answer the same word, and a word puts nothing in an order. Read it for whether the region is done, and pixels.compared.differing for how far from the design the page is.',
   departures:
