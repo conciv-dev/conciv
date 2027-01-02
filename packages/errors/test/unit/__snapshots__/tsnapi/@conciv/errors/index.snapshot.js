@@ -7,6 +7,7 @@ export function causeFrom(_, _) {}
 export function declaredText(_) {}
 export function formatCliError(_) {}
 export function relayRunError(_) {}
+export function sameFailure(_, _) {}
 // #endregion
 
 // #region Variables

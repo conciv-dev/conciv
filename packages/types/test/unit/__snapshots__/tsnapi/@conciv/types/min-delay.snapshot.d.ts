@@ -5,6 +5,7 @@
 export type MinDelayTiming = {
   readonly ms: number;
   readonly minMs: number;
+  readonly signal?: AbortSignal;
 };
 // #endregion
 

@@ -1,4 +1,3 @@
-import type {Log} from 'evlog'
 import type {EnableState} from './installed'
 import {readEnableState} from './enable-state'
 import type {ConcivClient} from '@conciv/client'
@@ -11,31 +10,17 @@ const WHERE: {readonly scope: SettingsScope; readonly namespace: string} = {scop
 export function createManager(client: ConcivClient, builtins: readonly string[]) {
   const log = useLog()
   return {
-    async setEnabled(id: string, enabled: boolean) {
+    async setEnabled({id, enabled}: EnableState, signal: AbortSignal) {
       if (builtins.includes(id)) throw widgetPluginErrors.BUILTIN()
-      await client.settings.set({...WHERE, key: id, value: enabled})
+      await client.settings.set({...WHERE, key: id, value: enabled}, {signal})
     },
-    on(listener: (state: readonly EnableState[]) => void, failed?: (cause: unknown) => void) {
-      const controller = new AbortController()
-      follow(client, controller.signal, listener, log).catch((error: unknown) => {
-        if (controller.signal.aborted) return
-        log.error({message: 'following the plugin enable state failed', action: 'plugins', error})
-        failed?.(error)
-      })
-      return () => controller.abort()
+    async follow(signal: AbortSignal, listener: (state: readonly EnableState[]) => void) {
+      const stream = await client.settings.changes(WHERE, {signal})
+      for await (const snapshot of stream) {
+        if (signal.aborted) return
+        listener(readEnableState(snapshot, log))
+      }
+      throw widgetPluginErrors.ENABLE_STREAM_ENDED()
     },
   }
-}
-
-async function follow(
-  client: ConcivClient,
-  signal: AbortSignal,
-  listener: (state: readonly EnableState[]) => void,
-  log: Log,
-) {
-  const stream = await client.settings.changes(WHERE, {signal})
-
-  for await (const snapshot of stream) listener(readEnableState(snapshot, log))
-
-  throw widgetPluginErrors.ENABLE_STREAM_ENDED()
 }
