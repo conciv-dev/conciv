@@ -8,7 +8,10 @@ import {
   type PendingAttachment,
 } from '../primitives/attachment/attachment-adapter.js'
 
-export type DraftStorage = Pick<Storage, 'getItem' | 'setItem'>
+export type DraftStorage = {
+  getItem: (key: string) => PersistedComposerDraft | null
+  setItem: (key: string, draft: PersistedComposerDraft) => void
+}
 
 const MAX_PERSISTED_ATTACHMENT_CHARACTERS = 1_000_000
 
@@ -94,19 +97,35 @@ export function mergeUnsentMessage(current: ComposerDraft, unsent: ComposerDraft
   }
 }
 
+export function jsonDraftStorage(storage: Pick<Storage, 'getItem' | 'setItem'>): DraftStorage {
+  return {
+    getItem: (key) => {
+      const raw = storage.getItem(key)
+      if (!raw) return null
+      const parsed = PersistedMessageSchema.safeParse(parseJson(raw))
+      if (parsed.success) return parsed.data
+      reportError(parsed.error)
+      return null
+    },
+    setItem: (key, draft) => storage.setItem(key, JSON.stringify(draft)),
+  }
+}
+
 export function readComposerDraft(storage: DraftStorage, key: string): ComposerDraft | null {
-  const raw = storage.getItem(key)
-  if (!raw) return null
-  const parsed = PersistedMessageSchema.safeParse(parseJson(raw))
-  return parsed.success ? toComposerDraft(parsed.data) : null
+  const message = storage.getItem(key)
+  return message ? toComposerDraft(message) : null
 }
 
 export function decodeHandoff(raw: string): ComposerDraft {
   return toComposerDraft(PersistedMessageSchema.parse(JSON.parse(raw)))
 }
 
+function persistedMessage(draft: ComposerDraft, attachments: PersistedAttachment[] = []): PersistedComposerDraft {
+  return {text: draft.draft, quote: draft.quote, items: [...draft.items], attachments}
+}
+
 export function serializeMessage(draft: ComposerDraft, attachments: PersistedAttachment[] = []): string {
-  return JSON.stringify({text: draft.draft, quote: draft.quote, items: draft.items, attachments})
+  return JSON.stringify(persistedMessage(draft, attachments))
 }
 
 export type EncodableAttachment = Pick<BaseAttachment, 'id' | 'type' | 'name'> & {file?: File}
@@ -163,7 +182,7 @@ export async function writeComposerDraft(
   const {kept, dropped} = await savedAttachments(draft.attachments)
   if (!isLatest()) return null
   try {
-    storage.setItem(key, serializeMessage(draft, kept))
+    storage.setItem(key, persistedMessage(draft, kept))
   } catch (error) {
     reportError(error)
     return null

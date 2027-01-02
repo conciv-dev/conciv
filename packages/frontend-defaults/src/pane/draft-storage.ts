@@ -9,16 +9,14 @@ import type {DraftSink} from './pane-attachments.js'
 import {isCancelledError} from '@conciv/client/solid'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {useSessions} from '../app/sessions-provider.js'
-import type {WebStorage} from '@internal/storage-history'
 import {type Drafts, useDrafts} from '../app/drafts-provider.js'
 import type {SelectionOffsets} from './composer-input-adapter.js'
-import {encodeAttachments} from '@conciv/ui-kit-chat/draft-storage'
 import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
+import {encodeAttachments} from '@conciv/ui-kit-chat/draft-storage'
 import {persistStore} from '@internal/frontend-app-api/persistence/persist'
 import {decodeNotes, durableNote, noteValue} from '../composer/note-schema.js'
 import type {BlobReference, DraftStore} from '../runtime/persistence/drafts.js'
 import {differenceBy, intersectionBy, isEqual, keyBy, union, uniqBy} from 'es-toolkit'
-import type {AttachmentState, ComposerDraft, ComposerDraftWriter} from '@conciv/ui-kit-chat'
 import {type DraftItem, DraftItemSchema, ReasoningEffortSchema} from '@conciv/types/chat-types'
 import {
   dropLeavingCopy,
@@ -26,6 +24,13 @@ import {
   readLeavingCopy,
   settleLeavingCopy,
 } from '../runtime/persistence/leaving-copy.js'
+import type {
+  AttachmentState,
+  ComposerDraft,
+  ComposerDraftWriter,
+  DraftStorage,
+  PersistedComposerDraft,
+} from '@conciv/ui-kit-chat'
 
 const PendingAttachmentSchema = z.object({
   id: z.string(),
@@ -63,30 +68,14 @@ function reconcileDraft<
   return {kind: 'local', saveToEngine: !same(local, row)}
 }
 
-const PersistedAttachmentSchema = z.object({
-  id: z.string(),
-  type: z.string(),
-  name: z.string(),
-  contentType: z.string(),
-  data: z.string(),
-})
-
-const PersistedDraftSchema = z.object({
-  text: z.string().catch(''),
-  attachments: z.array(PersistedAttachmentSchema).catch([]),
-  items: z.array(DraftItemSchema).catch([]),
-})
-
-type PersistedDraft = z.infer<typeof PersistedDraftSchema>
-
-type RestoredDraft = {snapshot: WebStorage; selection: SelectionOffsets; attachments: AttachmentState[]}
+type RestoredDraft = {snapshot: DraftStorage; selection: SelectionOffsets; attachments: AttachmentState[]}
 
 type DraftApplyMode = 'fill' | 'merge' | 'replace'
 
 type DraftApply = (restored: RestoredDraft, mode: DraftApplyMode) => void
 
 export type PaneDraftStorage = {
-  storage: WebStorage
+  storage: DraftStorage
   writer: ComposerDraftWriter | undefined
   noteSelection: (offsets: SelectionOffsets) => void
   restore: (apply: DraftApply, signal: AbortSignal) => Promise<void>
@@ -96,16 +85,7 @@ export type PaneDraftStorage = {
   setModelChoice: (modelChoice: Pick<LocalDraft, 'model' | 'effort'>) => void
 }
 
-function parseDraft(raw: string): PersistedDraft | null {
-  try {
-    const parsed = PersistedDraftSchema.safeParse(JSON.parse(raw))
-    return parsed.success ? parsed.data : null
-  } catch {
-    return null
-  }
-}
-
-function isCleared(draft: PersistedDraft): boolean {
+function isCleared(draft: PersistedComposerDraft): boolean {
   return draft.text === '' && draft.attachments.length === 0 && draft.items.length === 0
 }
 
@@ -409,7 +389,7 @@ function makeLocalDraftWriter(
     storage: NoLocalHydration,
     delay: 0,
     serialize: (value) => JSON.stringify(value.draft),
-    deserialize: () => ({draft: null, files: []}),
+    deserialize: (raw) => ({draft: parseLocalDraft(raw, drafts.log), files: []}),
     write: () => {
       feed()
       return keep(writeDocument)
@@ -436,12 +416,7 @@ function makeLocalDraftWriter(
     })
   }
   const read = () => storedRead
-  const kept = (): LocalDraft | null => {
-    const state = persisted.state()
-    if (state.status === 'hydrating' || state.status === 'disposed' || state.last === undefined) return null
-    const parsed = LocalDraftSchema.safeParse(JSON.parse(state.last))
-    return parsed.success ? parsed.data : null
-  }
+  const kept = (): LocalDraft | null => persisted.last()?.draft ?? null
   const takeStored = (stored: LocalDraft) => {
     if (document.draft) return persisted.setStore('draft', 'syncedAt', stored.syncedAt)
     persisted.setStore('draft', structuredClone(stored))
@@ -484,12 +459,16 @@ function durableItems(items: readonly DraftItem[]): DraftItem[] {
   })
 }
 
-function serializeDraft(text: string, attachments: DraftRow['attachments'], items: readonly DraftItem[]): string {
-  return JSON.stringify({text, quote: null, attachments, items: durableItems(items)})
+function persistedDraft(
+  text: string,
+  attachments: DraftRow['attachments'],
+  items: readonly DraftItem[],
+): PersistedComposerDraft {
+  return {text, quote: null, attachments, items: durableItems(items)}
 }
 
-function serializeRow(row: DraftRow): string {
-  return serializeDraft(row.text, row.attachments, row.items)
+function persistedRow(row: DraftRow): PersistedComposerDraft {
+  return persistedDraft(row.text, row.attachments, row.items)
 }
 
 function restoredDraft(
@@ -499,9 +478,9 @@ function restoredDraft(
   attachments: AttachmentState[],
   items: readonly DraftItem[],
 ): RestoredDraft {
-  const serialized = serializeDraft(text, encoded, items)
+  const persisted = persistedDraft(text, encoded, items)
   return {
-    snapshot: {getItem: () => serialized, setItem: () => {}},
+    snapshot: {getItem: () => persisted, setItem: () => {}},
     selection: clampSelection(offsets, text),
     attachments,
   }
@@ -975,10 +954,10 @@ export function makeDraftStorage(
   sessionId: string,
   notKept: (names: readonly string[]) => void,
 ): PaneDraftStorage {
-  let cache: string | null = null
+  let cache: PersistedComposerDraft | null = null
   let selection: SelectionOffsets | null = null
   let phase: RestorePhase = {kind: 'reading'}
-  const draftRow = (draft: PersistedDraft) => {
+  const draftRow = (draft: PersistedComposerDraft) => {
     const offsets = clampSelection(selection, draft.text)
     return {
       sessionId,
@@ -989,7 +968,7 @@ export function makeDraftStorage(
       items: draft.items,
     }
   }
-  const persist = (draft: PersistedDraft) => {
+  const persist = (draft: PersistedComposerDraft) => {
     void paneDrafts.saveDraft({...draftRow(draft), updatedAt: Date.now()})
   }
   const persistTyped = () => {
@@ -997,13 +976,13 @@ export function makeDraftStorage(
     const typed = cached()
     if (typed) persist(typed)
   }
-  const savedAlready = (draft: PersistedDraft): boolean => {
+  const savedAlready = (draft: PersistedComposerDraft): boolean => {
     const saved = paneDrafts.cachedDraft(sessionId)
     if (!saved) return false
     const {updatedAt: _updatedAt, ...savedRow} = saved
     return isEqual(savedRow, draftRow(draft))
   }
-  const cached = () => (cache === null ? null : parseDraft(cache))
+  const cached = () => cache
   const local = paneDrafts.store
     ? makeLocalDraftWriter(
         paneDrafts,
@@ -1078,16 +1057,15 @@ export function makeDraftStorage(
     storage: {
       getItem: () => {
         const row = paneDrafts.cachedDraft(sessionId)
-        return row ? serializeRow(row) : cache
+        return row ? persistedRow(row) : cache
       },
-      setItem: (_key, value) => {
+      setItem: (_key, draft) => {
         const stored = cached()
-        cache = value
-        const parsed = parseDraft(value)
-        if (!parsed || !mayPersist()) return
-        if (isCleared(parsed) && stored && isCleared(stored)) return
-        if (savedAlready(parsed)) return
-        persist(parsed)
+        cache = draft
+        if (!mayPersist()) return
+        if (isCleared(draft) && stored && isCleared(stored)) return
+        if (savedAlready(draft)) return
+        persist(draft)
       },
     },
     noteSelection: (offsets) => {

@@ -153,7 +153,12 @@ export {
   type SelectionInfo,
 } from './primitives/selection-toolbar/selection-toolbar.js'
 
-export {readComposerDraft, writeComposerDraft, type PersistedComposerDraft} from './behaviors/composer-draft-storage.js'
+export {
+  type DraftStorage,
+  type PersistedComposerDraft,
+  readComposerDraft,
+  writeComposerDraft,
+} from './behaviors/composer-draft-storage.js'
 export {
   useComposerDraftPersistence,
   type ComposerDraftPersistenceOptions,

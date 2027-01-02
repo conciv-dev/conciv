@@ -70,6 +70,7 @@ export { createTextAttachmentAdapter }
 export { createTurnRollup }
 export { defaultGrouper }
 export { deriveSessionStatus }
+export { DraftStorage }
 export { Error as ErrorPrimitive }
 export { fileMatchesAccept }
 export { fileToDataSource }

@@ -131,5 +131,19 @@ export function persistStore<T extends object>(input: {
 
   const ready = createMemo(() => isPersistReady(persistState()))
 
-  return {setStore, init, flush, state: persistState, ready}
+  const written = () => {
+    const current = persistState()
+    return current.status === 'hydrating' || current.status === 'disposed' ? undefined : current.last
+  }
+
+  let decoded: {serialized: string; value: T} | undefined
+
+  const last = () => {
+    const serialized = written()
+    if (serialized === undefined) return undefined
+    if (decoded?.serialized !== serialized) decoded = {serialized, value: input.deserialize(serialized)}
+    return decoded.value
+  }
+
+  return {setStore, init, flush, state: persistState, ready, last}
 }

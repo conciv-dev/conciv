@@ -67,6 +67,13 @@ export function settleLeavingCopy(name: string, writtenAt: number, log: Log): vo
   if (raw === null) return
   const parsed = LeavingCopySchema.safeParse(raw)
   if (parsed.success && parsed.data.stamp >= writtenAt) return
+  if (!parsed.success)
+    log.warn({
+      message: 'the leaving copy of a draft could not be read, dropped',
+      action: 'persistence',
+      name,
+      error: parsed.error,
+    })
   dropLeavingCopy(name, log)
 }
 
