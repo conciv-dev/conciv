@@ -319,10 +319,10 @@ export function createHostApis() {
         window.open(url.href, '_blank', 'noopener,noreferrer')
       },
     }),
-    desktop: () => ({
+    desktop: (_plugin, _owner, context) => ({
       launch: (path, position) =>
         utils.plugin.invoke
-          .call({rpcId: 'server', method: 'open', input: openInput(path, position)})
+          .call({rpcId: 'server', method: 'open', input: openInput(path, position)}, {signal: context.signal})
           .then(() => undefined),
       reveal: undefined,
       installed: undefined,
@@ -372,6 +372,7 @@ export function createHostApis() {
     }),
     toast: (_plugin, owner, _context, register) => ({
       show(options) {
+        let dismissed = false
         const shown = notices.notify(options.title, {
           description: options.description,
           tone: TOAST_TONE[options.variant ?? 'default'],
@@ -379,6 +380,10 @@ export function createHostApis() {
           icon: options.icon,
           duration: options.duration,
           persist: options.persistent,
+          onDismiss() {
+            dismissed = true
+            void dismiss()
+          },
           actions: options.actions?.map((action) => ({
             label: action.label,
             run: () =>
@@ -388,9 +393,12 @@ export function createHostApis() {
           })),
         })
 
-        const dismiss = () => shown.dismiss()
+        const clear = () => {
+          if (!dismissed) shown.dismiss()
+        }
+        const dismiss = runWithOwner(owner, () => register(clear)) ?? clear
 
-        return {dismiss: runWithOwner(owner, () => register(dismiss)) ?? dismiss}
+        return {dismiss}
       },
     }),
     attention: (plugin, owner, _context, register) => {

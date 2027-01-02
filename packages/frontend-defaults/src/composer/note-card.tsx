@@ -46,6 +46,7 @@ function DrawnNoteCard(props: {
   note: Accessor<NoteComment>
   session: MountedSession | undefined
 }): JSX.Element {
+  const host = usePluginHost()
   const [state, setState] = createStore({failed: false})
   const pluginNote = createMemo((): NoteCardProps['note'] => {
     const note = props.note()
@@ -61,7 +62,7 @@ function DrawnNoteCard(props: {
               return pluginNote()
             },
             get session() {
-              return props.session
+              return host.session(props.claimant.plugin, props.session)
             },
           })
 
