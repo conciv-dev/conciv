@@ -27,6 +27,12 @@ export function decodeNotes(items: readonly DraftItem[]) {
   })
 }
 
+const ClaimsNoteSchema = z.object({type: NoteCommentSchema.shape.type})
+
+export function claimsNote(value: DraftItem['value']) {
+  return ClaimsNoteSchema.safeParse(value).success
+}
+
 export function noteItem(note: NoteContextItem) {
   return {key: contextItemKey(note), value: noteValue(note)}
 }

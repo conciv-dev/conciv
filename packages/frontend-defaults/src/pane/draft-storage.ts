@@ -14,9 +14,9 @@ import type {SelectionOffsets} from './composer-input-adapter.js'
 import {encodeAttachments} from '@conciv/ui-kit-chat/draft-storage'
 import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
 import {persistStore} from '@internal/frontend-app-api/persistence/persist'
-import {decodeNotes, durableNote, noteValue} from '../composer/note-schema.js'
 import type {BlobReference, DraftStore} from '../runtime/persistence/drafts.js'
 import {differenceBy, intersectionBy, isEqual, keyBy, union, uniqBy} from 'es-toolkit'
+import {claimsNote, decodeNotes, durableNote, noteValue} from '../composer/note-schema.js'
 import type {AttachmentState, ComposerDraft, ComposerDraftWriter} from '@conciv/ui-kit-chat'
 import {type DraftItem, DraftItemSchema, ReasoningEffortSchema} from '@conciv/types/chat-types'
 import {type DraftContent, type Drafts, sameContent, useDrafts} from '../app/drafts-provider.js'
@@ -470,8 +470,6 @@ function makeLocalDraftWriter(
   }
 }
 
-const ClaimsNoteSchema = z.object({type: z.literal('note')})
-
 function durableItems(items: readonly DraftItem[]): DraftItem[] {
   const notes = new Map(decodeNotes(items).map((entry) => [entry.key, entry]))
 
@@ -480,7 +478,7 @@ function durableItems(items: readonly DraftItem[]): DraftItem[] {
 
     if (note) return [{key: item.key, value: noteValue(durableNote(note.note))}]
 
-    return ClaimsNoteSchema.safeParse(item.value).success ? [] : [item]
+    return claimsNote(item.value) ? [] : [item]
   })
 }
 
