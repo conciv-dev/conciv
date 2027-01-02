@@ -1,6 +1,5 @@
 import {z} from 'zod'
 import * as zod from 'zod'
-import * as effect from 'effect'
 import * as solid from 'solid-js'
 import * as solidWeb from 'solid-js/web'
 import * as errors from '@conciv/errors'
@@ -16,7 +15,6 @@ import * as pluginApiGrab from '@conciv/frontend-plugin-api/grab'
 import type {Entry, PluginModule} from '@conciv/frontend-plugin-api/host'
 
 const modules = {
-  effect,
   '@conciv/frontend-plugin-api': pluginApi,
   '@conciv/protocol/schema/rpc': protocolRpc,
   zod,

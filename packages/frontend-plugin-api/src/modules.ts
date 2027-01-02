@@ -1,5 +1,4 @@
 export const pluginSharedModules = [
-  'effect',
   '@conciv/frontend-plugin-api',
   '@conciv/protocol/schema/rpc',
   'zod',
