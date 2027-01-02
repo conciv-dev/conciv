@@ -96,7 +96,7 @@ token is a fact about the project, not a failure to read.
 ### dialect, and tier
 
 A **dialect** is the set of tokens a project states; production builds it with `readDialect`
-(`src/vocabulary/css-harvest.ts:311`). `spokenDialect` in `test/utils/design-run.ts` is test-only.
+(`src/vocabulary/css-harvest.ts:311`).
 
 A reader resolves a stated value through **tiers** and reaches the escape tier when no tier above
 claims it.
@@ -209,7 +209,8 @@ second-best outcome; the best is that they stop colliding.
 ## `Channel` — a name reused by accident
 
 `src/model/stated.ts:4` is the dimension a comparison is measured along: `position | length | angle |
-area | color | text`. `test/utils/design-run.ts` is the seventeen thesis case names.
+area | color | text`. `Channels` (`src/model/paint.ts:72`) is an RGB triple, and `ChannelOrderSchema`
+(`src/model/nodes.ts:260`) is the order a picture states its bytes in.
 
 Nothing about either suggests the other. **The production type is referenced in exactly one place —
 the field that declares it** — and is imported by name nowhere, while the thesis one is the word
