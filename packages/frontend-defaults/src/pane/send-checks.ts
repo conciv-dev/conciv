@@ -9,7 +9,7 @@ type SendContent = string | {content: string | ReadonlyArray<unknown>; metadata?
 
 export type SendState = {busy: boolean; reachable: boolean; locked: EngineLock}
 
-export type SendVerdict = {ok: true} | {ok: false; message: string | null; tone: 'info' | 'warn'}
+export type SendVerdict = {ok: true} | {ok: false; message: string | null}
 
 function partCount(content: SendContent): number {
   if (typeof content === 'string') return content.trim().length > 0 ? 1 : 0
@@ -25,24 +25,20 @@ function attachmentCapCount(content: Exclude<SendContent, string>): number {
 const MESSAGE_KEPT = 'Your message is still in the composer.'
 
 export function checkSendState(state: SendState, unsent: string = MESSAGE_KEPT): SendVerdict {
-  if (state.busy) return {ok: false, message: null, tone: 'info'}
+  if (state.busy) return {ok: false, message: null}
   const locked = lockedMessage(state.locked)
-  if (locked !== null) return {ok: false, message: locked, tone: 'warn'}
-  if (!state.reachable) return {ok: false, message: `conciv lost connection to the engine. ${unsent}`, tone: 'warn'}
+  if (locked !== null) return {ok: false, message: locked}
+  if (!state.reachable) return {ok: false, message: `conciv lost connection to the engine. ${unsent}`}
   return {ok: true}
 }
 
 export function checkSend(content: SendContent, state: SendState): SendVerdict {
-  if (partCount(content) === 0) return {ok: false, message: null, tone: 'info'}
+  if (partCount(content) === 0) return {ok: false, message: null}
   const stateVerdict = checkSendState(state)
   if (!stateVerdict.ok) return stateVerdict
   if (typeof content !== 'string' && attachmentCapCount(content) > MAX_CONTENT_PARTS)
-    return {ok: false, message: 'Too many attachments. Remove some and send again.', tone: 'warn'}
+    return {ok: false, message: 'Too many attachments. Remove some and send again.'}
   if (new TextEncoder().encode(JSON.stringify(content)).length > WS_RPC_PAYLOAD_BUDGET_BYTES)
-    return {
-      ok: false,
-      message: 'Message too large to send. Remove an attachment or shorten it.',
-      tone: 'warn',
-    }
+    return {ok: false, message: 'Message too large to send. Remove an attachment or shorten it.'}
   return {ok: true}
 }
