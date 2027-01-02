@@ -5,7 +5,7 @@ import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCallPart} from '@conciv/types/chat-message-types'
 import {type Accessor, createContext, createMemo, createSignal, type JSX, useContext} from 'solid-js'
 
-const PermissionMetadataSchema = z.looseObject({permission: z.looseObject({always: z.boolean()})})
+const PermissionMetadataSchema = z.object({permission: z.object({always: z.boolean()})})
 
 export type PermissionDecision = 'approved' | 'denied' | undefined
 
