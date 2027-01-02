@@ -1,3 +1,7 @@
+import type {ArgsSchema} from './args.js'
+
+type DeclaredActions = Readonly<Record<string, ArgsSchema | null | undefined>>
+
 type Api = Readonly<Record<string, unknown>>
 
 type Method = (...args: unknown[]) => unknown
@@ -129,10 +133,14 @@ function readPrimitiveName(name: string) {
   return primitives[name]?.name ?? name
 }
 
-function readPrimitiveActions(name: string, declared: readonly string[] | undefined) {
+function readPrimitiveActions(name: string, declared: DeclaredActions | readonly string[] | undefined) {
   const rows = primitives[name]?.actions
   if (!rows || !declared) {
     return declared
+  }
+  const renameOf = (method: string) => rows.find((row) => row.method === method)?.action ?? method
+  if (!Array.isArray(declared)) {
+    return Object.fromEntries(Object.entries(declared).map(([method, args]) => [renameOf(method), args]))
   }
   const renamed = rows.filter((row) => declared.includes(row.method)).map((row) => row.action)
   const kept = declared.filter((method) => !rows.some((row) => row.method === method))

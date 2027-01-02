@@ -3,6 +3,7 @@ import type {Place} from '../place.js'
 import type {Service} from '@zag-js/core'
 import type {Drag} from './place.drag.js'
 import type {PropTypes} from '@zag-js/solid'
+import type {PlaceVerbs} from './place.agent.js'
 import type {Point, TriggerCorner, TriggerEdge} from '../geometry.js'
 
 interface PlaceProps {
@@ -68,7 +69,7 @@ interface PlaceSchema {
 
 type PlaceService = Service<PlaceSchema>
 
-interface PlaceApi<T extends PropTypes = PropTypes> {
+type PlaceApi<T extends PropTypes = PropTypes> = PlaceVerbs & {
   value: Place
   open: boolean
   dragging: boolean
@@ -76,13 +77,6 @@ interface PlaceApi<T extends PropTypes = PropTypes> {
   hotEdge: TriggerEdge | null
   hotCorner: TriggerCorner | null
   launcherSize: Size
-  dock(edge: TriggerEdge): void
-  float(): void
-  moveTo(at: Point): void
-  pin(corner: TriggerCorner): void
-  setOpen(open: boolean): void
-  setValue(place: unknown): void
-  reset(): void
   getRootProps(): T['element']
   getLauncherProps(): T['element']
   getTabProps(): T['button']

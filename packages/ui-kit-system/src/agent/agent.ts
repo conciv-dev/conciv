@@ -5,6 +5,8 @@ import {agentErrors} from '@conciv/errors'
 import type {GuardedAct} from './guard.js'
 import {readPrimitiveOptions} from './primitives.js'
 import {isDocument, isShadowRoot} from '../realm.js'
+import type {DeclaredActions} from './registry-machine.js'
+import {type ArgsSchema, checkArgs, shapeOf} from './args.js'
 import {agentTools, malformed} from '@conciv/protocol/ui-agent'
 import {isListCollection, TreeCollection} from '@zag-js/collection'
 import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
@@ -31,6 +33,8 @@ type AgentChange = {
 }
 
 type AgentStep = {ref: string; action: string; args?: unknown[]}
+
+type RefusedArgs = (input: {ref: string; action: string; args: unknown[]; expected: string}) => void
 
 type ActStep = {step: number; ref: string; result?: unknown; changes?: AgentChange[]; gone?: string[]}
 
@@ -194,8 +198,27 @@ function dataOf(
   return items && unnamed(entry, items)
 }
 
-function actionsOf(entry: Entry, api: Record<string, unknown>) {
+const isDeclaredRecord = (declared: readonly string[] | DeclaredActions): declared is DeclaredActions =>
+  !Array.isArray(declared)
+
+function declaredNames(entry: Entry): readonly string[] | undefined {
   const declared = entry.agent?.actions
+  if (declared === undefined) {
+    return undefined
+  }
+  return isDeclaredRecord(declared) ? Object.keys(declared) : declared
+}
+
+function argsOf(entry: Entry, action: string): ArgsSchema | undefined {
+  const declared = entry.agent?.actions
+  if (declared === undefined || !isDeclaredRecord(declared)) {
+    return undefined
+  }
+  return declared[action] ?? undefined
+}
+
+function actionsOf(entry: Entry, api: Record<string, unknown>) {
+  const declared = declaredNames(entry)
   return Object.keys(api).filter(
     (name) =>
       isMethod(api[name]) &&
@@ -203,8 +226,21 @@ function actionsOf(entry: Entry, api: Record<string, unknown>) {
   )
 }
 
+function takesOf(entry: Entry) {
+  const declared = declaredNames(entry)
+  if (!declared) {
+    return undefined
+  }
+  const shapes = declared.flatMap((action) => {
+    const schema = argsOf(entry, action)
+    const shape = schema && shapeOf(schema)
+    return shape === undefined ? [] : [[action, shape] as const]
+  })
+  return shapes.length ? {takes: Object.fromEntries(shapes)} : undefined
+}
+
 function takes(entry: Entry, action: string) {
-  const declared = entry.agent?.actions
+  const declared = declaredNames(entry)
   if (!declared) {
     return verbs.test(action)
   }
@@ -548,7 +584,17 @@ const sameState = (state: Record<string, unknown>, before: Record<string, unknow
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof value === 'object' && value !== null && 'then' in value && isMethod(value.then)
 
-function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Allow; timeout?: number}) {
+function createAgent({
+  registry,
+  allow,
+  timeout,
+  refusedArgs,
+}: {
+  registry: Registry
+  allow?: Allow
+  timeout?: number
+  refusedArgs?: RefusedArgs
+}) {
   const owner: {
     state: ReturnType<typeof createAgentState>
     folder: ReturnType<typeof createFolder> | undefined
@@ -777,6 +823,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (buttons.length || presses || (!out.actions.length && ownButton(parts))) {
         out.actions.push('press')
       }
+      Object.assign(out, takesOf(entry))
     }
     return out
   }
@@ -1775,6 +1822,18 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           actions,
           press: actions.includes('press') ? pressable(instance) : '',
         })
+      }
+      const declaredSchema = argsOf(entry, action)
+      if (declaredSchema) {
+        const checked = await checkArgs(declaredSchema, args[0])
+        if ('expected' in checked) {
+          const name = `${entry.label ?? entry.component} (${entry.ref})`
+          refusedArgs?.({ref: entry.ref, action, args, expected: checked.expected})
+          throw agentErrors.MALFORMED({
+            explanation: `${action} on ${name} takes ${checked.expected}, not ${JSON.stringify(args[0]) ?? 'nothing'}.`,
+          })
+        }
+        args = [checked.value, ...args.slice(1)]
       }
       if (/^(open|close|toggle)$/.test(action) && args[0] === undefined && Array.isArray(instance.get().value)) {
         throw agentErrors.ITEM_NEEDED({

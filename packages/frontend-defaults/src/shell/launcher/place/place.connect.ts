@@ -6,8 +6,8 @@ import {NUDGE} from './place.machine.js'
 import {isLeftClick} from '@zag-js/dom-query'
 import {panelMinSize} from '../../panel/size.js'
 import type {normalizeProps} from '@zag-js/solid'
+import {type Place, readHome, type Spot} from '../place.js'
 import type {PlaceApi, PlaceService} from './place.types.js'
-import {type Place, PlaceSchema, readHome, type Spot} from '../place.js'
 import {type Drag, hotCorner, hotEdge, isDrawerPull} from './place.drag.js'
 import {
   directionCorner,
@@ -20,9 +20,7 @@ import {
   spotBox,
   tabPercent,
   type TriggerCorner,
-  TriggerCornerSchema,
   type TriggerEdge,
-  TriggerEdgeSchema,
 } from '../geometry.js'
 
 const NO_DRAG = 'button, a, input, textarea, [role=button], [data-no-drag], [data-part=positioner]'
@@ -65,7 +63,7 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
   }
 
   function setOpen(next: boolean) {
-    if (typeof next === 'boolean') prop('onOpenChange')?.({open: next})
+    prop('onOpenChange')?.({open: next})
   }
 
   function roomy(spot: Spot): Spot {
@@ -81,15 +79,13 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
   }
 
   function moveTo(at: Point) {
-    if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y)) return
     const spot = roomy({kind: 'point', x: clamp(at.x, 0, FULL_PERCENT), y: clamp(at.y, 0, FULL_PERCENT)})
     const side = readSide({mascot: mascotBox({spot, viewport}), viewport})
     send({type: 'VALUE.SET', value: {kind: 'floating', spot, side}})
   }
 
   function pin(corner: TriggerCorner) {
-    const parsed = TriggerCornerSchema.safeParse(corner)
-    if (parsed.success) send({type: 'PIN', corner: parsed.data})
+    send({type: 'PIN', corner})
   }
 
   return {
@@ -101,10 +97,9 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
     hotCorner: markedCorner,
     launcherSize,
     dock(edge: TriggerEdge) {
-      const parsed = TriggerEdgeSchema.safeParse(edge)
-      if (!dockAllowed || !parsed.success) return
-      const tab = tabPercent({edge: parsed.data, launcher: anchor, viewport})
-      send({type: 'VALUE.SET', value: {kind: 'docked', edge: parsed.data, tab, home}})
+      if (!dockAllowed) return
+      const tab = tabPercent({edge, launcher: anchor, viewport})
+      send({type: 'VALUE.SET', value: {kind: 'docked', edge, tab, home}})
     },
     float() {
       send({type: 'VALUE.SET', value: home})
@@ -112,9 +107,8 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
     moveTo,
     pin,
     setOpen,
-    setValue(place) {
-      const parsed = PlaceSchema.safeParse(place)
-      if (parsed.success) send({type: 'VALUE.SET', value: roomyPlace(parsed.data)})
+    setValue(place: Place) {
+      send({type: 'VALUE.SET', value: roomyPlace(place)})
     },
     reset() {
       send({type: 'RESET'})
