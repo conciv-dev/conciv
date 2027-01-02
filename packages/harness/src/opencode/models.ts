@@ -3,10 +3,10 @@ import {Log} from '@internal/log'
 import {Effect, Stream} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {Readable} from 'node:stream'
-import {causeFrom, harnessErrors} from '@conciv/errors'
 import {type ChildProcess, spawn} from 'node:child_process'
 import type {HarnessModel} from '@conciv/types/harness-types'
 import * as NodeStream from '@effect/platform-node/NodeStream'
+import {causeFrom, errorCode, harnessErrors} from '@conciv/errors'
 import {GROUP_EXIT_TIMEOUT_MS, killLeftovers} from '../local-sandbox.js'
 
 const LISTING_TIMEOUT_MS = 30_000
@@ -59,13 +59,11 @@ function distinctModels(listed: ListedModel[]): ListedModel[] {
   )
 }
 
-const GoneSchema = z.object({code: z.literal('ESRCH')})
-
 function signalGroup(group: number, groupSignal: NodeJS.Signals): void {
   try {
     process.kill(-group, groupSignal)
   } catch (error) {
-    if (!GoneSchema.safeParse(error).success) throw error
+    if (errorCode(error) !== 'ESRCH') throw error
   }
 }
 

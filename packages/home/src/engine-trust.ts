@@ -6,7 +6,7 @@ import {createHash, randomBytes} from 'node:crypto'
 import {takeMigrationLock} from './migration-lock.js'
 import {ensureStateDirectory, savePrivateFile} from './state-dir.js'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors, errorCode} from '@conciv/errors'
 
 export const TRUSTED_BROWSERS_FILE = 'trusted-browsers.json'
 
@@ -46,7 +46,7 @@ export function browserId(token: string): string {
 }
 
 export function isMissingFile(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
+  return errorCode(error) === 'ENOENT'
 }
 
 export function parseTrustedBrowsers(raw: string): TrustedBrowser[] {

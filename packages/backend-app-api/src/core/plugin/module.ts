@@ -10,7 +10,7 @@ import * as Watcher from '../filesystem/watcher.js'
 import type {Chunks, Generation} from './service.js'
 import * as ManagedPolicy from '../managed-policy.js'
 import * as Host from '@conciv/backend-plugin-api/host'
-import {causeFrom, pluginHostErrors} from '@conciv/errors'
+import {causeFrom, errorCode, pluginHostErrors} from '@conciv/errors'
 import type * as ConfigPluginSource from '../config/plugin/source.js'
 import {createPluginSources, loadModule} from '../../plugin/source.js'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
@@ -96,9 +96,9 @@ const Module = Schema.Struct({
   ]),
 })
 
-const RebuildCode = z.object({code: z.enum(['ENOENT', 'ENOTDIR'])})
+const REBUILD_CODES: readonly string[] = ['ENOENT', 'ENOTDIR']
 
-const midRebuild = (cause: unknown) => RebuildCode.safeParse(cause).success
+const midRebuild = (cause: unknown) => REBUILD_CODES.includes(errorCode(cause) ?? '')
 
 const MissingModule = z.object({code: z.literal('ERR_MODULE_NOT_FOUND'), url: z.string()})
 

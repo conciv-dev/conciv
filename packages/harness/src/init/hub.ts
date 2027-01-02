@@ -5,8 +5,8 @@ import {isAbsolute, join} from 'node:path'
 import {initContributions} from './registry.js'
 import {evlogLoggerLayer, Log} from '@internal/log'
 import {Deferred, Effect, FileSystem, Result, Scope} from 'effect'
-import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {catalogError, causeFrom, engineErrors, errorCode} from '@conciv/errors'
 import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 import {
   acquireHomeDb,
@@ -318,7 +318,7 @@ function alive(pid: number): boolean {
     process.kill(pid, 0)
     return true
   } catch (error) {
-    return error instanceof Error && 'code' in error && error.code === 'EPERM'
+    return error instanceof Error && errorCode(error) === 'EPERM'
   }
 }
 

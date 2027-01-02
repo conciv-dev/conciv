@@ -2,11 +2,11 @@ import {log} from 'evlog'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {ConfigProvider} from 'effect'
-import {tryErrors} from '@conciv/errors'
 import {harnessRegistry} from '@conciv/harness'
 import {seedWorkspace} from './seed-workspace.js'
 import {mkdtemp, realpath} from 'node:fs/promises'
 import {type Engine, start} from '@conciv/backend'
+import {errorCode, tryErrors} from '@conciv/errors'
 import type {HarnessAdapter} from '@conciv/harness'
 import {writeEventToStderr} from '@internal/log/server'
 import {CONNECT_SYSTEM_PROMPT} from './system-prompt.js'
@@ -38,7 +38,7 @@ async function resolveWorkspace(workspace: string | undefined): Promise<string> 
 }
 
 function isAddressInUse(error: unknown): error is Error {
-  return error instanceof Error && 'code' in error && error.code === 'EADDRINUSE'
+  return error instanceof Error && errorCode(error) === 'EADDRINUSE'
 }
 
 function resolveAdapter(opts: ConnectOpts): HarnessAdapter {

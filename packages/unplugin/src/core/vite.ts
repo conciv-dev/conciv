@@ -10,10 +10,10 @@ import type {Place} from './stamp-machine.js'
 import {makeViteBridge} from '../vite-bridge.js'
 import {makeOpenInEditor} from './open-editor.js'
 import {installConcivBinShim} from './bin-shim.js'
-import {causeFrom, unpluginErrors} from '@conciv/errors'
 import type {Plugin, Rolldown, ViteDevServer} from 'vite'
 import {access, readFile, writeFile} from 'node:fs/promises'
 import {drainHostLogToEngine, readHostLogs} from './host-log.js'
+import {causeFrom, errorCode, unpluginErrors} from '@conciv/errors'
 import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
 import {browserGrantRequester} from '@conciv/protocol/schema/browser-grant'
 import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
@@ -94,7 +94,7 @@ async function importSolidCompiler(): Promise<Rolldown.RolldownPluginOption> {
     const {default: solid} = await import('unplugin-solid/rolldown')
     return solid()
   } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND')) throw error
+    if (!(error instanceof Error && errorCode(error) === 'ERR_MODULE_NOT_FOUND')) throw error
     log.warn({
       message:
         "install unplugin-solid so vite pre-bundles the widget's solid dependencies instead of serving them file by file",

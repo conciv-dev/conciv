@@ -16,13 +16,13 @@ import {type EngineClient, makeRpcClient} from '@conciv/client'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {isolatedEnv} from '@internal/vitest-config/isolated-env'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
-import {causeFrom, relayRunError, testKitErrors} from '@conciv/errors'
 import {type Outside, outsideAgent, type OutsideAgent} from './outside.js'
 import type {Gate, ModelRequest, Reply} from '@conciv/simulation/test-llm'
 import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path'
 import {type GrantedBrowser, revokeBrowsers} from '@conciv/home/engine-trust'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {type ConcivConfig, ConcivConfigSchema} from '@conciv/types/config-types'
+import {causeFrom, errorCode, relayRunError, testKitErrors} from '@conciv/errors'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
 import {type HarnessEngineClock, type HeldClock, holdTestClock, realClock} from './clock.js'
 import {mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync} from 'node:fs'
@@ -130,8 +130,6 @@ const PluginRpcErrorSchema = z.object({
   code: z.enum(['PLUGIN_RPC', 'PLUGIN_RPC_INTERNAL']),
   data: z.object({type: z.string(), message: z.string(), data: z.unknown().optional()}),
 })
-
-const AddressInUseSchema = z.object({code: z.literal('EADDRINUSE')})
 
 export type HarnessEngine = {
   session: HarnessEngineSession
@@ -606,7 +604,7 @@ async function bootOnConnectPort(boot: Boot, port: number, refused: unknown): Pr
     })
   }
   return bootApp(boot, undefined, port).catch((error: unknown) => {
-    if (!AddressInUseSchema.safeParse(error).success) throw error
+    if (errorCode(error) !== 'EADDRINUSE') throw error
     return bootOnConnectPort(boot, port + 1, error)
   })
 }
