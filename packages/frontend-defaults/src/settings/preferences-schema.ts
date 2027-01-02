@@ -28,5 +28,3 @@ export type PreferencesApi = {
   reset: (scope: SettingsScope, keys: readonly PreferenceKey[]) => Promise<void>
   clear: (scope: SettingsScope) => Promise<void>
 }
-
-export {PreferenceKeySchema} from '@conciv/types/preferences'

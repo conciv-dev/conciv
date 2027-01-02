@@ -10,8 +10,11 @@ function ShortcutsSettings(): JSX.Element {
   const search = Route.useSearch()
   return (
     <PreferencesForm label="Shortcuts">
-      {(form) => (
-        <form.AppField name="commandShortcuts">
+      {({form, persist}) => (
+        <form.AppField
+          name="commandShortcuts"
+          listeners={{onChange: ({fieldApi, value}) => persist(fieldApi.name, value)}}
+        >
           {(field) => (
             <For each={SHORTCUT_SECTIONS}>
               {(section, index) => (

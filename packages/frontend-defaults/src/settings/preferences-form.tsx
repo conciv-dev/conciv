@@ -4,11 +4,11 @@ import {SettingNote} from './setting-note.js'
 import {useMutation} from '@conciv/client/solid'
 import {getRouteApi} from '@tanstack/solid-router'
 import type {SettingsScope} from '@conciv/protocol'
+import {createFormHook} from '@tanstack/solid-form'
 import {useAnnounce} from '../shell/notice-context.js'
 import {fieldContext, formContext} from './form-context.js'
 import {usePreferences} from '../app/preferences-provider.js'
-import {type AnyFieldApi, createFormHook} from '@tanstack/solid-form'
-import {PreferenceKeySchema, type Preferences} from './preferences-schema.js'
+import type {PreferenceKey, Preferences} from './preferences-schema.js'
 import {SegmentField, SelectField, SkinField, SwitchField} from './setting-fields.js'
 
 const {useAppForm} = createFormHook({
@@ -19,6 +19,8 @@ const {useAppForm} = createFormHook({
 })
 
 const FORM = 'flex flex-col gap-3'
+
+const SAVE_FAILED = 'Could not save this setting. Change it again to retry.'
 
 const settingsRoute = getRouteApi('/panel/_authed/$sessionId/settings')
 
@@ -57,21 +59,7 @@ function createPreferencesForm(scope: SettingsScope) {
     mutationFn: (change: {key: keyof Preferences; value: unknown}) =>
       preferences.write(scope, change.key, change.value),
   }))
-  const persist = (field: AnyFieldApi): void => {
-    const key = PreferenceKeySchema.safeParse(field.name)
-    if (!key.success) return
-    save.mutateAsync({key: key.data, value: field.state.value}).then(
-      () => {
-        field.setErrorMap({onChange: undefined})
-        field.setMeta((meta) => ({...meta, isTouched: false}))
-      },
-      () => {
-        field.setErrorMap({onChange: 'Could not save this setting. Change it again to retry.'})
-        announce('Could not save the setting', true)
-      },
-    )
-  }
-  return useAppForm(() => ({
+  const form = useAppForm(() => ({
     defaultValues: {
       colorScheme: preferences.shown(scope, 'colorScheme'),
       skin: preferences.shown(scope, 'skin'),
@@ -84,6 +72,22 @@ function createPreferencesForm(scope: SettingsScope) {
       logLevel: preferences.shown(scope, 'logLevel'),
       logRedact: preferences.shown(scope, 'logRedact'),
     },
-    listeners: {onChange: ({fieldApi}) => persist(fieldApi)},
   }))
+  const settled = (key: PreferenceKey, failure: string | undefined): void => {
+    form.setFieldMeta(key, (meta) => ({
+      ...meta,
+      errorMap: {...meta.errorMap, onChange: failure},
+      ...(failure === undefined ? {isTouched: false} : {}),
+    }))
+  }
+  const persist = (key: PreferenceKey, value: unknown): void => {
+    save.mutateAsync({key, value}).then(
+      () => settled(key, undefined),
+      () => {
+        settled(key, SAVE_FAILED)
+        announce('Could not save the setting', true)
+      },
+    )
+  }
+  return {form, persist}
 }

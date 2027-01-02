@@ -1,6 +1,7 @@
 import {trustedAgain} from './trust.js'
 import {contract} from '@conciv/protocol'
 import type {EngineTrust} from './trust.js'
+import {ResponseValidationLinkPlugin} from '@orpc/contract/plugins'
 import {callRetryDelayMs, type EngineConnectionTimings} from './timings.js'
 import {engineUnreachable, EVENT_STREAM_ENDED_MESSAGE, unauthorized} from './unreachable.js'
 import {getAsyncIteratorObjectSchemasDetails, getRouterContract, ProcedureContract} from '@orpc/contract'
@@ -144,6 +145,7 @@ export function makeEngineLink(setup: EngineLinkSetup): ClientLink<RpcClientCont
         }),
         eventStreamEnd,
         unauthorizedMapping,
+        new ResponseValidationLinkPlugin<RpcClientContext>(contract),
       ],
     },
   )

@@ -1,3 +1,4 @@
+import {createError} from 'evlog'
 import {builtins} from './builtins.js'
 import type {ConcivInit} from './mount.js'
 import {createComponent, createRoot} from 'solid-js'
@@ -6,7 +7,7 @@ import type {PanelProxy} from '@conciv/protocol/widget'
 import {OpaqueEngine} from '@internal/frontend-app-api'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
-import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {type ConcivSettingsInit, readSettingsInit} from '@conciv/types/config-types'
 import {ConcivApp, type EngineSource, type Platform} from '@internal/frontend-defaults'
 
 declare global {
@@ -39,17 +40,17 @@ function resolveApiBase(): string {
   return window.__CONCIV_API_BASE__ ?? (metaContent('conciv-api-base') || queryCore()) ?? ''
 }
 
-function isSettingsInit(value: unknown): value is ConcivSettingsInit {
-  return typeof value === 'object' && value !== null
-}
-
 function metaSettings(): ConcivSettingsInit {
-  try {
-    const parsed: unknown = JSON.parse(metaContent('conciv-widget') || '{}')
-    return isSettingsInit(parsed) ? parsed : {}
-  } catch {
-    return {}
-  }
+  const read = readSettingsInit(metaContent('conciv-widget'))
+  if (read.ok) return read.settings
+  reportError(
+    createError({
+      message: 'conciv ignored the widget settings in the page',
+      why: `The conciv-widget meta tag is not widget settings: ${read.detail}`,
+      fix: 'Correct the settings your bundler plugin writes into the page. The widget started with its defaults.',
+    }),
+  )
+  return {}
 }
 
 function connectPath(settings: ConcivSettingsInit): string {

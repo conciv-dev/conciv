@@ -1,4 +1,3 @@
-import {z} from 'zod'
 import {EvlogError} from 'evlog'
 import {isEqual} from 'es-toolkit'
 import {createMemo} from 'solid-js'
@@ -14,18 +13,16 @@ import {checkSend, checkSendState, type SendState, type SendVerdict} from './sen
 import {type ChatSession, type CreateMutationResult, useMutation} from '@conciv/client/solid'
 import {errorFix, SESSION_NOT_FOUND_MESSAGE, sessionGone} from '../shell/rpc-error-message.js'
 
-const RefusalToneSchema = z.enum(['info', 'warn']).catch('warn')
-
 function sendRejection(verdict: Extract<SendVerdict, {ok: false}>): EvlogError {
   if (verdict.message === null) return widgetErrors.SEND_SKIPPED()
-  return widgetErrors.SEND_REFUSED({message: verdict.message, internal: {tone: verdict.tone}})
+  return widgetErrors.SEND_REFUSED({message: verdict.message})
 }
 
 function sendRefusal(failure: unknown): {message: string; tone: 'info' | 'warn'} | undefined {
   if (!EvlogError.isEvlogError(failure)) return undefined
   if (failure.code === widgetErrors.SEND_SKIPPED.code) return {message: '', tone: 'info'}
   if (failure.code !== widgetErrors.SEND_REFUSED.code) return undefined
-  return {message: failure.message, tone: RefusalToneSchema.parse(failure.internal?.tone)}
+  return {message: failure.message, tone: 'warn'}
 }
 
 function compactFailureMessage(error: unknown): string {
