@@ -87,7 +87,7 @@ export function createStartupGate(input: {
         (list) => dispatch({type: 'list.resolved', list}),
         (cause: unknown) => {
           log.error({message: 'failed to load installed plugin list', action: 'plugin', error: cause})
-          dispatch({type: 'list.failed', error: cause instanceof Error ? cause.message : String(cause)})
+          dispatch({type: 'list.failed', error: errorMessage(cause)})
         },
       )
 
@@ -119,3 +119,4 @@ export function createStartupGate(input: {
 
   return {state, dispatch}
 }
+import {errorMessage} from '@conciv/errors'

@@ -33,8 +33,8 @@ import type {TtyServerControl} from '@conciv/types/terminal-types'
 import {decidePermissionCard} from '../../runtime/permission-cards.js'
 import {Cause, Effect, Exit, Option, Queue, Result, Stream} from 'effect'
 import {type ContractedRouter, ORPCError, withEventMeta} from '@orpc/server'
-import {aiErrors, catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import type {ChatCommand, ChatCommands, SessionId} from '@conciv/types/chat-types'
+import {aiErrors, catalogError, causeFrom, engineErrors, errorMessage} from '@conciv/errors'
 import {Agent, Event, Location, Permission, Plugin, Rpc, Skill, Tool} from '@conciv/backend-app-api'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
 import {
@@ -209,7 +209,7 @@ function registryCallError(error: unknown): unknown {
       cause: catalog,
     })
   return engineErrors.HANDLER_ERROR({
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
     ...causeFrom(error),
   })
 }

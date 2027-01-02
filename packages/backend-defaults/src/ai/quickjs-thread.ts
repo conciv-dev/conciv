@@ -12,7 +12,7 @@ import {context, type Context} from '@opentelemetry/api'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {MessageChannel, type Worker} from 'node:worker_threads'
 import {move, Piscina, transferableSymbol, valueSymbol} from 'piscina'
-import {catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineRuntimeErrors, errorMessage} from '@conciv/errors'
 import type {ExecutionResult, IsolateConfig, IsolateContext, IsolateDriver} from '@tanstack/ai-code-mode'
 
 const HARD_STOP_GRACE_MS = 1000
@@ -59,7 +59,7 @@ const toolRouter = {
       try {
         return await context.with(caller, () => binding.execute(input.args))
       } catch (error) {
-        throw new ORPCError('TOOL_FAILED', {message: error instanceof Error ? error.message : String(error)})
+        throw new ORPCError('TOOL_FAILED', {message: errorMessage(error)})
       }
     }),
   retire: os

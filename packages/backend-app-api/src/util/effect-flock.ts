@@ -5,7 +5,7 @@ import {FSUtil} from './fs-util.js'
 import * as Global from './global.js'
 import type {FileSystem, Scope} from 'effect'
 import type {PlatformError} from 'effect/PlatformError'
-import {causeFrom, engineErrors, filesystemErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors, filesystemErrors} from '@conciv/errors'
 import {Context, Effect, Function, Layer, Option, Path, Schedule, Schema} from 'effect'
 
 export namespace EffectFlock {
@@ -61,8 +61,7 @@ export namespace EffectFlock {
   const sha1 = (key: string) =>
     Effect.tryPromise({
       try: () => crypto.subtle.digest('SHA-1', new TextEncoder().encode(key)),
-      catch: (cause: unknown) =>
-        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.LOCK_NAME_FAILED(causeFrom(cause)),
+      catch: (cause: unknown) => catalogError(cause) ?? engineErrors.LOCK_NAME_FAILED(causeFrom(cause)),
     })
 
   const isPathGone = (e: PlatformError) => e.reason._tag === 'NotFound'

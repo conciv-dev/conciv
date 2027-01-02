@@ -4,6 +4,7 @@ import {isPlainObject} from 'es-toolkit'
 import {validateSvg} from './svg-caps.js'
 import {renderDraftPng} from './preview.js'
 import {causeFrom} from './errors/cause.js'
+import {errorMessage} from '@conciv/errors'
 import type {Renderer} from '@takumi-rs/core'
 import {Effect, Option, Stream} from 'effect'
 import {WhiteboardPending} from './pending.js'
@@ -202,7 +203,7 @@ export function registerCanvas(
           try: () => validateSvg(input.svg),
           catch: (error) =>
             toolErrors.INVALID_SVG({
-              reason: error instanceof Error ? error.message : String(error),
+              reason: errorMessage(error),
               ...(EvlogError.isEvlogError(error) && error.fix ? {fix: error.fix} : {}),
               ...causeFrom(error),
             }),

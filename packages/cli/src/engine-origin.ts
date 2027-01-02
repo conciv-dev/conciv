@@ -1,10 +1,10 @@
 import {z} from 'zod'
 import {dirname, join} from 'node:path'
-import {cliErrors} from '@conciv/errors'
 import {readFile} from 'node:fs/promises'
 import {differenceBy, partition} from 'es-toolkit'
 import {checkEngines, concivHome} from '@conciv/home'
 import {concivStateDir} from '@conciv/home/state-dir'
+import {cliErrors, errorMessage} from '@conciv/errors'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {
   askAgain,
@@ -137,14 +137,10 @@ function ownerAmong(tab: string, answers: TabAsk[], silent: Silent): EngineAddre
   if (answers.length === 0) throw cliErrors.TAB_NOT_FOUND({tab, silent: silence(silent)})
   const failed = [
     ...answers.flatMap((answer) =>
-      answer.answer === null ? [{root: answer.row.root, error: failureText(answer.failure)}] : [],
+      answer.answer === null ? [{root: answer.row.root, error: errorMessage(answer.failure)}] : [],
     ),
     ...silent,
   ]
   const unanswered = failed.length === 0 ? '' : `; ${silence(failed)}`
   throw cliErrors.TAB_NOT_OPEN({tab, count: answers.length, unanswered})
-}
-
-function failureText(failure: unknown): string {
-  return failure instanceof Error ? failure.message : String(failure)
 }

@@ -13,10 +13,10 @@ import type {BrowserTabId} from '@conciv/types/chat-types'
 import type * as Agent from '@conciv/protocol/schema/agent'
 import * as Permission from '@conciv/protocol/schema/permission'
 import * as SessionSchema from '@conciv/protocol/schema/session'
-import {declaredText, imageErrors, toolErrors} from '@conciv/errors'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import {Context, Effect, Layer, Result, SchemaIssue, Scope, Types} from 'effect'
 import {makeToolDefinition, type ToolCall, ToolDefinition} from '../ai/effect.js'
+import {declaredText, errorMessage, imageErrors, toolErrors} from '@conciv/errors'
 import {definition, effectiveName, execute, normalizeContent, normalizedName} from './tool/runtime.js'
 
 export type Registered = Tool.Info & {readonly id: string; readonly pluginId?: string}
@@ -353,7 +353,7 @@ const formatSchemaIssue = SchemaIssue.makeFormatterDefault()
 
 function schemaMakeError(error: unknown) {
   if (error instanceof Error && SchemaIssue.isIssue(error.cause)) return formatSchemaIssue(error.cause)
-  return error instanceof Error ? error.message : String(error)
+  return errorMessage(error)
 }
 
 function register(tool: Tool.Info): Result.Result<ToolDefinition, EvlogError> {

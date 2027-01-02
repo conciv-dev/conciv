@@ -1,6 +1,7 @@
 import {Effect} from 'effect'
 import {Renderer} from '@takumi-rs/core'
 import {causeFrom} from './errors/cause.js'
+import {errorMessage} from '@conciv/errors'
 import {toolErrors} from './errors/tool-errors.js'
 import {container, image, percentage} from '@takumi-rs/helpers'
 
@@ -21,7 +22,7 @@ export const renderDraftPng = Effect.fn('whiteboard.canvas.renderDraftPng')(func
     try: () => renderer.render(node, {width, height, format: 'png'}),
     catch: (error) =>
       toolErrors.RENDER_FAILED({
-        reason: error instanceof Error ? error.message : String(error),
+        reason: errorMessage(error),
         ...causeFrom(error),
       }),
   })

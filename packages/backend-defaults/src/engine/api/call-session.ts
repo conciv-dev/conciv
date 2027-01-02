@@ -2,12 +2,12 @@ import {EvlogError} from 'evlog'
 import type {Scope} from 'effect'
 import {Cause, Effect, Exit} from 'effect'
 import type {EngineRuntime} from '../lib/logging.js'
-import {aiErrors, declaredText} from '@conciv/errors'
 import type {RequestUnit} from '@internal/log/server'
 import type {Caller} from '@conciv/protocol/schema/tool'
 import type {SessionScope} from '../runtime/scope-types.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import type {CallEnd, callTrace, HubOrigin} from './call-trace.js'
+import {aiErrors, declaredText, errorMessage} from '@conciv/errors'
 import type {ListedTabsAnswer} from '@conciv/protocol/schema/browser-tab'
 import {type OutsideCalls, readHeldExit} from '../runtime/outside-calls.js'
 import type {BrowserTabId, HarnessSessionId, NativeSessionRef, SessionId} from '@conciv/types/chat-types'
@@ -214,7 +214,7 @@ const admitHub = Effect.fn('core.mcp.admitHub')(function* (
 })
 
 export function failedReply(error: unknown): CodeReply {
-  return {content: [{type: 'text', text: error instanceof Error ? error.message : String(error)}], isError: true}
+  return {content: [{type: 'text', text: errorMessage(error)}], isError: true}
 }
 
 function splitUnavailable(runner: CodeRunner | null, toolNames: string[]) {

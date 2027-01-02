@@ -1,7 +1,7 @@
 import type {EvlogError} from 'evlog'
 import type {PlatformError} from 'effect/PlatformError'
-import {causeFrom, filesystemErrors} from '@conciv/errors'
 import {Context, Effect, FileSystem, Layer, Path} from 'effect'
+import {causeFrom, errorCode, filesystemErrors} from '@conciv/errors'
 
 export namespace FSUtil {
   export type Error = PlatformError | EvlogError
@@ -101,9 +101,7 @@ export namespace FSUtil {
   export function isAccessDenied(error: PlatformError) {
     if (error.reason._tag === 'PermissionDenied') return true
     const cause = error.reason.cause
-    return (
-      error.reason._tag === 'Unknown' && cause instanceof globalThis.Error && 'code' in cause && cause.code === 'EPERM'
-    )
+    return error.reason._tag === 'Unknown' && cause instanceof globalThis.Error && errorCode(cause) === 'EPERM'
   }
 
   export function windowsPath(p: string): string {

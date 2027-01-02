@@ -16,7 +16,6 @@ import {type EngineClient, makeRpcClient} from '@conciv/client'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {isolatedEnv} from '@internal/vitest-config/isolated-env'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
-import {causeFrom, relayRunError, testKitErrors} from '@conciv/errors'
 import {type Outside, outsideAgent, type OutsideAgent} from './outside.js'
 import type {Gate, ModelRequest, Reply} from '@conciv/simulation/test-llm'
 import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path'
@@ -26,6 +25,7 @@ import {type ConcivConfig, ConcivConfigSchema} from '@conciv/types/config-types'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
 import {type HarnessEngineClock, type HeldClock, holdTestClock, realClock} from './clock.js'
 import {mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync} from 'node:fs'
+import {causeFrom, errorCode, errorMessage, relayRunError, testKitErrors} from '@conciv/errors'
 import {type ChatEvent, ChatEventType, runLifecycleEvent} from '@conciv/types/chat-event-types'
 import {connectDrive, type DriveEndpoints, type EngineDrive, writeDriveManifest} from './drive.js'
 import {replyScript, type ReplyScript, type ScriptedHarness} from '@conciv/simulation/scripted-harness'
@@ -130,8 +130,6 @@ const PluginRpcErrorSchema = z.object({
   code: z.enum(['PLUGIN_RPC', 'PLUGIN_RPC_INTERNAL']),
   data: z.object({type: z.string(), message: z.string(), data: z.unknown().optional()}),
 })
-
-const AddressInUseSchema = z.object({code: z.literal('EADDRINUSE')})
 
 export type HarnessEngine = {
   session: HarnessEngineSession
@@ -274,7 +272,7 @@ function failedTool(name: string, call: Promise<unknown>): Promise<HarnessEngine
     (output) => {
       throw testKitErrors.TOOL_ANSWERED({name, output: JSON.stringify(output)})
     },
-    (error: unknown) => ({tool: name, message: error instanceof Error ? error.message : String(error)}),
+    (error: unknown) => ({tool: name, message: errorMessage(error)}),
   )
 }
 
@@ -601,12 +599,12 @@ async function bootOnConnectPort(boot: Boot, port: number, refused: unknown): Pr
     throw testKitErrors.NO_FREE_PORT({
       first: CONNECT_FIRST_PORT,
       last: CONNECT_LAST_PORT,
-      reason: refused instanceof Error ? refused.message : String(refused),
+      reason: errorMessage(refused),
       ...causeFrom(refused),
     })
   }
   return bootApp(boot, undefined, port).catch((error: unknown) => {
-    if (!AddressInUseSchema.safeParse(error).success) throw error
+    if (errorCode(error) !== 'EADDRINUSE') throw error
     return bootOnConnectPort(boot, port + 1, error)
   })
 }

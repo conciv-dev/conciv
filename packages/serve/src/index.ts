@@ -5,8 +5,8 @@ import type {EvlogError} from 'evlog'
 import {Deferred, Effect, Result} from 'effect'
 import {outsideUnit} from '@internal/log/server'
 import {type WebSocket, WebSocketServer} from 'ws'
-import {causeFrom, serveErrors} from '@conciv/errors'
 import {WS_MAX_PAYLOAD_BYTES} from '@conciv/types/rpc-types'
+import {causeFrom, errorCode, serveErrors} from '@conciv/errors'
 import {type Http2Bindings, type HttpBindings, serve, type ServerType, upgradeWebSocket} from '@hono/node-server'
 
 export {upgradeWebSocket}
@@ -99,7 +99,7 @@ const closeServer = Effect.fn('core.server.close')(function* (
 type AddressInUse = Error & {readonly code: 'EADDRINUSE'}
 
 export function isAddressInUse(error: unknown): error is AddressInUse {
-  return error instanceof Error && 'code' in error && error.code === 'EADDRINUSE'
+  return error instanceof Error && errorCode(error) === 'EADDRINUSE'
 }
 
 const listen = Effect.fn('core.server.listen')(function* (options: ServeHonoOptions) {

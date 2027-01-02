@@ -106,6 +106,7 @@ export type PageOperations = {
   execute: (command: PageCommand, signal?: AbortSignal) => Promise<Outcome>
   dispose: () => void
 }
+import {errorMessage} from '@conciv/errors'
 
 function serialize(value: unknown): unknown {
   if (isElement(value)) return describeElement(value)
@@ -951,7 +952,7 @@ function toPageFailure(error: unknown): EvlogError {
   if (EvlogError.isEvlogError(error)) return error
   if (isSchemaRejection(error)) return pageErrors.INVALID_ARGS({message: error.message, cause: error})
   return pageErrors.OPERATION_FAILED({
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
     ...causeFrom(error),
   })
 }

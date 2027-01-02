@@ -9,12 +9,12 @@ import {CodeFailureCapability} from './ai/code-mode.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import * as CodeModeCatalog from './core/codemode/catalog.js'
 import type {ToolRequest} from '@conciv/types/tool-call-types'
-import {aiErrors, catalogError, causeFrom} from '@conciv/errors'
 import * as CodeModeToolRuntime from './codemode/tool-runtime.js'
 import {Cause, Effect, Exit, Option, Result, Schema} from 'effect'
 import {type ChatTool, defineTool} from '@conciv/types/chat-tool-types'
 import {cappedValue, failureText, safeStringify} from '@conciv/protocol'
 import {approvalDenied, CodeFilesCapability, describeSchemas} from './ai.js'
+import {aiErrors, catalogError, causeFrom, errorCode, errorMessage} from '@conciv/errors'
 import {Agent, Permission, SessionSchema, Tool, ToolRuntime} from '@conciv/backend-app-api'
 import {type BrowserTabId, type ChatContentPart, CODE_MODE_EXTERNAL_PREFIX} from '@conciv/types/chat-types'
 
@@ -107,7 +107,7 @@ function toSessionError(error: unknown): SessionError {
     const unwrapped = toSessionError(error.error)
     return unwrapped.message === '' ? {...unwrapped, type: 'tool.execution', message: error.message} : unwrapped
   }
-  return {type: 'unknown', message: error instanceof Error ? error.message : String(error)}
+  return {type: 'unknown', message: errorMessage(error)}
 }
 
 function refusal(name: string, cause: Cause.Cause<Tool.Error | EvlogError>): unknown {
@@ -296,8 +296,7 @@ const CARRIER_CODES: readonly string[] = [aiErrors.TOOL_FAILED.code, aiErrors.AP
 function readToolCode(error: Error): string | null {
   if (EvlogError.isEvlogError(error))
     return error.code === undefined || error.code === '' || CARRIER_CODES.includes(error.code) ? null : error.code
-  if (!('code' in error) || typeof error.code !== 'string' || error.code === '') return null
-  return error.code
+  return errorCode(error) ?? null
 }
 
 function declaresCode(capability: CodeCapability, code: string) {

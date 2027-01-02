@@ -1,8 +1,8 @@
 import {Log} from '@internal/log'
-import {toolErrors} from '@conciv/errors'
 import {isRecord} from '../../util/record.js'
 import {$ZodType, toJSONSchema} from 'zod/v4/core'
 import * as Tool from '@conciv/protocol/schema/tool'
+import {errorMessage, toolErrors} from '@conciv/errors'
 import {emptyInputJsonSchema, type ToolDefinition} from '../../ai/effect.js'
 import type {StandardJSONSchemaV1, StandardSchemaV1} from '@standard-schema/spec'
 import {Effect, JsonPointer, JsonSchema, Result, Schema, SchemaIssue, SchemaRepresentation} from 'effect'
@@ -148,7 +148,7 @@ const validateStandard = (schema: StandardSchemaV1, value: unknown): Effect.Effe
     return result instanceof Promise ? yield* Effect.tryPromise({try: () => result, catch: (error) => error}) : result
   }).pipe(
     Effect.match({
-      onFailure: (error) => ({issues: [{message: error instanceof Error ? error.message : String(error)}]}),
+      onFailure: (error) => ({issues: [{message: errorMessage(error)}]}),
       onSuccess: (result) => result,
     }),
   )

@@ -1,9 +1,6 @@
-import {z} from 'zod'
 import {Effect} from 'effect'
 import {fileURLToPath} from 'url'
-import {causeFrom, filesystemErrors} from '@conciv/errors'
-
-const MissingConfig = z.object({code: z.literal('ENOENT')})
+import {causeFrom, errorCode, filesystemErrors} from '@conciv/errors'
 
 export const load = (dir: string) =>
   Effect.tryPromise({
@@ -26,7 +23,7 @@ export const load = (dir: string) =>
       })
       await config.load()
       for (const {loadError} of config.data.values()) {
-        if (loadError && !MissingConfig.safeParse(loadError).success) throw loadError
+        if (loadError && errorCode(loadError) !== 'ENOENT') throw loadError
       }
       return config.flat
     },

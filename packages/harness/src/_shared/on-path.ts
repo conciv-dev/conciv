@@ -1,11 +1,10 @@
-import {z} from 'zod'
 import {Effect} from 'effect'
 import {constants} from 'node:fs'
 import {access} from 'node:fs/promises'
 import {delimiter, join, resolve} from 'node:path'
-import {causeFrom, harnessErrors} from '@conciv/errors'
+import {causeFrom, errorCode, harnessErrors} from '@conciv/errors'
 
-const AbsentCandidate = z.object({code: z.enum(['ENOENT', 'ENOTDIR'])})
+const ABSENT_CODES: readonly string[] = ['ENOENT', 'ENOTDIR']
 
 export const onPath = Effect.fn('core.harness.onPath')(function* (path: string, bin: string, cwd: string) {
   const directories = path.split(delimiter).map((entry) => resolve(cwd, entry))
@@ -15,7 +14,7 @@ export const onPath = Effect.fn('core.harness.onPath')(function* (path: string, 
       Effect.tryPromise({try: () => access(join(dir, bin), constants.X_OK), catch: (cause) => cause}).pipe(
         Effect.as(true),
         Effect.catchIf(
-          (cause) => AbsentCandidate.safeParse(cause).success,
+          (cause) => ABSENT_CODES.includes(errorCode(cause) ?? ''),
           () => Effect.succeed(false),
         ),
         Effect.mapError((cause) => harnessErrors.CLI_ACCESS_FAILED({bin, ...causeFrom(cause)})),

@@ -3,14 +3,14 @@ import {Log} from '@internal/log'
 import {Effect, FileSystem} from 'effect'
 import type {Project} from '@conciv/protocol'
 import {dirname, join, resolve} from 'node:path'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, errorCode} from '@conciv/errors'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 
 export type ProjectDeps = {readonly root: string; readonly instructions: string | null}
 
 const PackageNameSchema = z.object({name: z.string()})
 
-const AbsentFileSchema = z.object({code: z.enum(['ENOENT', 'ENOTDIR', 'EISDIR'])})
+const ABSENT_FILE_CODES: readonly string[] = ['ENOENT', 'ENOTDIR', 'EISDIR']
 
 const HEAD_REF = 'ref: refs/heads/'
 
@@ -37,7 +37,7 @@ const readText = Effect.fn('core.project.readText')(function* (path: string) {
   const fs = yield* FileSystem.FileSystem
   return yield* fs.readFileString(path).pipe(
     Effect.catchIf(
-      (error) => AbsentFileSchema.safeParse(error.reason.cause).success,
+      (error) => ABSENT_FILE_CODES.includes(errorCode(error.reason.cause) ?? ''),
       () => Effect.succeed(null),
     ),
     Effect.mapError((error) => engineErrors.PROJECT_READ_FAILED(causeFrom(error.reason.cause ?? error))),

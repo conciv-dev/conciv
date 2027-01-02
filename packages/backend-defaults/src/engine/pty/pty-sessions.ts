@@ -1,4 +1,3 @@
-import {z} from 'zod'
 import {access} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {createRequire} from 'node:module'
@@ -7,8 +6,8 @@ import {statics} from '@conciv/protocol/schema'
 import {Effect, FileSystem, Result, Schema} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {constants, mkdirSync, rmSync, writeFileSync} from 'node:fs'
-import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {catalogError, causeFrom, engineErrors, errorCode, errorMessage} from '@conciv/errors'
 import type {TtyCommand, TtyCommandFile, TtyServerControl} from '@conciv/types/terminal-types'
 
 const SEQUENCE = /\u001b\]9;4;(\d+)[^\u0007\u001b]*(?:\u0007|\u001b\\)/g
@@ -100,8 +99,6 @@ function createFrameInjector(write: (chunk: string) => void): FrameInjector {
 function failed(cause: unknown) {
   return catalogError(cause) ?? engineErrors.TERMINAL_CREATE_FAILED(causeFrom(cause))
 }
-const NotExecutable = z.object({code: z.literal('EACCES')})
-
 const ensureSpawnHelperExecutable = Effect.fn('core.pty.ensureExecutable')(function* () {
   if (process.platform !== 'darwin') return
   const helper = resolveSpawnHelper()
@@ -110,7 +107,7 @@ const ensureSpawnHelperExecutable = Effect.fn('core.pty.ensureExecutable')(funct
   if (!(yield* fs.exists(helper).pipe(Effect.mapError(failed)))) return
   yield* Effect.tryPromise({try: () => access(helper, constants.X_OK), catch: (cause) => cause}).pipe(
     Effect.catchIf(
-      (cause) => NotExecutable.safeParse(cause).success,
+      (cause) => errorCode(cause) === 'EACCES',
       () => fs.chmod(helper, 0o755),
     ),
     Effect.mapError(failed),
@@ -300,7 +297,7 @@ export function createTtySessions(opts: {
       })
       return {kind: 'running', pty}
     } catch (error) {
-      return {kind: 'failed', message: error instanceof Error ? error.message : String(error)}
+      return {kind: 'failed', message: errorMessage(error)}
     }
   }
 

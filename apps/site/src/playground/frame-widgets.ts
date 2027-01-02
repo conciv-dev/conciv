@@ -23,10 +23,6 @@ type FrameWidgetsOptions = {
   readonly resetPage: () => void
 }
 
-function failureText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 function report(update: Parameters<typeof playgroundReport>[0]): void {
   window.parent.postMessage(playgroundReport(update), location.origin)
 }
@@ -113,7 +109,7 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
           report({progress})
         },
         onReady: () => ready.resolve(),
-        onFailure: (error) => report({failed: true, error: failureText(error)}),
+        onFailure: (error) => report({failed: true, error: errorMessage(error)}),
         withFocus,
         hostInert: true,
       }),
@@ -188,3 +184,4 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
     dispose(slots.spare)
   }
 }
+import {errorMessage} from '@conciv/errors'

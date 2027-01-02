@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import {errorMessage} from '@conciv/errors'
 import {createLocalModel} from './local-model'
 import type {ModelWorkerRequest, ModelWorkerResponse} from './models'
 
@@ -13,7 +14,7 @@ self.addEventListener('message', async (event: MessageEvent<ModelWorkerRequest>)
       await loadModel(message.modelId, (progress) => post({type: 'progress', ...progress}))
       post({type: 'ready', device: getDevice(), modelId: message.modelId})
     } catch (error) {
-      post({type: 'load-error', error: error instanceof Error ? error.message : String(error)})
+      post({type: 'load-error', error: errorMessage(error)})
     }
     return
   }
@@ -21,6 +22,6 @@ self.addEventListener('message', async (event: MessageEvent<ModelWorkerRequest>)
     const result = await instructionToPatch(message.html, message.instruction)
     post({type: 'result', id: message.id, ...result})
   } catch (error) {
-    post({type: 'run-error', id: message.id, error: error instanceof Error ? error.message : String(error)})
+    post({type: 'run-error', id: message.id, error: errorMessage(error)})
   }
 })

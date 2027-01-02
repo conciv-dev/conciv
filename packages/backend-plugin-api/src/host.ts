@@ -1,8 +1,8 @@
 import {z} from 'zod'
 import path from 'node:path'
 import {Effect, FileSystem} from 'effect'
-import {causeFrom, pluginHostErrors} from '@conciv/errors'
 import {importModule, resolveModule} from './util/runtime-import.js'
+import {causeFrom, errorCode, pluginHostErrors} from '@conciv/errors'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 
 export interface Target {
@@ -66,11 +66,9 @@ const resolutionMisses = [
   'ERR_UNSUPPORTED_DIR_IMPORT',
 ]
 
-const CodedError = z.object({code: z.unknown()})
-
 function hasCode(error: unknown, codes: readonly string[]) {
-  const parsed = CodedError.safeParse(error)
-  return error instanceof Error && parsed.success && codes.includes(String(parsed.data.code))
+  const code = errorCode(error)
+  return error instanceof Error && code !== undefined && codes.includes(code)
 }
 
 const Manifest = z.object({name: z.unknown().optional(), exports: z.unknown().optional()})

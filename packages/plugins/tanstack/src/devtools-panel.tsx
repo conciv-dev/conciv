@@ -1,13 +1,14 @@
 import {z} from 'zod'
+import {errorMessage} from '@conciv/errors'
 import RouteIcon from 'lucide-solid/icons/route'
 import {clientFromFiber} from './query-adapter.js'
 import type {CSSProperties, ReactNode} from 'react'
+import {routerFromFiber} from './router-adapter.js'
 import type {AnyRouter} from '@tanstack/react-router'
 import type {Tab} from './devtools-flight-machine.js'
 import DatabaseIcon from 'lucide-solid/icons/database'
 import type {QueryClient} from '@tanstack/react-query'
 import type {FlightTargets} from './devtools-flight-animation.js'
-import {failureMessage, routerFromFiber} from './router-adapter.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import {type InternalUi, OpaqueUi} from '@internal/frontend-app-api'
 import type {ReactFiber, ReactTree} from '@conciv/frontend-plugin-api/page'
@@ -128,7 +129,7 @@ function renderDevtools(ui: InternalUi, mount: Accessor<Mount | null>): JSX.Elem
         title="The devtools need more room"
         description="Drag the pane's edge to widen it."
       />
-      <ErrorBoundary fallback={(error) => <ui.ErrorMessage message={failureMessage(error)} />}>
+      <ErrorBoundary fallback={(error) => <ui.ErrorMessage message={errorMessage(error)} />}>
         <Show when={mount()} keyed>
           {(current) => <DevtoolsPane mount={current} />}
         </Show>

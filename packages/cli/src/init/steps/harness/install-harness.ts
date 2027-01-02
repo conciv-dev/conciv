@@ -17,6 +17,7 @@ export type HarnessInitIo = {
     options: {signal: AbortSignal},
   ) => Promise<{code: number; output: string}>
 }
+import {errorMessage} from '@conciv/errors'
 
 function buildProject(cwd: string): {cwd: string; stateDir: string} {
   return {cwd, stateDir: concivStateDir(cwd)}
@@ -35,7 +36,7 @@ async function runCommand(ctx: InitContext, io: HarnessInitIo, command: HarnessI
   const outcome = await io
     .run(command.bin, command.args, ctx.cwd, ctx.feed, {signal: ctx.signal})
     .catch((error: unknown) => {
-      const reason = error instanceof Error ? error.message : String(error)
+      const reason = errorMessage(error)
       return {code: -1, output: reason}
     })
   if (outcome.code === 0) return null

@@ -1,13 +1,13 @@
 import path from 'path'
 import {hasMagic} from 'glob'
 import {watch} from 'node:fs'
-import {EvlogError} from 'evlog'
 import picomatch from 'picomatch'
 import {Log} from '@internal/log'
 import {lazy} from '../util/lazy.js'
+import type {EvlogError} from 'evlog'
 import {FSUtil} from '../../util/fs-util.js'
 import loadBinding from './watcher-binding.js'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {contextUnitRuntime, type LogSettings, unit, type UnitRuntime} from '@internal/log/server'
 import {Config, Context, Effect, Exit, FileSystem, Layer, Option, Path, PubSub, RcMap, Scope, Stream} from 'effect'
 
@@ -329,16 +329,12 @@ function subscribeDirectory(
   const pending = native.subscribe(directory, callback, options)
   return Effect.tryPromise({
     try: () => pending,
-    catch: (cause: unknown) =>
-      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.WATCH_SUBSCRIBE_FAILED(causeFrom(cause)),
+    catch: (cause: unknown) => catalogError(cause) ?? engineErrors.WATCH_SUBSCRIBE_FAILED(causeFrom(cause)),
   }).pipe(
     Effect.map(() => ({
       unsubscribe: Effect.tryPromise({
         try: unsubscribe,
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code
-            ? cause
-            : engineErrors.WATCH_UNSUBSCRIBE_FAILED(causeFrom(cause)),
+        catch: (cause: unknown) => catalogError(cause) ?? engineErrors.WATCH_UNSUBSCRIBE_FAILED(causeFrom(cause)),
       }),
       backend,
     })),

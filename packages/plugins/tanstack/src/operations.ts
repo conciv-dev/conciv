@@ -7,7 +7,6 @@ import type {ReactTree} from '@conciv/frontend-plugin-api/page'
 import {Action, type Method, type Reply, SHORT_MAX} from './rpc.js'
 import {invalidateQuery, readQueryCache, refetchQuery} from './query-adapter.js'
 import {
-  failureMessage,
   goBack,
   invalidateRouter,
   invalidateRouterMatch,
@@ -59,7 +58,7 @@ function perform<Type extends keyof ActionMap>(tree: ReactTree, type: Type, acti
 
 function invalidAction(cause: unknown) {
   return tanstackErrors.INVALID_ACTION({
-    detail: failureMessage(cause),
+    detail: errorMessage(cause),
     ...causeFrom(cause),
   })
 }
@@ -110,6 +109,7 @@ export async function execute(name: Method, input: unknown, live: Live<ReactTree
     return await run(name, input, live, ring)
   } catch (cause) {
     if (EvlogError.isEvlogError(cause)) return errorReply(cause)
-    return failure('handler_error', failureMessage(cause))
+    return failure('handler_error', errorMessage(cause))
   }
 }
+import {errorMessage} from '@conciv/errors'

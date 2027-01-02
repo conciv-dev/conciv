@@ -11,6 +11,7 @@ export type Disk = {readonly fileSystem: FileSystem.FileSystem; readonly path: P
 export function save(files: readonly File[], disk: Disk) {
   return saving(files, disk).pipe(Effect.mapError(failure))
 }
+import {errorMessage} from '@conciv/errors'
 
 function saving(files: readonly File[], {fileSystem, path, root}: Disk) {
   return Effect.gen(function* () {
@@ -50,6 +51,6 @@ function failure(error: EvlogError) {
   const advice = [error.message, error.why, error.fix].filter(Boolean).join(' ')
   if (error.code !== pageErrors.FILES_NOT_SAVED.code) return Tool.toolError({message: advice, error})
   const cause = error.cause
-  const detail = cause instanceof Error ? cause.message : String(cause)
+  const detail = errorMessage(cause)
   return Tool.toolError({message: `${advice} Details: ${detail.slice(0, 400)}`, error: cause})
 }

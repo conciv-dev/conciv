@@ -2,15 +2,14 @@ import {z} from 'zod'
 import {Effect, FileSystem} from 'effect'
 import {evlogLoggerLayer} from '@internal/log'
 import {FetchHttpClient, HttpClient} from 'effect/http'
-import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {catalogError, causeFrom, engineErrors, errorCode, errorMessage} from '@conciv/errors'
 import {acquireHomeDb, type EngineRow, listEngines, prepareRegistry, retireEngine} from './registry/home-db.js'
 
 export * from './registry/home-db.js'
 
 const HealthSchema = z.object({ok: z.literal(true), id: z.string()})
 const RefusedSchema = z.object({cause: z.object({code: z.literal('ECONNREFUSED')})})
-const SignalErrorSchema = z.object({code: z.enum(['ESRCH', 'EPERM'])})
 
 type Verdict = {row: EngineRow; kind: 'live' | 'retire'} | {row: EngineRow; kind: 'unreachable'; error: string}
 
@@ -58,9 +57,9 @@ function processAlive(pid: number): boolean {
     process.kill(pid, 0)
     return true
   } catch (error) {
-    const signalled = SignalErrorSchema.safeParse(error)
-    if (!signalled.success) throw error
-    return signalled.data.code === 'EPERM'
+    const code = errorCode(error)
+    if (code !== 'ESRCH' && code !== 'EPERM') throw error
+    return code === 'EPERM'
   }
 }
 
@@ -105,7 +104,7 @@ const probe = Effect.fn('core.home.probe')(function* (row: EngineRow, timeoutMs:
       const cause = error.cause ?? error
       const verdict: Verdict = RefusedSchema.safeParse(cause).success
         ? retired
-        : {row, kind: 'unreachable', error: cause instanceof Error ? cause.message : String(cause)}
+        : {row, kind: 'unreachable', error: errorMessage(cause)}
       return Effect.succeed(verdict)
     }),
   )
