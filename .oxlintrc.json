@@ -1,6 +1,10 @@
 {
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "react", "unicorn"],
+  "plugins": [
+    "typescript",
+    "react",
+    "unicorn"
+  ],
   "settings": {
     "unocss": {
       "configPath": "uno.config.ts"
@@ -106,7 +110,10 @@
           "packages/harness/src/init/claude.ts#readClaudeConfigDir": "reads the Claude config dir from the env synchronously; it logs nothing",
           "packages/backend-defaults/src/util/observability/log-store.ts#layer": "the log store's own drain batching writes the stored rows: a unit there would log about logging"
         },
-        "pluginFiles": ["packages/plugins/*/src/**", "packages/plugins/*/test/**"]
+        "pluginFiles": [
+          "packages/plugins/*/src/**",
+          "packages/plugins/*/test/**"
+        ]
       }
     ],
     "conciv/playwright-test-in-e2e": "error",
@@ -214,7 +221,11 @@
         "paths": [
           {
             "name": "@hono/node-server",
-            "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
+            "importNames": [
+              "serve",
+              "createAdaptorServer",
+              "getRequestListener"
+            ],
             "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
           },
           {
@@ -237,23 +248,40 @@
           },
           {
             "name": "@tanstack/solid-router",
-            "importNames": ["Link"],
+            "importNames": [
+              "Link"
+            ],
             "message": "Import the shell's Link from frontend-defaults src/lib/link.tsx (createLink over the kit Anchor), never @tanstack/solid-router's Link: the kit Anchor registers the link with the widget agent so it can press it."
           },
           {
             "name": "evlog",
-            "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+            "importNames": [
+              "initLogger",
+              "createLogger",
+              "createRequestLogger"
+            ],
             "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
           }
         ],
         "patterns": [
           {
-            "group": ["@tanstack/ai", "@tanstack/ai-*", "@tanstack/ai/**", "@tanstack/ai-*/**"],
+            "group": [
+              "@tanstack/ai",
+              "@tanstack/ai-*",
+              "@tanstack/ai/**",
+              "@tanstack/ai-*/**"
+            ],
             "message": "Only the chat engine (backend-defaults ai, the harness adapters, the client chat) and packages/types may import @tanstack/ai*; use @conciv/types and those entries."
           },
           {
-            "group": ["@ark-ui", "@ark-ui/**"],
-            "allowImportNames": ["useListCollection", "useFilter"],
+            "group": [
+              "@ark-ui",
+              "@ark-ui/**"
+            ],
+            "allowImportNames": [
+              "useListCollection",
+              "useFilter"
+            ],
             "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
           },
           {
@@ -282,13 +310,17 @@
   },
   "overrides": [
     {
-      "files": ["packages/backend-defaults/src/core/image/photon.ts"],
+      "files": [
+        "packages/backend-defaults/src/core/image/photon.ts"
+      ],
       "rules": {
         "unicorn/require-post-message-target-origin": "off"
       }
     },
     {
-      "files": ["packages/test-utils/src/fakes/fake-channel.ts"],
+      "files": [
+        "packages/test-utils/src/fakes/fake-channel.ts"
+      ],
       "rules": {
         "no-unmodified-loop-condition": "off"
       }
@@ -303,13 +335,17 @@
       }
     },
     {
-      "files": ["packages/ui-kit-system/src/relative-time.tsx"],
+      "files": [
+        "packages/ui-kit-system/src/relative-time.tsx"
+      ],
       "rules": {
         "solid/style-prop": "off"
       }
     },
     {
-      "files": ["packages/ui-kit-system/src/anchored-listbox.tsx"],
+      "files": [
+        "packages/ui-kit-system/src/anchored-listbox.tsx"
+      ],
       "rules": {
         "no-shadow": "off"
       }
@@ -324,32 +360,43 @@
       }
     },
     {
-      "files": ["apps/site/src/routes/__root.tsx"],
+      "files": [
+        "apps/site/src/routes/__root.tsx"
+      ],
       "rules": {
         "conciv/no-suppress-hydration-warning": "off"
       }
     },
     {
-      "files": ["packages/plugins/page/src/operations.ts"],
+      "files": [
+        "packages/plugins/page/src/operations.ts"
+      ],
       "rules": {
         "conciv/no-inner-html": "off"
       }
     },
     {
-      "files": ["packages/plugins/page/src/**"],
+      "files": [
+        "packages/plugins/page/src/**"
+      ],
       "rules": {
         "conciv/no-node-import": "error"
       }
     },
     {
-      "files": ["**/test/fixtures/config-shapes/**", "**/test/fixtures/*-shop/**"],
+      "files": [
+        "**/test/fixtures/config-shapes/**",
+        "**/test/fixtures/*-shop/**"
+      ],
       "rules": {
         "conciv/imports-by-length": "off",
         "sort-imports": "off"
       }
     },
     {
-      "files": ["apps/site/src/components/mermaid.tsx"],
+      "files": [
+        "apps/site/src/components/mermaid.tsx"
+      ],
       "rules": {
         "react/no-danger": "off"
       }
@@ -385,13 +432,18 @@
       }
     },
     {
-      "files": ["apps/site/**", "packages/frontend-defaults/**"],
+      "files": [
+        "apps/site/**",
+        "packages/frontend-defaults/**"
+      ],
       "rules": {
         "conciv/router-idioms": "error"
       }
     },
     {
-      "files": ["packages/ui-kit-system/**"],
+      "files": [
+        "packages/ui-kit-system/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -399,7 +451,11 @@
             "paths": [
               {
                 "name": "evlog",
-                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+                "importNames": [
+                  "initLogger",
+                  "createLogger",
+                  "createRequestLogger"
+                ],
                 "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
               }
             ],
@@ -425,19 +481,29 @@
       }
     },
     {
-      "files": ["packages/ui-kit-system/src/agent/**"],
+      "files": [
+        "packages/ui-kit-system/src/agent/**"
+      ],
       "rules": {
         "conciv/no-of-suffix": "off"
       }
     },
     {
-      "files": ["packages/ui-kit-*/src/**", "packages/frontend-defaults/src/**"],
+      "files": [
+        "packages/ui-kit-*/src/**",
+        "packages/frontend-defaults/src/**"
+      ],
       "rules": {
         "conciv/no-delegated-focus": "error"
       }
     },
     {
-      "files": ["packages/ui-kit-chat/**", "packages/ui-kit-chat-tools/**", "packages/frontend-defaults/**"],
+      "files": [
+        "packages/frontend-defaults/**",
+        "packages/types/**",
+        "packages/ui-kit-chat-tools/**",
+        "packages/ui-kit-chat/**"
+      ],
       "rules": {
         "conciv/no-hand-parse": [
           "error",
@@ -479,6 +545,51 @@
                 "reason": "the sessionStorage read of a leaving copy, which logs and drops a copy that is not a draft"
               },
               {
+                "file": "packages/types/src/chat-event-types.ts",
+                "sites": 1,
+                "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"
+              },
+              {
+                "file": "packages/types/src/chat-message-types.ts",
+                "sites": 2,
+                "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"
+              },
+              {
+                "file": "packages/types/src/chat-types.ts",
+                "sites": 4,
+                "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"
+              },
+              {
+                "file": "packages/types/src/code-mode-rows.ts",
+                "sites": 2,
+                "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"
+              },
+              {
+                "file": "packages/types/src/config-types.ts",
+                "sites": 7,
+                "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"
+              },
+              {
+                "file": "packages/types/src/permission-rows.ts",
+                "sites": 2,
+                "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"
+              },
+              {
+                "file": "packages/types/src/tool-call-types.ts",
+                "sites": 1,
+                "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"
+              },
+              {
+                "file": "packages/types/src/ui-types.ts",
+                "sites": 1,
+                "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"
+              },
+              {
+                "file": "packages/types/src/usage-types.ts",
+                "sites": 1,
+                "reason": "a shared type package: its parses are codecs and wire readers, pinned so they cannot grow unwatched"
+              },
+              {
                 "file": "packages/ui-kit-chat-tools/src/conciv-cards/ui-card.tsx",
                 "sites": 1,
                 "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
@@ -487,11 +598,6 @@
                 "file": "packages/ui-kit-chat-tools/src/core-cards/code-run-card.tsx",
                 "sites": 2,
                 "reason": "a whole run's console and call history re-read on every render of the card; the shape belongs to that tool's own result schema"
-              },
-              {
-                "file": "packages/ui-kit-chat/src/tools/primitives/bash-output.ts",
-                "sites": 1,
-                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
               },
               {
                 "file": "packages/ui-kit-chat-tools/src/styled/tools/discovered-apis-card.tsx",
@@ -507,6 +613,11 @@
                 "file": "packages/ui-kit-chat/src/styled/tool-part-row.tsx",
                 "sites": 1,
                 "reason": "a tool part's metadata bag, whose shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/tools/primitives/bash-output.ts",
+                "sites": 1,
+                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
               },
               {
                 "file": "packages/ui-kit-chat/src/tools/primitives/permission.tsx",
@@ -539,11 +650,6 @@
                 "reason": "a tool's declared output schema and its error payload, whose shapes belong to that tool"
               },
               {
-                "file": "packages/ui-kit-chat/src/tools/styled/tool-call-card.tsx",
-                "sites": 1,
-                "reason": "a chat message part's metadata bag, which no wire narrows yet"
-              },
-              {
                 "file": "packages/ui-kit-chat/src/tools/styled/tool-display.tsx",
                 "sites": 1,
                 "reason": "a tool part's metadata bag, whose shape belongs to that tool's own result schema"
@@ -554,19 +660,27 @@
       }
     },
     {
-      "files": ["packages/ui-kit-*/src/**", "packages/frontend-defaults/src/**", "packages/plugins/*/src/**"],
+      "files": [
+        "packages/ui-kit-*/src/**",
+        "packages/frontend-defaults/src/**",
+        "packages/plugins/*/src/**"
+      ],
       "rules": {
         "conciv/optical-text-box": "error"
       }
     },
     {
-      "files": ["packages/frontend-defaults/src/shell/fab.tsx"],
+      "files": [
+        "packages/frontend-defaults/src/shell/fab.tsx"
+      ],
       "rules": {
         "conciv/optical-text-box": "off"
       }
     },
     {
-      "files": ["packages/client/**"],
+      "files": [
+        "packages/client/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -574,7 +688,11 @@
             "paths": [
               {
                 "name": "@hono/node-server",
-                "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
+                "importNames": [
+                  "serve",
+                  "createAdaptorServer",
+                  "getRequestListener"
+                ],
                 "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
               },
               {
@@ -583,18 +701,33 @@
               },
               {
                 "name": "evlog",
-                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+                "importNames": [
+                  "initLogger",
+                  "createLogger",
+                  "createRequestLogger"
+                ],
                 "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
               }
             ],
             "patterns": [
               {
-                "group": ["@tanstack/ai", "@tanstack/ai-*", "@tanstack/ai/**", "@tanstack/ai-*/**"],
+                "group": [
+                  "@tanstack/ai",
+                  "@tanstack/ai-*",
+                  "@tanstack/ai/**",
+                  "@tanstack/ai-*/**"
+                ],
                 "message": "Only the chat engine (backend-defaults ai, the harness adapters, the client chat) and packages/types may import @tanstack/ai*; use @conciv/types and those entries."
               },
               {
-                "group": ["@ark-ui", "@ark-ui/**"],
-                "allowImportNames": ["useListCollection", "useFilter"],
+                "group": [
+                  "@ark-ui",
+                  "@ark-ui/**"
+                ],
+                "allowImportNames": [
+                  "useListCollection",
+                  "useFilter"
+                ],
                 "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
               },
               {
@@ -641,7 +774,11 @@
             "paths": [
               {
                 "name": "@hono/node-server",
-                "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
+                "importNames": [
+                  "serve",
+                  "createAdaptorServer",
+                  "getRequestListener"
+                ],
                 "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
               },
               {
@@ -664,14 +801,24 @@
               },
               {
                 "name": "evlog",
-                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+                "importNames": [
+                  "initLogger",
+                  "createLogger",
+                  "createRequestLogger"
+                ],
                 "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
               }
             ],
             "patterns": [
               {
-                "group": ["@ark-ui", "@ark-ui/**"],
-                "allowImportNames": ["useListCollection", "useFilter"],
+                "group": [
+                  "@ark-ui",
+                  "@ark-ui/**"
+                ],
+                "allowImportNames": [
+                  "useListCollection",
+                  "useFilter"
+                ],
                 "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
               },
               {
@@ -695,7 +842,11 @@
       }
     },
     {
-      "files": ["packages/backend-plugin-api/**", "packages/frontend-plugin-api/**", "packages/plugins/*/src/**"],
+      "files": [
+        "packages/backend-plugin-api/**",
+        "packages/frontend-plugin-api/**",
+        "packages/plugins/*/src/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -703,7 +854,11 @@
             "paths": [
               {
                 "name": "@hono/node-server",
-                "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
+                "importNames": [
+                  "serve",
+                  "createAdaptorServer",
+                  "getRequestListener"
+                ],
                 "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
               },
               {
@@ -726,18 +881,33 @@
               },
               {
                 "name": "evlog",
-                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+                "importNames": [
+                  "initLogger",
+                  "createLogger",
+                  "createRequestLogger"
+                ],
                 "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
               }
             ],
             "patterns": [
               {
-                "group": ["@tanstack/ai", "@tanstack/ai-*", "@tanstack/ai/**", "@tanstack/ai-*/**"],
+                "group": [
+                  "@tanstack/ai",
+                  "@tanstack/ai-*",
+                  "@tanstack/ai/**",
+                  "@tanstack/ai-*/**"
+                ],
                 "message": "Only the chat engine (backend-defaults ai, the harness adapters, the client chat) and packages/types may import @tanstack/ai*; use @conciv/types and those entries."
               },
               {
-                "group": ["@ark-ui", "@ark-ui/**"],
-                "allowImportNames": ["useListCollection", "useFilter"],
+                "group": [
+                  "@ark-ui",
+                  "@ark-ui/**"
+                ],
+                "allowImportNames": [
+                  "useListCollection",
+                  "useFilter"
+                ],
                 "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
               },
               {
@@ -761,7 +931,10 @@
       }
     },
     {
-      "files": ["packages/client/src/promise/**", "packages/client/src/solid/**"],
+      "files": [
+        "packages/client/src/promise/**",
+        "packages/client/src/solid/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -782,7 +955,11 @@
             ],
             "patterns": [
               {
-                "group": ["effect/**", "@orpc/effect/**", "@internal/log/**"],
+                "group": [
+                  "effect/**",
+                  "@orpc/effect/**",
+                  "@internal/log/**"
+                ],
                 "message": "The promise and solid flavours of @conciv/client run in the page: no Effect runtime here. Effect belongs to src/effect/**, which carries the Effect-typed rpc types only, and to the engine packages behind the rpc. The flavours hold state in plain TypeScript, await promises, and take an optional evlog `log` rather than importing @internal/log, whose index re-exports the Effect-based Log. One import of effect, @orpc/effect or @internal/log here ships the whole runtime into the widget bundle."
               }
             ]
@@ -791,7 +968,9 @@
       }
     },
     {
-      "files": ["packages/plugins/design-experimental/src/overlay/browser/**"],
+      "files": [
+        "packages/plugins/design-experimental/src/overlay/browser/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -804,7 +983,9 @@
             ],
             "patterns": [
               {
-                "group": ["effect/**"],
+                "group": [
+                  "effect/**"
+                ],
                 "message": "The browser half of the design overlay runs in the page: no effect here. Effect belongs to its engine half in src/overlay/ (overlay-register.ts, overlay-store.ts, overlay-picture.ts and the like); the browser half holds state in Solid, awaits a promise, and puts async work in createKeyed or useQuery from @conciv/client with ctx.signal. One import of effect here ships the whole runtime into the widget bundle."
               }
             ]
@@ -813,13 +994,17 @@
       }
     },
     {
-      "files": ["packages/plugins/*/src/**/*.tsx"],
+      "files": [
+        "packages/plugins/*/src/**/*.tsx"
+      ],
       "rules": {
         "conciv/plugin-view-reads-through-query": "error"
       }
     },
     {
-      "files": ["packages/serve/**"],
+      "files": [
+        "packages/serve/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -827,7 +1012,11 @@
             "paths": [
               {
                 "name": "evlog",
-                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+                "importNames": [
+                  "initLogger",
+                  "createLogger",
+                  "createRequestLogger"
+                ],
                 "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
               }
             ],
@@ -890,7 +1079,9 @@
       }
     },
     {
-      "files": ["packages/mascot-react/**"],
+      "files": [
+        "packages/mascot-react/**"
+      ],
       "rules": {
         "solid/reactivity": "off",
         "solid/no-destructure": "off",
@@ -899,13 +1090,19 @@
       }
     },
     {
-      "files": ["packages/backend-defaults/src/engine/pty/**", "packages/ui-kit-terminal/**"],
+      "files": [
+        "packages/backend-defaults/src/engine/pty/**",
+        "packages/ui-kit-terminal/**"
+      ],
       "rules": {
         "no-control-regex": "off"
       }
     },
     {
-      "files": ["**/*.worker.ts", "apps/site/src/components/landing/demo/use-local-model.ts"],
+      "files": [
+        "**/*.worker.ts",
+        "apps/site/src/components/landing/demo/use-local-model.ts"
+      ],
       "rules": {
         "unicorn/require-post-message-target-origin": "off"
       }
@@ -927,13 +1124,19 @@
       }
     },
     {
-      "files": ["apps/**", "packages/frontend-defaults/**", "packages/frontend-app-api/**"],
+      "files": [
+        "apps/**",
+        "packages/frontend-defaults/**",
+        "packages/frontend-app-api/**"
+      ],
       "rules": {
         "unocss/order": "off"
       }
     },
     {
-      "files": ["packages/plugins/*/test/**"],
+      "files": [
+        "packages/plugins/*/test/**"
+      ],
       "rules": {
         "playwright/no-raw-locators": "error",
         "playwright/no-eval": "error",
@@ -973,13 +1176,24 @@
       }
     },
     {
-      "files": ["**/test/**", "**/*.test.ts", "**/*.test.tsx", "**/*.stories.ts", "**/*.stories.tsx", "e2e/**"],
+      "files": [
+        "**/test/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.stories.ts",
+        "**/*.stories.tsx",
+        "e2e/**"
+      ],
       "rules": {
         "conciv/no-geometry-in-tests": "error"
       }
     },
     {
-      "files": ["**/test/**", "**/*.test.ts", "**/*.test.tsx"],
+      "files": [
+        "**/test/**",
+        "**/*.test.ts",
+        "**/*.test.tsx"
+      ],
       "rules": {
         "conciv/banned-vocabulary": "off",
         "conciv/no-query-existence-assert": "error"
@@ -1003,43 +1217,60 @@
       }
     },
     {
-      "files": ["**/test/fixtures/**"],
+      "files": [
+        "**/test/fixtures/**"
+      ],
       "rules": {
         "conciv/max-test-timeout": "off"
       }
     },
     {
-      "files": ["packages/simulation/src/**", "packages/engine-kit/src/**"],
+      "files": [
+        "packages/simulation/src/**",
+        "packages/engine-kit/src/**"
+      ],
       "rules": {
         "conciv/no-predicate-waits": "error"
       }
     },
     {
-      "files": ["**/until.ts", "**/run-stream.ts"],
+      "files": [
+        "**/until.ts",
+        "**/run-stream.ts"
+      ],
       "rules": {
         "conciv/no-predicate-waits": "off"
       }
     },
     {
-      "files": ["e2e/nextjs/packed/harness.ts", "e2e/nextjs/test/packed-trust-policy-install.spec.ts"],
+      "files": [
+        "e2e/nextjs/packed/harness.ts",
+        "e2e/nextjs/test/packed-trust-policy-install.spec.ts"
+      ],
       "rules": {
         "conciv/no-hand-made-temp-dir": "off"
       }
     },
     {
-      "files": ["packages/engine-kit/src/harness-engine.ts"],
+      "files": [
+        "packages/engine-kit/src/harness-engine.ts"
+      ],
       "rules": {
         "conciv/no-hand-made-temp-dir": "off"
       }
     },
     {
-      "files": ["packages/backend-defaults/src/core/session/instruction-state.ts"],
+      "files": [
+        "packages/backend-defaults/src/core/session/instruction-state.ts"
+      ],
       "rules": {
         "conciv/banned-vocabulary": "off"
       }
     },
     {
-      "files": ["packages/backend-app-api/src/**"],
+      "files": [
+        "packages/backend-app-api/src/**"
+      ],
       "rules": {
         "require-yield": "off"
       }
@@ -1062,13 +1293,17 @@
       }
     },
     {
-      "files": ["packages/frontend-app-api/src/plugin/dialog-stack.tsx"],
+      "files": [
+        "packages/frontend-app-api/src/plugin/dialog-stack.tsx"
+      ],
       "rules": {
         "no-unassigned-vars": "off"
       }
     },
     {
-      "files": ["packages/frontend-app-api/src/persistence/persist.ts"],
+      "files": [
+        "packages/frontend-app-api/src/persistence/persist.ts"
+      ],
       "rules": {
         "unicorn/no-useless-spread": "off"
       }
@@ -1102,7 +1337,9 @@
       }
     },
     {
-      "files": ["packages/frontend-app-api/src/plugin/session-store-machine.ts"],
+      "files": [
+        "packages/frontend-app-api/src/plugin/session-store-machine.ts"
+      ],
       "rules": {
         "unicorn/no-array-sort": "off"
       }
@@ -1124,21 +1361,31 @@
       }
     },
     {
-      "files": ["packages/log/**"],
+      "files": [
+        "packages/log/**"
+      ],
       "rules": {
         "no-restricted-imports": "off",
         "conciv/one-way-to-log": "off"
       }
     },
     {
-      "files": ["packages/log/src/*.ts", "packages/log/src/client/**"],
+      "files": [
+        "packages/log/src/*.ts",
+        "packages/log/src/client/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "group": ["./server", "./server/**", "../server", "../server/**"],
+                "group": [
+                  "./server",
+                  "./server/**",
+                  "../server",
+                  "../server/**"
+                ],
                 "message": "The shared entry (src/*.ts) and the client entry (src/client/**) run in a browser and may not import src/server/**, which is Node only."
               }
             ]
@@ -1147,7 +1394,9 @@
       }
     },
     {
-      "files": ["packages/publish/**"],
+      "files": [
+        "packages/publish/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1155,7 +1404,11 @@
             "paths": [
               {
                 "name": "@hono/node-server",
-                "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
+                "importNames": [
+                  "serve",
+                  "createAdaptorServer",
+                  "getRequestListener"
+                ],
                 "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
               },
               {
@@ -1178,18 +1431,31 @@
               },
               {
                 "name": "@tanstack/solid-router",
-                "importNames": ["Link"],
+                "importNames": [
+                  "Link"
+                ],
                 "message": "Import the shell's Link from frontend-defaults src/lib/link.tsx (createLink over the kit Anchor), never @tanstack/solid-router's Link: the kit Anchor registers the link with the widget agent so it can press it."
               }
             ],
             "patterns": [
               {
-                "group": ["@tanstack/ai", "@tanstack/ai-*", "@tanstack/ai/**", "@tanstack/ai-*/**"],
+                "group": [
+                  "@tanstack/ai",
+                  "@tanstack/ai-*",
+                  "@tanstack/ai/**",
+                  "@tanstack/ai-*/**"
+                ],
                 "message": "Only the chat engine (backend-defaults ai, the harness adapters, the client chat) and packages/types may import @tanstack/ai*; use @conciv/types and those entries."
               },
               {
-                "group": ["@ark-ui", "@ark-ui/**"],
-                "allowImportNames": ["useListCollection", "useFilter"],
+                "group": [
+                  "@ark-ui",
+                  "@ark-ui/**"
+                ],
+                "allowImportNames": [
+                  "useListCollection",
+                  "useFilter"
+                ],
                 "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
               }
             ]
@@ -1199,12 +1465,17 @@
       }
     },
     {
-      "files": ["packages/**/src/**"],
+      "files": [
+        "packages/**/src/**"
+      ],
       "rules": {
         "conciv/no-color-literal": [
           "error",
           {
-            "tokens": ["packages/ui-kit-system/src/tokens.css", "packages/ui-kit-chat/src/theme/tokens.css"],
+            "tokens": [
+              "packages/ui-kit-system/src/tokens.css",
+              "packages/ui-kit-chat/src/theme/tokens.css"
+            ],
             "allow": [
               {
                 "file": "packages/ui-kit-system/src/tokens.css",
@@ -1305,7 +1576,10 @@
       }
     },
     {
-      "files": ["**/test/**", "**/*.test.*"],
+      "files": [
+        "**/test/**",
+        "**/*.test.*"
+      ],
       "rules": {
         "conciv/no-color-literal": "off"
       }
