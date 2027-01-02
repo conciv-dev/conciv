@@ -10,8 +10,13 @@ export var BrowserTabsChange /* const */
 export var HistoryCommand /* const */
 export var ListedBrowserTab /* const */
 export var ListedServer /* const */
+export var ListedTabRow /* const */
+export var ListedTabsAnswer /* const */
+export var OpenTabRow /* const */
+export var SessionTabRow /* const */
 export var TabIdInput /* const */
 export var TabServer /* const */
+export var UnauthorizedTabRow /* const */
 export var WIDGET_HISTORY_MAX_BYTES /* const */
 export var WidgetHistoryAppend /* const */
 export var WidgetHistoryAppendOutcome /* const */
