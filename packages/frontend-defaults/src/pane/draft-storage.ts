@@ -16,7 +16,6 @@ import {persistStore} from '@internal/frontend-app-api/persistence/persist'
 import type {BlobReference, DraftStore} from '../runtime/persistence/drafts.js'
 import {differenceBy, intersectionBy, isEqual, keyBy, union, uniqBy} from 'es-toolkit'
 import {claimsNote, decodeNotes, durableNote, noteValue} from '../composer/note-schema.js'
-import type {AttachmentState, ComposerDraft, ComposerDraftWriter} from '@conciv/ui-kit-chat'
 import {type DraftItem, DraftItemSchema, ReasoningEffortSchema} from '@conciv/types/chat-types'
 import {type DraftContent, type Drafts, sameContent, useDrafts} from '../app/drafts-provider.js'
 import {
