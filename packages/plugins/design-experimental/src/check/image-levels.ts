@@ -3,6 +3,7 @@ import type {Tree} from '../model/tree.js'
 import type {Box, Size} from '../model/geometry.js'
 import {overlapFromTheCorner} from '../raster/compare.js'
 import {CHANNELS, type Pixels} from '../raster/raster.js'
+import {readSubpixel, type Subpixel} from './subpixel.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Bitmap, Compare, Mask, Render} from './renders.js'
@@ -188,11 +189,14 @@ export type Weighed = {
   readonly unattributed: number
 }
 
+export type LevelSubpixel = {readonly level: Level; readonly at: Ref | null; readonly read: Subpixel}
+
 export type Looking = {
   readonly differences: readonly LevelDifference[]
   readonly readings: readonly PairReading[]
   readonly text: readonly LevelTextLeftOut[]
   readonly artwork: readonly LevelArtworkLeftOut[]
+  readonly subpixel: readonly LevelSubpixel[]
   readonly weighed: readonly Weighed[]
   readonly unread: readonly UnreadLevel[]
 }
@@ -217,7 +221,15 @@ const UNCLAIMED = -1
 
 const PAINTED_MARKS: readonly string[] = ['image', 'svg']
 
-const NOTHING_LOOKED: Looking = {differences: [], readings: [], text: [], artwork: [], weighed: [], unread: []}
+const NOTHING_LOOKED: Looking = {
+  differences: [],
+  readings: [],
+  text: [],
+  artwork: [],
+  subpixel: [],
+  weighed: [],
+  unread: [],
+}
 
 const EXCLUDED = 1
 
@@ -796,6 +808,7 @@ const unreadAt = (look: Look, reason: string): Looking => ({
   readings: [],
   text: [],
   artwork: [],
+  subpixel: [],
   weighed: [],
   unread: [{level: look.level, at: look.at, reason}],
 })
@@ -868,12 +881,23 @@ const readLook = (input: {
   const weighedPixels = countWeighed(mask, excluded)
   const leftOutSaid = sayWhatWasLeftOut(look, leftOut)
   const artworkSaid = sayWhatArtworkWasLeftOut({look, seen: artwork.seen, counted: artworkLeftOut})
+  const halfAPixelSaid: LevelSubpixel = {
+    level: look.level,
+    at: look.at,
+    read: readSubpixel({
+      page: scaled.page.bitmap,
+      design: scaled.design.bitmap,
+      weighed,
+      compare: input.compare,
+    }),
+  }
   if (weighedPixels === NOTHING)
     return {
       differences: [],
       readings,
       text: [leftOutSaid],
       artwork: [artworkSaid],
+      subpixel: [halfAPixelSaid],
       weighed: [whatWasWeighed],
       unread: [{level: look.level, at: look.at, reason: sayNothingWasWeighed(pixels)}],
     }
@@ -894,7 +918,15 @@ const readLook = (input: {
       ]
     },
   )
-  return {differences, readings, text: [leftOutSaid], artwork: [artworkSaid], weighed: [whatWasWeighed], unread: []}
+  return {
+    differences,
+    readings,
+    text: [leftOutSaid],
+    artwork: [artworkSaid],
+    subpixel: [halfAPixelSaid],
+    weighed: [whatWasWeighed],
+    unread: [],
+  }
 }
 
 export const readImageLevels = (input: {
@@ -909,6 +941,7 @@ export const readImageLevels = (input: {
       readings: [...held.readings, ...looked.readings],
       text: [...held.text, ...looked.text],
       artwork: [...held.artwork, ...looked.artwork],
+      subpixel: [...held.subpixel, ...looked.subpixel],
       weighed: [...held.weighed, ...looked.weighed],
       unread: [...held.unread, ...looked.unread],
     }

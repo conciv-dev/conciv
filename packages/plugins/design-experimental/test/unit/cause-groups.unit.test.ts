@@ -127,6 +127,7 @@ describe('the answer counts causes, and a cause carries every place it was seen'
       unattributed: 0,
       text: {left: 'out', pixels: 0, differing: 0, reason: 'the glyph boxes were left out of the comparison'},
       artwork: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no artwork here', seen: []},
+      subpixel: {read: 'unread', reason: 'the comparison found nothing differing in what it weighed'},
     },
     differences: [],
     unattributed: [],
