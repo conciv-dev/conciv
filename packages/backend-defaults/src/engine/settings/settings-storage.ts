@@ -1,5 +1,4 @@
 import {join} from 'node:path'
-import {EvlogError} from 'evlog'
 import type {Storage} from 'unstorage'
 import {isDeepStrictEqual} from 'node:util'
 import {savePrivateFile} from '@conciv/home/state-dir'
@@ -13,9 +12,9 @@ import type {LogSources} from '@conciv/home/log-settings'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {eachInUnit, type LogSettings} from '@internal/log/server'
 import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
-import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import {decodePreferences, type Preferences} from '@conciv/types/preferences'
+import {catalogError, causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {SettingsNamespaceSchema, type SettingsScope, type SettingsSnapshot} from '@conciv/protocol'
 import {Context, Effect, FileSystem, Layer, PubSub, Schedule, Schema, Scope, Semaphore, Stream} from 'effect'
 
@@ -78,8 +77,7 @@ const writeSettings = (location: SettingsLocation, key: string, value: string) =
     )
   return Effect.tryPromise({
     try: () => storage.setItem(key, value),
-    catch: (cause) =>
-      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SETTINGS_WRITE_FAILED(causeFrom(cause)),
+    catch: (cause) => catalogError(cause) ?? engineErrors.SETTINGS_WRITE_FAILED(causeFrom(cause)),
   })
 }
 

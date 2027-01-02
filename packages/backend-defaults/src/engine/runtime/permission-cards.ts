@@ -1,5 +1,5 @@
-import {EvlogError} from 'evlog'
 import {partition} from 'es-toolkit'
+import type {EvlogError} from 'evlog'
 import type {ToolDomain} from '../../index.js'
 import type {ConcivDb} from '../../db/connection.js'
 import {Effect, Layer, Option, Schema} from 'effect'
@@ -7,9 +7,9 @@ import {loadInstructionEntries} from './instruction-entries.js'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {type BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {readableRules, storedSessionRules} from '../sessions/session-rows.js'
-import {causeFrom, engineErrors, engineRuntimeErrors, permissionErrors} from '@conciv/errors'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../index.js'
+import {catalogError, causeFrom, engineErrors, engineRuntimeErrors, permissionErrors} from '@conciv/errors'
 import {
   Agent,
   Bus,
@@ -133,9 +133,7 @@ function observedValues(read: Instructions.ReadResult) {
 }
 
 function instructionFailure(error: unknown) {
-  return EvlogError.isEvlogError(error) && error.code
-    ? error
-    : engineRuntimeErrors.INSTRUCTION_STATE_FAILED(causeFrom(error))
+  return catalogError(error) ?? engineRuntimeErrors.INSTRUCTION_STATE_FAILED(causeFrom(error))
 }
 export const pluginInstructions = Effect.fn('core.instructions.load')(function* (
   sessionId: SessionId,

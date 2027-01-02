@@ -1,8 +1,7 @@
 import path from 'path'
-import {EvlogError} from 'evlog'
 import whichPackage from 'which'
 import {Effect, FileSystem, Option} from 'effect'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 
 export const which = Effect.fn('which')(function* (command: string, env?: NodeJS.ProcessEnv, bin?: string) {
   const base = env?.PATH ?? env?.Path ?? process.env.PATH ?? process.env.Path ?? ''
@@ -14,8 +13,7 @@ export const which = Effect.fn('which')(function* (command: string, env?: NodeJS
         path: full,
         pathExt: env?.PATHEXT ?? env?.PathExt ?? process.env.PATHEXT ?? process.env.PathExt,
       }),
-    catch: (cause: unknown) =>
-      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.EXECUTABLE_LOOKUP_FAILED(causeFrom(cause)),
+    catch: (cause: unknown) => catalogError(cause) ?? engineErrors.EXECUTABLE_LOOKUP_FAILED(causeFrom(cause)),
   })
   return found ?? (yield* appExecutionAlias(command, full))
 })

@@ -16,7 +16,7 @@ import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {type CodeDriver, quickJSThreadDriver} from './quickjs-thread.js'
 import {type ChatContentPart, ChatContentPartSchema} from '@conciv/types/chat-types'
 import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/chat-types'
-import {aiErrors, causeFrom, engineErrors, engineRuntimeErrors, SECRET_REFUSAL} from '@conciv/errors'
+import {aiErrors, catalogError, causeFrom, engineErrors, engineRuntimeErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {type CodeModeTool, createCodeMode, createCodeModeTool, jsonSchemaToTypeScript} from '@tanstack/ai-code-mode'
 import {
   codeModeActivity,
@@ -537,8 +537,7 @@ export function codeModeTools({
     const caller = context?.abortSignal
     const abortSignal = caller === undefined ? ended.signal : AbortSignal.any([caller, ended.signal])
     const run: CallParts[] = []
-    const failed = (cause: unknown) =>
-      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.PROGRAM_RUN_FAILED(causeFrom(cause))
+    const failed = (cause: unknown) => catalogError(cause) ?? engineErrors.PROGRAM_RUN_FAILED(causeFrom(cause))
     const {execute} = yield* Effect.try({
       try: () =>
         createCodeModeTool({...config, tools: serverTools.map((each) => childCall(each, secrets, run, tracer, ids))}),

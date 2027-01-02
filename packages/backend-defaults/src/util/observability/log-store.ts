@@ -4,11 +4,11 @@ import {Log} from '@internal/log'
 import * as Logs from '@internal/logs-query/logs'
 import type {logEvents} from '../../db/schema.js'
 import {insertRows, logRows} from './log-query.js'
-import {type DrainContext, EvlogError} from 'evlog'
+import type {DrainContext, EvlogError} from 'evlog'
 import type {ConcivDb} from '../../db/connection.js'
-import {causeFrom, engineErrors} from '@conciv/errors'
 import * as LogRows from '@internal/logs-query/log-rows'
 import type {Retention} from '@conciv/types/config-types'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {type StoredLogEvent, toLogEvent} from '@internal/logs-query/rows'
 import {createDrainBatches, jsonText, type LogSettings} from '@internal/log/server'
 import {Clock, Context, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, type Scope, Stream} from 'effect'
@@ -168,8 +168,7 @@ export function layer(retention: Retention) {
 
       const flush = Effect.tryPromise({
         try: () => batches.flush(),
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.LOG_FLUSH_FAILED(causeFrom(cause)),
+        catch: (cause: unknown) => catalogError(cause) ?? engineErrors.LOG_FLUSH_FAILED(causeFrom(cause)),
       })
       const bind = (db: ConcivDb) =>
         Effect.gen(function* () {

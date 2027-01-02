@@ -24,14 +24,14 @@ import type {SessionSearch} from '../../sessions/session-search.js'
 import type * as Settings from '../../settings/settings-storage.js'
 import {Context, Effect, type ManagedRuntime, Option} from 'effect'
 import type * as Identifier from '@conciv/protocol/schema/identifier'
+import type {AuditableLogger, EvlogError, RequestLogger} from 'evlog'
 import {implement, type Implementer, type ORPCError} from '@orpc/server'
 import type * as LogStore from '../../../util/observability/log-store.js'
-import {type AuditableLogger, EvlogError, type RequestLogger} from 'evlog'
 import type {CoreRuntime, SessionScope} from '../../runtime/scope-types.js'
 import {answerCatalogErrors} from '@conciv/backend-app-api/core/rpc-errors'
-import {causeFrom, engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
 import type {FileSystem, SessionInbox, SkillInstructions} from '../../../index.js'
 import {type EffectWrapOptions, middlewareGen, type WithEffectContext} from '@orpc/effect'
+import {catalogError, causeFrom, engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
 import {type RpcContext, rpcHeader, type RpcShownPage, type RpcSocketTrust} from '@conciv/types/rpc-types'
 import {EvlogLogger, type EvlogLoggerContext, type LogSettings, type UnitRuntime} from '@internal/log/server'
 import {
@@ -206,8 +206,7 @@ const callerShown = Effect.fn('core.rpc.callerShown')(function* ({socket}: RpcCo
   if (hasPageEffect(socket.settled)) return yield* socket.settled.ready
   return yield* Effect.tryPromise({
     try: () => socket.settled(),
-    catch: (cause: unknown) =>
-      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.TAB_REGISTRATION_FAILED(causeFrom(cause)),
+    catch: (cause: unknown) => catalogError(cause) ?? engineErrors.TAB_REGISTRATION_FAILED(causeFrom(cause)),
   })
 })
 
