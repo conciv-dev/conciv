@@ -1,5 +1,4 @@
-import {isEqual, omit} from 'es-toolkit'
-import {widgetPluginErrors} from '@conciv/errors'
+import {sameFailure, widgetPluginErrors} from '@conciv/errors'
 
 export const WATCH_RETRY_MS = 1_000
 
@@ -76,21 +75,6 @@ type HostTransition<Listing> = {
 
 type Following = Extract<HostState, {status: 'following'}>
 
-function failureDetails(error: Error) {
-  return omit(Object.getOwnPropertyDescriptors(error), ['stack'])
-}
-
-export function sameFailure(previous: unknown, cause: unknown): boolean {
-  if (Object.is(previous, cause)) return true
-  if (!(previous instanceof Error && cause instanceof Error)) return false
-  return (
-    previous.name === cause.name &&
-    previous.message === cause.message &&
-    Object.is(previous.cause, cause.cause) &&
-    isEqual(failureDetails(previous), failureDetails(cause))
-  )
-}
-
 export function createHostState(): HostState {
   return {status: 'stopped', nextAttempt: 1, retries: 0, listFailures: 0}
 }
@@ -116,13 +100,7 @@ export function transitionHost<Listing>(state: HostState, event: HostEvent<Listi
       if (state.status === 'stopped') return unchanged(state)
 
       return {
-        state: {
-          status: 'stopped',
-          nextAttempt: state.nextAttempt,
-          retries: state.retries,
-          watchCause: state.watchCause,
-          listFailures: 0,
-        },
+        state: {...createHostState(), nextAttempt: state.nextAttempt},
         commands: [
           {type: 'unsubscribe-credentials'},
           ...cancelled<Listing>(state),

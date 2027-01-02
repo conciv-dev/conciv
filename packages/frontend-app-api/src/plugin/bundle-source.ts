@@ -1,14 +1,13 @@
 import {z} from 'zod'
-import {minDelay} from '@conciv/client'
 import {createManager} from './manager'
 import type {ConcivClient} from '@conciv/client'
 import type {EngineConnection} from '@conciv/client'
 import type {PluginExperimentalSource} from './plugins'
 import {type Accessor, observable, untrack} from 'solid-js'
-import {causeFrom, widgetPluginErrors} from '@conciv/errors'
-import {delay, isEqual, noop, once, uniqBy} from 'es-toolkit'
-import type {PluginOptions} from '@conciv/frontend-plugin-api'
+import {causeFrom, sameFailure, widgetPluginErrors} from '@conciv/errors'
 import {type Entry, Scope, useLog} from '@conciv/frontend-plugin-api/host'
+import {delay, isEqual, noop, once, attempt as tryLog, uniqBy} from 'es-toolkit'
+import {MIN_DELAY, minDelay, type PluginOptions} from '@conciv/frontend-plugin-api'
 import type {BridgePluginExperimental, BridgePluginExperimentals, InstalledSource} from './startup'
 import {type EnableState, type Installed, pluginEnabled, pluginIdAvailable, shipsPluginExperimental} from './installed'
 import {
@@ -17,7 +16,6 @@ import {
   type HostEndpoint,
   type HostEvent,
   isCurrentHostWatch,
-  sameFailure,
   transitionHost,
 } from './host-machine'
 
@@ -82,6 +80,10 @@ function endpointFor(url: string): HostEndpoint | undefined {
   return url === '' ? undefined : {url, authorization: undefined}
 }
 
+function emptyInventory(): Inventory {
+  return {reserved: [], server: new Set(), unreadable: new Map(), builtinOptions: new Map()}
+}
+
 export function createBundleSource(input: {
   readonly client: ConcivClient
   readonly apiBase: Accessor<string>
@@ -104,7 +106,7 @@ export function createBundleSource(input: {
 
   const current: {rows: readonly EnableState[] | undefined; inventory: Inventory} = {
     rows: undefined,
-    inventory: {reserved: [], server: new Set(), unreadable: new Map(), builtinOptions: new Map()},
+    inventory: emptyInventory(),
   }
 
   const following = () => machine.state.status === 'following' && machine.state.endpoint !== undefined
@@ -136,7 +138,7 @@ export function createBundleSource(input: {
           try {
             perform(command)
           } catch (error) {
-            log.error({message: '[plugin] plugin host command failed', command: command.type, error})
+            tryLog(() => log.error({message: '[plugin] plugin host command failed', command: command.type, error}))
           }
         }
         events.shift()
@@ -154,24 +156,35 @@ export function createBundleSource(input: {
     }
     finishFailures(pluginId)
     failures.set(pluginId, {cause: error, count: 1})
-    log.error({message: '[plugin] plugin bundle read failed', pluginId, error})
+    tryLog(() => log.error({message: '[plugin] plugin bundle read failed', pluginId, error}))
   }
 
   function finishFailures(pluginId: string) {
     const count = failures.get(pluginId)?.count
     failures.delete(pluginId)
-    if (count && count > 1) log.warn({message: '[plugin] repeated plugin read failures', pluginId, count})
+    if (count && count > 1) tryLog(() => log.warn({message: '[plugin] repeated plugin read failures', pluginId, count}))
   }
 
   function schedule(event: HostEvent<Listing>, delayMs: number, signal: AbortSignal) {
     void delay(delayMs, {signal}).then(() => dispatch(event), noop)
   }
 
+  function guardSubscriber<T>(signal: AbortSignal, receive: (value: T) => void) {
+    return (value: T) => {
+      if (signal.aborted) return
+      try {
+        receive(value)
+      } catch (error) {
+        tryLog(() => log.error({message: '[plugin] plugin host subscription failed', error}))
+      }
+    }
+  }
+
   function perform(command: HostCommand<Listing>) {
     switch (command.type) {
       case 'subscribe-credentials': {
         const credentials = fork('credentials')
-        const addresses = observable(input.apiBase).subscribe(followEndpoint)
+        const addresses = observable(input.apiBase).subscribe(guardSubscriber(credentials.signal, followEndpoint))
         const unsubscribeAddresses = () => addresses.unsubscribe()
         credentials.addFinalizer(unsubscribeAddresses)
         return
@@ -191,8 +204,8 @@ export function createBundleSource(input: {
           })
           .catch((error: unknown) => {
             if (signal.aborted) return
-            log.error({message: 'following the plugin enable state failed', action: 'plugins', error})
             loaded.reject(error)
+            tryLog(() => log.error({message: 'following the plugin enable state failed', action: 'plugins', error}))
           })
         void watchPlugins(command.attempt, signal)
         return
@@ -219,16 +232,18 @@ export function createBundleSource(input: {
         firstListed(command.failed)
         return
       case 'log-list-error':
-        log.error({message: '[plugin] plugin listing failed', error: command.cause})
+        tryLog(() => log.error({message: '[plugin] plugin listing failed', error: command.cause}))
         return
       case 'log-repeated-list-failures':
-        log.warn({message: '[plugin] repeated plugin listing failures', count: command.failures})
+        tryLog(() => log.warn({message: '[plugin] repeated plugin listing failures', count: command.failures}))
         return
       case 'log-watch-retry':
-        log.debug({message: '[plugin] plugin watch failed', attempt: command.attempt, error: command.cause})
+        tryLog(() =>
+          log.debug({message: '[plugin] plugin watch failed', attempt: command.attempt, error: command.cause}),
+        )
         return
       case 'log-watch-reconnected':
-        log.debug({message: '[plugin] plugin watch reconnected', retries: command.retries})
+        tryLog(() => log.debug({message: '[plugin] plugin watch reconnected', retries: command.retries}))
         return
     }
   }
@@ -241,11 +256,11 @@ export function createBundleSource(input: {
     if (state.endpoint?.url !== endpoint?.url) dispatch({type: 'endpoint.changed', endpoint, quitting: false})
     if (!endpoint) return
     const reachability = fork('reachability')
-    const {signal} = reachability
-    const unsubscribe = input.connection()?.subscribeReachability((reachable) => {
-      if (!signal.aborted)
+    const unsubscribe = input.connection()?.subscribeReachability(
+      guardSubscriber(reachability.signal, (reachable) => {
         dispatch({type: 'endpoint.changed', endpoint: reachable ? endpoint : undefined, quitting: false})
-    })
+      }),
+    )
     if (unsubscribe) reachability.addFinalizer(unsubscribe)
   }
 
@@ -282,14 +297,14 @@ export function createBundleSource(input: {
 
   async function listPlugins(attempt: number, timeoutMs: number, listing: Scope) {
     const {signal} = listing
-    schedule({type: 'list.timed-out', attempt, quitting: false}, timeoutMs, signal)
     try {
+      schedule({type: 'list.timed-out', attempt, quitting: false}, timeoutMs, signal)
       const result = await readListing(signal)
       if (!signal.aborted) dispatch({type: 'list.succeeded', attempt, listing: result, quitting: false})
     } catch (cause) {
       if (!signal.aborted) dispatch({type: 'list.failed', attempt, cause, quitting: false})
     } finally {
-      void listing.close()
+      if (forks.get('listing') === listing) stop('listing')
     }
   }
 
@@ -310,12 +325,13 @@ export function createBundleSource(input: {
       shipped.flatMap((plugin) => (pluginIdAvailable(plugin.id, input.builtins) ? [] : [plugin.id])),
     )
     if (!reserved.success) throw widgetPluginErrors.EXPERIMENTALS_NOT_LISTED(causeFrom(reserved.error))
+    const candidates = shipped.filter((plugin) => !reserved.data.includes(plugin.id))
+    const ids = new Set(candidates.map((plugin) => plugin.id))
+    for (const pluginId of failures.keys()) {
+      if (!ids.has(pluginId)) finishFailures(pluginId)
+    }
     const unreadable = new Map<string, string>()
-    const read = await Promise.all(
-      shipped
-        .filter((plugin) => !reserved.data.includes(plugin.id))
-        .map((plugin) => readPlugin(plugin.id, unreadable, signal)),
-    )
+    const read = await Promise.all(candidates.map((plugin) => readPlugin(plugin.id, unreadable, signal)))
     return {
       plugins: new Map(read.flatMap((entry) => (entry ? [entry] : []))),
       reserved: reserved.data,
@@ -333,7 +349,7 @@ export function createBundleSource(input: {
   ): Promise<[string, BridgePluginExperimental] | undefined> {
     const previous = plugins.get(pluginId)
     try {
-      const {data} = await minDelay(input.client.plugin.experimental({id: pluginId}, {signal}))
+      const {data} = await minDelay(input.client.plugin.experimental({id: pluginId}, {signal}), {...MIN_DELAY, signal})
       signal.throwIfAborted()
       const bundle = PluginExperimentalSchema.safeParse({...data, id: pluginId})
       if (!bundle.success)
@@ -354,9 +370,6 @@ export function createBundleSource(input: {
     const changes = [...listed].filter(([pluginId, plugin]) => plugins.get(pluginId) !== plugin)
     const previous = current.inventory
     current.inventory = next
-    for (const pluginId of failures.keys()) {
-      if (!listed.has(pluginId) && !next.unreadable.has(pluginId)) finishFailures(pluginId)
-    }
     if (
       removed.length === 0 &&
       changes.length === 0 &&
@@ -418,12 +431,13 @@ export function createBundleSource(input: {
       try {
         listener(signal)
       } catch (error) {
-        log.error({message: '[plugin] a plugin source listener failed', error})
+        tryLog(() => log.error({message: '[plugin] a plugin source listener failed', error}))
       }
     }
   }
 
   function listen(listener: (signal: BundleSignal) => void) {
+    if (scope.signal.aborted || machine.state.status === 'stopped') return noop
     listeners.add(listener)
     return () => listeners.delete(listener)
   }
@@ -437,11 +451,14 @@ export function createBundleSource(input: {
     await loaded.promise
     if (machine.state.status === 'stopped') throw widgetPluginErrors.SOURCE_DISPOSED()
     const previous = current.rows
-    current.rows = uniqBy([{id: pluginId, enabled: value}, ...(previous ?? [])], (row) => row.id)
+    const next = {id: pluginId, enabled: value}
+    current.rows = uniqBy([next, ...(previous ?? [])], (row) => row.id)
     changed()
+    if (scope.signal.aborted) throw widgetPluginErrors.SOURCE_DISPOSED()
     try {
-      await enableStore.setEnabled(pluginId, value)
+      await enableStore.setEnabled(next, scope.signal)
     } catch (error) {
+      if (scope.signal.aborted) throw error
       current.rows = previous
       changed()
       throw error
@@ -450,7 +467,7 @@ export function createBundleSource(input: {
 
   firstListing.promise.catch(noop)
   loaded.promise.catch((error: unknown) =>
-    log.warn({message: 'the stored plugin enable state did not load', action: 'plugin', error}),
+    tryLog(() => log.warn({message: 'the stored plugin enable state did not load', action: 'plugin', error})),
   )
   dispatch({type: 'started', endpoint: endpointFor(untrack(input.apiBase)), quitting: false})
 
@@ -489,11 +506,14 @@ export function createBundleSource(input: {
     },
     dispose() {
       listeners.clear()
-      for (const pluginId of failures.keys()) finishFailures(pluginId)
       dispatch({type: 'stopped'})
       loaded.reject(widgetPluginErrors.SOURCE_DISPOSED())
       firstListing.reject(widgetPluginErrors.TRUST_ENDED_BEFORE_LISTING())
       void scope.close()
+      plugins.clear()
+      current.rows = undefined
+      current.inventory = emptyInventory()
+      for (const pluginId of failures.keys()) finishFailures(pluginId)
     },
   }
 }
