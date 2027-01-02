@@ -27,6 +27,8 @@ import {
   serverRow,
   type TabRow,
   type TabsListing,
+  TabsListingSchema,
+  type Unreachable,
   withEngineMcp,
 } from './engine-read.js'
 
@@ -60,6 +62,7 @@ const HUB_TOOLS: readonly Tool[] = [
         session: {type: 'string', description: 'List only this session.'},
       },
     },
+    outputSchema: z.toJSONSchema(TabsListingSchema, {io: 'output'}),
   },
   {
     name: 'execute_typescript',
@@ -112,8 +115,6 @@ const UnrunSchema = z.union([
 type Usable = {row: EngineRow; mcpUrl: string}
 
 type CallAnswer = Awaited<ReturnType<MCPClient['callTool']>>
-
-type Unreachable = {root: string; error: string}
 
 type Engines = {usable: Usable[]; unreachable: Unreachable[]}
 

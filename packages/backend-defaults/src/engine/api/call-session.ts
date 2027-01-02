@@ -1,7 +1,6 @@
 import {EvlogError} from 'evlog'
 import type {Scope} from 'effect'
 import {Cause, Effect, Exit} from 'effect'
-import type {TabRowsAnswer} from './tab-rows.js'
 import type {EngineRuntime} from '../lib/logging.js'
 import {aiErrors, declaredText} from '@conciv/errors'
 import type {RequestUnit} from '@internal/log/server'
@@ -9,6 +8,7 @@ import type {Caller} from '@conciv/protocol/schema/tool'
 import type {SessionScope} from '../runtime/scope-types.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import type {CallEnd, callTrace, HubOrigin} from './call-trace.js'
+import type {ListedTabsAnswer} from '@conciv/protocol/schema/browser-tab'
 import {type OutsideCalls, readHeldExit} from '../runtime/outside-calls.js'
 import type {BrowserTabId, HarnessSessionId, NativeSessionRef, SessionId} from '@conciv/types/chat-types'
 import {EXECUTE_TOOL_NAME, type ExecuteResult, ExecuteResultSchema} from '@conciv/protocol/execute-schemas'
@@ -61,7 +61,7 @@ export type CallDeps = {
   agentSession: (ref: NativeSessionRef) => Effect.Effect<SessionId, EvlogError>
   anonymousSession: () => Effect.Effect<SessionId, EvlogError>
   engine: {harnessKind: string; cwd: string}
-  tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Effect.Effect<TabRowsAnswer, EvlogError>
+  tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Effect.Effect<ListedTabsAnswer, EvlogError>
   tabOpen: (tabId: BrowserTabId) => Effect.Effect<boolean, EvlogError>
   sessionExists: (sessionId: SessionId) => Effect.Effect<boolean, EvlogError>
   admitOutside: (

@@ -8,8 +8,9 @@ import {HTTPException} from 'hono/http-exception'
 import {loopbackHostAllowlist} from '../lib/cors.js'
 import {defineTool} from '@conciv/types/chat-tool-types'
 import {createMCPServer, nestedInput} from '../../ai.js'
+import {type CodeReply, failureText} from '@conciv/protocol'
 import corePackage from '../../../package.json' with {type: 'json'}
-import {type CodeReply, failureText, safeStringify} from '@conciv/protocol'
+import {ListedTabsAnswer} from '@conciv/protocol/schema/browser-tab'
 import {EXECUTE_TOOL_NAME, ExecuteInputSchema} from '@conciv/protocol/execute-schemas'
 import {type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../index.js'
 import {aiErrors, catalogError, causeFrom, declaredText, engineRuntimeErrors} from '@conciv/errors'
@@ -108,17 +109,19 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
     name: LIST_TABS_TOOL_NAME,
     description: LIST_TABS_DESCRIPTION,
     inputSchema: ListTabsToolSchema,
-  }).server((args) =>
-    deps.runtime.runInCurrentUnit(
+    outputSchema: ListedTabsAnswer,
+  }).server(async (args) => {
+    const read = await deps.runtime.runInCurrentUnit(
       Effect.gen(function* () {
         const refusal = yield* admitCaller(deps, request)
-        if (refusal !== null) return refusedReply(refusal)
-        const {tabs, server} = yield* deps.tabRows(args)
-        return {content: [{type: 'text', text: safeStringify({tabs, server})}], structuredContent: {tabs, server}}
+        if (refusal !== null) return {refused: refusal, answer: null}
+        return {refused: null, answer: yield* deps.tabRows(args)}
       }),
       {signal: request.signal},
-    ),
-  )
+    )
+    if (read.answer === null) throw new Error(read.refused)
+    return read.answer
+  })
 }
 
 const engineTools = Effect.fn('core.mcp.tools')(function* (

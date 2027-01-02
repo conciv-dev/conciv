@@ -31,8 +31,9 @@ export function ToolDisplay(props: ToolDisplayProps): JSX.Element {
   const [local, tool] = splitProps(props, ['id', 'render', 'renderPending', 'durationMs', 'tag', 'answer'])
   const error = createMemo(() => toolDisplayError(tool.status, tool.error))
   const durationMs = (): number | undefined => local.durationMs
-  const errorTitle = () =>
-    tool.tool === 'websearch' ? webSearchProviderLabel(ProviderSchema.parse(tool.metadata.provider)) : undefined
+  const errorTitle = createMemo(() =>
+    tool.tool === 'websearch' ? webSearchProviderLabel(ProviderSchema.parse(tool.metadata.provider)) : undefined,
+  )
   const errorSubtitle = createMemo(() => toolErrorSubtitle(tool))
   const entry = createMemo(() => local.render?.(tool.tool))
   const render = createMemo((): ToolComponent => entry()?.render ?? (local.renderPending ? PendingTool : GenericTool))

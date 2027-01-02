@@ -4,7 +4,7 @@ import {Dynamic} from 'solid-js/web'
 import type {TrackReport} from './react.js'
 import {RawFrameSchema} from '@conciv/protocol'
 import type {buildSnapshot} from './snapshot.js'
-import {For, type JSX, Match, Show, Switch} from 'solid-js'
+import {createMemo, For, type JSX, Match, Show, Switch} from 'solid-js'
 import type {ToolComponent, ToolProps} from '@conciv/frontend-plugin-api'
 import {PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './page-helpers.js'
 import {StatusDot, type StatusDotTone, TruncatedText} from '@conciv/ui-kit-system'
@@ -374,10 +374,10 @@ function payloadIsStructured(payload: unknown): boolean {
 }
 
 export function ReadValueCard(props: ToolProps): JSX.Element {
-  const payload = () => outputPayload(props.output)
+  const payload = createMemo(() => outputPayload(props.output))
   const nested = () => payloadIsStructured(payload())
-  const values = () => outputChips(props.output)
-  const imageUrl = () => outputImageUrl(props.output)
+  const values = createMemo(() => outputChips(props.output))
+  const imageUrl = createMemo(() => outputImageUrl(props.output))
   return (
     <PageTool
       {...props}

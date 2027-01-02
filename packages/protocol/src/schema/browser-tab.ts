@@ -74,6 +74,41 @@ export const ListedServer = TabServer.extend({
 })
 export type ListedServer = z.infer<typeof ListedServer>
 
+const ListedTabPlace = z.object({
+  project: z.string().max(1_024).optional(),
+  branch: z.string().max(1_024).optional(),
+  root: z.string().max(4_096),
+  address: z.string().max(16_384).optional(),
+})
+
+const ListedTabPage = ListedTabPlace.extend({href: z.string().max(16_384), pageTitle: z.string().max(2_048)})
+
+export const UnauthorizedTabRow = ListedTabPage.extend({state: z.literal('unauthorized'), authorize: z.string()})
+export type UnauthorizedTabRow = z.infer<typeof UnauthorizedTabRow>
+
+export const OpenTabRow = ListedTabPage.extend({
+  tab: BrowserTabId,
+  state: z.enum(['visible', 'hidden']),
+  instructions: z.string().optional(),
+})
+export type OpenTabRow = z.infer<typeof OpenTabRow>
+
+export const SessionTabRow = ListedTabPlace.extend({
+  session: SessionId,
+  sessionTitle: z.string(),
+  lastActive: z.string(),
+  running: z.boolean(),
+  harness: z.string(),
+  instructions: z.string().optional(),
+})
+export type SessionTabRow = z.infer<typeof SessionTabRow>
+
+export const ListedTabRow = z.union([UnauthorizedTabRow, OpenTabRow, SessionTabRow])
+export type ListedTabRow = z.infer<typeof ListedTabRow>
+
+export const ListedTabsAnswer = z.object({tabs: z.array(ListedTabRow), server: ListedServer})
+export type ListedTabsAnswer = z.infer<typeof ListedTabsAnswer>
+
 export const ListedBrowserTab = BrowserTab.extend({server: TabServer})
 export type ListedBrowserTab = z.infer<typeof ListedBrowserTab>
 

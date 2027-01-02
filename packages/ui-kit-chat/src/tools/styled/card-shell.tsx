@@ -2,10 +2,10 @@ import {z} from 'zod'
 import {difference} from 'es-toolkit'
 import {ToolCard} from './tool-card.js'
 import {Chip, ChipRow} from './chip.js'
-import {For, type JSX, Show} from 'solid-js'
 import {GENERIC_TOOL_ICON} from './tool-icon.js'
 import {useEmbeddedCard} from './card-chrome.js'
 import {parseInput} from '../primitives/tool-util.js'
+import {createMemo, For, type JSX, Show} from 'solid-js'
 import {schemaFields} from '../primitives/schema-params.js'
 import {toolStatus, type ToolStatus} from '../primitives/tool-status.js'
 import type {ToolCardProps, ToolViewMeta} from '@conciv/types/tool-view-types'
@@ -60,11 +60,11 @@ function InputChipsRow(props: {
   leadChip: CardChip | undefined
 }): JSX.Element {
   const skip = () => shellChipSkip(props.meta?.positional, props.chipSkip)
-  const chips = (): ReadonlyArray<CardChip> => {
+  const chips = createMemo((): ReadonlyArray<CardChip> => {
     const detail = detailChips(props.meta, shellInput(props.part), skip())
     const lead = props.leadChip
     return lead === undefined ? detail : [lead, ...detail]
-  }
+  })
   return (
     <Show when={chips().length > 0} fallback={<p class={QUIET_TEXT_CLASS}>no input</p>}>
       <ChipRow>
