@@ -1,4 +1,5 @@
 import {onCleanup} from 'solid-js'
+import {isServer} from 'solid-js/web'
 import {resolveView} from './realm.js'
 import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
 
@@ -32,6 +33,7 @@ const TOWARD_TRIGGER: Record<PlacementSide, Point> = {
 }
 
 export function prefersReducedMotion(): boolean {
+  if (isServer || !window.matchMedia) return false
   return window.matchMedia(REDUCED_MOTION_QUERY).matches
 }
 
