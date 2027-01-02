@@ -41,7 +41,7 @@ export type Drafts = {
   readonly forgetLocalDrafts: () => Promise<void>
 }
 
-const DraftSessionSchema = z.object({sessionId: z.string()})
+type CachedDraftSave = {status: string; isPaused: boolean; sessionId: string | undefined}
 
 const DRAFT_SAVE_RETRIES = 3
 
@@ -79,21 +79,17 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
     const {locked: lockedOut} = useEngine().connection
     queryClient.setQueryDefaults(utils.drafts.get.key(), {staleTime: Infinity, gcTime: Infinity, retry: false})
     const draftQuery = (sessionId: string) => utils.drafts.get.queryOptions({input: {sessionId}})
-    const removeDraftSaves = (
-      forget: (save: {status: string; isPaused: boolean; variables: unknown}) => boolean,
-    ): void => {
+    const removeDraftSaves = (forget: (save: CachedDraftSave) => boolean): void => {
       const mutationCache = queryClient.getMutationCache()
       const forgotten = mutationCache.findAll({
         mutationKey: utils.drafts.set.mutationKey(),
-        predicate: (mutation) => forget(mutation.state),
+        predicate: ({state, options}) =>
+          forget({status: state.status, isPaused: state.isPaused, sessionId: options.scope?.id}),
       })
       for (const mutation of forgotten) mutationCache.remove(mutation)
     }
     const forgetDraftSaves = (sessionId: string, statuses: readonly string[]): void => {
-      removeDraftSaves(
-        (save) =>
-          statuses.includes(save.status) && DraftSessionSchema.safeParse(save.variables).data?.sessionId === sessionId,
-      )
+      removeDraftSaves((save) => statuses.includes(save.status) && save.sessionId === sessionId)
       const held = saveOutcomes[sessionId]
       if (!held) return
       setSaveOutcomes(sessionId, {
