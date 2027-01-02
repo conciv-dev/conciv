@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {sessionErrors} from '@conciv/errors'
-import type {ToolCallPart} from './chat-message-types.js'
+import {type ToolCallPart, ToolCallTimeSchema} from './chat-message-types.js'
 import {
   type CustomEvent,
   defineActivityType,
@@ -44,8 +44,6 @@ export function defineChatEvent<Name extends string, Schema extends z.ZodType>(
     read,
   }
 }
-
-const ToolCallTimeSchema = z.object({start: z.number().optional(), end: z.number().optional()})
 
 export type ToolCallTime = z.infer<typeof ToolCallTimeSchema>
 

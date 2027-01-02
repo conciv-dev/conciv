@@ -125,6 +125,39 @@ export const ChatMetadataSchema = z.looseObject({
 
 export type ChatMetadata = z.infer<typeof ChatMetadataSchema>
 
+export const ToolCallTimeSchema = z.object({start: z.number().optional(), end: z.number().optional()})
+
+export const PartPermissionSchema = z.object({
+  always: z.boolean().optional(),
+  reply: z.enum(['once', 'always']).optional(),
+})
+
+export const ChatPartMetadataSchema = z.looseObject({
+  conciv: OutsideCallMetadataSchema.shape.conciv.optional(),
+  time: ToolCallTimeSchema.optional(),
+  permission: PartPermissionSchema.optional(),
+  parentToolCallId: z.string().optional(),
+  sandboxObserved: z.literal(true).optional(),
+  modelOnly: z.boolean().optional(),
+})
+
+export const ChatPartResultMetadataSchema = z.looseObject({
+  conciv: z.object({stopped: z.literal(true)}).optional(),
+  time: ToolCallTimeSchema.optional(),
+})
+
+const StatedPartSchema = z.looseObject({
+  metadata: ChatPartMetadataSchema.optional(),
+  resultMetadata: ChatPartResultMetadataSchema.optional(),
+})
+
+export const ChatPartsSchema = z.array(
+  z
+    .unknown()
+    .pipe(StatedPartSchema)
+    .transform((part): unknown => part),
+)
+
 export function syntheticIn(metadata: ChatMetadata | undefined) {
   const conciv = metadata?.conciv
   return conciv !== undefined && 'synthetic' in conciv ? conciv.synthetic : undefined

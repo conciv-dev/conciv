@@ -1,6 +1,12 @@
 import {z} from 'zod'
 import {sandboxApprovalActivity, type StreamChunk} from '@tanstack/ai'
-import {type ChatMessage, type ChatPart, isMetadataRecord, type ToolCallPart} from './chat-message-types.js'
+import {
+  type ChatMessage,
+  type ChatPart,
+  isMetadataRecord,
+  PartPermissionSchema,
+  type ToolCallPart,
+} from './chat-message-types.js'
 
 export type ApprovalAsk = {
   approvalId: string
@@ -119,11 +125,10 @@ export function pendingAsks(messages: readonly ChatMessage[]): ApprovalAsk[] {
     }))
 }
 
+const AnsweredMetadataSchema = z.looseObject({permission: PartPermissionSchema})
+
 function answeredReply(metadata: unknown): 'once' | 'always' | undefined {
-  if (!isMetadataRecord(metadata) || !('permission' in metadata)) return undefined
-  const permission = metadata.permission
-  if (!isMetadataRecord(permission) || !('reply' in permission)) return undefined
-  return permission.reply === 'always' || permission.reply === 'once' ? permission.reply : undefined
+  return AnsweredMetadataSchema.safeParse(metadata).data?.permission.reply
 }
 
 export function allowedReply(part: ToolCallPart): 'once' | 'always' | undefined {

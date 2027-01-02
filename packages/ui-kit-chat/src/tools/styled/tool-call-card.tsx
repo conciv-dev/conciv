@@ -13,8 +13,8 @@ import {createMemo, createSignal, type JSX, Show, splitProps} from 'solid-js'
 import type {ToolCardProps, ToolViewCtx} from '@conciv/types/tool-view-types'
 import {TraceBodyFrame, type TraceOutputTone} from '../../styled/trace/output-block.js'
 import {CardChromeProvider, type EmbeddedHeaderChannel, ToolPartProvider} from './card-chrome.js'
+import {isOutsideCallMetadata, type ToolCallPart, type ToolResultPart} from '@conciv/types/chat-message-types'
 import type {EmbeddedBody, ToolCardEntry, ToolCardView, ToolUIComponent} from '../primitives/define-toolkit.js'
-import {OutsideCallMetadataSchema, type ToolCallPart, type ToolResultPart} from '@conciv/types/chat-message-types'
 import {
   type EmbeddedCardHeader,
   genericRowProjection,
@@ -147,7 +147,6 @@ export function ToolTraceRow(props: ToolTraceRowProps): JSX.Element {
 }
 
 export function outsideTag(part: ToolCallPart): string | undefined {
-  const marker = OutsideCallMetadataSchema.safeParse(part.metadata)
-  if (!marker.success) return undefined
-  return `from ${marker.data.conciv.client ?? 'outside agent'}`
+  if (!isOutsideCallMetadata(part.metadata)) return undefined
+  return `from ${part.metadata.conciv.client ?? 'outside agent'}`
 }
