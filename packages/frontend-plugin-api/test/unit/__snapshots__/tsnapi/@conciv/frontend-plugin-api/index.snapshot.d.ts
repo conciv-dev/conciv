@@ -30,6 +30,7 @@ export { ComposerPillTone }
 export { ComposerPillView }
 export { ComposerQuote }
 export { ComposerQuoteAnchor }
+export { ConcivClient }
 export { ConfirmOptions }
 export { Context }
 export { Contract }
@@ -42,6 +43,7 @@ export { Desktop }
 export { DialogHandle }
 export { Dialogs }
 export { IconName }
+export { isCancelledError }
 export { Json }
 export { Keybinds }
 export { KeyedSource }
@@ -77,12 +79,19 @@ export { PanelTab }
 export { Persisted }
 export { PickOptions }
 export { plugin_d_exports as Plugin }
+export { PluginClient }
 export { PluginIconName }
 export { PluginOptions }
+export { PluginQuery }
+export { PluginQueryKey }
 export { PromptOptions }
+export { QueryClient }
+export { queryOptions }
+export { QueryUtils }
 export { Registry }
 export { requestPortal }
 export { Router }
+export { RpcEventPayload }
 export { Screen }
 export { SelectOption }
 export { SelectOptions }
@@ -162,6 +171,11 @@ export { UiSwitchProps }
 export { UiTextInputProps }
 export { UiTooltipProps }
 export { useDrawer }
+export { useInfiniteQuery }
+export { useMutation }
 export { usePanel }
 export { usePlugin }
+export { useQuery }
+export { useQueryClient }
+export { UseQueryResult }
 // #endregion

@@ -55,7 +55,6 @@
   "devDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/backend-test-utils": "workspace:*",
-    "@conciv/client": "workspace:^",
     "@conciv/errors": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
     "@conciv/harness": "workspace:*",

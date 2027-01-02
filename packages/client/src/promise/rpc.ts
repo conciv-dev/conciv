@@ -23,9 +23,26 @@ type MethodOutput<D extends Rpc.PortableDefinition, Name extends keyof D['method
   D['methods'][Name]['output']
 >
 
-export type RpcQueryKey<D extends Rpc.PortableDefinition, Name extends keyof D['methods'] & string, Input = unknown> =
-  | readonly ['plugin', {readonly server: string}, D['id'], Name]
-  | readonly ['plugin', {readonly server: string}, D['id'], Name, Input]
+const pluginKey = Symbol('plugin query key')
+
+export type PluginQueryKey = readonly unknown[] & {readonly [pluginKey]: true}
+
+export function pluginQueryKey<const Target extends object, const Path extends readonly unknown[]>(
+  target: Target,
+  ...path: Path
+) {
+  return Object.assign(['plugin', target, ...path] as const, {[pluginKey]: true as const})
+}
+
+export type RpcQueryKey<
+  D extends Rpc.PortableDefinition,
+  Name extends keyof D['methods'] & string,
+  Input = unknown,
+> = PluginQueryKey &
+  (
+    | readonly ['plugin', {readonly server: string}, D['id'], Name]
+    | readonly ['plugin', {readonly server: string}, D['id'], Name, Input]
+  )
 
 export type RpcQueryArguments<Input> = undefined extends Input
   ? unknown extends Input
@@ -106,8 +123,10 @@ export type RpcEventPayload<
   Name extends keyof D['events'] & string = keyof D['events'] & string,
 > = {[K in Name]: RpcEventPayloadFor<D, K>}[Name]
 
+type QueryOwner = {readonly id: string; readonly signal: AbortSignal}
+
 export interface RpcApi<Options = RpcCallOptions, Remote extends boolean = true> {
-  <D extends Rpc.PortableDefinition>(definition: D): PluginClient<D, Options, Remote>
+  <D extends Rpc.PortableDefinition>(definition: D, owner?: QueryOwner): PluginClient<D, Options, Remote>
 }
 
 const RpcError = z.object({
@@ -126,7 +145,7 @@ export function makeRpc(
 ): RpcApi {
   const log = settings.log
   const fetchRoute = 'fetchRoute' in raw ? raw.fetchRoute : undefined
-  return (definition) => {
+  return (definition, owner) => {
     const subscribe = (
       name: string,
       options?: RpcCallOptions,
@@ -165,11 +184,12 @@ export function makeRpc(
       Object.fromEntries(
         Object.entries(definition.methods).map(([name, {route}]) => {
           const rpcId = definition.id
+          const target = {server, id: rpcId, name, owner}
           if (route) {
             const {get, url} = makeRoute(rpcId, route, server, fetchRoute ?? disconnected)
-            return [name, Object.assign(rpcMethod(server, rpcId, name, get), {url})]
+            return [name, Object.assign(makeMethod(target, get), {url})]
           }
-          const method = rpcMethod(server, rpcId, name, async (input, options) => {
+          const method = makeMethod(target, async (input, options) => {
             try {
               return await raw.plugin.invoke({rpcId, method: name, input}, {signal: options?.signal})
             } catch (error) {
@@ -231,16 +251,26 @@ export function rpcMethod(
   name: string,
   call: (input: unknown, options?: {readonly signal?: AbortSignal}) => Promise<unknown>,
 ): RpcMethod<Rpc.PortableDefinition, string, {readonly signal?: AbortSignal}> {
-  const key = (options?: {readonly input?: unknown}): RpcQueryKey<Rpc.PortableDefinition, string> =>
-    options?.input === undefined
-      ? ['plugin', {server: server()}, id, name]
-      : ['plugin', {server: server()}, id, name, options.input]
+  return makeMethod({server, id, name}, call)
+}
+
+function makeMethod(
+  {server, id, name, owner}: {server: () => string; id: string; name: string; owner?: QueryOwner},
+  call: (input: unknown, options?: RpcCallOptions) => Promise<unknown>,
+) {
+  const key = (options?: {readonly input?: unknown}): RpcQueryKey<Rpc.PortableDefinition, string> => {
+    const target = owner ? {server: server(), pluginId: owner.id} : {server: server()}
+    return options?.input === undefined
+      ? pluginQueryKey(target, id, name)
+      : pluginQueryKey(target, id, name, options.input)
+  }
 
   return Object.assign(call, {
     key,
     queryOptions: (options?: {readonly input?: unknown}) => ({
       queryKey: key(options),
-      queryFn: ({signal}: {readonly signal: AbortSignal}) => call(options?.input, {signal}),
+      queryFn: ({signal}: {readonly signal: AbortSignal}) =>
+        call(options?.input, {signal: owner ? AbortSignal.any([signal, owner.signal]) : signal}),
     }),
     mutationOptions: () => ({mutationKey: key(), mutationFn: (input: unknown) => call(input)}),
   })

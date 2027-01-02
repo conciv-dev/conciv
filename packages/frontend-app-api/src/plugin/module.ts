@@ -4,11 +4,9 @@ import * as effect from 'effect'
 import * as solid from 'solid-js'
 import * as solidWeb from 'solid-js/web'
 import * as errors from '@conciv/errors'
-import * as client from '@conciv/client'
 import * as solidStore from 'solid-js/store'
 import type {PluginChunk} from './installed'
 import {widgetPluginErrors} from '@conciv/errors'
-import * as clientSolid from '@conciv/client/solid'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import type {BridgePluginExperimental} from './startup'
 import * as pluginApi from '@conciv/frontend-plugin-api'
@@ -26,8 +24,6 @@ const modules = {
   'solid-js': solid,
   'solid-js/web': solidWeb,
   'solid-js/store': solidStore,
-  '@conciv/client': client,
-  '@conciv/client/solid': clientSolid,
   '@conciv/frontend-plugin-api/page': pluginApiPage,
   '@conciv/frontend-plugin-api/grab': pluginApiGrab,
 } satisfies Record<PluginModule, object>

@@ -1,9 +1,8 @@
 import {z} from 'zod'
 import {Mutex} from 'es-toolkit'
-import type {ConcivClient} from '@conciv/client'
 import type {PageOperations} from './operations.js'
 import type {BrowserTabId} from '@conciv/types/chat-types'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {type BaseContext, type ConcivClient} from '@conciv/frontend-plugin-api'
 import type {PageOperation} from '@conciv/frontend-plugin-api/page'
 import {Command, Control, Definition, Outcome} from '@conciv/protocol/page'
 

@@ -2,7 +2,6 @@ import {z} from 'zod'
 import {onTestFinished} from 'vitest'
 import {Command} from '@conciv/protocol/page'
 import {BrowserTabId} from '@conciv/types/chat-types'
-import {type EngineClient, makeRpcClient} from '@conciv/client'
 import type {BrowserTabActing} from '@conciv/protocol/schema/browser-tab'
 import {browserClient, type BrowserClient, type Engine} from '@conciv/backend-test-utils'
 
@@ -24,8 +23,10 @@ export async function openTab(engine: Pick<Engine, 'address'>): Promise<BrowserT
   return BrowserTabId.parse(tabs[0]?.id)
 }
 
-export function widgetClient(engine: Pick<Engine, 'address'>): EngineClient {
-  return makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+export function widgetClient(engine: Pick<Engine, 'address'>, session?: () => string): BrowserClient['rpc'] {
+  const client = browserClient(engine.address.apiBase, {token: engine.address.token, session})
+  onTestFinished(client.close)
+  return client.rpc
 }
 
 export async function actingNow(engine: Pick<Engine, 'address'>, tab: BrowserTabId): Promise<BrowserTabActing[]> {

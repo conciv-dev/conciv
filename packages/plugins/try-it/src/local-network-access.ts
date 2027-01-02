@@ -1,8 +1,7 @@
-import {useQuery} from '@conciv/client/solid'
 import {type Accessor, createMemo} from 'solid-js'
 import {causeFrom, tryItErrors} from './errors/errors.js'
 import {createEventSignal} from '@solid-primitives/event-listener'
-import {type BaseContext, createKeyed} from '@conciv/frontend-plugin-api'
+import {type BaseContext, createKeyed, usePlugin, useQuery} from '@conciv/frontend-plugin-api'
 
 declare global {
   interface Permissions {
@@ -12,17 +11,17 @@ declare global {
 
 export type LocalNetworkAccessState = 'unknown' | 'unsupported' | PermissionState
 
-const PERMISSION_KEY = ['@conciv/plugin-try-it', 'local-network-access']
-
 export function createLocalNetworkAccess(log: BaseContext['log']): Accessor<LocalNetworkAccessState> {
-  const permission = useQuery(() => ({
-    queryKey: PERMISSION_KEY,
-    queryFn: () => navigator.permissions.query({name: 'local-network-access'}),
-    networkMode: 'always',
-    refetchOnWindowFocus: false,
-    retry: false,
-    gcTime: 0,
-  }))
+  const {query} = usePlugin()
+  const permission = useQuery(() =>
+    query('local-network-access', {
+      queryFn: () => navigator.permissions.query({name: 'local-network-access'}),
+      networkMode: 'always',
+      refetchOnWindowFocus: false,
+      retry: false,
+      gcTime: 0,
+    }),
+  )
 
   createKeyed(
     () => permission.error,

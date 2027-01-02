@@ -1,13 +1,12 @@
 import {describe, expect} from 'vitest'
 import {test} from '@conciv/backend-test-utils'
-import type {EngineClient} from '@conciv/client'
 import {openPage} from '../utils/widget-page.js'
 import userEvent from '@testing-library/user-event'
 import {render, screen} from '@solidjs/testing-library'
 import {openTab, widgetClient} from '../utils/page-attachment.js'
 
 describe('the page plugin in the widget', () => {
-  async function widgetEvents(rpc: EngineClient, filter: {text?: string; where?: string}) {
+  async function widgetEvents(rpc: ReturnType<typeof widgetClient>, filter: {text?: string; where?: string}) {
     const where = `source == "client" && (${filter.where ?? 'true'})`
     const {events} = await rpc.logs.query({where, text: filter.text, limit: 50})
     return events.map(({level, message, status, durationMs, data}) => ({

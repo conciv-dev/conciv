@@ -14,7 +14,6 @@ import {addRef, type Refs} from './snapshot.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {makeGrabNotePicker} from './grab-note.js'
 import {makePageOperations} from './operations.js'
-import {useQueryClient} from '@conciv/client/solid'
 import {symbolicateInSession} from './open-source.js'
 import {PageFailedTool, PageToolCard} from './cards.js'
 import {addReactDevtools} from './react-devtools/index.js'
@@ -24,8 +23,16 @@ import {NoteCard, OpaqueNoteCard} from '@internal/frontend-app-api'
 import {GRAB_NOTE_ORIGIN, PAGE_TOOL_PREFIX} from './page-helpers.js'
 import {describe, followRootFibers, locate, makeTracker, reactBridge, watchFibers} from './react.js'
 import {BrowserTabUrl, Page, PageOperation, ReactTree, SolidTree} from '@conciv/frontend-plugin-api/page'
-import {type BaseContext, createKeyed, Plugin, Slot, Style, ToolRegistry} from '@conciv/frontend-plugin-api'
 import {makePageIntrospector, type PageFramework, type PageIntrospector, type SolidPage} from './framework.js'
+import {
+  type BaseContext,
+  createKeyed,
+  Plugin,
+  Slot,
+  Style,
+  ToolRegistry,
+  useQueryClient,
+} from '@conciv/frontend-plugin-api'
 
 const PageOptionsSchema = z
   .object({taskTimeoutMs: z.number().int().positive().optional(), root: z.string().min(1).optional()})
@@ -45,7 +52,9 @@ export default Plugin.define({
       opener: {symbolicate, desktop: ctx.desktop},
       log: ctx.log,
       signal: ctx.signal,
-      toast: (title, variant) => void ctx.toast.show({title, variant}),
+      toast: (title, variant) => {
+        if (!ctx.signal.aborted) ctx.toast.show({title, variant})
+      },
       root,
     })
     const simulator = makeSimulator({

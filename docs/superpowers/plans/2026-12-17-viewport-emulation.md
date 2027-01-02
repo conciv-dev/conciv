@@ -713,7 +713,7 @@ The presets (390×844, 768×1024, 1280×800, Off) as `ctx.ui.Button`s, a custom 
 
 - [ ] **Step 4: Implement `src/plugin-experimental.tsx`**
 
-`Plugin.define({stores: {view: Store.project(SavedViewport, {presetId: null})}, setup})`. In `setup`: `ctx.add(Style, pluginCss)`; a `ManagedRuntime.make(Layer.empty)` disposed in `onCleanup`; the machine driven as `packages/plugins/test-runner/src/follow.ts` drives its own; `ctx.add(PageOperation, {name: 'viewport.set', run})` answering the plain state object, since a non-JSON answer is refused; `ctx.add(Panel, {id: 'viewport', region: 'pane', list, render})` with a pinned tab, reading the session getters without destructuring; `ctx.add(ToolRegistry, {name: 'viewport_set', render})` with `OpaqueUi.toInternal(ctx.ui)`; `ctx.provide(ViewportContract, …)`. `onCleanup` clears emulation.
+`Plugin.define({stores: {view: Store.project(SavedViewport, {presetId: null})}, setup})`. In `setup`: `ctx.add(Style, pluginCss)`; the machine driven with Solid batches as in `packages/plugins/test-runner/src/follow-dispatch.ts:8-24` and cleanup as in `packages/plugins/test-runner/src/follow.ts:69-74,90-97`; `ctx.add(PageOperation, {name: 'viewport.set', run})` answering the plain state object, since a non-JSON answer is refused; `ctx.add(Panel, {id: 'viewport', region: 'pane', list, render})` with a pinned tab, reading the session getters without destructuring; `ctx.add(ToolRegistry, {name: 'viewport_set', render})` with `OpaqueUi.toInternal(ctx.ui)`; `ctx.provide(ViewportContract, …)`. `onCleanup` clears emulation.
 
 - [ ] **Step 5: Run the tests to verify they pass**
 

@@ -3,6 +3,7 @@
  */
 // #region Functions
 export function compose(_) {}
+export function createPluginQuery(_, _) {}
 export function liveAccessor(_) {}
 export function useLog() {}
 // #endregion

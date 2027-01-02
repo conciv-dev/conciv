@@ -3,7 +3,7 @@ export * from './query-utils.js'
 export * from './chat-connection.js'
 export {minDelay} from './min-delay.js'
 export * as Conciv from './client.js'
-export {makeRpc, rpcMethod} from './rpc.js'
+export {makeRpc, pluginQueryKey, rpcMethod} from './rpc.js'
 export type {PluginInfo} from './plugin-info.js'
 export type {ServerRef, Servers} from './servers.js'
 export type {SelectedEvent, SubscribeOptions} from './shared-events.js'
@@ -12,6 +12,7 @@ export type {ConcivEvent} from './events.js'
 export type {
   MakeRpcOptions,
   PluginClient,
+  PluginQueryKey,
   RpcApi,
   RpcArguments,
   RpcCallOptions,

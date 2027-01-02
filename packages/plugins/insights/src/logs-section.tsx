@@ -4,18 +4,16 @@ import {isEqual} from 'es-toolkit'
 import type {Range} from './rpc.js'
 import {logsWhere} from './logs-where.js'
 import {logTargets} from './log-details.js'
-import type {QueryUtils} from '@conciv/client'
 import type {InsightsData} from './insights-data.js'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {countLabel, rangeLabel, RANGES} from './format.js'
 import {DetailsDrawer, openDetails} from './details-drawer.js'
-import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {EventLevel, LogsTailInput} from '@conciv/protocol'
 import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
-import {useMutation, useQuery, useQueryClient} from '@conciv/client/solid'
 import {FILTERS, Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
 import {createMemo, type JSX, onCleanup, Show, Suspense, untrack} from 'solid-js'
 import {collapseRepeats, levelLabel, logColumns, sourceLabel} from './log-rows.js'
+import {type QueryUtils, type UiMenuCheckbox, useMutation, useQuery, useQueryClient} from '@conciv/frontend-plugin-api'
 import {
   DEFAULT_FILTERS,
   EVENT_LEVELS,
@@ -132,7 +130,7 @@ async function followTail(
   filters: LogFilters,
   signal: AbortSignal,
 ): Promise<void> {
-  const events = await utils.logs.tail.call(readTailInput(filters), {signal})
+  const events = await utils.client.logs.tail(readTailInput(filters), {signal})
   const collection = data.logs(filters.range, filters.plumbing)
   for await (const event of events) await collection.utils.writeUpsert(event)
 }
@@ -146,10 +144,10 @@ function LiveTail(props: {utils: () => QueryUtils; data: InsightsData; filters: 
 
 function KeptCallout(props: {ui: InternalUi; utils: () => QueryUtils}): JSX.Element {
   const queryClient = useQueryClient()
-  const levels = useQuery(() => props.utils().logs.level.liveOptions())
+  const levels = useQuery(() => props.utils().read((api) => api.logs.level.liveOptions()))
   const keep = useMutation(() => ({
-    ...props.utils().settings.set.mutationOptions(),
-    onSuccess: () => queryClient.invalidateQueries({queryKey: props.utils().logs.key()}),
+    ...props.utils().write((api) => api.settings.set),
+    onSuccess: () => queryClient.invalidateQueries({queryKey: props.utils().key((api) => api.logs)}),
   }))
   const notice = createMemo(() => {
     const current = levels.data

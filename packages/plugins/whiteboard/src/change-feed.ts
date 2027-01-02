@@ -5,8 +5,14 @@ import {delay, isEqual, noop} from 'es-toolkit'
 import {canvasErrors} from './errors/canvas-errors.js'
 import {batch, createSignal, onCleanup, untrack} from 'solid-js'
 import {WhiteboardChangeFeedMachine} from './change-feed-machine.js'
-import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
-import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client/solid'
+import {
+  type BaseContext,
+  type Context,
+  isCancelledError,
+  type PluginQueryKey,
+  usePlugin,
+  useQueryClient,
+} from '@conciv/frontend-plugin-api'
 
 export type ChangeMessage = {type: 'upsert' | 'delete'; key: string} | {type: 'reload'}
 export type FeedEvent =
@@ -36,7 +42,6 @@ const ChangedEvent = z.object({
 
 const RETRY_MAX_WAIT_MS = 10_000
 const RETRY_JITTER = 0.2
-const SINCE_KEY = ['@conciv/plugin-whiteboard', 'change-feed']
 
 export function rpcChangeSource(client: Context['client'], room: string, log: BaseContext['log']): ChangeSource {
   const whiteboard = client.rpc(Whiteboard)
@@ -84,22 +89,6 @@ export function rpcChangeSource(client: Context['client'], room: string, log: Ba
 
 const jittered = (delayMs: number): number => delayMs * (1 - RETRY_JITTER + Math.random() * RETRY_JITTER * 2)
 
-const feedQuery = <Value>(
-  room: string,
-  question: readonly ['position'] | readonly ['since', number],
-  ask: (signal: AbortSignal) => Promise<Value>,
-  retryMs: number,
-) =>
-  queryOptions({
-    queryKey: [...SINCE_KEY, room, ...question],
-    queryFn: ({signal}) => ask(signal),
-    networkMode: 'always',
-    staleTime: 0,
-    gcTime: 0,
-    retry: () => true,
-    retryDelay: (failures: number) => jittered(Math.min(retryMs * 2 ** failures, RETRY_MAX_WAIT_MS)),
-  })
-
 type Follower = {readonly table: string; readonly apply: (message: ChangeMessage) => void}
 
 export type ChangeFeed = {
@@ -116,8 +105,9 @@ export function createChangeFeed(
   const [state, setState] = createSignal(start.state)
   const followers = new Set<Follower>()
   const opened = Promise.withResolvers<void>()
-  const roomKey = [...SINCE_KEY, source.room]
-  let readingKey: readonly unknown[] | undefined
+  const {query} = usePlugin()
+  const roomKey = query.key('change-feed', {room: source.room})
+  let readingKey: PluginQueryKey | undefined
   let following: AbortController | undefined
   let silent = 0
 
@@ -132,11 +122,25 @@ export function createChangeFeed(
     readingKey = undefined
   }
 
-  const read = <Value>(query: ReturnType<typeof feedQuery<Value>>, answer: (value: Value) => void): void => {
-    if (!isEqual(readingKey, query.queryKey)) stopReading()
-    readingKey = query.queryKey
+  const feedQuery = <Value>(
+    question: readonly ['position'] | readonly ['since', number],
+    ask: (signal: AbortSignal) => Promise<Value>,
+  ) =>
+    query('change-feed', {
+      input: {room: source.room, question},
+      queryFn: ({signal}) => ask(signal),
+      networkMode: 'always',
+      staleTime: 0,
+      gcTime: 0,
+      retry: () => true,
+      retryDelay: (failures: number) => jittered(Math.min(input.retryMs * 2 ** failures, RETRY_MAX_WAIT_MS)),
+    })
+
+  const read = <Value>(options: ReturnType<typeof feedQuery<Value>>, answer: (value: Value) => void): void => {
+    if (!isEqual(readingKey, options.queryKey)) stopReading()
+    readingKey = options.queryKey
     void queryClient
-      .fetchQuery({...query})
+      .fetchQuery(options)
       .then(answer)
       .catch((error: unknown) => {
         if (isCancelledError(error)) return
@@ -182,17 +186,12 @@ export function createChangeFeed(
 
   const run = (effect: WhiteboardChangeFeedMachine.ChangeFeedEffect): void => {
     if (effect.type === 'readPosition')
-      return read(feedQuery(source.room, ['position'], source.position, input.retryMs), ({cursor}) =>
+      return read(feedQuery(['position'], source.position), ({cursor}) =>
         dispatch({type: 'positionRead', attempt: effect.attempt, cursor}),
       )
     if (effect.type === 'readSince')
       return read(
-        feedQuery(
-          source.room,
-          ['since', effect.cursor],
-          (signal) => source.since(effect.cursor, signal),
-          input.retryMs,
-        ),
+        feedQuery(['since', effect.cursor], (signal) => source.since(effect.cursor, signal)),
         ({changes}) => dispatch({type: 'sinceRead', attempt: effect.attempt, changes}),
       )
     if (effect.type === 'route') {
