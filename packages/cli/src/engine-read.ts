@@ -43,11 +43,20 @@ type TabOpen = {open: boolean; instructions: string | null}
 
 export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure: unknown}
 
-type Unreachable = {root: string; error: string}
+const UnreachableSchema = z.object({root: z.string(), error: z.string()})
+
+export type Unreachable = z.infer<typeof UnreachableSchema>
 
 type ServerRow = ListedServer
 
-export type TabsListing = {tabs: TabRow[]; servers: ServerRow[]; unreachable: Unreachable[]; guidance?: string}
+export const TabsListingSchema = z.object({
+  tabs: z.array(TabRowSchema),
+  servers: z.array(ListedServer),
+  unreachable: z.array(UnreachableSchema),
+  guidance: z.string().optional(),
+})
+
+export type TabsListing = z.infer<typeof TabsListingSchema>
 
 function serverScrapedFromRows(root: string, rows: readonly TabRow[]): ServerRow {
   const named = rows.find((row) => row.project !== undefined || row.branch !== undefined)
