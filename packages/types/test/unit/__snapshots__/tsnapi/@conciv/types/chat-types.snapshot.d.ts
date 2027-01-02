@@ -211,11 +211,13 @@ export declare const ChatHistorySchema: z.ZodArray<z.ZodPipe<z.ZodObject<{
   }, z.core.$loose>>;
   parts: z.ZodOptional<z.ZodArray<z.ZodPipe<z.ZodPipe<z.ZodUnknown, z.ZodObject<{
     metadata: z.ZodOptional<z.ZodObject<{
-      conciv: z.ZodOptional<z.ZodObject<{
+      conciv: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
         origin: z.ZodLiteral<"hub">;
         client: z.ZodNullable<z.ZodString>;
         run: z.ZodOptional<z.ZodString>;
-      }, z.core.$strip>>;
+      }, z.core.$strip>, z.ZodObject<{
+        stopped: z.ZodLiteral<true>;
+      }, z.core.$strip>]>>;
       time: z.ZodOptional<z.ZodObject<{
         start: z.ZodOptional<z.ZodNumber>;
         end: z.ZodOptional<z.ZodNumber>;
@@ -232,9 +234,13 @@ export declare const ChatHistorySchema: z.ZodArray<z.ZodPipe<z.ZodObject<{
       modelOnly: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$loose>>;
     resultMetadata: z.ZodOptional<z.ZodObject<{
-      conciv: z.ZodOptional<z.ZodObject<{
+      conciv: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
+        origin: z.ZodLiteral<"hub">;
+        client: z.ZodNullable<z.ZodString>;
+        run: z.ZodOptional<z.ZodString>;
+      }, z.core.$strip>, z.ZodObject<{
         stopped: z.ZodLiteral<true>;
-      }, z.core.$strip>>;
+      }, z.core.$strip>]>>;
       time: z.ZodOptional<z.ZodObject<{
         start: z.ZodOptional<z.ZodNumber>;
         end: z.ZodOptional<z.ZodNumber>;
@@ -248,6 +254,8 @@ export declare const ChatHistorySchema: z.ZodArray<z.ZodPipe<z.ZodObject<{
         origin: "hub";
         client: string | null;
         run?: string | undefined;
+      } | {
+        stopped: true;
       } | undefined;
       time?: {
         start?: number | undefined;
@@ -264,6 +272,10 @@ export declare const ChatHistorySchema: z.ZodArray<z.ZodPipe<z.ZodObject<{
     resultMetadata?: {
       [x: string]: unknown;
       conciv?: {
+        origin: "hub";
+        client: string | null;
+        run?: string | undefined;
+      } | {
         stopped: true;
       } | undefined;
       time?: {
@@ -351,11 +363,13 @@ export declare const ChatMessageSchema: z.ZodPipe<z.ZodObject<{
   }, z.core.$loose>>;
   parts: z.ZodOptional<z.ZodArray<z.ZodPipe<z.ZodPipe<z.ZodUnknown, z.ZodObject<{
     metadata: z.ZodOptional<z.ZodObject<{
-      conciv: z.ZodOptional<z.ZodObject<{
+      conciv: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
         origin: z.ZodLiteral<"hub">;
         client: z.ZodNullable<z.ZodString>;
         run: z.ZodOptional<z.ZodString>;
-      }, z.core.$strip>>;
+      }, z.core.$strip>, z.ZodObject<{
+        stopped: z.ZodLiteral<true>;
+      }, z.core.$strip>]>>;
       time: z.ZodOptional<z.ZodObject<{
         start: z.ZodOptional<z.ZodNumber>;
         end: z.ZodOptional<z.ZodNumber>;
@@ -372,9 +386,13 @@ export declare const ChatMessageSchema: z.ZodPipe<z.ZodObject<{
       modelOnly: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$loose>>;
     resultMetadata: z.ZodOptional<z.ZodObject<{
-      conciv: z.ZodOptional<z.ZodObject<{
+      conciv: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
+        origin: z.ZodLiteral<"hub">;
+        client: z.ZodNullable<z.ZodString>;
+        run: z.ZodOptional<z.ZodString>;
+      }, z.core.$strip>, z.ZodObject<{
         stopped: z.ZodLiteral<true>;
-      }, z.core.$strip>>;
+      }, z.core.$strip>]>>;
       time: z.ZodOptional<z.ZodObject<{
         start: z.ZodOptional<z.ZodNumber>;
         end: z.ZodOptional<z.ZodNumber>;
@@ -388,6 +406,8 @@ export declare const ChatMessageSchema: z.ZodPipe<z.ZodObject<{
         origin: "hub";
         client: string | null;
         run?: string | undefined;
+      } | {
+        stopped: true;
       } | undefined;
       time?: {
         start?: number | undefined;
@@ -404,6 +424,10 @@ export declare const ChatMessageSchema: z.ZodPipe<z.ZodObject<{
     resultMetadata?: {
       [x: string]: unknown;
       conciv?: {
+        origin: "hub";
+        client: string | null;
+        run?: string | undefined;
+      } | {
         stopped: true;
       } | undefined;
       time?: {

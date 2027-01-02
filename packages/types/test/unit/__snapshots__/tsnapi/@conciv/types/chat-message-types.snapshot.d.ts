@@ -135,11 +135,13 @@ export declare const ChatMetadataSchema: z.ZodObject<{
 }, z.core.$loose>;
 export declare const ChatPartsSchema: z.ZodArray<z.ZodPipe<z.ZodPipe<z.ZodUnknown, z.ZodObject<{
   metadata: z.ZodOptional<z.ZodObject<{
-    conciv: z.ZodOptional<z.ZodObject<{
+    conciv: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
       origin: z.ZodLiteral<"hub">;
       client: z.ZodNullable<z.ZodString>;
       run: z.ZodOptional<z.ZodString>;
-    }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+      stopped: z.ZodLiteral<true>;
+    }, z.core.$strip>]>>;
     time: z.ZodOptional<z.ZodObject<{
       start: z.ZodOptional<z.ZodNumber>;
       end: z.ZodOptional<z.ZodNumber>;
@@ -156,9 +158,13 @@ export declare const ChatPartsSchema: z.ZodArray<z.ZodPipe<z.ZodPipe<z.ZodUnknow
     modelOnly: z.ZodOptional<z.ZodBoolean>;
   }, z.core.$loose>>;
   resultMetadata: z.ZodOptional<z.ZodObject<{
-    conciv: z.ZodOptional<z.ZodObject<{
+    conciv: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
+      origin: z.ZodLiteral<"hub">;
+      client: z.ZodNullable<z.ZodString>;
+      run: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
       stopped: z.ZodLiteral<true>;
-    }, z.core.$strip>>;
+    }, z.core.$strip>]>>;
     time: z.ZodOptional<z.ZodObject<{
       start: z.ZodOptional<z.ZodNumber>;
       end: z.ZodOptional<z.ZodNumber>;
@@ -172,6 +178,8 @@ export declare const ChatPartsSchema: z.ZodArray<z.ZodPipe<z.ZodPipe<z.ZodUnknow
       origin: "hub";
       client: string | null;
       run?: string | undefined;
+    } | {
+      stopped: true;
     } | undefined;
     time?: {
       start?: number | undefined;
@@ -188,6 +196,10 @@ export declare const ChatPartsSchema: z.ZodArray<z.ZodPipe<z.ZodPipe<z.ZodUnknow
   resultMetadata?: {
     [x: string]: unknown;
     conciv?: {
+      origin: "hub";
+      client: string | null;
+      run?: string | undefined;
+    } | {
       stopped: true;
     } | undefined;
     time?: {

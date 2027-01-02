@@ -132,8 +132,12 @@ const PartPermissionSchema = z.object({
   reply: z.enum(['once', 'always']).optional(),
 })
 
+const StoppedCallSchema = z.object({stopped: z.literal(true)})
+
+const PartOriginSchema = z.union([OutsideCallMetadataSchema.shape.conciv, StoppedCallSchema])
+
 const ChatPartMetadataSchema = z.looseObject({
-  conciv: OutsideCallMetadataSchema.shape.conciv.optional(),
+  conciv: PartOriginSchema.optional(),
   time: ToolCallTimeSchema.optional(),
   permission: PartPermissionSchema.optional(),
   parentToolCallId: z.string().optional(),
@@ -142,7 +146,7 @@ const ChatPartMetadataSchema = z.looseObject({
 })
 
 const ChatPartResultMetadataSchema = z.looseObject({
-  conciv: z.object({stopped: z.literal(true)}).optional(),
+  conciv: PartOriginSchema.optional(),
   time: ToolCallTimeSchema.optional(),
 })
 
