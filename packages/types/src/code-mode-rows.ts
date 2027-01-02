@@ -120,10 +120,20 @@ export const RunTranscriptSchema = z.object({
 
 export type RunTranscript = z.infer<typeof RunTranscriptSchema>
 
-const TranscriptMetadataSchema = z.looseObject({transcript: RunTranscriptSchema})
+const RUN_STATUSES: readonly string[] = RunTranscriptSchema.shape.status.options
+
+function isRunTranscript(value: unknown): value is RunTranscript {
+  if (typeof value !== 'object' || value === null) return false
+  if (!('status' in value) || !('calls' in value) || !('console' in value)) return false
+  if (typeof value.status !== 'string' || !RUN_STATUSES.includes(value.status)) return false
+  return Array.isArray(value.calls) && Array.isArray(value.console)
+}
 
 export function readRunTranscript(part: ToolCallPart): RunTranscript | null {
-  return TranscriptMetadataSchema.safeParse(part.metadata).data?.transcript ?? null
+  const metadata = part.metadata
+  if (typeof metadata !== 'object' || metadata === null || !('transcript' in metadata)) return null
+  const transcript = metadata.transcript
+  return isRunTranscript(transcript) ? transcript : null
 }
 
 function withTranscript(part: ToolCallPart, program: CodeModeProgram): ToolCallPart {
