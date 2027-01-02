@@ -116,6 +116,6 @@
   },
   "conciv": {
     "builtin": true,
-    "testBudget": 50
+    "testBudget": 52
   }
 }

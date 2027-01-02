@@ -1,5 +1,4 @@
 import {uniq} from 'es-toolkit'
-import {Effect, Exit} from 'effect'
 import {render} from 'solid-js/web'
 import {isHtml} from './elements.js'
 import {createStore} from 'solid-js/store'
@@ -8,6 +7,7 @@ import {addRef, type Refs} from './snapshot.js'
 import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {createKeyHold} from '@tanstack/solid-hotkeys'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {Kbd, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {createMemo, type JSX, onCleanup, Show, untrack} from 'solid-js'
 import {insidePage, type Page, resolvePage, rootFrameLoad} from './page-root.js'
@@ -16,6 +16,8 @@ import {createEventListener, createEventSignal} from '@solid-primitives/event-li
 
 export type HighlightOptions = {
   opener: Omit<SourceOpener, 'locate'>
+  log: BaseContext['log']
+  signal: AbortSignal
   toast: (title: string, variant: 'success' | 'error') => void
   root: () => string | undefined
 }
@@ -60,11 +62,6 @@ function topRect(page: Page, element: Element): DOMRect {
   return new DOMRect(rect.x + offset.x, rect.y + offset.y, rect.width, rect.height)
 }
 
-function rootPage(root: () => string | undefined): Page | undefined {
-  const exit = Effect.runSyncExit(resolvePage(root()))
-  return Exit.isSuccess(exit) ? exit.value : undefined
-}
-
 const isEditing = (): boolean => {
   const element = document.activeElement
   if (element === null || !isHtml(element)) return false
@@ -75,26 +72,29 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   const refs: Refs = {map: new Map(), n: 0}
   const [state, setState] = createStore<{hovered: Hovered | null}>({hovered: null})
   const last = {x: -1, y: -1}
+  const rootPage = (event?: Event): Page | null | undefined => {
+    try {
+      return event ? rootFrameLoad(props.root(), event) : resolvePage(props.root())
+    } catch (cause) {
+      props.log.warn({message: 'page highlight could not read the configured root', action: 'page', cause})
+      return undefined
+    }
+  }
   const loads = createEventSignal(document, 'load', true)
-  const framePage = createMemo<Page | undefined>((previous) => {
+  const framePage = createMemo<Page | null | undefined>((previous) => {
     const event = loads()
-    if (event === undefined) return rootPage(props.root)
-    const loaded = Effect.runSyncExit(rootFrameLoad(props.root(), event))
-    return Exit.isSuccess(loaded) ? loaded.value : previous
+    return event ? (rootPage(event) ?? previous) : rootPage()
   })
   const views = createMemo(() => uniq([window, framePage()?.window ?? window]))
 
-  const pointAt = (event: MouseEvent) => {
-    const current = rootPage(props.root)
-    const offset = current === undefined || event.view === window ? {x: 0, y: 0} : frameOffset(current)
-    return {x: event.clientX + offset.x, y: event.clientY + offset.y}
-  }
-
-  const resolve = (x: number, y: number) => {
-    last.x = x
-    last.y = y
-    const current = rootPage(props.root)
-    const element = current === undefined ? null : elementAt(current, x, y)
+  const resolve = (event?: MouseEvent) => {
+    const current = rootPage()
+    if (event) {
+      const offset = !current || event.view === window ? {x: 0, y: 0} : frameOffset(current)
+      last.x = event.clientX + offset.x
+      last.y = event.clientY + offset.y
+    }
+    const element = current && elementAt(current, last.x, last.y)
     const target = element?.closest(SRC_SELECTOR) ?? element
     if (!current || !target) return setState('hovered', null)
     const {file} = describe(target)
@@ -107,7 +107,14 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     event.preventDefault()
     event.stopPropagation()
     const opener = {...props.opener, locate: (element: Element) => locate(element, (ref) => addRef(ref, refs))}
-    const result = await Effect.runPromise(openSource(opener, hovered.host))
+    const result = await openSource(opener, {element: hovered.host, signal: props.signal}).catch(
+      (cause: unknown): OpenedSource => {
+        if (!props.signal.aborted)
+          props.log.error({message: 'page highlight could not open the source', action: 'page', cause})
+        return 'failed'
+      },
+    )
+    if (props.signal.aborted) return
     const out = OPEN_RESULT[result]
     props.toast(out.label(hovered.file ?? hovered.tag), out.variant)
   }
@@ -115,18 +122,10 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   const frame = {id: 0}
   const reposition = () => {
     cancelAnimationFrame(frame.id)
-    frame.id = requestAnimationFrame(() => resolve(last.x, last.y))
+    frame.id = requestAnimationFrame(() => resolve())
   }
 
-  createEventListener(
-    views,
-    'pointermove',
-    (event) => {
-      const at = pointAt(event)
-      resolve(at.x, at.y)
-    },
-    true,
-  )
+  createEventListener(views, 'pointermove', resolve, true)
   createEventListener(views, 'click', (event) => void open(event), true)
   createEventListener(
     views,
@@ -204,7 +203,7 @@ export function makeHighlight(options: HighlightOptions): {
 
     return (
       <Show when={state.driven || inspecting()}>
-        <HighlightInspector opener={options.opener} toast={options.toast} root={options.root} onExit={exit} />
+        <HighlightInspector {...options} onExit={exit} />
       </Show>
     )
   }

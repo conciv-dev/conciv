@@ -35,7 +35,6 @@ export { ConfirmOptions }
 export { Context }
 export { Contract }
 export { createKeyed }
-export { createScopedRuntime }
 export { createSimpleContext }
 export { createVisitState }
 export { DeclaredIcons }
