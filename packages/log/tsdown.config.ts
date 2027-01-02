@@ -2,9 +2,11 @@ import {defineConfig} from 'tsdown'
 
 export default defineConfig([
   {
-    entry: ['src/promise/index.ts', 'src/effect/index.ts', 'src/client/index.ts'],
-    unbundle: true,
-    root: 'src',
+    entry: {
+      'promise/index': 'src/promise/index.ts',
+      'effect/index': 'src/effect/index.ts',
+      'client/index': 'src/client/index.ts',
+    },
     platform: 'browser',
     failOnWarn: true,
     dts: false,
