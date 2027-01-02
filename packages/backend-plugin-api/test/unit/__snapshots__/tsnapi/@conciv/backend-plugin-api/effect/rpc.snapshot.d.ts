@@ -5,7 +5,7 @@
 export interface RpcCallContext<M extends Rpc.Method> {
   readonly error: Rpc.ErrorFactory<M>;
 }
-export interface RpcDomain extends EffectRpcApi<Rpc.SystemError, never, unknown> {
+export interface RpcDomain extends RpcApi<Rpc.SystemError, never, unknown> {
   readonly register: <const D extends Rpc.Definition>(_: D, _: RpcHandlers<NoInfer<D>>) => Effect.Effect<RpcRegistration<D>, unknown, Scope.Scope>;
 }
 export interface RpcRegistration<D extends Rpc.Definition> extends Registration {

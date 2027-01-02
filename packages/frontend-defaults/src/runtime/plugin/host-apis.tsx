@@ -12,7 +12,6 @@ import {AbsolutePath} from '@conciv/protocol/schema'
 import {quickSearchFor} from '../../lib/quick-search'
 import {useWidgetAddress} from '../../lib/navigate.js'
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {useQuery, useQueryClient} from '@conciv/client'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {writeClipboardText} from '@conciv/ui-kit-system'
@@ -20,6 +19,7 @@ import {createPrefersDark} from '@solid-primitives/media'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {usePageHost} from '../../app/page-host-provider.js'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
+import {useQuery, useQueryClient} from '@conciv/client/solid'
 import type {ComposerContextValue} from '@conciv/ui-kit-chat'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {useRoutedSessions} from '../../lib/routed-sessions.js'
@@ -155,6 +155,7 @@ export function createHostApis() {
   const unavailable = Conciv.make(
     createORPCClient<EngineClient>({call: () => Promise.reject(widgetPluginErrors.SERVER_UNAVAILABLE())}),
     {
+      log,
       server: () => widgetPluginErrors.SERVER_UNAVAILABLE.message,
     },
   )

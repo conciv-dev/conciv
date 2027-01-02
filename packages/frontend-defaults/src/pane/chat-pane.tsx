@@ -42,7 +42,13 @@ import {type AgentActivity, ConnectedAgents} from '../composer/connected-agents.
 import {CompactSpinner, ConversationSkeleton, Divider, Notice} from './indicators.js'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
 import {useConnected, useEngine, useEngineReachability, useRpc} from '../app/engine-provider.js'
-import {type ChatSession, type CreateMutationResult, useMutation, useMutationState, useQuery} from '@conciv/client'
+import {
+  type ChatSession,
+  type CreateMutationResult,
+  useMutation,
+  useMutationState,
+  useQuery,
+} from '@conciv/client/solid'
 import {
   type DraftContent,
   makeDraftStorage,

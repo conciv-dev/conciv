@@ -2,8 +2,9 @@ import {onCleanup} from 'solid-js'
 import {rangeStart} from './format.js'
 import {logsWhere} from './logs-where.js'
 import {minDelay} from '@conciv/frontend-plugin-api'
+import type {QueryClient} from '@conciv/client/solid'
 import {queryCollectionOptions} from '@tanstack/query-db-collection'
-import type {PluginClient, QueryClient, QueryUtils, RpcEventPayload} from '@conciv/client'
+import type {PluginClient, QueryUtils, RpcEventPayload} from '@conciv/client'
 import {
   hasActivity,
   type Insights,

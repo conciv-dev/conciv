@@ -2,11 +2,12 @@ import lt from 'semver/functions/lt'
 import valid from 'semver/functions/valid'
 import {useNotices} from './notice-context.js'
 import {useLogin} from '../app/login-provider.js'
+import type {EngineConnection} from '@conciv/client'
 import {createEffect, type JSX, onCleanup} from 'solid-js'
 import {useChildMatches, useRouter} from '@tanstack/solid-router'
+import {isReachabilityError, queryOptions} from '@conciv/client/solid'
 import {useEngine, useEngineReachability} from '../app/engine-provider.js'
 import {version as appVersion} from '../../package.json' with {type: 'json'}
-import {type EngineConnection, isReachabilityError, queryOptions} from '@conciv/client'
 
 export const ENGINE_OUTDATED_MESSAGE = `This widget is version ${appVersion} but the conciv engine is older. Update your @conciv packages to ${appVersion}, then restart your dev server.`
 

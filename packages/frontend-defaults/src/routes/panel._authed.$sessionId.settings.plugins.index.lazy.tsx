@@ -1,5 +1,5 @@
 import {type JSX, Show} from 'solid-js'
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/client/solid'
 import {createLazyFileRoute} from '@tanstack/solid-router'
 import {useConnected, useRpc} from '../app/engine-provider.js'
 import {ExtensionPlugins} from '../runtime/plugin/extension-plugins.js'

@@ -1,4 +1,4 @@
-import {useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/client/solid'
 import type {HeldPty} from './terminal-transport.js'
 import {causeFrom, terminalErrors} from './errors/errors.js'
 import {PANEL_KEY, type TerminalState} from './terminal-state.js'

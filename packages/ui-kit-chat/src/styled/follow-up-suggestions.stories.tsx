@@ -1,5 +1,5 @@
 import {type JSX, onMount} from 'solid-js'
-import {createChat} from '@conciv/client/chat'
+import {createChat} from '@conciv/client/solid'
 import {ChatProvider} from '../store/chat-context.js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {FollowUpSuggestions} from './follow-up-suggestions.js'

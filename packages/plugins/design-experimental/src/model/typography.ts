@@ -147,11 +147,26 @@ export type TextRun = {
 
 export type TextWithRuns = TextRun & {readonly runs?: readonly TextRun[]}
 
-type TextMetric = 'size' | 'lineHeight'
+export const TYPOGRAPHY_PROPERTIES = [
+  'family',
+  'style',
+  'postScript',
+  'weight',
+  'size',
+  'lineHeight',
+  'letterSpacing',
+  'italic',
+  'capHeight',
+  'baseline',
+] as const
 
-export const readTypeMetrics = (text: TextWithRuns) => {
-  const mixed: TextMetric[] = []
-  const shared = (property: TextMetric): number | null => {
+export type TypographyProperty = (typeof TYPOGRAPHY_PROPERTIES)[number]
+
+export type RunShared = {readonly typography: Typography; readonly mixed: readonly TypographyProperty[]}
+
+export const readRunShared = (text: TextWithRuns): RunShared => {
+  const mixed: TypographyProperty[] = []
+  const shared = <K extends TypographyProperty>(property: K): Typography[K] | null => {
     const {runs} = text
     const first = runs?.[0]
     if (runs === undefined || first === undefined) return text.typography[property]
@@ -161,15 +176,29 @@ export const readTypeMetrics = (text: TextWithRuns) => {
     mixed.push(property)
     return null
   }
-  return {size: shared('size'), lineHeight: shared('lineHeight'), mixed}
+  return {
+    typography: {
+      family: shared('family'),
+      style: shared('style'),
+      postScript: shared('postScript'),
+      weight: shared('weight'),
+      size: shared('size'),
+      lineHeight: shared('lineHeight'),
+      letterSpacing: shared('letterSpacing'),
+      italic: shared('italic'),
+      capHeight: shared('capHeight'),
+      baseline: shared('baseline'),
+    },
+    mixed,
+  }
 }
 
 export const readTypeLengths = (text: TextWithRuns | null): readonly (readonly [string, number | null])[] => {
   if (text === null) return []
-  const {size, lineHeight} = readTypeMetrics(text)
+  const {size, lineHeight, letterSpacing} = readRunShared(text).typography
   return [
     [FONT_SIZE, size],
     [LINE_HEIGHT, lineHeight],
-    [LETTER_SPACING, text.typography.letterSpacing],
+    [LETTER_SPACING, letterSpacing],
   ]
 }

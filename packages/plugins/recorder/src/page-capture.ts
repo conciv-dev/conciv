@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {runBoot} from './boot.js'
 import {makeFlusher} from './flusher.js'
-import {useQueryClient} from '@conciv/client'
+import {useQueryClient} from '@conciv/client/solid'
 import {Page} from '@conciv/frontend-plugin-api/page'
 import type {Context} from '@conciv/frontend-plugin-api'
 import type {RecorderBootMachine} from './boot-machine.js'

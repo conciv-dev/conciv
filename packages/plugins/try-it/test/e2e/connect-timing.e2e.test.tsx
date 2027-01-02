@@ -2,7 +2,7 @@ import {log} from 'evlog'
 import {describe, expect, test, vi} from 'vitest'
 import {createRoot, type JSX, untrack} from 'solid-js'
 import {tryItErrors} from '../../src/errors/errors.js'
-import {QueryClient, QueryClientProvider} from '@conciv/client'
+import {QueryClient, QueryClientProvider} from '@conciv/client/solid'
 import {type ConnectInput, ConnectProvider, createConnect, type TryItConnect, useConnect} from '../../src/connect.js'
 
 describe('the try-it plugin while no local engine answers', () => {
