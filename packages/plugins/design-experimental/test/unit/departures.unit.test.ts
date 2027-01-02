@@ -80,6 +80,7 @@ describe('a departure that says nothing says it in its own shape', () => {
       unattributed: 0,
       text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
       artwork: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no artwork here', seen: []},
+      subpixel: {read: 'unread', reason: 'the comparison found nothing differing in what it weighed'},
     },
     differences: [
       {

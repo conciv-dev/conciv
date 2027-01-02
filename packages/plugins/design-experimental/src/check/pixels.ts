@@ -1,6 +1,7 @@
 import {Effect, Result} from 'effect'
 import type {Ref} from '../model/ref.js'
 import type {Edge} from '../model/edge.js'
+import type {Subpixel} from './subpixel.js'
 import type {Box} from '../model/geometry.js'
 import type {AssetRole} from '../model/row.js'
 import {decodeImage} from '../raster/decode.js'
@@ -154,6 +155,9 @@ const UNWEIGHED =
 const NO_ARTWORK_WEIGHED =
   'the levels weighed no pixels of this region, so nothing is known about how much of it the interiors of the artwork the page draws cover'
 
+const UNREAD_FOR_HALF_A_PIXEL =
+  'the levels read no difference of this region, so nothing is known about how much of it a displacement of less than one pixel accounts for'
+
 const leftOutOfTheComparison = (looking: Looking): LookedText => {
   const [first] = looking.text
   if (first === undefined) return {left: 'unread', reason: UNWEIGHED}
@@ -182,6 +186,11 @@ const artworkLeftOutOfTheComparison = (looking: Looking): LookedArtwork => {
           agrees: seen.agrees,
         })),
       }
+}
+
+const halfAPixelOfTheComparison = (looking: Looking): Subpixel => {
+  const [first] = looking.subpixel
+  return first === undefined ? {read: 'unread', reason: UNREAD_FOR_HALF_A_PIXEL} : first.read
 }
 
 const paintedDifference = (mask: Mask): Pixels => {
@@ -330,6 +339,7 @@ export const whatWasCompared = (input: {
     unattributed: weighed.unattributed,
     text: leftOutOfTheComparison(input.looking),
     artwork: artworkLeftOutOfTheComparison(input.looking),
+    subpixel: halfAPixelOfTheComparison(input.looking),
   }
 }
 

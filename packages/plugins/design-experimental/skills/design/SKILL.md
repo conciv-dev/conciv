@@ -381,6 +381,13 @@ Read it under its own conditions, which are in `references/check-answer.md`:
   the build authored to the design's node boxes. Comparing two builds, read `pixels.compared.differing` with
   that deduction added back — plus `pixels.compared.artwork.differing` — on both of them, and say which
   figure you read.
+- `pixels.compared.subpixel` is read beside the figure and is never taken out of it: `accounted` says how
+  many of the pixels the figure itself counts — the weighed ones, so none of what the two channels above
+  account for — stop differing once one of the two pictures is resampled half a pixel, which is two
+  renderers putting one edge on different device rows. It is a part of `differing`, it ranks nothing on its
+  own, and it cannot tell that artefact from a page that truly draws a rule half a pixel from where the
+  design states it — which is why nothing is removed for it, and why an authored half-pixel error is
+  caught, if at all, where the geometry is read.
 
 It ranks and it names nothing to fix. What to edit is `departures`, `readings` and `unexplained`, in the
 order `readings` comes back in. Do not rank two builds by `verdict`, which is one word both of them commonly
