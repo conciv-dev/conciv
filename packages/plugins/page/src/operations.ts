@@ -5,11 +5,11 @@ import type {Tracker} from './react.js'
 import {screenshot} from './screenshot.js'
 import {type PageCommand} from './page-helpers.js'
 import type {Beat, Simulator} from './simulator.js'
+import {from, observable, onCleanup} from 'solid-js'
 import {dehydrate, navigatePath} from './dehydrate.js'
 import {causeFrom, pageErrors} from './errors/errors.js'
 import {isElement, isField, isHtml} from './elements.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {createRoot, from, observable, onCleanup} from 'solid-js'
 import {redactedResourceUrl, redactedUrl} from './redacted-url.js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {insidePage, type Page, requirePage, resolvePage, rootFrameLoad} from './page-root.js'
@@ -745,20 +745,14 @@ type FrameConsole = {document: Document; entries: ConsoleEntry[]; dispose: () =>
 
 function captureConsoles(root: () => string | undefined) {
   const host = consoleBuffer(window)
+  onCleanup(host.dispose)
   let frame: FrameConsole | undefined
   const capturedConsole = (page: Page) => {
-    if (page.window === window) return host
+    if (page.window === window) return host.entries
     if (frame?.document === page.document) return frame.entries
     frame?.dispose()
     frame = undefined
-    frame = createRoot((dispose) => {
-      try {
-        return {document: page.document, entries: consoleBuffer(page.window), dispose}
-      } catch (error) {
-        dispose()
-        throw error
-      }
-    })
+    frame = {document: page.document, ...consoleBuffer(page.window)}
     return frame.entries
   }
 
@@ -933,8 +927,9 @@ const CONSOLE_LEVELS = ['log', 'info', 'warn', 'error'] as const
 
 const FORWARD_MARKER = /\[vite\] \(client\)|\[Server\]/
 
-function consoleBuffer(view: Page['window']): ConsoleEntry[] {
+function consoleBuffer(view: Page['window']): {entries: ConsoleEntry[]; dispose: () => void} {
   const buf: ConsoleEntry[] = []
+  const undo: (() => void)[] = []
   const push: Push = (level, args) => {
     const text = args.map((a) => String(a)).join(' ')
     buf.push({level, ts: Date.now(), text})
@@ -949,15 +944,24 @@ function consoleBuffer(view: Page['window']): ConsoleEntry[] {
       if (!FORWARD_MARKER.test(text)) original.apply(sink, args)
     }
     sink[level] = wrapper
-    onCleanup(() => {
+    undo.push(() => {
       if (sink[level] === wrapper) sink[level] = original
     })
   }
-  makeEventListener(view, 'error', (event) => push('uncaught', [thrownText(event.error, event.message)]))
-  makeEventListener(view, 'unhandledrejection', (event) =>
-    push('unhandled', [thrownText(event.reason, String(event.reason))]),
-  )
-  return buf
+  const onThrown = (event: ErrorEvent) => push('uncaught', [thrownText(event.error, event.message)])
+  const onRejected = (event: PromiseRejectionEvent) =>
+    push('unhandled', [thrownText(event.reason, String(event.reason))])
+  view.addEventListener('error', onThrown)
+  view.addEventListener('unhandledrejection', onRejected)
+  undo.push(() => view.removeEventListener('error', onThrown))
+  undo.push(() => view.removeEventListener('unhandledrejection', onRejected))
+  return {
+    entries: buf,
+    dispose: () => {
+      for (const step of undo.toReversed()) step()
+      undo.length = 0
+    },
+  }
 }
 
 type Capture = {
