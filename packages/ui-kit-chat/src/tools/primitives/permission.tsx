@@ -2,10 +2,10 @@ import {z} from 'zod'
 import {chatKitErrors} from '@conciv/errors'
 import type {PermissionReply} from '@conciv/types/chat-types'
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
-import {PartPermissionSchema, type ToolCallPart} from '@conciv/types/chat-message-types'
+import type {ToolCallPart} from '@conciv/types/chat-message-types'
 import {type Accessor, createContext, createMemo, createSignal, type JSX, useContext} from 'solid-js'
 
-const PermissionMetadataSchema = z.looseObject({permission: PartPermissionSchema})
+const PermissionMetadataSchema = z.looseObject({permission: z.looseObject({always: z.boolean()})})
 
 export type PermissionDecision = 'approved' | 'denied' | undefined
 

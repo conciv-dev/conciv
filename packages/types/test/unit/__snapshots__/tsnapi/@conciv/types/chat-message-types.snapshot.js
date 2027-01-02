@@ -19,7 +19,6 @@ export var ChatMetadataSchema /* const */
 export var ChatPartsSchema /* const */
 export var NoteCommentSchema /* const */
 export var OutsideCallMetadataSchema /* const */
-export var PartPermissionSchema /* const */
 export var ToolCallTimeSchema /* const */
 // #endregion
 

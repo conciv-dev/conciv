@@ -218,13 +218,6 @@ export declare const OutsideCallMetadataSchema: z.ZodObject<{
     run: z.ZodOptional<z.ZodString>;
   }, z.core.$strip>;
 }, z.core.$strip>;
-export declare const PartPermissionSchema: z.ZodObject<{
-  always: z.ZodOptional<z.ZodBoolean>;
-  reply: z.ZodOptional<z.ZodEnum<{
-    always: "always";
-    once: "once";
-  }>>;
-}, z.core.$strip>;
 export declare const ToolCallTimeSchema: z.ZodObject<{
   start: z.ZodOptional<z.ZodNumber>;
   end: z.ZodOptional<z.ZodNumber>;
