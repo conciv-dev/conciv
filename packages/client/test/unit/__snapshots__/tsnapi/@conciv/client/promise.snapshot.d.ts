@@ -119,6 +119,8 @@ export { MakeRpcOptions }
 export { normalizeApiBase }
 export { PageSource }
 export { PluginClient }
+export { pluginQueryKey }
+export { PluginQueryKey }
 export { QueuedMessage }
 export { ReachabilityListener }
 export { readingValues }

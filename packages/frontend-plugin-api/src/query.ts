@@ -7,16 +7,18 @@ import {
   type QueryCollectionUtils,
 } from '@tanstack/query-db-collection'
 import {
-  type QueryClient as Cache,
   type ConcivClient,
   type QueryUtils as EngineUtils,
-  useInfiniteQuery as infinite,
   makeQueryUtils,
-  useMutation as mutate,
-  useQuery as observe,
   type PluginQueryKey,
   pluginQueryKey,
 } from '@conciv/client'
+import {
+  type QueryClient as Cache,
+  useInfiniteQuery as infinite,
+  useMutation as mutate,
+  useQuery as observe,
+} from '@conciv/client/solid'
 import type {
   DataTag,
   EnsureQueryDataOptions,

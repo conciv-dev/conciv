@@ -10,8 +10,10 @@ export * from './reactive.js'
 
 export * from './mount.js'
 
-export {isCancelledError, minDelay} from '@conciv/client'
-export type {ConcivClient, PluginClient, PluginQueryKey, RpcEventPayload, UseQueryResult} from '@conciv/client'
+export {minDelay} from '@conciv/client'
+export {isCancelledError} from '@conciv/client/solid'
+export type {UseQueryResult} from '@conciv/client/solid'
+export type {ConcivClient, PluginClient, PluginQueryKey, RpcEventPayload} from '@conciv/client'
 export {
   type PluginQuery,
   type QueryClient,
