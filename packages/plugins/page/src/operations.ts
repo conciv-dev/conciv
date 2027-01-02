@@ -751,7 +751,14 @@ function captureConsoles(root: () => string | undefined) {
     if (frame?.document === page.document) return frame.entries
     frame?.dispose()
     frame = undefined
-    frame = createRoot((dispose) => ({document: page.document, entries: consoleBuffer(page.window), dispose}))
+    frame = createRoot((dispose) => {
+      try {
+        return {document: page.document, entries: consoleBuffer(page.window), dispose}
+      } catch (error) {
+        dispose()
+        throw error
+      }
+    })
     return frame.entries
   }
 
