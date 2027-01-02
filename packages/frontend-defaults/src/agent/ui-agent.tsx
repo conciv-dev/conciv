@@ -7,7 +7,7 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {usePluginClient} from '../app/engine-provider.js'
 import {usePluginAttachment} from '../runtime/plugin/attachment.js'
 import {createContext, onCleanup, type ParentProps, useContext} from 'solid-js'
-import {AgentActionSchema, type AgentOutcome, type AgentRequest, UiAgent} from '@conciv/protocol/ui-agent'
+import {type AgentOutcome, type AgentRequest, UiAgent} from '@conciv/protocol/ui-agent'
 import {
   type ActResult,
   AgentRegistryProvider,
@@ -145,7 +145,7 @@ export function UiAgentHost(props: ParentProps) {
         throw agentErrors.OUTSIDE_CALL({action: action.action, ref: action.ref})
       }
       const answer = await rpc
-        .allow({requestId, action: AgentActionSchema.parse({...action, args: action.args.map(toJson)})}, {signal})
+        .allow({requestId, action: {...action, args: action.args.map(toJson)}}, {signal})
         .catch((error: unknown) => {
           if (!signal.aborted)
             log.warn({message: 'the engine did not answer an agent step', action: 'agent', cause: error})
@@ -314,15 +314,13 @@ export function UiAgentHost(props: ParentProps) {
   }
 
   const serve = ({tabId}: {tabId: string}) => {
-    const stopCalls = rpc.events.on('call', (event) => {
-      const call = UiAgent.events.call.schema.safeParse(event.data)
-      if (!call.success || call.data.tabId !== tabId) return
-      void answer({requestId: call.data.requestId, request: call.data.request})
+    const stopCalls = rpc.events.on('call', ({data}) => {
+      if (data.tabId !== tabId) return
+      void answer({requestId: data.requestId, request: data.request})
     })
-    const stopCancels = rpc.events.on('cancel', (event) => {
-      const cancel = UiAgent.events.cancel.schema.safeParse(event.data)
-      if (!cancel.success || cancel.data.tabId !== tabId) return
-      calls.get(cancel.data.requestId)?.controller.abort()
+    const stopCancels = rpc.events.on('cancel', ({data}) => {
+      if (data.tabId !== tabId) return
+      calls.get(data.requestId)?.controller.abort()
     })
     const stopChanges = agent.subscribe((change) => {
       sendChange({tabId, change}).catch((error: unknown) =>
