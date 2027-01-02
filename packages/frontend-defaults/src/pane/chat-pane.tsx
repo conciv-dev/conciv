@@ -9,6 +9,7 @@ import {CHAT_INSET_END} from './inset-classes.js'
 import {nowTitle} from '@conciv/ui-kit-chat-tools'
 import {StandingNotice} from '../shell/notices.js'
 import {Button, Empty} from '@conciv/ui-kit-system'
+import {useDrafts} from '../app/drafts-provider.js'
 import {PermissionStrip} from './permission-strip.js'
 import {ComposerActions} from '../composer/actions.js'
 import {useLog} from '@conciv/frontend-plugin-api/host'
@@ -22,6 +23,7 @@ import {usePanelComposerFocus} from '../app/panel-focus.js'
 import {promptWithNotes} from '../composer/comment-note.js'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
 import {threadScroll, usePane} from '../app/pane-context.js'
+import type {MarkerRow, SessionMeta} from '@conciv/protocol'
 import {useComposerTriggerSources} from './trigger-sources.js'
 import {RunErrorRow, sessionDeleted} from './run-error-row.js'
 import {DeletedSessionPanel} from './deleted-session-panel.js'
@@ -35,27 +37,14 @@ import type {DraftItem, PermissionReply} from '@conciv/types/chat-types'
 import {useAnnounce, useEngineNotices} from '../shell/notice-context.js'
 import {type PaneDraftSinks, useLiveSessions} from '../app/live-sessions.js'
 import type {ToolCatalogView, ToolViewCtx} from '@conciv/types/tool-view-types'
-import {DraftRowSchema, type MarkerRow, type SessionMeta} from '@conciv/protocol'
 import {SENDS_AS_YOU, useAgentSending, useOwnComposer} from '../agent/ui-agent.js'
 import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {type AgentActivity, ConnectedAgents} from '../composer/connected-agents.js'
 import {CompactSpinner, ConversationSkeleton, Divider, Notice} from './indicators.js'
+import {makeDraftStorage, type PaneDraftStorage, usePaneDrafts} from './draft-storage.js'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
 import {useConnected, useEngine, useEngineReachability, useRpc} from '../app/engine-provider.js'
-import {
-  type ChatSession,
-  type CreateMutationResult,
-  useMutation,
-  useMutationState,
-  useQuery,
-} from '@conciv/client/solid'
-import {
-  type DraftContent,
-  makeDraftStorage,
-  type PaneDraftStorage,
-  sameContent,
-  usePaneDrafts,
-} from './draft-storage.js'
+import {type ChatSession, type CreateMutationResult, useMutation, useQuery} from '@conciv/client/solid'
 import {
   createEffect,
   createMemo,
@@ -213,27 +202,11 @@ const ENGINE_ONLY_MESSAGE = 'conciv could not save your draft. It is still in th
 function DraftUnsavedNotice(props: {
   sessionId: string
   retry: () => void
-  keptHere: (draft: DraftContent) => boolean
+  keptHere: PaneDraftStorage['keptHere']
 }): JSX.Element {
-  const {utils} = useRpc()
+  const drafts = useDrafts()
   const reachability = useEngineReachability()
-  const saves = useMutationState(() => ({
-    filters: {
-      mutationKey: utils.drafts.set.mutationKey(),
-      predicate: (mutation) => DraftRowSchema.safeParse(mutation.state.variables).data?.sessionId === props.sessionId,
-    },
-    select: (mutation) => ({
-      failed: mutation.state.status === 'error',
-      taken: mutation.state.status === 'success' && mutation.state.data !== null,
-      draft: DraftRowSchema.parse(mutation.state.variables),
-    }),
-  }))
-  const unsavedDraft = createMemo(() => {
-    const failed = saves().findLast((save) => save.failed)
-    if (!failed) return null
-    const held = saves().findLast((save) => save.taken)
-    return !held || !sameContent(failed.draft, held.draft) ? failed.draft : null
-  })
+  const unsavedDraft = createMemo(() => drafts.unsavedDraft(props.sessionId))
   const message = createMemo(() => {
     const draft = unsavedDraft()
     return draft && props.keptHere(draft) ? KEPT_HERE_MESSAGE : ENGINE_ONLY_MESSAGE

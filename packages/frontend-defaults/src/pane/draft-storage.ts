@@ -10,7 +10,6 @@ import {isCancelledError} from '@conciv/client/solid'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {useSessions} from '../app/sessions-provider.js'
 import type {WebStorage} from '@internal/storage-history'
-import {type Drafts, useDrafts} from '../app/drafts-provider.js'
 import type {SelectionOffsets} from './composer-input-adapter.js'
 import {encodeAttachments} from '@conciv/ui-kit-chat/draft-storage'
 import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
@@ -20,6 +19,7 @@ import type {BlobReference, DraftStore} from '../runtime/persistence/drafts.js'
 import {differenceBy, intersectionBy, isEqual, keyBy, union, uniqBy} from 'es-toolkit'
 import type {AttachmentState, ComposerDraft, ComposerDraftWriter} from '@conciv/ui-kit-chat'
 import {type DraftItem, DraftItemSchema, ReasoningEffortSchema} from '@conciv/types/chat-types'
+import {type DraftContent, type Drafts, sameContent, useDrafts} from '../app/drafts-provider.js'
 import {
   dropLeavingCopy,
   keepLeavingCopy,
@@ -549,19 +549,6 @@ function applyMode(verdict: DraftReconcile, edited: boolean, shown: LocalDraft |
 type DraftPlace = 'first' | 'last'
 
 type RestorePhase = {kind: 'reading'} | {kind: 'unread'; shown: LocalDraft | null} | {kind: 'read'}
-
-export type DraftContent = {text: string; attachments: readonly {id: string}[]; items: readonly DraftItem[]}
-
-export function sameContent(draft: DraftContent, other: DraftContent): boolean {
-  return (
-    draft.text === other.text &&
-    isEqual(draft.items, other.items) &&
-    isEqual(
-      draft.attachments.map((attachment) => attachment.id),
-      other.attachments.map((attachment) => attachment.id),
-    )
-  )
-}
 
 function holdsDraft(kept: DraftContent | null | undefined, draft: DraftContent): boolean {
   if (!kept) return false
