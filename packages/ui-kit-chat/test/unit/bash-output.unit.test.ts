@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {parseBashOutput} from '@conciv/ui-kit-chat/tools'
+import {parseBashOutput} from '../../src/tools/primitives/bash-output.js'
 
 describe('reading a Bash result', () => {
   it('reads a call with no result yet as no output', () => {
