@@ -13,6 +13,7 @@ import {PageHostProvider} from './app/page-host-provider.js'
 import {WidgetLogProvider} from './app/widget-log-provider.js'
 import {type Platform, PlatformProvider} from './app/platform.js'
 import {PreferencesProvider} from './app/preferences-provider.js'
+import {HubConnectionsProvider} from './composer/hub-connections.js'
 import {UrlRedactorsProvider} from './app/url-redactors-provider.js'
 import {HistoryProvider, useHistory} from './app/history-provider.js'
 import {createResource, type JSX, onCleanup, Show, untrack} from 'solid-js'
@@ -78,9 +79,11 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
                         <PreferencesProvider>
                           <DraftsProvider>
                             <SessionsProvider>
-                              <HistoryProvider>
-                                <WidgetApp />
-                              </HistoryProvider>
+                              <HubConnectionsProvider>
+                                <HistoryProvider>
+                                  <WidgetApp />
+                                </HistoryProvider>
+                              </HubConnectionsProvider>
                             </SessionsProvider>
                           </DraftsProvider>
                         </PreferencesProvider>

@@ -1,9 +1,11 @@
 import {z} from 'zod'
 import {onCleanup} from 'solid-js'
-import {difference} from 'es-toolkit'
 import {ORPCError} from '@orpc/client'
 import {usePlatform} from './platform.js'
+import {difference, isEqual} from 'es-toolkit'
+import {createStore, reconcile} from 'solid-js/store'
 import {useEngine, useRpc} from './engine-provider.js'
+import type {DraftItem} from '@conciv/types/chat-types'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {type DraftRow, DraftRowSchema} from '@conciv/protocol'
 import {createSimpleContext} from '@conciv/frontend-plugin-api'
@@ -13,10 +15,26 @@ import {isReachabilityError, QueryMutationObserver, useQueryClient} from '@conci
 
 type DraftSave = z.input<typeof DraftRowSchema>
 
+type DraftSaveOutcomes = {failed?: DraftRow; taken?: DraftRow}
+
+export type DraftContent = {text: string; attachments: readonly {id: string}[]; items: readonly DraftItem[]}
+
+export function sameContent(draft: DraftContent, other: DraftContent): boolean {
+  return (
+    draft.text === other.text &&
+    isEqual(draft.items, other.items) &&
+    isEqual(
+      draft.attachments.map((attachment) => attachment.id),
+      other.attachments.map((attachment) => attachment.id),
+    )
+  )
+}
+
 export type Drafts = {
   readonly store: DraftStore | null
   readonly readDraft: (sessionId: string) => Promise<DraftRow | null>
   readonly cachedDraft: (sessionId: string) => DraftRow | null | undefined
+  readonly unsavedDraft: (sessionId: string) => DraftRow | null
   readonly saveDraft: (save: DraftSave) => Promise<boolean>
   readonly endDraftSaves: (sessionId: string) => void
   readonly forgetGoneDrafts: (shown: readonly string[]) => Promise<void>
@@ -55,6 +73,7 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
   init: (): Drafts => {
     const store = openDraftStore()
     const log = useLog()
+    const [saveOutcomes, setSaveOutcomes] = createStore<Record<string, DraftSaveOutcomes>>({})
     const queryClient = useQueryClient()
     const {client: rpc, utils} = useRpc()
     const {locked: lockedOut} = useEngine().connection
@@ -70,51 +89,73 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
       })
       for (const mutation of forgotten) mutationCache.remove(mutation)
     }
-    const forgetDraftSaves = (sessionId: string, statuses: readonly string[]): void =>
+    const forgetDraftSaves = (sessionId: string, statuses: readonly string[]): void => {
       removeDraftSaves(
         (save) =>
           statuses.includes(save.status) && DraftSessionSchema.safeParse(save.variables).data?.sessionId === sessionId,
       )
+      const held = saveOutcomes[sessionId]
+      if (!held) return
+      setSaveOutcomes(sessionId, {
+        failed: statuses.includes('error') ? undefined : held.failed,
+        taken: statuses.includes('success') ? undefined : held.taken,
+      })
+    }
+    const unsavedDraft = (sessionId: string): DraftRow | null => {
+      const held = saveOutcomes[sessionId]
+      if (!held?.failed) return null
+      const {failed, taken} = held
+      return taken && sameContent(failed, taken) ? null : failed
+    }
     const reading = new AbortController()
     onCleanup(() => reading.abort())
-    queryClient.setMutationDefaults<unknown, Error, DraftSave>(utils.drafts.set.mutationKey(), {
+    queryClient.setMutationDefaults<unknown, Error, DraftRow>(utils.drafts.set.mutationKey(), {
       retry: retriableDraftSave,
       gcTime: Infinity,
-      mutationFn: async (input) => {
+      mutationFn: async (row) => {
         if (lockedOut() || reading.signal.aborted) return null
-        const row = DraftRowSchema.parse(input)
         const held = queryClient.getQueryData(draftQuery(row.sessionId).queryKey)
         if (!held || held.updatedAt !== row.updatedAt) return null
         queryClient.setQueryData(draftQuery(row.sessionId).queryKey, row)
         return rpc.drafts.set(row)
       },
-      onMutate: async (input) => {
+      onMutate: async (row) => {
         if (lockedOut()) return
-        const row = DraftRowSchema.parse(input)
         forgetDraftSaves(row.sessionId, ['error'])
         const {queryKey} = draftQuery(row.sessionId)
         await queryClient.cancelQueries({queryKey})
         queryClient.setQueryData(queryKey, row)
       },
-      onError: (error, input) => {
+      onError: (error, row) => {
         if (!refusedByEngine(error))
-          log.error({message: 'could not save the draft', action: 'drafts', sessionId: input.sessionId, error})
-        forgetDraftSaves(input.sessionId, ['error'])
+          log.error({message: 'could not save the draft', action: 'drafts', sessionId: row.sessionId, error})
+        forgetDraftSaves(row.sessionId, ['error'])
+        setSaveOutcomes(row.sessionId, {failed: row})
       },
-      onSuccess: (answer, input) => {
-        forgetDraftSaves(input.sessionId, answer === null ? ['error'] : SETTLED)
+      onSuccess: (answer, row) => {
+        forgetDraftSaves(row.sessionId, answer === null ? ['error'] : SETTLED)
+        if (answer !== null) setSaveOutcomes(row.sessionId, {taken: row})
       },
-      onSettled: (_data, _error, input) =>
-        queryClient.invalidateQueries({queryKey: draftQuery(input.sessionId).queryKey}),
+      onSettled: (_data, _error, row) => queryClient.invalidateQueries({queryKey: draftQuery(row.sessionId).queryKey}),
     })
     const saveDraft = (save: DraftSave): Promise<boolean> => {
       if (reading.signal.aborted) return Promise.resolve(false)
-      const observer = new QueryMutationObserver<unknown, Error, DraftSave>(queryClient, {
+      const parsed = DraftRowSchema.safeParse(save)
+      if (!parsed.success) {
+        log.error({
+          message: 'could not save the draft, it is not a draft row',
+          action: 'drafts',
+          sessionId: save.sessionId,
+          error: parsed.error,
+        })
+        return Promise.resolve(false)
+      }
+      const observer = new QueryMutationObserver<unknown, Error, DraftRow>(queryClient, {
         mutationKey: utils.drafts.set.mutationKey(),
         scope: {id: save.sessionId},
       })
       return observer
-        .mutate(save)
+        .mutate(parsed.data)
         .then(
           (answer) => answer !== null,
           () => false,
@@ -166,6 +207,7 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
     const forgetLocalDrafts = async (): Promise<void> => {
       queryClient.removeQueries({queryKey: utils.drafts.get.key()})
       removeDraftSaves((save) => !save.isPaused)
+      setSaveOutcomes(reconcile({}))
       dropLeavingCopies(log)
       if (!store) return
       await store.clear().catch((error: unknown) => {
@@ -176,6 +218,7 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
       store,
       readDraft: (sessionId) => queryClient.ensureQueryData(draftQuery(sessionId)),
       cachedDraft: (sessionId) => queryClient.getQueryData(draftQuery(sessionId).queryKey),
+      unsavedDraft,
       saveDraft,
       endDraftSaves,
       forgetGoneDrafts,
