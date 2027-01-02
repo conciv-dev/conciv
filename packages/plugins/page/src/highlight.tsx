@@ -7,6 +7,7 @@ import {addRef, type Refs} from './snapshot.js'
 import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {createKeyHold} from '@tanstack/solid-hotkeys'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {Kbd, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {createMemo, type JSX, onCleanup, Show, untrack} from 'solid-js'
 import {insidePage, type Page, resolvePage, rootFrameLoad} from './page-root.js'
@@ -15,6 +16,7 @@ import {createEventListener, createEventSignal} from '@solid-primitives/event-li
 
 export type HighlightOptions = {
   opener: Omit<SourceOpener, 'locate'>
+  log: BaseContext['log']
   signal: AbortSignal
   toast: (title: string, variant: 'success' | 'error') => void
   root: () => string | undefined
@@ -73,7 +75,8 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   const rootPage = (event?: Event): Page | null | undefined => {
     try {
       return event ? rootFrameLoad(props.root(), event) : resolvePage(props.root())
-    } catch {
+    } catch (cause) {
+      props.log.warn({message: 'page highlight could not read the configured root', action: 'page', cause})
       return undefined
     }
   }
@@ -105,7 +108,11 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     event.stopPropagation()
     const opener = {...props.opener, locate: (element: Element) => locate(element, (ref) => addRef(ref, refs))}
     const result = await openSource(opener, {element: hovered.host, signal: props.signal}).catch(
-      (): OpenedSource => 'failed',
+      (cause: unknown): OpenedSource => {
+        if (!props.signal.aborted)
+          props.log.error({message: 'page highlight could not open the source', action: 'page', cause})
+        return 'failed'
+      },
     )
     if (props.signal.aborted) return
     const out = OPEN_RESULT[result]

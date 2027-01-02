@@ -743,7 +743,7 @@ const RECENT_COMMANDS = 100
 
 type FrameConsole = {document: Document; entries: ConsoleEntry[]; dispose: () => void}
 
-function captureConsoles(root: () => string | undefined) {
+function captureConsoles(root: () => string | undefined, log: BaseContext['log']) {
   const host = consoleBuffer(window)
   onCleanup(host.dispose)
   let frame: FrameConsole | undefined
@@ -760,8 +760,8 @@ function captureConsoles(root: () => string | undefined) {
     try {
       const page = event ? rootFrameLoad(root(), event) : resolvePage(root())
       if (page) capturedConsole(page)
-    } catch {
-      return
+    } catch (cause) {
+      log.warn({message: 'page console capture could not attach', action: 'page', cause})
     }
   }
   follow()
@@ -786,7 +786,7 @@ export function makePageOperations(
   const {log} = ctx
   const {effects, simulator, tracker, notify, root, engines, inspectable, introspect} = options
   const refs: Refs = {map: new Map(), n: 0}
-  const capturedConsole = captureConsoles(root)
+  const capturedConsole = captureConsoles(root, log)
   const spans: CommandSpan[] = []
   const toolCallAt = (time: number) =>
     spans.findLast((span) => span.start <= time && (span.end === undefined || time <= span.end))?.toolCallId
