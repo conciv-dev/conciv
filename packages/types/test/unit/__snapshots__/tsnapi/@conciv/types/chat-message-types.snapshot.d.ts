@@ -133,69 +133,6 @@ export declare const ChatMetadataSchema: z.ZodObject<{
     harnessId: z.ZodString;
   }, z.core.$strip>]>>;
 }, z.core.$loose>;
-export declare const ChatPartsSchema: z.ZodArray<z.ZodPipe<z.ZodPipe<z.ZodUnknown, z.ZodObject<{
-  metadata: z.ZodOptional<z.ZodObject<{
-    conciv: z.ZodOptional<z.ZodObject<{
-      origin: z.ZodLiteral<"hub">;
-      client: z.ZodNullable<z.ZodString>;
-      run: z.ZodOptional<z.ZodString>;
-    }, z.core.$strip>>;
-    time: z.ZodOptional<z.ZodObject<{
-      start: z.ZodOptional<z.ZodNumber>;
-      end: z.ZodOptional<z.ZodNumber>;
-    }, z.core.$strip>>;
-    permission: z.ZodOptional<z.ZodObject<{
-      always: z.ZodOptional<z.ZodBoolean>;
-      reply: z.ZodOptional<z.ZodEnum<{
-        always: "always";
-        once: "once";
-      }>>;
-    }, z.core.$strip>>;
-    parentToolCallId: z.ZodOptional<z.ZodString>;
-    sandboxObserved: z.ZodOptional<z.ZodLiteral<true>>;
-    modelOnly: z.ZodOptional<z.ZodBoolean>;
-  }, z.core.$loose>>;
-  resultMetadata: z.ZodOptional<z.ZodObject<{
-    conciv: z.ZodOptional<z.ZodObject<{
-      stopped: z.ZodLiteral<true>;
-    }, z.core.$strip>>;
-    time: z.ZodOptional<z.ZodObject<{
-      start: z.ZodOptional<z.ZodNumber>;
-      end: z.ZodOptional<z.ZodNumber>;
-    }, z.core.$strip>>;
-  }, z.core.$loose>>;
-}, z.core.$loose>>, z.ZodTransform<unknown, {
-  [x: string]: unknown;
-  metadata?: {
-    [x: string]: unknown;
-    conciv?: {
-      origin: "hub";
-      client: string | null;
-      run?: string | undefined;
-    } | undefined;
-    time?: {
-      start?: number | undefined;
-      end?: number | undefined;
-    } | undefined;
-    permission?: {
-      always?: boolean | undefined;
-      reply?: "always" | "once" | undefined;
-    } | undefined;
-    parentToolCallId?: string | undefined;
-    sandboxObserved?: true | undefined;
-    modelOnly?: boolean | undefined;
-  } | undefined;
-  resultMetadata?: {
-    [x: string]: unknown;
-    conciv?: {
-      stopped: true;
-    } | undefined;
-    time?: {
-      start?: number | undefined;
-      end?: number | undefined;
-    } | undefined;
-  } | undefined;
-}>>>;
 export declare const NoteCommentSchema: z.ZodObject<{
   type: z.ZodLiteral<"note">;
   origin: z.ZodString;
