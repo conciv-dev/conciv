@@ -1,6 +1,5 @@
-import {IosBridge} from '../../src/bridge.js'
-import {Effect, Queue, Stream, SubscriptionRef} from 'effect'
-import type {IosBridgeMachine} from '../../src/bridge-machine.js'
+import {makeNativeClient} from '../../src/bridge.js'
+import {IosBridgeMachine} from '../../src/bridge-machine.js'
 import {
   type NativeToPageMessage,
   NativeToPageSchema,
@@ -8,47 +7,34 @@ import {
   PageToNativeSchema,
 } from '../../src/rpc.js'
 
-type NativePeer = {
-  readonly client: IosBridge.NativeClient
-  readonly send: (message: NativeToPageMessage) => Effect.Effect<void>
-  readonly receive: (type: PageToNativeMessage['type']) => Effect.Effect<PageToNativeMessage, Error>
-  readonly signal: Effect.Effect<IosBridgeMachine.NativeSignal>
-  readonly state: Effect.Effect<IosBridgeMachine.NativeState>
-}
-
-function isAnnouncement(message: PageToNativeMessage): boolean {
-  return message.type === 'bridge.ready' || message.type === 'handshake.hello'
-}
-
-function takeOfType(
-  posted: Queue.Queue<PageToNativeMessage>,
-  type: PageToNativeMessage['type'],
-): Effect.Effect<PageToNativeMessage, Error> {
-  return Queue.take(posted).pipe(
-    Effect.flatMap((message) => {
-      if (message.type === type) return Effect.succeed(message)
-      if (isAnnouncement(message)) return takeOfType(posted, type)
-      return Effect.fail(new Error(`the page posted ${message.type} while the peer waited for ${type}`))
-    }),
-  )
-}
-
-export const connectPeer = Effect.fn('ios.test.connectPeer')(function* (options: {clientId: string}) {
-  const calls = yield* Queue.unbounded<unknown>()
-  const posted = yield* Queue.unbounded<PageToNativeMessage>()
-  const signals = yield* Queue.unbounded<IosBridgeMachine.NativeSignal>()
-  const transport: IosBridge.NativeTransport = {
-    calls: Stream.fromQueue(calls),
-    post: (message) => Queue.offer(posted, PageToNativeSchema.parse(message)).pipe(Effect.asVoid),
-  }
-  const client = yield* IosBridge.makeNativeClient({transport, ...options})
-  yield* Effect.forkScoped(Stream.runForEach(client.signals, (signal) => Queue.offer(signals, signal)))
-  const peer: NativePeer = {
+export function connectPeer(clientId: string) {
+  const posted: PageToNativeMessage[] = []
+  const signals: IosBridgeMachine.NativeSignal[] = []
+  const warnings: unknown[] = []
+  let state = IosBridgeMachine.createNativeState({clientId})
+  const client = makeNativeClient({
+    clientId,
+    post: (message) => {
+      posted.push(PageToNativeSchema.parse(message))
+    },
+    onSignal: (signal) => {
+      signals.push(signal)
+    },
+    onState: (next) => {
+      state = next
+    },
+    warn: (detail) => {
+      warnings.push(detail)
+    },
+  })
+  client.start()
+  return {
     client,
-    send: (message) => Queue.offer(calls, NativeToPageSchema.parse(message)).pipe(Effect.asVoid),
-    receive: (type) => takeOfType(posted, type),
-    signal: Queue.take(signals),
-    state: SubscriptionRef.get(client.state),
+    posted,
+    signals,
+    warnings,
+    send: (message: NativeToPageMessage) => client.receive(NativeToPageSchema.parse(message)),
+    incompatible: () => IosBridgeMachine.readIncompatible(state),
+    [Symbol.dispose]: client.dispose,
   }
-  return peer
-})
+}
