@@ -14,12 +14,7 @@ and is on for `@conciv/ui-kit-chat`, `@conciv/ui-kit-chat-tools` and the widget'
 sends each site to whatever already parses at that boundary — the rpc method's own input, a route's
 `validateSearch`, a form's validator — or to carrying the type from its producer.
 
-The rule has two valves, which say different things. A value that genuinely enters the widget at that line
-(IndexedDB, `localStorage`, `postMessage`, an agent step's arguments) is parsed once at the read and its file listed
-in `allow`, which says the parse is permanently right there and silences it. A site whose fix waits on a wire that
-does not exist yet goes in `pending` instead, with the number of sites its file holds: those sites are silent, but
-the rule counts them on every run and fails the moment the number changes, so a new hand-parse cannot hide in a
-blocked file and a fix cannot leave a stale number behind. Both valves name files, never subtrees.
+The rule has one list, and no way to silence a file without counting it. A site that cannot go yet — the value really does enter the widget on that line (IndexedDB, `localStorage`, an agent step's arguments), or its fix waits on a wire that does not exist — is listed in `counted` with the number of sites its file holds. Those sites are silent and that number is pinned: a new hand-parse in a listed file raises it and fails the gate, and a fix lowers it and has to be edited in the same change. Listing a file buys silence for the sites that are there, never for the next one. Entries name files, never subtrees.
 
 Four readers now take the type instead of re-deriving it. The router's shown sessions and the quick terminal's exit
 link read `router.matchRoutes(pathname, search)`, whose matches are typed per route, so the `/quick` route's search

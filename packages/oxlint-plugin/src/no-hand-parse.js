@@ -60,22 +60,17 @@ function visitCall(node, context) {
   if (isTestFile(context.filename)) return false
   const name = readHandParse(node, context.sourceCode)
   if (name === undefined) return false
-  if (findEntry(context, 'allow') !== undefined) return false
-  if (findEntry(context, 'pending') !== undefined) return true
+  if (findEntry(context, 'counted') !== undefined) return true
   context.report({node, messageId: 'handParse', data: {name}})
   return false
 }
 
 function checkFileEnd(context, held) {
   if (isTestFile(context.filename)) return
-  const pending = findEntry(context, 'pending')
-  if (pending === undefined) return
-  if (findEntry(context, 'allow') !== undefined) {
-    context.report({loc: FILE_START, messageId: 'bothValves'})
-    return
-  }
-  if (held === pending.sites) return
-  context.report({loc: FILE_START, messageId: 'pendingCount', data: {held, listed: pending.sites}})
+  const counted = findEntry(context, 'counted')
+  if (counted === undefined) return
+  if (held === counted.sites) return
+  context.report({loc: FILE_START, messageId: 'countChanged', data: {held, listed: counted.sites}})
 }
 
 const PLACE_PROPERTIES = {file: {type: 'string'}, reason: {type: 'string'}}
@@ -85,26 +80,15 @@ export default {
     type: 'problem',
     messages: {
       handParse:
-        "`.{{name}}` narrows a value this code was handed untyped, and hands back a deep copy of every array and object in it, once per render. Give the schema to whatever already parses at this boundary — `.input(...)` on the rpc method, `validateSearch` on the route, the form validator — or carry the type from its producer, widening the producer with a generic where it hands out `unknown`. Where the value really does enter the widget on this line (IndexedDB, localStorage, postMessage, a JSON string inside a tool result), parse it once at the read, pass the parsed value inward, and list that directory in this rule's `allow` with the boundary it names. A site whose fix waits on a wire that does not exist yet goes in `pending` instead, which counts it rather than forgiving it.",
-      bothValves:
-        "This file is listed in both this rule's `allow` and its `pending`, which say opposite things: `allow` says the parse is permanently right where it stands and silences it, `pending` says the site is blocked on a wire that does not exist yet and counts it. `allow` would win and the count would never be checked against anything, so pick one: a file holding sites of both kinds goes in `pending`, whose reason names which line is which.",
-      pendingCount:
-        "This file holds {{held}} hand-parse sites and this rule's `pending` option says {{listed}}. A pending site is not correct, it is blocked on a wire that does not exist yet, so the rule holds the count: a new `.parse` or `.safeParse` here raises it and belongs somewhere the rule can see it, and a site that finally got its wire lowers it, which is the number to edit once that fix lands. A site that is permanently right where it stands belongs in `allow`, not here.",
+        "`.{{name}}` narrows a value this code was handed untyped, and hands back a deep copy of every array and object in it, once per render. Give the schema to whatever already parses at this boundary — `.input(...)` on the rpc method, `validateSearch` on the route, the form validator — or carry the type from its producer, widening the producer with a generic where it hands out `unknown`. A site that cannot go yet — the value really does enter the widget on this line, or its fix waits on a wire that does not exist — is listed in this rule's `counted` with the number its file holds, which silences the sites and pins the number. There is no list that silences a file without counting it.",
+      countChanged:
+        "This file holds {{held}} hand-parse sites and this rule's `counted` option says {{listed}}. Every listed file is pinned: a new `.parse` or `.safeParse` here raises the number and fails, and a site that was fixed lowers it, which is the number to edit in the same change. Listing a file buys silence for the sites that are there, never for the next one.",
     },
     schema: [
       {
         type: 'object',
         properties: {
-          allow: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: PLACE_PROPERTIES,
-              required: ['file', 'reason'],
-              additionalProperties: false,
-            },
-          },
-          pending: {
+          counted: {
             type: 'array',
             items: {
               type: 'object',

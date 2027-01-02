@@ -6,15 +6,16 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 const tester = new RuleTester({cwd: '/repo'})
-const pendingPlace = 'packages/ui-kit-chat/src/tools/styled/basic-tool.tsx'
+const countedPlace = 'packages/ui-kit-chat/src/tools/styled/basic-tool.tsx'
 const options = [
   {
-    allow: [{file: 'packages/frontend-defaults/src/runtime/persistence/drafts.ts', reason: 'the IndexedDB read'}],
-    pending: [{file: pendingPlace, sites: 2, reason: 'a tool call input'}],
+    counted: [
+      {file: 'packages/frontend-defaults/src/runtime/persistence/drafts.ts', sites: 1, reason: 'the IndexedDB read'},
+      {file: countedPlace, sites: 2, reason: 'a tool call input'},
+    ],
   },
 ]
-const bothOptions = [{allow: [{file: pendingPlace, reason: 'a read'}], pending: options[0].pending}]
-const pendingFile = `/repo/${pendingPlace}`
+const countedFile = `/repo/${countedPlace}`
 const source = '/repo/packages/ui-kit-chat/src/styled/thread.tsx'
 const zod = "import {z} from 'zod'\n"
 
@@ -47,21 +48,21 @@ tester.run('no-hand-parse', rule, {
       options,
     },
     {
-      name: 'a schema parse at an allowed boundary',
+      name: 'a counted file holding exactly the one site its entry counts',
       code: 'StoredRecordSchema.safeParse(value)',
       filename: '/repo/packages/frontend-defaults/src/runtime/persistence/drafts.ts',
       options,
     },
     {
-      name: 'a pending file holding the sites its entry counts',
+      name: 'a counted file holding the sites its entry counts',
       code: `${zod}const LabelValue = z.string()\nLabelValue.safeParse(input?.[key])\nToolMetadataSchema.parse(part.metadata)`,
-      filename: pendingFile,
+      filename: countedFile,
       options,
     },
     {
-      name: 'a pending file whose sites have no name of their own',
+      name: 'a counted file whose sites have no name of their own',
       code: `${zod}const Local = z.object({id: z.string()})\nz.object({title: z.string()}).safeParse(value)\nLocal.parse(input)`,
-      filename: pendingFile,
+      filename: countedFile,
       options,
     },
   ],
@@ -98,32 +99,25 @@ tester.run('no-hand-parse', rule, {
       errors: [{messageId: 'handParse'}, {messageId: 'handParse'}, {messageId: 'handParse'}],
     },
     {
-      name: 'a schema parse outside the allowed boundary',
+      name: 'a schema parse in a file no entry counts',
       code: 'StoredRecordSchema.safeParse(value)',
       filename: '/repo/packages/frontend-defaults/src/pane/chat-pane.tsx',
       options,
       errors: [{messageId: 'handParse'}],
     },
     {
-      name: 'a new hand-parse in a pending file',
+      name: 'a new hand-parse in a counted file',
       code: `${zod}const LabelValue = z.string()\nLabelValue.safeParse(input?.[key])\nToolMetadataSchema.parse(part.metadata)\nz.object({title: z.string()}).safeParse(value)`,
-      filename: pendingFile,
+      filename: countedFile,
       options,
-      errors: [{messageId: 'pendingCount', data: {held: '3', listed: '2'}}],
+      errors: [{messageId: 'countChanged', data: {held: '3', listed: '2'}}],
     },
     {
-      name: 'a pending site that got its wire',
+      name: 'a counted site that got its wire',
       code: `${zod}const LabelValue = z.string()\nLabelValue.safeParse(input?.[key])`,
-      filename: pendingFile,
+      filename: countedFile,
       options,
-      errors: [{messageId: 'pendingCount', data: {held: '1', listed: '2'}}],
-    },
-    {
-      name: 'a file in both valves at once',
-      code: `${zod}const LabelValue = z.string()\nLabelValue.safeParse(input?.[key])`,
-      filename: pendingFile,
-      options: bothOptions,
-      errors: [{messageId: 'bothValves'}],
+      errors: [{messageId: 'countChanged', data: {held: '1', listed: '2'}}],
     },
   ],
 })

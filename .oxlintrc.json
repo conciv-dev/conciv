@@ -1,7 +1,11 @@
 {
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "unicorn"],
-  "settings": {"unocss": {"configPath": "uno.config.ts"}},
+  "settings": {
+    "unocss": {
+      "configPath": "uno.config.ts"
+    }
+  },
   "jsPlugins": [
     {
       "name": "unocss",
@@ -279,45 +283,63 @@
   "overrides": [
     {
       "files": ["packages/backend-defaults/src/core/image/photon.ts"],
-      "rules": {"unicorn/require-post-message-target-origin": "off"}
+      "rules": {
+        "unicorn/require-post-message-target-origin": "off"
+      }
     },
     {
       "files": ["packages/test-utils/src/fakes/fake-channel.ts"],
-      "rules": {"no-unmodified-loop-condition": "off"}
+      "rules": {
+        "no-unmodified-loop-condition": "off"
+      }
     },
     {
       "files": [
         "packages/plugins/page/test/e2e/page.e2e.test.tsx",
         "packages/plugins/page/test/e2e/solid-detect.e2e.test.tsx"
       ],
-      "rules": {"react/iframe-missing-sandbox": "off"}
+      "rules": {
+        "react/iframe-missing-sandbox": "off"
+      }
     },
     {
       "files": ["packages/ui-kit-system/src/relative-time.tsx"],
-      "rules": {"solid/style-prop": "off"}
+      "rules": {
+        "solid/style-prop": "off"
+      }
     },
     {
       "files": ["packages/ui-kit-system/src/anchored-listbox.tsx"],
-      "rules": {"no-shadow": "off"}
+      "rules": {
+        "no-shadow": "off"
+      }
     },
     {
       "files": [
         "packages/frontend-defaults/src/app/page-host-provider.tsx",
         "packages/ui-kit-chat/src/primitives/composer/composer-actions.tsx"
       ],
-      "rules": {"solid/components-return-once": "off"}
+      "rules": {
+        "solid/components-return-once": "off"
+      }
     },
     {
       "files": ["apps/site/src/routes/__root.tsx"],
-      "rules": {"conciv/no-suppress-hydration-warning": "off"}
+      "rules": {
+        "conciv/no-suppress-hydration-warning": "off"
+      }
     },
     {
       "files": ["packages/plugins/page/src/operations.ts"],
-      "rules": {"conciv/no-inner-html": "off"}
+      "rules": {
+        "conciv/no-inner-html": "off"
+      }
     },
     {
       "files": ["packages/plugins/page/src/**"],
-      "rules": {"conciv/no-node-import": "error"}
+      "rules": {
+        "conciv/no-node-import": "error"
+      }
     },
     {
       "files": ["**/test/fixtures/config-shapes/**", "**/test/fixtures/*-shop/**"],
@@ -328,7 +350,9 @@
     },
     {
       "files": ["apps/site/src/components/mermaid.tsx"],
-      "rules": {"react/no-danger": "off"}
+      "rules": {
+        "react/no-danger": "off"
+      }
     },
     {
       "files": [
@@ -351,7 +375,12 @@
         "packages/app/src/mount.ts"
       ],
       "rules": {
-        "conciv/no-comments": ["error", {"keepDocComments": true}],
+        "conciv/no-comments": [
+          "error",
+          {
+            "keepDocComments": true
+          }
+        ],
         "conciv/banned-vocabulary": "off"
       }
     },
@@ -413,49 +442,7 @@
         "conciv/no-hand-parse": [
           "error",
           {
-            "allow": [
-              {
-                "file": "packages/frontend-defaults/src/runtime/persistence/drafts.ts",
-                "reason": "the IndexedDB reads themselves: getItem is the deserializer this store implements, and it logs what it could not read as absent"
-              },
-              {
-                "file": "packages/frontend-defaults/src/runtime/persistence/leaving-copy.ts",
-                "reason": "the sessionStorage read of a leaving copy, which logs and drops a copy that is not a draft"
-              },
-              {
-                "file": "packages/frontend-defaults/src/pane/draft-storage.ts",
-                "reason": "the localStorage read of a pane's draft"
-              },
-              {
-                "file": "packages/ui-kit-chat/src/behaviors/composer-draft-storage.ts",
-                "reason": "the localStorage read of the composer draft and of the handoff string"
-              },
-              {
-                "file": "packages/frontend-defaults/src/composer/note-schema.ts",
-                "reason": "the read of a persisted draft item's value"
-              },
-              {
-                "file": "packages/frontend-defaults/src/data/settings.ts",
-                "reason": "the host page's own settings object, read once as the widget starts"
-              },
-              {
-                "file": "packages/frontend-defaults/src/drive/drive.ts",
-                "reason": "the engine's drive call and the answer returned to it, both at the socket"
-              },
-              {
-                "file": "packages/frontend-defaults/src/shell/rpc-error-message.ts",
-                "reason": "an error off the rpc, which is unknown by its nature"
-              },
-              {
-                "file": "packages/frontend-defaults/src/shell/launcher/place/place.connect.ts",
-                "reason": "the launcher actions an agent step calls with unknown args (packages/ui-kit-system/src/agent/agent.ts), whose typed parameters do not bind the caller"
-              },
-              {
-                "file": "packages/ui-kit-chat/src/tools/primitives/schema-params.ts",
-                "reason": "a tool's JSON Schema off the wire, which this function exists to decode"
-              }
-            ],
-            "pending": [
+            "counted": [
               {
                 "file": "packages/frontend-defaults/src/agent/ui-agent.tsx",
                 "sites": 2,
@@ -477,9 +464,29 @@
                 "reason": "TanStack's mutation cache hands the pending connect variables back as unknown"
               },
               {
+                "file": "packages/frontend-defaults/src/composer/note-schema.ts",
+                "sites": 1,
+                "reason": "the read of a persisted draft item's value"
+              },
+              {
+                "file": "packages/frontend-defaults/src/data/settings.ts",
+                "sites": 1,
+                "reason": "the host page's own settings object, read once as the widget starts"
+              },
+              {
+                "file": "packages/frontend-defaults/src/drive/drive.ts",
+                "sites": 2,
+                "reason": "the engine's drive call and the answer returned to it, both at the socket"
+              },
+              {
                 "file": "packages/frontend-defaults/src/pane/chat-pane.tsx",
                 "sites": 4,
                 "reason": "two sites read TanStack's mutation cache and two read a chat message's metadata bag"
+              },
+              {
+                "file": "packages/frontend-defaults/src/pane/draft-storage.ts",
+                "sites": 4,
+                "reason": "the localStorage read of a pane's draft"
               },
               {
                 "file": "packages/frontend-defaults/src/pane/use-pane-messaging.ts",
@@ -487,9 +494,54 @@
                 "reason": "an EvlogError's internal bag, which evlog types loosely and which may have crossed the wire"
               },
               {
+                "file": "packages/frontend-defaults/src/runtime/persistence/drafts.ts",
+                "sites": 4,
+                "reason": "the IndexedDB reads themselves: getItem is the deserializer this store implements, and it logs what it could not read as absent"
+              },
+              {
+                "file": "packages/frontend-defaults/src/runtime/persistence/leaving-copy.ts",
+                "sites": 2,
+                "reason": "the sessionStorage read of a leaving copy, which logs and drops a copy that is not a draft"
+              },
+              {
                 "file": "packages/frontend-defaults/src/settings/preferences-form.tsx",
                 "sites": 1,
                 "reason": "TanStack Form's AnyFieldApi names a field as a plain string, so a typed field api has to reach persist"
+              },
+              {
+                "file": "packages/frontend-defaults/src/shell/launcher/place/place.connect.ts",
+                "sites": 3,
+                "reason": "the launcher actions an agent step calls with unknown args (packages/ui-kit-system/src/agent/agent.ts), whose typed parameters do not bind the caller"
+              },
+              {
+                "file": "packages/frontend-defaults/src/shell/rpc-error-message.ts",
+                "sites": 2,
+                "reason": "an error off the rpc, which is unknown by its nature"
+              },
+              {
+                "file": "packages/ui-kit-chat-tools/src/conciv-cards/ui-card.tsx",
+                "sites": 1,
+                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat-tools/src/core-cards/code-run-card.tsx",
+                "sites": 2,
+                "reason": "a whole run's console and call history re-read on every render of the card; the shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat-tools/src/primitives/tools/bash-output.ts",
+                "sites": 1,
+                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat-tools/src/styled/tools/discovered-apis-card.tsx",
+                "sites": 2,
+                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
+              },
+              {
+                "file": "packages/ui-kit-chat/src/behaviors/composer-draft-storage.ts",
+                "sites": 3,
+                "reason": "the localStorage read of the composer draft and of the handoff string"
               },
               {
                 "file": "packages/ui-kit-chat/src/primitives/queue-item/queue-item.tsx",
@@ -532,6 +584,11 @@
                 "reason": "a tool result's parts, whose shape belongs to that tool's own result schema"
               },
               {
+                "file": "packages/ui-kit-chat/src/tools/primitives/schema-params.ts",
+                "sites": 1,
+                "reason": "a tool's JSON Schema off the wire, which this function exists to decode"
+              },
+              {
                 "file": "packages/ui-kit-chat/src/tools/primitives/tool-error-subtitle.ts",
                 "sites": 5,
                 "reason": "a tool call's input and its part metadata, whose shapes belong to that tool's own schemas"
@@ -555,26 +612,6 @@
                 "file": "packages/ui-kit-chat/src/tools/styled/tool-display.tsx",
                 "sites": 1,
                 "reason": "a tool part's metadata bag, whose shape belongs to that tool's own result schema"
-              },
-              {
-                "file": "packages/ui-kit-chat-tools/src/conciv-cards/ui-card.tsx",
-                "sites": 1,
-                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
-              },
-              {
-                "file": "packages/ui-kit-chat-tools/src/core-cards/code-run-card.tsx",
-                "sites": 2,
-                "reason": "a whole run's console and call history re-read on every render of the card; the shape belongs to that tool's own result schema"
-              },
-              {
-                "file": "packages/ui-kit-chat-tools/src/primitives/tools/bash-output.ts",
-                "sites": 1,
-                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
-              },
-              {
-                "file": "packages/ui-kit-chat-tools/src/styled/tools/discovered-apis-card.tsx",
-                "sites": 2,
-                "reason": "a tool result's JSON payload, whose shape belongs to that tool's own result schema"
               }
             ]
           }
@@ -1123,7 +1160,10 @@
     },
     {
       "files": ["packages/log/**"],
-      "rules": {"no-restricted-imports": "off", "conciv/one-way-to-log": "off"}
+      "rules": {
+        "no-restricted-imports": "off",
+        "conciv/one-way-to-log": "off"
+      }
     },
     {
       "files": ["packages/log/src/*.ts", "packages/log/src/client/**"],
@@ -1253,10 +1293,22 @@
                 "file": "packages/plugins/whiteboard/src/live-cursors.ts",
                 "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
               },
-              {"file": "packages/mascot/src/**", "reason": "mascot art: its colors are the drawing"},
-              {"file": "packages/plugins/tanstack/src/tanstack-logo.ts", "reason": "a logo keeps its brand colors"},
-              {"file": "packages/brand/**", "reason": "a logo keeps its brand colors"},
-              {"file": "packages/brand-react/**", "reason": "a logo keeps its brand colors"},
+              {
+                "file": "packages/mascot/src/**",
+                "reason": "mascot art: its colors are the drawing"
+              },
+              {
+                "file": "packages/plugins/tanstack/src/tanstack-logo.ts",
+                "reason": "a logo keeps its brand colors"
+              },
+              {
+                "file": "packages/brand/**",
+                "reason": "a logo keeps its brand colors"
+              },
+              {
+                "file": "packages/brand-react/**",
+                "reason": "a logo keeps its brand colors"
+              },
               {
                 "file": "packages/frontend-defaults/src/lib/clawd/clawd.tsx",
                 "reason": "an illustration: its colors are the drawing"
