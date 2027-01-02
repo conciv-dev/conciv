@@ -1,8 +1,7 @@
-import type {QueryUtils} from '@conciv/client'
 import type {Target, View} from './view-state.js'
-import {minDelay} from '@conciv/frontend-plugin-api'
 import type {InsightsClient} from './insights-data.js'
 import type {InternalUi} from '@internal/frontend-app-api'
+import {minDelay, type QueryUtils} from '@conciv/frontend-plugin-api'
 
 export type Host = {
   readonly current: () => string | undefined

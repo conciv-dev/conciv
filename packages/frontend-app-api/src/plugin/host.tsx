@@ -4,9 +4,9 @@ import {PluginArea} from './plugin-area'
 import {createStore} from 'solid-js/store'
 import {PluginLoader} from './plugin-loader'
 import type {ConcivClient} from '@conciv/client'
+import {QueryClient} from '@conciv/client/solid'
 import {widgetPluginErrors} from '@conciv/errors'
 import {useIconRegistry} from '@conciv/ui-kit-chat'
-import type {QueryClient} from '@conciv/client/solid'
 import {createInstanceClient} from './instance-client'
 import {assertStoreDefinition} from '../persistence/schema'
 import {createSimpleContext} from '@internal/frontend-utils'
@@ -14,13 +14,20 @@ import {createStartupGate, type InstalledSource} from './startup'
 import {selectDisabled, selectHostReady, selectInstalled, selectServersReady} from './machine'
 import {createSessionStore, loadedHandle, type StoreLoads, storeName, whenLoaded} from './stores'
 import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'
-import {type Entry, LifetimeContext, liveAccessor, PluginContext, useLog} from '@conciv/frontend-plugin-api/host'
 import {
   createPluginDialogState,
   type PluginDialogEffect,
   type PluginDialogEvent,
   transitionPluginDialog,
 } from './dialog-machine'
+import {
+  createPluginQuery,
+  type Entry,
+  LifetimeContext,
+  liveAccessor,
+  PluginContext,
+  useLog,
+} from '@conciv/frontend-plugin-api/host'
 import {
   type Accessor,
   batch,
@@ -563,6 +570,7 @@ function createHost(input: HostInput) {
     const plugin = definition.id
     const controller = new AbortController()
     const bound = createInstanceClient(plugin, controller.signal)
+    const queries = createPluginCache(input.queryClient)
     const cleanups = new Set<Cleanup>()
     const scopes = new WeakMap<Owner, Set<Cleanup>>()
 
@@ -656,6 +664,7 @@ function createHost(input: HostInput) {
 
     const context: InstanceContext = {
       id: plugin,
+      query: createPluginQuery(plugin, queries),
       get options() {
         return experimental?.options ?? input.options?.(plugin) ?? {}
       },
@@ -828,7 +837,7 @@ function createHost(input: HostInput) {
           })
         })
         release(dispose)
-        const cleared = clearPluginQueries(input.queryClient, plugin)
+        const cleared = clearPluginQueries(queries)
         clearing.set(plugin, cleared)
         return cleared.finally(() => clearing.delete(plugin))
       },
@@ -876,12 +885,23 @@ function createHost(input: HostInput) {
   }
 }
 
-async function clearPluginQueries(client: QueryClient, plugin: string) {
+function createPluginCache(parent: QueryClient) {
+  const client = new QueryClient({defaultOptions: parent.getDefaultOptions()})
+  client.mount()
+  onCleanup(() => {
+    client.unmount()
+    for (const mutation of client.getMutationCache().getAll()) mutation.destroy()
+    client.getMutationCache().clear()
+  })
+  return client
+}
+
+async function clearPluginQueries(client: QueryClient) {
   const cache = client.getQueryCache()
-  const queries = cache.findAll({queryKey: ['plugin', {pluginId: plugin}]})
+  const queries = cache.getAll()
 
   await Promise.all(queries.map((query) => query.cancel({silent: true})))
-  for (const query of queries) cache.remove(query)
+  cache.clear()
 }
 
 function windowStores(definition: Entry) {

@@ -3850,6 +3850,12 @@ importers:
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0
+      '@tanstack/db':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.1.7(typescript@7.0.2)
+      '@tanstack/query-db-collection':
+        specifier: 'catalog:'
+        version: 1.5.4(@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2))(@tanstack/query-core@5.107.1)(typescript@7.0.2)
       '@tanstack/solid-query':
         specifier: 'catalog:'
         version: 5.107.1(patch_hash=6ca287b8a3085f4433ba1dbacd30d21e25e9c73cb2f279264f59a24b9df6218f)(solid-js@1.9.20)
@@ -4584,9 +4590,6 @@ importers:
       '@conciv/backend-test-utils':
         specifier: workspace:*
         version: link:../../backend-test-utils
-      '@conciv/client':
-        specifier: workspace:^
-        version: link:../../client
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
@@ -4680,9 +4683,6 @@ importers:
       '@tanstack/db':
         specifier: 'catalog:'
         version: 1.0.0-rc.1.7(typescript@7.0.2)
-      '@tanstack/query-db-collection':
-        specifier: 'catalog:'
-        version: 1.5.4(@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2))(@tanstack/query-core@5.107.1)(typescript@7.0.2)
       '@tanstack/solid-db':
         specifier: 'catalog:'
         version: 1.0.0-rc.1.7(solid-js@1.9.20)(typescript@7.0.2)
@@ -4702,9 +4702,6 @@ importers:
       '@conciv/backend-test-utils':
         specifier: workspace:*
         version: link:../../backend-test-utils
-      '@conciv/client':
-        specifier: workspace:^
-        version: link:../../client
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
@@ -4850,9 +4847,6 @@ importers:
       '@conciv/backend-plugin-api':
         specifier: workspace:^
         version: link:../../backend-plugin-api
-      '@conciv/client':
-        specifier: workspace:^
-        version: link:../../client
       '@conciv/errors':
         specifier: workspace:*
         version: link:../../errors
@@ -5080,9 +5074,6 @@ importers:
       '@conciv/backend-test-utils':
         specifier: workspace:*
         version: link:../../backend-test-utils
-      '@conciv/client':
-        specifier: workspace:^
-        version: link:../../client
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
@@ -5192,9 +5183,6 @@ importers:
       '@conciv/backend-test-utils':
         specifier: workspace:*
         version: link:../../backend-test-utils
-      '@conciv/client':
-        specifier: workspace:^
-        version: link:../../client
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
@@ -5291,9 +5279,6 @@ importers:
 
   packages/plugins/terminal:
     dependencies:
-      '@conciv/client':
-        specifier: workspace:^
-        version: link:../../client
       '@conciv/types':
         specifier: workspace:^
         version: link:../../types
@@ -5407,9 +5392,6 @@ importers:
       '@conciv/backend-test-utils':
         specifier: workspace:*
         version: link:../../backend-test-utils
-      '@conciv/client':
-        specifier: workspace:^
-        version: link:../../client
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
@@ -5485,9 +5467,6 @@ importers:
 
   packages/plugins/try-it:
     dependencies:
-      '@conciv/client':
-        specifier: workspace:^
-        version: link:../../client
       '@conciv/errors':
         specifier: workspace:*
         version: link:../../errors
@@ -5695,9 +5674,6 @@ importers:
       '@conciv/backend-test-utils':
         specifier: workspace:*
         version: link:../../backend-test-utils
-      '@conciv/client':
-        specifier: workspace:^
-        version: link:../../client
       '@conciv/errors':
         specifier: workspace:^
         version: link:../../errors

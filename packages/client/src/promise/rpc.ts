@@ -23,9 +23,26 @@ type MethodOutput<D extends Rpc.PortableDefinition, Name extends keyof D['method
   D['methods'][Name]['output']
 >
 
-export type RpcQueryKey<D extends Rpc.PortableDefinition, Name extends keyof D['methods'] & string, Input = unknown> =
-  | readonly ['plugin', {readonly server: string}, D['id'], Name]
-  | readonly ['plugin', {readonly server: string}, D['id'], Name, Input]
+const pluginKey = Symbol('plugin query key')
+
+export type PluginQueryKey = readonly unknown[] & {readonly [pluginKey]: true}
+
+export function pluginQueryKey<const Target extends object, const Path extends readonly unknown[]>(
+  target: Target,
+  ...path: Path
+) {
+  return Object.assign(['plugin', target, ...path] as const, {[pluginKey]: true as const})
+}
+
+export type RpcQueryKey<
+  D extends Rpc.PortableDefinition,
+  Name extends keyof D['methods'] & string,
+  Input = unknown,
+> = PluginQueryKey &
+  (
+    | readonly ['plugin', {readonly server: string}, D['id'], Name]
+    | readonly ['plugin', {readonly server: string}, D['id'], Name, Input]
+  )
 
 export type RpcQueryArguments<Input> = undefined extends Input
   ? unknown extends Input
@@ -243,7 +260,9 @@ function makeMethod(
 ) {
   const key = (options?: {readonly input?: unknown}): RpcQueryKey<Rpc.PortableDefinition, string> => {
     const target = owner ? {server: server(), pluginId: owner.id} : {server: server()}
-    return options?.input === undefined ? ['plugin', target, id, name] : ['plugin', target, id, name, options.input]
+    return options?.input === undefined
+      ? pluginQueryKey(target, id, name)
+      : pluginQueryKey(target, id, name, options.input)
   }
 
   return Object.assign(call, {

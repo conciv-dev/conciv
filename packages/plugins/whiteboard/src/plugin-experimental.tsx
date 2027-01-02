@@ -3,7 +3,6 @@ import {render} from 'solid-js/web'
 import {createStore} from 'solid-js/store'
 import pluginCss from './.generated/css.js'
 import {whiteboardStores} from './stores.js'
-import {useQuery} from '@conciv/client/solid'
 import {whiteboardToolCards} from './cards.js'
 import {OpaqueUi} from '@internal/frontend-app-api'
 import {ComposePopover} from './compose-popover.js'
@@ -12,7 +11,16 @@ import {WhiteboardCanvasMachine} from './canvas-machine.js'
 import {getOwner, type JSX, onCleanup, Show} from 'solid-js'
 import {WhiteboardCanvas, WhiteboardNotices} from './overlay.js'
 import {CommentComposeProvider, createCommentCompose} from './comment-compose.js'
-import {ComposerPill, Plugin, SettingsPage, Slot, Style, ToolRegistry, usePlugin} from '@conciv/frontend-plugin-api'
+import {
+  ComposerPill,
+  Plugin,
+  SettingsPage,
+  Slot,
+  Style,
+  ToolRegistry,
+  usePlugin,
+  useQuery,
+} from '@conciv/frontend-plugin-api'
 
 const COMMENT_BIND_DEADLINE_MS = 5_000
 const ComposeOptions = z.object({
@@ -59,13 +67,14 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
     })
     const visible = (): boolean => canvas.open && compose.view().idle
     const page = ctx.use(Page)
-    const surface = useQuery(() => ({
-      queryKey: ['plugin', 'whiteboard', 'canvas-surface'],
-      queryFn: () => import('./canvas-surface.js').then((module) => module.default),
-      enabled: canvas.engaged,
-      retry: false,
-      refetchOnWindowFocus: false,
-    }))
+    const surface = useQuery(() =>
+      ctx.query('canvas-surface', {
+        queryFn: () => import('./canvas-surface.js').then((module) => module.default),
+        enabled: canvas.engaged,
+        retry: false,
+        refetchOnWindowFocus: false,
+      }),
+    )
     const dispatchCanvas = (event: Parameters<typeof WhiteboardCanvasMachine.transitionCanvas>[1]): void => {
       const next = WhiteboardCanvasMachine.transitionCanvas(canvas, event)
       setCanvas(next.state)
